@@ -38,7 +38,8 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                     const notToday = _.reduce(this.unbooked, (acc, record) => {
                         return _.concat(acc, record.get('date') && record.get('date').format('Ymd') !== new Date().format('Ymd') ? record : []);
                     }, [])
-                    if (notToday.length) {
+                    const state = Ext.state.Manager.get('sales-document-confirm-date-change');
+                    if (notToday.length && !state?.doNotShowAgain) {
                         _.each(await Tine.widgets.dialog.MultiOptionsDialog.getOption({
                             title: this.app.formatMessage('Change Document Date?'),
                             questionText: this.app.formatMessage('Please select the { sourceRecordsName } where you want to change the document date to today.', { sourceRecordsName: this.recordClass.getRecordsName() }),

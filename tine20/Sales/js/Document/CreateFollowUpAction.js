@@ -99,7 +99,8 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                 if (unbooked.length) {
                     if (await Ext.MessageBox.confirm(
                         app.formatMessage('Book unbooked { sourceRecordsName }', { sourceRecordsName }),
-                        app.formatMessage('Creating followup { targetRecordsName } is allowed for booked { sourceRecordsName } only. Book selected { sourceRecordsName } now?', { sourceRecordsName, targetRecordsName })
+                        app.formatMessage('Creating followup { targetRecordsName } is allowed for booked { sourceRecordsName } only. Book selected { sourceRecordsName } now?', { sourceRecordsName, targetRecordsName }), null, null,
+                        'sales-document-confirm-status-change'
                     ) !== 'yes') { return false }
 
                     // @TODO: maybe we should define default booked state somehow? e.g. offer should be accepted (not only send) or let the user select?
@@ -112,7 +113,8 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                         const notToday = _.reduce(unbooked, (acc, record) => {
                             return _.concat(acc, record.get('date') && record.get('date').format('Ymd') !== new Date().format('Ymd') ? record : []);
                         }, [])
-                        !booked && notToday.length ? _.each(await Tine.widgets.dialog.MultiOptionsDialog.getOption({
+                        const state = Ext.state.Manager.get('sales-document-confirm-date-change');
+                        !booked && notToday.length && !state?.doNotShowAgain ? _.each(await Tine.widgets.dialog.MultiOptionsDialog.getOption({
                             title: app.formatMessage('Change Document Date?'),
                             questionText: app.formatMessage('Please select the { sourceRecordsName } where you want to change the document date to today.', { sourceRecordsName}),
                             allowMultiple: true,

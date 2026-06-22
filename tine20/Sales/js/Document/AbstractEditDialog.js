@@ -43,7 +43,8 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
 
         if (await Ext.MessageBox.confirm(
             this.app.i18n._('Confirm Status Change'),
-            this.app.i18n._('Changing this workflow status might not be revertible. Proceed anyway?')
+            this.app.i18n._('Changing this workflow status might not be revertible. Proceed anyway?'), null, null,
+            'sales-document-confirm-status-change'
         ) !== 'yes') {
             return false;
         }
@@ -71,6 +72,7 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
             buttons: Ext.MessageBox.YESNO,
             title: this.app.formatMessage('Change Document Date?'),
             msg: this.app.formatMessage('Change document date from { date } to today?', {date: Tine.Tinebase.common.dateRenderer(this.record.get('date'))}),
+            stateId: 'sales-document-confirm-date-change'
         }) === 'yes') {
             this.getForm().findField('date').setValue(new Date().clearTime());
         }
