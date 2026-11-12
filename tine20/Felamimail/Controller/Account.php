@@ -1467,18 +1467,57 @@ class Felamimail_Controller_Account extends Tinebase_Controller_Record_Grants
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
             __METHOD__ . '::' . __LINE__ . ' Changing credentials for account id ' . $_accountId);
 
-        // get account and set pwd
         $account = $this->get($_accountId);
 
-        $account->user = $_username;
-        $account->password = $_password;
-
-        // update account
+        $result = true;
         $this->doRightChecks(FALSE);
-        $this->update($account);
+        
+        if ($account->type === Felamimail_Model_Account::TYPE_SYSTEM) {
+            // System accounts: only update credential cache, never modify the account itself
+            // (credentials on system accounts can only be changed by an admin)
+            $result = $this->_updateCredentialCacheForSystemAccount($_accountId, $_username, $_password);
+        } else {
+            // Other account types: update credentials on the account record
+            $account->user = $_username;
+            $account->password = $_password;
+            $this->update($account);
+        }
+        
         $this->doRightChecks(TRUE);
+        return $result;
+    }
 
-        return TRUE;
+    /**
+     * Update the user's credential cache for a system account.
+     * System accounts share the user's credential cache for IMAP/SMTP decryption.
+     * We do NOT modify the account record itself — that's admin-only.
+     *
+     * @param string $_accountId
+     * @param string $_username
+     * @param string $_password
+     * @return boolean false if the password is wrong
+     */
+    protected function _updateCredentialCacheForSystemAccount($_accountId, $_username, $_password)
+    {
+        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
+            __METHOD__ . '::' . __LINE__ . ' Updating credential cache for system account id ' . $_accountId);
+
+        // check the tine password (not via Tinebase_Auth: a failure would clear the session identity)
+        $loginName = Tinebase_Core::getUser()->accountLoginName;
+        $authBackend = Tinebase_Auth::getInstance()->getBackend();
+        $authBackend->setIdentity($loginName);
+        $authBackend->setCredential($_password);
+        if (! $authBackend->authenticate()->isValid()) {
+            return false;
+        }
+
+        Tinebase_Controller::getInstance()->updateCredentialCache($loginName, $_password);
+        // the cookie holds id + key of the cache
+        if (! headers_sent()) {
+            Tinebase_Auth_CredentialCache::getInstance()->getCacheAdapter()
+                ->setCache(Tinebase_Core::getUserCredentialCache());
+        }
+        return true;
     }
 
     /**
