@@ -469,12 +469,42 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
             return null;
         }
 
+        // the einvoice type of the debitor decides: XRechnung (UBL) or ZUGFeRD (CII embedded into the paperslip pdf)
+        $isZugferd = ($debitor = $record->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID}) instanceof Sales_Model_Debitor
+            && Sales_Model_Einvoice_ZUGFeRD::class === $debitor->{Sales_Model_Debitor::FLD_EINVOICE_TYPE};
+
+        $paperSlip = null;
+        if ($isZugferd) {
+            $findPaperSlip = fn() => $record->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS}
+                instanceof Tinebase_Record_RecordSet
+                ? $record->getCurrentAttachedDocuments()->find(
+                    Sales_Model_Document_AttachedDocument::FLD_TYPE,
+                    Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP
+                )
+                : null;
+            if (null === ($paperSlip = $findPaperSlip())) {
+                // the CII gets embedded into the paperslip pdf: create the paperslip if there is no current one
+                (new Sales_Frontend_Json())->createPaperSlip(Sales_Model_Document_Invoice::class, $record->getId());
+                // the caller holds $record: update it in place, like after the update below
+                $currentRecord = $this->get($record->getId());
+                $changedFields = ['attachments', Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS, 'seq',
+                    Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ, 'last_modified_time'];
+                foreach ($changedFields as $field) {
+                    $record->{$field} = $currentRecord->{$field};
+                }
+                if (null === ($paperSlip = $findPaperSlip())) {
+                    throw new Tinebase_Exception('paperslip for the ZUGFeRD eDocument was not created');
+                }
+            }
+        }
+
         $stream = null;
+        $nameTmplCfg = $isZugferd ? Sales_Config::INVOICE_ZUGFERD_NAME_TMPL : Sales_Config::INVOICE_EDOCUMENT_NAME_TMPL;
         $attachmentName = str_replace('/', '_', (new Tinebase_Twig(Tinebase_Core::getLocale(), Tinebase_Translation::getTranslation(Sales_Config::APP_NAME), [
             Tinebase_Twig::TWIG_LOADER =>
-                new Tinebase_Twig_CallBackLoader(__METHOD__, time() - 1, fn() => Sales_Config::getInstance()->{Sales_Config::INVOICE_EDOCUMENT_NAME_TMPL}),
+                new Tinebase_Twig_CallBackLoader(__METHOD__ . $nameTmplCfg, time() - 1, fn() => Sales_Config::getInstance()->{$nameTmplCfg}),
             Tinebase_Twig::TWIG_AUTOESCAPE => false,
-        ]))->load(__METHOD__)->render([
+        ]))->load(__METHOD__ . $nameTmplCfg)->render([
             'document' => $record,
         ]));
 
@@ -483,7 +513,7 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                 throw new Tinebase_Exception('cant create temp stream');
             }
             try {
-                fwrite($stream, $record->toUbl());
+                $xml = $record->toUbl();
             } catch (Throwable $t) {
                 Tinebase_Exception::log($t);
                 if (Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC}) {
@@ -491,6 +521,10 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                 }
                 return null;
             }
+            if ($isZugferd) {
+                $xml = (new Sales_EDocument_Service_Convert())->convertUblToCii($xml);
+            }
+            fwrite($stream, $xml);
             rewind($stream);
 
             if (Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC}) {
@@ -506,6 +540,19 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
             } else {
                 if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
                     . ' edocument validation service not configured, skipping! created xrechnung is not validated!');
+            }
+
+            if ($isZugferd) {
+                $pdf = (new Sales_EDocument_Service_Convert())->embedZugPferd(
+                    Tinebase_FileSystem::getInstance()->getNodeContents(
+                        $paperSlip->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID}
+                    ),
+                    $xml
+                );
+                ftruncate($stream, 0);
+                rewind($stream);
+                fwrite($stream, $pdf);
+                rewind($stream);
             }
 
             if (($remove = $record->attachments->filter(fn($rec) => $attachmentName === $rec->name || str_ends_with($rec->name, '.validation.html')))->count() > 0) {
