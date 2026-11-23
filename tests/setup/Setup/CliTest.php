@@ -132,6 +132,49 @@ class Setup_CliTest extends TestCase
         $this->assertEquals("bar", $result[1]);
     }
 
+    public function testParseConfigValue()
+    {
+        $this->assertSame(['foo', 'bar'], Setup_Frontend_Cli::parseConfigValue('["foo","bar"]'));
+        $this->assertSame('true', Setup_Frontend_Cli::parseConfigValue('true'));
+        $this->assertSame('foo,bar', Setup_Frontend_Cli::parseConfigValue('foo\,bar'));
+        $this->assertSame('', Setup_Frontend_Cli::parseConfigValue(''));
+
+        $this->assertSame([
+            'active' => 1,
+            'backend' => 'ldap_univention',
+            'username' => 'notification@example.org',
+            'password' => 'pass;wo§rd:with_colon',
+            'dovecot' => [
+                'home' => '/var/spool/mail/%d/%n',
+                'password' => 'a,b:c',
+            ],
+            'baseDn' => 'cn=users,dc=example,dc=org',
+            'defaultUserGroupName' => 'Domain Users',
+            'url' => 'https://example.org',
+            'my_key' => 'a\\_b',
+            'sub' => [
+                'my_key' => 'value',
+            ],
+        ], Setup_Frontend_Cli::parseConfigValue(
+            "backend:ldap_univention,username:notification@example.org,password:pass;wo§rd:with_colon,"
+            . "dovecot_home:/var/spool/mail/%d/%n,dovecot_password:a\\,b\\:c,\n"
+            . "baseDn:cn=users\\,dc=example\\,dc=org,defaultUserGroupName:Domain Users,url:https://example.org,"
+            . "my\\_key:a\\_b,sub_my\\_key:value"
+        ));
+    }
+
+    public function testParseConfigValueInvalid()
+    {
+        $this->expectException(Tinebase_Exception_UnexpectedValue::class);
+        Setup_Frontend_Cli::parseConfigValue('host:localhost,foo');
+    }
+
+    public function testParseConfigValueKeyConflict()
+    {
+        $this->expectException(Tinebase_Exception_UnexpectedValue::class);
+        Setup_Frontend_Cli::parseConfigValue('dovecot_host:localhost,dovecot:foo');
+    }
+
     /**
      * Test SetBoolConfig
      */
