@@ -246,6 +246,7 @@ class Tinebase_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         
         $filter = new Tinebase_Model_RoleFilter($filter);
         
+        unset($paging['group']);
         $paging['sort'] ??= 'name';
         $paging['dir'] ??= 'ASC';
         
@@ -517,6 +518,10 @@ class Tinebase_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function searchTags($filter, $paging)
     {
         $filter = new Tinebase_Model_TagFilter($filter);
+        if (is_array($paging)) {
+            // never client controlled, see Tinebase_Model_Pagination::appendGroup
+            unset($paging['group']);
+        }
         $paging = new Tinebase_Model_Pagination($paging);
         
         return array(
@@ -637,6 +642,10 @@ class Tinebase_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function searchNotes($filter, $paging)
     {
         $filter = new Tinebase_Model_NoteFilter($filter);
+        if (is_array($paging)) {
+            // never client controlled, see Tinebase_Model_Pagination::appendGroup
+            unset($paging['group']);
+        }
         $paging = new Tinebase_Model_Pagination($paging);
         
         $records = Tinebase_Notes::getInstance()->searchNotes($filter, $paging, /* ignoreACL = */ false);

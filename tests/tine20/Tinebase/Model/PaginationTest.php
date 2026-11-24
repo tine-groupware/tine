@@ -70,4 +70,58 @@ class Tinebase_Model_PaginationTest extends TestCase
         $this->assertStringContainsString('`addressbook`.`n_family` DESC', $sql);
         $this->assertStringContainsString('`addressbook`.`n_given` ASC', $sql);
     }
+
+    /**
+     * group must never be set by clients: Zend_Db_Select::group() turns "word(...)" into a raw sql expression
+     */
+    public function testGroupIsNotSetFromJson()
+    {
+        $pagination = new Tinebase_Model_Pagination([], true);
+        $data = ['sort' => 'id', 'dir' => 'ASC', 'group' => 'if(1=1,1,id)'];
+        $pagination->setFromJson($data);
+
+        self::assertEmpty($pagination->group, 'group must be dropped from client supplied paging');
+    }
+
+    /**
+     * even when set by server code, group only accepts plain column names
+     */
+    public function testGroupRejectsExpressions()
+    {
+        $select = Tinebase_Core::getDb()->select()->from(SQL_TABLE_PREFIX . 'notes', ['id']);
+        $pagination = new Tinebase_Model_Pagination(['group' => 'record_id']);
+        $pagination->appendGroup($select);
+        self::assertStringContainsString('GROUP BY', $select->assemble());
+
+        $select = Tinebase_Core::getDb()->select()->from(SQL_TABLE_PREFIX . 'notes', ['id']);
+        $pagination = new Tinebase_Model_Pagination(['group' => 'if(1=1,1,id)']);
+        $this->expectException(Tinebase_Exception_UnexpectedValue::class);
+        $pagination->appendGroup($select);
+    }
+
+    /**
+     * end to end: a group expression in the paging of json search methods must not change the result
+     */
+    public function testSearchIgnoresGroupInPaging()
+    {
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => 'pagination group test',
+            'notes'    => [['note_type_id' => Tinebase_Model_Note::SYSTEM_NOTE_NAME_NOTE, 'note' => 'test note']],
+        ]));
+        $filter = [
+            ['field' => 'record_model', 'operator' => 'equals', 'value' => Addressbook_Model_Contact::class],
+            ['field' => 'record_id', 'operator' => 'equals', 'value' => $contact->getId()],
+        ];
+        $json = new Tinebase_Frontend_Json();
+
+        $plain = $json->searchNotes($filter, []);
+        $grouped = $json->searchNotes($filter, ['group' => 'if(1=1,1,id)']);
+        self::assertGreaterThan(1, count($plain['results']), 'expected creation note + user note');
+        self::assertCount(count($plain['results']), $grouped['results']);
+
+        $plain = $json->searchRoles([], []);
+        $grouped = $json->searchRoles([], ['group' => 'if(1=1,1,id)']);
+        self::assertGreaterThan(1, count($plain['results']));
+        self::assertCount(count($plain['results']), $grouped['results']);
+    }
 }
