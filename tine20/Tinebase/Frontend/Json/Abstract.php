@@ -563,6 +563,12 @@ abstract class Tinebase_Frontend_Json_Abstract extends Tinebase_Frontend_Abstrac
     protected function _import($_tempFileId, $_importDefinitionId, $_options = array(), $_clientRecordData = array())
     {
         $definition = Tinebase_ImportExportDefinition::getInstance()->get($_importDefinitionId);
+        // options that must only come from the stored definition, never from the client
+        if (is_array($_options)) {
+            foreach (Tinebase_Import_Abstract::CLIENT_FORBIDDEN_OPTIONS as $forbiddenOption) {
+                unset($_options[$forbiddenOption]);
+            }
+        }
         $importer = call_user_func($definition->plugin . '::createFromDefinition', $definition, $_options);
 
         if (! is_object($importer)) {
