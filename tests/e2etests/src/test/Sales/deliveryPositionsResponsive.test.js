@@ -55,6 +55,39 @@ const waitForMode = async (page, mode) => {
     }
 };
 
+/**
+ * waits until the layout of the dialog settled: the grid is ready and its width, the position of the menu button and
+ * the viewport did not change for quietMs
+ * NOTE: a freshly opened or resized dialog may still lay out after the grid is visible (the manual level is reported at
+ *       once, waitForMode doesn't wait for it) - a menu shown meanwhile may get moved / rebuilt
+ */
+const waitForStableLayout = async (page, quietMs = 300) => {
+    try {
+        await page.waitForFunction((gridSelector, menuButtonSelector, quietMs) => {
+            const gridEl = document.querySelector(gridSelector);
+            const grid = gridEl && Ext.getCmp(gridEl.id);
+            const button = document.querySelector(menuButtonSelector);
+            if (!grid?.viewReady || !button) return false;
+            const rect = button.getBoundingClientRect();
+            if (!rect.width || !rect.height) return false;
+
+            const signature = [gridEl.id, grid.getWidth(), rect.left, rect.top, window.innerWidth, window.innerHeight].join();
+            const now = Date.now();
+            if (window.e2eLayoutSignature !== signature) {
+                window.e2eLayoutSignature = signature;
+                window.e2eLayoutSince = now;
+                return false;
+            }
+            return now - window.e2eLayoutSince >= quietMs;
+        }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE'), polling: 50}, gridSelector, menuButtonSelector, quietMs);
+    } catch (err) {
+        const state = await getGridState(page).catch(() => null);
+        const error = new Error(`waitForStableLayout: layout did not settle (state: ${JSON.stringify(state)})`);
+        error.cause = err;
+        throw error;
+    }
+};
+
 const resizePopup = async (page, width) => {
     await page.setViewport({width, height: popupHeight});
 };
@@ -104,6 +137,7 @@ const waitForMenu = async (page, shown, timeout = lib.getEnvInt('TEST_TIMEOUT_AC
 };
 
 const openMenu = async (page) => {
+    await waitForStableLayout(page);
     // NOTE: the menu button ignores clicks shortly (500ms) after the menu got hidden -> click again
     const deadline = Date.now() + lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
     while (true) {
@@ -127,16 +161,15 @@ const closeMenu = async (page) => {
  * NOTE: the item is found by its itemId, not by its label: the label of the "Auto" item contains the current level,
  *       which is checked in "Column menu offers the levels"
  */
-const chooseLevel = async (page, mode) => {
-    await openMenu(page);
-    let item;
+const findLevelItem = async (page, mode) => {
     try {
-        item = await page.waitForFunction((mode) => Array.from(document.querySelectorAll('.x-menu'))
+        const item = await page.waitForFunction((mode) => Array.from(document.querySelectorAll('.x-menu'))
             .map((menuEl) => Ext.getCmp(menuEl.id))
             .filter((menu) => menu?.isVisible())
             .map((menu) => menu.items?.get(`responsivemode-${mode}`)?.el?.dom)
             .find(Boolean) || null,
         {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, mode);
+        return item.asElement();
     } catch (err) {
         const error = new Error(`chooseLevel: no menu item for level "${mode}" (shown items: ${
             JSON.stringify(await getShownMenuItems(page).catch(() => null))}, state: ${
@@ -144,7 +177,54 @@ const chooseLevel = async (page, mode) => {
         error.cause = err;
         throw error;
     }
-    await item.asElement().click();
+};
+
+/**
+ * state of a menu item and its menu, reported if the item can't be clicked
+ */
+const describeItem = (page, item) => page.evaluate((itemEl) => {
+    const menuEl = itemEl.closest('.x-menu');
+    const box = (el) => {
+        if (!el) return null;
+        const rect = el.getBoundingClientRect();
+        const style = getComputedStyle(el);
+        return {
+            left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+            display: style.display, visibility: style.visibility,
+        };
+    };
+    return {
+        connected: itemEl.isConnected,
+        item: box(itemEl),
+        menu: box(menuEl),
+        menuVisible: menuEl ? Ext.getCmp(menuEl.id)?.isVisible() : null,
+        viewport: {width: window.innerWidth, height: window.innerHeight},
+    };
+}, item).catch((err) => `item not readable: ${err.message}`);
+
+const chooseLevel = async (page, mode) => {
+    for (let attempt = 1; ; attempt++) {
+        await openMenu(page);
+        const item = await findLevelItem(page, mode);
+        try {
+            await item.click();
+            break;
+        } catch (err) {
+            const info = JSON.stringify({
+                error: err.message,
+                item: await describeItem(page, item),
+                state: await getGridState(page).catch(() => null),
+            });
+            if (attempt >= 2) {
+                const error = new Error(`chooseLevel: menu item for level "${mode}" not clickable (${info})`);
+                error.cause = err;
+                throw error;
+            }
+            // NOTE: reported to find the cause of a random fail in the CI
+            console.warn(`chooseLevel: menu item for level "${mode}" not clickable, trying again (${info})`);
+            await closeMenu(page).catch(() => {});
+        }
+    }
     await waitForMenu(page, false);
 };
 
