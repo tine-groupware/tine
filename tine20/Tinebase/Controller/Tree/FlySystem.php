@@ -38,7 +38,8 @@ class Tinebase_Controller_Tree_FlySystem extends Tinebase_Controller_Record_Abst
     public static function getFlySystem(string $id): \League\Flysystem\Filesystem
     {
         if (!isset(static::$flySystems[$id])) {
-            $flyConf = static::getInstance()->get($id);
+            // internal usage: file access through a mount point must not depend on the admin right
+            $flyConf = static::getInstance()->getWithoutRightCheck($id);
             static::$flySystems[$id] = new \League\Flysystem\Filesystem(
                 $flyConf->{Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG}->getFlySystemAdapter()
             );
@@ -46,6 +47,55 @@ class Tinebase_Controller_Tree_FlySystem extends Tinebase_Controller_Record_Abst
         }
         static::$currentFlyConf = static::$flyConfs[$id];
         return static::$flySystems[$id];
+    }
+
+    /**
+     * mount configurations (remote urls, user names, credential cache ids) are admin only
+     *
+     * internal code uses getWithoutRightCheck() / getAllWithoutRightCheck()
+     *
+     * @param string $_action {get|create|update|delete}
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _checkRight($_action)
+    {
+        if (! $this->_doRightChecks) {
+            return;
+        }
+
+        if (! is_object(Tinebase_Core::getUser())
+            || ! Tinebase_Core::getUser()->hasRight(Tinebase_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN)
+        ) {
+            throw new Tinebase_Exception_AccessDenied('You are not allowed to ' . $_action . ' flysystem mounts');
+        }
+
+        parent::_checkRight($_action);
+    }
+
+    /**
+     * for internal usage only, never call this with client supplied ids to return data to the client
+     */
+    public function getWithoutRightCheck(string $id): Tinebase_Model_Tree_FlySystem
+    {
+        $oldValue = $this->doRightChecks(false);
+        try {
+            return $this->get($id);
+        } finally {
+            $this->doRightChecks($oldValue);
+        }
+    }
+
+    /**
+     * for internal usage only (sync job)
+     */
+    public function getAllWithoutRightCheck(): Tinebase_Record_RecordSet
+    {
+        $oldValue = $this->doRightChecks(false);
+        try {
+            return $this->getAll();
+        } finally {
+            $this->doRightChecks($oldValue);
+        }
     }
 
     public static function getCurrentFlyConfiguration(): ?Tinebase_Model_Tree_FlySystem
