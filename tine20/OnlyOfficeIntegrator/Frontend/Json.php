@@ -436,6 +436,21 @@ class OnlyOfficeIntegrator_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         }
 
         $conf = OnlyOfficeIntegrator_Config::getInstance();
+        // $ooUrl comes from the client: only documents of the configured OnlyOffice server may be fetched,
+        // never local paths, other stream wrappers (tine20://, php://, ...) or arbitrary hosts
+        $allowedPrefix = null;
+        foreach ([OnlyOfficeIntegrator_Config::ONLYOFFICE_PUBLIC_URL, OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL] as $cfgKey) {
+            $prefix = rtrim((string) $conf->{$cfgKey}, '/') . '/';
+            if ('/' !== $prefix && preg_match('#^https?://#i', $prefix) && str_starts_with($ooUrl, $prefix)) {
+                $allowedPrefix = $prefix;
+                break;
+            }
+        }
+        if (null === $allowedPrefix || str_contains($ooUrl, '/../') || str_contains($ooUrl, "\\")
+            || preg_match('/[\x00-\x20]/', $ooUrl)
+        ) {
+            throw new Tinebase_Exception_AccessDenied('ooUrl is not a document url of the configured OnlyOffice server');
+        }
         if ($conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} && $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_PUBLIC_URL}) {
             $ooUrl = str_replace($conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_PUBLIC_URL},
                 $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL}, $ooUrl);
