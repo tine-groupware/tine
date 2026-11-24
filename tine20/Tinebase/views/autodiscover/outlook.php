@@ -14,9 +14,11 @@
             <Action>settings</Action>
             <?php foreach ($this->protocols as $proto => $data) {?>
                 <Protocol>
-                    <Type><?php echo $proto;?></Type>
+                    <Type><?php echo htmlspecialchars((string) $proto, ENT_XML1 | ENT_QUOTES, 'UTF-8');?></Type>
                     <?php foreach ($data as $key => $val) {
-                        echo '<' . $key . '>' . $val . '</' . $key . '>' . PHP_EOL;
+                        // element names are fixed in the controller, values come from the configuration
+                        echo '<' . $key . '>' . htmlspecialchars((string) $val, ENT_XML1 | ENT_QUOTES, 'UTF-8')
+                            . '</' . $key . '>' . PHP_EOL;
                     }?>
                 </Protocol>
             <?php } ?>
