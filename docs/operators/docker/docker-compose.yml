@@ -164,7 +164,7 @@ services:
 #      - internal_network
 
 #  traefik:
-#    image: "traefik:v3.6"
+#    image: "traefik:v3.7"
 #    restart: always
 #    container_name: "traefik"
 #    command:
