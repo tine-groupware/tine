@@ -183,8 +183,8 @@ class Tinebase_Notes implements Tinebase_Backend_Sql_Interface
     protected function _checkFilterACL(Tinebase_Model_NoteFilter $noteFilter)
     {
         $recordModelFilter = $noteFilter->getFilter('record_model');
-        if (empty($recordModelFilter)) {
-            throw new Tinebase_Exception_AccessDenied('record model filter required');
+        if (empty($recordModelFilter) || $recordModelFilter->getOperator() !== 'equals') {
+            throw new Tinebase_Exception_AccessDenied('record model filter required or wrong operator');
         }
         
         $recordIdFilter = $noteFilter->getFilter('record_id');
@@ -213,7 +213,35 @@ class Tinebase_Notes implements Tinebase_Backend_Sql_Interface
                             . ' Do not fetch record notes because user has no private data grant for adb container');
                         $recordIdFilter->setValue('');
                     }
+                } elseif ($controller instanceof Tinebase_Container) {
+                    // container has no record controller -> check admin right or read grant of the container
+                    $container = $controller->getContainerById($recordId);
+                    $user = Tinebase_Core::getUser();
+                    if (
+                        ! $user->hasRight('Admin', Admin_Acl_Rights::VIEW_CONTAINERS)
+                        && ! $user->hasRight('Admin', Admin_Acl_Rights::MANAGE_CONTAINERS)
+                        && ! $user->hasGrant($container, Tinebase_Model_Grants::GRANT_READ)
+                    ) {
+                        Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                            . ' Do not fetch container notes because user has no right or grant for the container');
+                        $recordIdFilter->setValue('');
+                    }
+                } elseif ($controller instanceof Tinebase_Tree) {
+                    // tree node has no record controller -> check read grant of the node
+                    $node = Tinebase_FileSystem::getInstance()->get($recordId);
+                    if (! Tinebase_Core::getUser()->hasGrant($node, Tinebase_Model_Grants::GRANT_READ)) {
+                        Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                            . ' Do not fetch node notes because user has no read grant for the node');
+                        $recordIdFilter->setValue('');
+                    }
+                } else {
+                    // no record controller -> no way to check access to the record -> deny
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                        . ' Do not fetch record notes because there is no record controller for ' . $recordModel);
+                    $recordIdFilter->setValue('');
                 }
+            } catch (Tinebase_Exception_NotFound) {
+                $recordIdFilter->setValue('');
             } catch (Tinebase_Exception_AccessDenied) {
                 Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
                     . ' Do not fetch record notes because user has no read grant for container');
