@@ -127,4 +127,35 @@ class Addressbook_Export_VCardTest extends TestCase
 
         rmdir($path);
     }
+
+    /**
+     * the export target file is a cli only option: the http frontend must not write to a client supplied path
+     */
+    public function testHttpExportIgnoresClientSuppliedFilename()
+    {
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => 'vcard export filename test',
+        ]));
+        $target = Tinebase_Core::getTempDir() . '/tine_export_canary_' . Tinebase_Record_Abstract::generateUID(8) . '.vcf';
+        $filter = json_encode([['field' => 'id', 'operator' => 'equals', 'value' => $contact->getId()]]);
+        $options = json_encode([
+            'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName('adb_default_vcard')->getId(),
+            'filename'     => $target,
+        ]);
+
+        ob_start();
+        try {
+            (new Addressbook_Frontend_Http())->exportContacts($filter, $options);
+        } catch (Throwable) {
+            // the output stage may fail in the test environment, only the side effect matters here
+        } finally {
+            ob_end_clean();
+            $written = file_exists($target);
+            @unlink($target);
+        }
+
+        self::assertFalse($written, 'export has been written to the client supplied path');
+        self::assertContains('filename', Tinebase_Export::CLIENT_FORBIDDEN_OPTIONS);
+        self::assertContains('definitionFilename', Tinebase_Export::CLIENT_FORBIDDEN_OPTIONS);
+    }
 }
