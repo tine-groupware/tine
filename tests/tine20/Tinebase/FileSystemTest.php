@@ -355,6 +355,85 @@ class Tinebase_FileSystemTest extends TestCase
         $this->assertSame(0, $this->_controller->clearDeletedFilesFromDatabase());
     }
 
+    /**
+     * mount configurations contain remote urls, user names and credential cache ids: admin only.
+     * file access through a mount point (internal usage) must keep working for everybody
+     */
+    public function testFlySystemConfigNeedsAdminRight()
+    {
+        $basePath = static::setupFlySystemLocal();
+        $ctrl = Tinebase_Controller_Tree_FlySystem::getInstance();
+
+        $flySystem = $ctrl->create(new Tinebase_Model_Tree_FlySystem([
+            Tinebase_Model_Tree_FlySystem::FLD_NAME => 'unittest',
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG_CLASS => Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::class,
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG => new Tinebase_Model_Tree_FlySystem_AdapterConfig_Local([
+                Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::FLD_BASE_PATH => $basePath . '/flysystem/',
+            ]),
+            Tinebase_Model_Tree_FlySystem::FLD_SYNC_ACCOUNT => $this->_originalTestUser->getId(),
+        ]));
+        $this->assertSame('unittest', $ctrl->get($flySystem->getId())->{Tinebase_Model_Tree_FlySystem::FLD_NAME},
+            'admin can read mount configuration');
+
+        $fmBasePath = '/' . Tinebase_Application::getInstance()->getApplicationByName(Filemanager_Config::APP_NAME)
+            ->getId() . '/folders/' . Tinebase_Model_Container::TYPE_SHARED;
+        $node = $this->_controller->createAclNode($fmBasePath . '/flysystem');
+        $node->flysystem = $flySystem;
+        $node->flypath = '/';
+        $node = $this->_controller->update($node);
+        file_put_contents($basePath . '/flysystem/a.txt', 'unittest');
+        $this->_controller->syncFlySystem($node);
+        $this->_controller->clearStatCache();
+
+        Tinebase_Core::setUser($this->_personas['jmcblack']);
+        $this->assertFalse(Tinebase_Core::getUser()->hasRight(Tinebase_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN));
+
+        // mounted folders stay usable, their json must not contain the mount configuration
+        $fmJson = new Filemanager_Frontend_Json();
+        $result = $fmJson->searchNodes([
+            ['field' => 'path', 'operator' => 'equals', 'value' => '/shared/flysystem/'],
+        ], []);
+        $this->assertSame(['a.txt'], array_column($result['results'], 'name'));
+        $this->assertFalse(is_array($result['results'][0]['flysystem']), 'mount configuration in node json');
+        $result = $fmJson->searchNodes([
+            ['field' => 'path', 'operator' => 'equals', 'value' => '/shared/'],
+        ], []);
+        foreach ($result['results'] as $nodeData) {
+            $this->assertFalse(is_array($nodeData['flysystem'] ?? null), 'mount configuration in node json');
+        }
+
+        // internal usage
+        $this->assertInstanceOf(\League\Flysystem\Filesystem::class,
+            Tinebase_Controller_Tree_FlySystem::getFlySystem($flySystem->getId()));
+        $this->assertTrue($ctrl->doRightChecks(), 'right checks need to be switched on again');
+
+        // NOTE: a denied write action rolls back the transaction of the test, so these checks come last
+        $newMount = new Tinebase_Model_Tree_FlySystem([
+            Tinebase_Model_Tree_FlySystem::FLD_NAME => 'unittest2',
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG_CLASS => Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::class,
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG => new Tinebase_Model_Tree_FlySystem_AdapterConfig_Local([
+                Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::FLD_BASE_PATH => $basePath . '/flysystem/',
+            ]),
+            Tinebase_Model_Tree_FlySystem::FLD_SYNC_ACCOUNT => $this->_personas['jmcblack']->getId(),
+        ]);
+        $actions = [
+            'get'    => fn() => $ctrl->get($flySystem->getId()),
+            'getAll' => fn() => $ctrl->getAll(),
+            'search' => fn() => $ctrl->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+                Tinebase_Model_Tree_FlySystem::class, [])),
+            'create' => fn() => $ctrl->create($newMount),
+            'update' => fn() => $ctrl->update($flySystem),
+            'delete' => fn() => $ctrl->delete([$flySystem->getId()]),
+        ];
+        foreach ($actions as $action => $fn) {
+            try {
+                $fn();
+                $this->fail($action . ' of flysystem mount configuration is possible without admin right');
+            } catch (Tinebase_Exception_AccessDenied) {
+            }
+        }
+    }
+
     public function testFlySystemSyncOtherUser()
     {
         $basePath = static::setupFlySystemLocal();
