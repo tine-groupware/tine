@@ -1,15 +1,21 @@
 <?php
 /**
+ * tine Groupware - https://www.tine-groupware.de/
+ *
+ * @package     Felamimail
+ * @subpackage  Frontend
+ * @license     https://www.gnu.org/licenses/agpl.html
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @author      Philipp Schüle <p.schuele@metaways.de>
+ */
+
+/**
  * json frontend for Felamimail
  *
  * This class handles all Json requests for the Felamimail application
  *
  * @package     Felamimail
  * @subpackage  Frontend
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @author      Philipp Schüle <p.schuele@metaways.de>
- * @copyright   Copyright (c) 2007-2023 Metaways Infosystems GmbH (http://www.metaways.de)
- *
  */
 class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
 {
@@ -489,7 +495,7 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                         $iMIPFrontend = new Calendar_Frontend_iMIP();
                         try {
                             $iMIPFrontend->prepareComponent($preparedPart->preparedData, /* $_throwException = */ false);
-                        } catch (Exception $e) {
+                        } catch (Throwable $e) {
                             // maybe this wasn't an iMIP part ... or it could not be parsed - skip it
                             if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(
                                 __METHOD__ . '::' . __LINE__ . ' Could not handle preparedPart: ' . $e->getMessage()
