@@ -483,9 +483,63 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
     {
         Tinebase_FileSystem::getInstance()->createAclNode('/Filemanager/folders/shared/ootest');
 
-        static::expectException(Tinebase_Exception_Backend::class);
-        static::expectExceptionMessage('could not open document to export');
-        $this->_uit->exportAs('tine20:///Filemanager/folders/shared/ootest/test.jpg', '/shared/ootest/test.jpg');
+        $restore = $this->_mapOnlyOfficeUrlsToTestFolder();
+        try {
+            static::expectException(Tinebase_Exception_Backend::class);
+            static::expectExceptionMessage('could not open document to export');
+            $this->_uit->exportAs('https://oo.test/test.jpg', '/shared/ootest/test.jpg');
+        } finally {
+            $restore();
+        }
+    }
+
+    /**
+     * exportAs only fetches documents of the configured OnlyOffice server. for the tests the public url is mapped
+     * to a tine20:// folder via the (admin only) server url config
+     *
+     * @return callable restore function
+     */
+    protected function _mapOnlyOfficeUrlsToTestFolder(): callable
+    {
+        $conf = OnlyOfficeIntegrator_Config::getInstance();
+        $oldPublic = $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_PUBLIC_URL};
+        $oldServer = $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL};
+        $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_PUBLIC_URL} = 'https://oo.test/';
+        $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} = 'tine20:///Filemanager/folders/shared/ootest/';
+
+        return function () use ($conf, $oldPublic, $oldServer) {
+            $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_PUBLIC_URL} = $oldPublic;
+            $conf->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} = $oldServer;
+        };
+    }
+
+    /**
+     * security audit 2026-11, TINE-09: local paths / stream wrappers / foreign hosts must be refused
+     *
+     * @dataProvider provideForbiddenExportAsUrls
+     */
+    public function testExportAsRefusesNonOnlyOfficeUrls(string $url)
+    {
+        Tinebase_FileSystem::getInstance()->createAclNode('/Filemanager/folders/shared/ootest');
+        file_put_contents('tine20:///Filemanager/folders/shared/ootest/test.jpg', 'blub');
+
+        try {
+            $this->_uit->exportAs($url, '/shared/ootest/x.jpg');
+            static::fail('exportAs accepted ' . $url);
+        } catch (Tinebase_Exception_AccessDenied $tead) {
+            static::assertStringContainsString('ooUrl', $tead->getMessage());
+        }
+        static::assertFalse(Tinebase_FileSystem::getInstance()->fileExists('/Filemanager/folders/shared/ootest/x.jpg'));
+    }
+
+    public static function provideForbiddenExportAsUrls(): array
+    {
+        return [
+            'tine20 stream wrapper' => ['tine20:///Filemanager/folders/shared/ootest/test.jpg'],
+            'local path'            => ['/etc/hostname'],
+            'php wrapper'           => ['php://memory'],
+            'foreign host'          => ['http://other-host.test/doc.docx'],
+        ];
     }
 
     public function testExportAs()
@@ -493,7 +547,12 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         Tinebase_FileSystem::getInstance()->createAclNode('/Filemanager/folders/shared/ootest');
         file_put_contents('tine20:///Filemanager/folders/shared/ootest/test.jpg', 'blub');
 
-        $result = $this->_uit->exportAs('tine20:///Filemanager/folders/shared/ootest/test.jpg', '/shared/ootest/x.jpg');
+        $restore = $this->_mapOnlyOfficeUrlsToTestFolder();
+        try {
+            $result = $this->_uit->exportAs('https://oo.test/test.jpg', '/shared/ootest/x.jpg');
+        } finally {
+            $restore();
+        }
         static::assertArrayHasKey('name', $result);
         static::assertSame('x.jpg', $result['name']);
         static::assertSame('blub', file_get_contents('tine20:///Filemanager/folders/shared/ootest/x.jpg'));
