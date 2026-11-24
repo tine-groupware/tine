@@ -18,6 +18,17 @@
 abstract class Tinebase_Import_Abstract implements Tinebase_Import_Interface
 {
     /**
+     * import options that must only come from the stored definition, never from json / http clients
+     */
+    public const CLIENT_FORBIDDEN_OPTIONS = [
+        'postMappingHook',
+        'createMethod',
+        'updateMethod',
+        'model',
+        'plugin',
+    ];
+
+    /**
      * import result array
      * 
      * @var array
