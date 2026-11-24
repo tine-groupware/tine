@@ -1,12 +1,12 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Calendar
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2011-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl.html
+ * @copyright   Copyright (c) 2011-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * 
+ *
  * @todo        add test testOrganizerSendBy
  * @todo extend Calendar_TestCase
  */
@@ -263,6 +263,60 @@ class Calendar_Frontend_iMIPTest extends TestCase
         $this->assertSame($exception2->uid, $imipEvent->uid);
         $this->assertSame($exception2->dtstart->toString(), $imipEvent->dtstart->toString());
         $this->assertEmpty($imipEvent->exdate);
+    }
+
+    /**
+     * exdate is a legacy field and may hold a plain array (of events or
+     * datetimes) instead of a Tinebase_Record_RecordSet. prepareComponent()
+     * and process() must not fail with "Call to a member function getClone()
+     * on array" in that case.
+     */
+    public function testPrepareAndProcessWithArrayExdate(): void
+    {
+        $ownEmail = Tinebase_Core::getUser()->accountEmailAddress;
+        $ics = "BEGIN:VCALENDAR\nMETHOD:REQUEST\nVERSION:2.0\nBEGIN:VEVENT\n"
+            . "UID:uid-array-exdate\nSUMMARY:ArrayExdate\n"
+            . "DTSTART;TZID=Europe/Berlin:20240612T081500\nDTEND;TZID=Europe/Berlin:20240612T084500\n"
+            . "RRULE:FREQ=DAILY;COUNT=5\n"
+            . "ORGANIZER;CN=Ext:mailto:ext@example.org\n"
+            . "ATTENDEE;CN=Me:mailto:" . $ownEmail . "\n"
+            . "DTSTAMP:20240613T160311Z\nEND:VEVENT\n"
+            . "BEGIN:VEVENT\n"
+            . "UID:uid-array-exdate\nSUMMARY:ArrayExdate\n"
+            . "RECURRENCE-ID;TZID=Europe/Berlin:20240613T081500\n"
+            . "DTSTART;TZID=Europe/Berlin:20240613T091500\nDTEND;TZID=Europe/Berlin:20240613T094500\n"
+            . "ORGANIZER;CN=Ext:mailto:ext@example.org\n"
+            . "ATTENDEE;CN=Me:mailto:" . $ownEmail . "\n"
+            . "DTSTAMP:20240613T160311Z\nEND:VEVENT\nEND:VCALENDAR";
+
+        $iMIP = new Calendar_Model_iMIP([
+            'id'         => Tinebase_Record_Abstract::generateUID(),
+            'ics'        => $ics,
+            'method'     => Calendar_Model_iMIP::METHOD_REQUEST,
+            'originator' => 'ext@example.org',
+        ]);
+
+        // the converter normally yields a RecordSet; resolve related data (own attender)
+        // so the iMIP preconditions pass, then simulate the legacy array representation
+        $imipEvent = $iMIP->getEvents()->getFirstRecord();
+        $this->assertInstanceOf(Tinebase_Record_RecordSet::class, $imipEvent->exdate);
+        Calendar_Convert_Event_Json::resolveRelatedData($imipEvent);
+        foreach ($imipEvent->exdate as $exdateEvent) {
+            Calendar_Convert_Event_Json::resolveRelatedData($exdateEvent);
+        }
+        $imipEvent->exdate = $imipEvent->exdate->asArray();
+        $this->assertIsArray($imipEvent->exdate);
+
+        $this->_iMIPFrontend->prepareComponent($iMIP);
+        $this->assertNotNull($iMIP->event);
+
+        // process() must work with the (valid) array exdate
+        $imipEvent = $iMIP->getEvents()->getFirstRecord();
+        $imipEvent->exdate = $imipEvent->exdate instanceof Tinebase_Record_RecordSet
+            ? $imipEvent->exdate->asArray() : $imipEvent->exdate;
+        $this->_iMIPFrontend->process($iMIP);
+        $event = $iMIP->getExistingEvent($iMIP->getEvents()->getFirstRecord(), true);
+        $this->assertNotNull($event, 'process() should have created the event');
     }
 
     protected function _prepCounterIMIP(?string $externalEmail, ?Calendar_Model_Event &$event = null): Calendar_Model_iMIP

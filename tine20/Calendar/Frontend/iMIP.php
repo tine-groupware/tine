@@ -1,12 +1,12 @@
 <?php declare(strict_types=1);
 /**
- * Tine 2.0
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Calendar
  * @subpackage  Frontend
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @license     https://www.gnu.org/licenses/agpl.html
+ * @copyright   Copyright (c) 2011-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2011-2025 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -90,8 +90,8 @@ class Calendar_Frontend_iMIP
         /** @var Calendar_Model_Event $imipEvent */
         foreach ($_iMIP->getEvents() as $imipEvent) {
             $exdates = $imipEvent->exdate;
+            $events = $this->_exdatesAsRecordSet($imipEvent);
             $imipEvent->exdate = null;
-            $events = $exdates?->getClone(true) ?? new Tinebase_Record_RecordSet(Calendar_Model_Event::class);
             $events->unshiftRecord($imipEvent);
             if (null === $_iMIP->event) {
                 $_iMIP->event = $events->getFirstRecord();
@@ -159,6 +159,28 @@ class Calendar_Frontend_iMIP
     }
     
     /**
+     * returns the exdates of the given event as a RecordSet of events
+     *
+     * exdate is a legacy field and may be null, a Tinebase_Record_RecordSet
+     * or an array (of events or datetimes)
+     *
+     * @param Calendar_Model_Event $event
+     * @return Tinebase_Record_RecordSet<Calendar_Model_Event>
+     */
+    protected function _exdatesAsRecordSet(Calendar_Model_Event $event): Tinebase_Record_RecordSet
+    {
+        $exdate = $event->exdate;
+        if ($exdate instanceof Tinebase_Record_RecordSet) {
+            return $exdate->getClone(true);
+        }
+        if (is_array($exdate)) {
+            $records = array_values(array_filter($exdate, static fn($e) => $e instanceof Calendar_Model_Event));
+            return new Tinebase_Record_RecordSet(Calendar_Model_Event::class, $records);
+        }
+        return new Tinebase_Record_RecordSet(Calendar_Model_Event::class);
+    }
+
+    /**
      * prepares iMIP component for client
      */
     public function prepareComponent(Calendar_Model_iMIP $_iMIP, bool $_throwException = false, null|string|Calendar_Model_Attender $status = null): void
@@ -166,7 +188,7 @@ class Calendar_Frontend_iMIP
         $_iMIP->existing_event = null;
         $_iMIP->event = null;
         foreach ($_iMIP->getEvents() as $imipEvent) {
-            $events = $imipEvent->exdate?->getClone(true) ?? new Tinebase_Record_RecordSet(Calendar_Model_Event::class);
+            $events = $this->_exdatesAsRecordSet($imipEvent);
             $events->unshiftRecord($imipEvent);
             if (null === $_iMIP->event) {
                 $_iMIP->event = $events->getFirstRecord();
