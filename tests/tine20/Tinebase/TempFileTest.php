@@ -78,4 +78,55 @@ class Tinebase_TempFileTest extends TestCase
         $joined = $this->_instance->joinTempFiles($records);
         self::assertEquals(34, $joined->size);
     }
+
+    /**
+     * joinTempFiles of the json frontend must not read or delete files named by a client supplied path,
+     * only temp files of the current session are joined
+     */
+    public function testJsonJoinTempFilesIgnoresClientSuppliedPath()
+    {
+        $canary = tempnam(Tinebase_Core::getTempDir(), 'tine_tempfile_canary_');
+        file_put_contents($canary, 'CANARY');
+
+        try {
+            (new Tinebase_Frontend_Json())->joinTempFiles([[
+                'id'   => Tinebase_Record_Abstract::generateUID(),
+                'name' => 'canary.txt',
+                'type' => 'text/plain',
+                'path' => $canary,
+            ]]);
+            self::fail('joinTempFiles accepted a temp file that does not exist in the database');
+        } catch (Tinebase_Exception_NotFound) {
+        } finally {
+            $stillThere = file_exists($canary);
+            @unlink($canary);
+        }
+
+        self::assertTrue($stillThere, 'file named by client supplied path has been deleted');
+    }
+
+    /**
+     * the path of an existing temp file must come from the database, not from the client
+     */
+    public function testJsonJoinTempFilesUsesStoredPath()
+    {
+        $canary = tempnam(Tinebase_Core::getTempDir(), 'tine_tempfile_canary_');
+        file_put_contents($canary, 'CANARY');
+        $path = tempnam(Tinebase_Core::getTempDir(), 'tine_tempfile_');
+        file_put_contents($path, 'chunk');
+        $tempFile = $this->_instance->createTempFile($path, 'chunk.txt');
+
+        try {
+            $joined = (new Tinebase_Frontend_Json())->joinTempFiles([[
+                'id'   => $tempFile->getId(),
+                'name' => 'chunk.txt',
+                'type' => 'text/plain',
+                'path' => $canary,
+            ]]);
+            self::assertTrue(file_exists($canary), 'file named by client supplied path has been deleted');
+            self::assertEquals(5, $joined['size'], 'the stored temp file has to be joined, not the client path');
+        } finally {
+            @unlink($canary);
+        }
+    }
 }

@@ -1614,8 +1614,14 @@ class Tinebase_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $tempFileRecords = new Tinebase_Record_RecordSet('Tinebase_Model_TempFile');
         foreach($tempFilesData as $tempFileData) {
-            $record = new Tinebase_Model_TempFile(array(), TRUE);
-            $record->setFromJsonInUsersTimezone($tempFileData);
+            // never trust client supplied temp file data (path!): only the id is used to load the temp file of
+            // the current session from the database
+            $tempFileId = is_array($tempFileData) ? ($tempFileData['id'] ?? null) : $tempFileData;
+            if (!is_string($tempFileId) || '' === $tempFileId
+                || !($record = Tinebase_TempFile::getInstance()->getTempFile($tempFileId))
+            ) {
+                throw new Tinebase_Exception_NotFound('temp file not found');
+            }
             $tempFileRecords->addRecord($record);
         }
         
