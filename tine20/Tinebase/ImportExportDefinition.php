@@ -65,6 +65,79 @@ class Tinebase_ImportExportDefinition extends Tinebase_Controller_Record_Abstrac
     }
 
     /**
+     * creating, changing and deleting definitions needs the admin right that is checked in
+     * Admin_Controller_ImportExportDefinition, too. definitions name the plugin class and its options for the
+     * imports / exports of all users.
+     *
+     * @param string $_action {get|create|update|delete}
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _checkRight($_action)
+    {
+        if (! $this->_doRightChecks) {
+            return;
+        }
+
+        if (in_array($_action, [self::ACTION_CREATE, self::ACTION_UPDATE, self::ACTION_DELETE], true)
+            && is_object(Tinebase_Core::getUser())
+        ) {
+            $roles = Tinebase_Acl_Roles::getInstance();
+            $userId = Tinebase_Core::getUser()->getId();
+            if (! $roles->hasRight('Admin', $userId, Admin_Acl_Rights::MANAGE_IMPORTEXPORTDEFINITIONS)
+                && ! $roles->hasRight('Tinebase', $userId, Tinebase_Acl_Rights::ADMIN)
+            ) {
+                throw new Tinebase_Exception_AccessDenied('No permission to ' . $_action
+                    . ' import/export definitions');
+            }
+        }
+
+        parent::_checkRight($_action);
+    }
+
+    /**
+     * @param Tinebase_Record_Interface $_record
+     */
+    protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
+    {
+        parent::_inspectBeforeCreate($_record);
+        $this->_checkPlugin($_record);
+    }
+
+    /**
+     * @param Tinebase_Record_Interface $_record
+     * @param Tinebase_Record_Interface $_oldRecord
+     */
+    protected function _inspectBeforeUpdate($_record, $_oldRecord)
+    {
+        parent::_inspectBeforeUpdate($_record, $_oldRecord);
+        $this->_checkPlugin($_record);
+    }
+
+    /**
+     * the plugin of a definition is instantiated / called statically by the import and export code
+     * - only import and export classes are allowed
+     * - not checked for definitions from files (see updateOrCreateFromFilename)
+     *
+     * @param Tinebase_Record_Interface $_record
+     * @throws Tinebase_Exception_Record_Validation
+     */
+    protected function _checkPlugin(Tinebase_Record_Interface $_record)
+    {
+        if (! $this->_doRightChecks) {
+            return;
+        }
+
+        $plugin = $_record->{Tinebase_Model_ImportExportDefinition::FLDS_PLUGIN};
+        if (! is_string($plugin) || ! preg_match('/^[A-Za-z0-9_\\\\]+$/', $plugin) || ! class_exists($plugin) || (
+            ! is_subclass_of($plugin, Tinebase_Import_Interface::class)
+            && ! is_subclass_of($plugin, Tinebase_Export_Abstract::class)
+            && ! is_subclass_of($plugin, Tinebase_Export_AbstractDeprecated::class)
+        )) {
+            throw new Tinebase_Exception_Record_Validation('plugin is not an import or export class');
+        }
+    }
+
+    /**
      * get definition by name
      *
      * @param string $_name
@@ -289,7 +362,24 @@ class Tinebase_ImportExportDefinition extends Tinebase_Controller_Record_Abstrac
         );
 
         $aclCheck = $this->doContainerACLChecks(false);
+        // definitions from files are trusted, the calling function is responsible for the right check
+        $rightCheck = $this->doRightChecks(false);
 
+        try {
+            return $this->_updateOrCreateDefinition($definition, $_filename);
+        } finally {
+            $this->doRightChecks($rightCheck);
+            $this->doContainerACLChecks($aclCheck);
+        }
+    }
+
+    /**
+     * @param Tinebase_Model_ImportExportDefinition $definition
+     * @param string $_filename
+     * @return Tinebase_Model_ImportExportDefinition
+     */
+    protected function _updateOrCreateDefinition(Tinebase_Model_ImportExportDefinition $definition, $_filename)
+    {
         // try to get definition and update if it exists
         try {
             // also update deleted
@@ -312,8 +402,6 @@ class Tinebase_ImportExportDefinition extends Tinebase_Controller_Record_Abstrac
             $result = $this->create($definition);
         }
 
-        $this->doContainerACLChecks($aclCheck);
-        
         return $result;
     }
 
