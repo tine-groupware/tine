@@ -1352,10 +1352,22 @@ class Setup_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     }
 
     /**
-     * parse options
+     * parse a config value given on the command line or in an environment variable
+     *
+     * supported formats:
+     * - JSON: '{"host":"localhost"}' or '["foo","bar"]'
+     * - key/value list: 'host:localhost,port:143,dovecot_host:db' ->
+     *      ['active' => 1, 'host' => 'localhost', 'port' => '143', 'dovecot' => ['host' => 'db']]
+     *   - the first ':' of a part separates key and value, the value can contain more ':'
+     *   - a '_' in the key creates a sub array (only one level), use '\_' for a '_' in a key
+     *   - use '\,' for a ',' and '\:' for a ':' in a key or value
+     * - plain string: a value without an unescaped ':' is returned unchanged (with escapes removed)
+     *
+     * whitespace other than blanks (e.g. tabs and line breaks) is removed.
      *
      * @param string $_value
-     * @return array|string
+     * @return array|string|mixed
+     * @throws Tinebase_Exception_UnexpectedValue
      */
     public static function parseConfigValue($_value)
     {
@@ -1370,47 +1382,57 @@ class Setup_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
             return Zend_Json::decode($_value);
         }
 
-        $result = array(
-            'active' => 1
+        $value = preg_replace('/[^\S ]+/u', '', (string) $_value);
+
+        // split at "," and ":" only if they are not escaped with "\"
+        $parts = array_filter(
+            preg_split('/(?<!\\\\),/', $value),
+            fn($part) => $part !== ''
         );
+        $keyValuePairs = array_map(fn($part) => preg_split('/(?<!\\\\):/', $part, 2), $parts);
+        $unescape = fn($string) => str_replace(['\\,', '\\:'], [',', ':'], $string);
 
-        // keep spaces, \: and \,
-        $_value = preg_replace(array('/ /', '/\\\:/', '/\\\,/', '/\s*/'), array('§', '@', ';', ''), $_value);
+        $plainParts = array_filter($keyValuePairs, fn($pair) => count($pair) < 2);
+        if (count($plainParts) === count($keyValuePairs)) {
+            // no key/value list -> plain string
+            return $unescape($value);
+        }
+        if (count($plainParts) > 0) {
+            throw new Tinebase_Exception_UnexpectedValue(
+                'You have an error in the config syntax (":" expected): ' . $unescape(reset($plainParts)[0])
+            );
+        }
 
-        $parts = explode(',', $_value);
-
-        foreach ($parts as $part) {
-            $part = str_replace(';', ',', $part);
-            $part = str_replace('§', ' ', $part);
-            $part = str_replace('@', ':', $part);
+        $result = [
+            'active' => 1
+        ];
+        $unescapeKey = fn($string) => str_replace('\\_', '_', $unescape($string));
+        foreach ($keyValuePairs as [$key, $partValue]) {
+            $partValue = $unescape($partValue);
             if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
-                Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' ' . $part);
+                Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' ' . $key . ' => ' . $partValue);
             }
-            if (strpos($part, '_') !== false) {
-                list($key, $sub) = preg_split('/_/', $part, 2);
-                if (preg_match('/:/', $sub)) {
-                    list($subKey, $value) = explode(':', $sub);
-                    $result[$key][$subKey] = $value;
-                } else {
-                    // might be a '_' in the value
-                    if (preg_match('/:/', $part)) {
-                        $exploded = explode(':', $part);
-                        $key = array_shift($exploded);
-                        $result[$key] = implode(':', $exploded);
-                    } else {
-                        throw new Timetracker_Exception_UnexpectedValue(
-                            'You have an error in the config syntax (":" expected): ' . $part
-                        );
-                    }
+
+            // split at "_" only if it is not escaped with "\"
+            $keys = preg_split('/(?<!\\\\)_/', $key, 2);
+            $key = $unescapeKey($keys[0]);
+            if (count($keys) === 1) {
+                if (is_array($result[$key] ?? null)) {
+                    throw new Tinebase_Exception_UnexpectedValue(
+                        'You have an error in the config syntax ("' . $key . '" is a value and a sub array)'
+                    );
                 }
-            } else {
-                if (strpos($part, ':') !== false) {
-                    list($key, $value) = preg_split('/:/', $part, 2);
-                    $result[$key] = $value;
-                } else {
-                    $result = $part;
-                }
+                $result[$key] = $partValue;
+                continue;
             }
+
+            $subKey = $unescapeKey($keys[1]);
+            if (isset($result[$key]) && ! is_array($result[$key])) {
+                throw new Tinebase_Exception_UnexpectedValue(
+                    'You have an error in the config syntax ("' . $key . '" is a value and a sub array)'
+                );
+            }
+            $result[$key][$subKey] = $partValue;
         }
 
         return $result;

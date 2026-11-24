@@ -428,6 +428,9 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         $controller = Calendar_Controller_Event::getInstance();
         
         $decodedPagination = $this->_prepareParameter($paging);
+        if (is_array($decodedPagination)) {
+            unset($decodedPagination['group']);
+        }
         $pagination = new Tinebase_Model_Pagination($decodedPagination);
         /** @var Calendar_Model_EventFilter $filter */
         $filter = $this->_decodeFilter($filter, Calendar_Model_EventFilter::class);
