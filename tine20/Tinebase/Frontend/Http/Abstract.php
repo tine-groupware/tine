@@ -35,6 +35,13 @@ abstract class Tinebase_Frontend_Http_Abstract extends Tinebase_Frontend_Abstrac
         // extend execution time to 30 minutes
         $oldMaxExcecutionTime = Tinebase_Core::setExecutionLifeTime(1800);
         
+        // options that must never be set by http clients (cli / definition only)
+        if (is_array($_options)) {
+            foreach (Tinebase_Export::CLIENT_FORBIDDEN_OPTIONS as $forbiddenOption) {
+                unset($_options[$forbiddenOption]);
+            }
+        }
+
         // get export object
         $export = Tinebase_Export::factory($_filter, $_options, $_controller);
         $format = $export->getFormat();
