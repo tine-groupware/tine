@@ -3674,14 +3674,14 @@ class Tinebase_FileSystem implements
 
     public function syncFlySystems(): bool
     {
-        $flySystems = Tinebase_Controller_Tree_FlySystem::getInstance()->getAll();
+        $flySystems = Tinebase_Controller_Tree_FlySystem::getInstance()->getAllWithoutRightCheck();
 
         while (($count = $flySystems->count()) > 0) {
             /** @var Tinebase_Model_Tree_FlySystem $flySystem */
             $flySystem = $flySystems->getByIndex(random_int(0, $count -1));
             $flySystems->removeById($flySystem->getId());
 
-            $flySystem = Tinebase_Controller_Tree_FlySystem::getInstance()->get($flySystem->getId());
+            $flySystem = Tinebase_Controller_Tree_FlySystem::getInstance()->getWithoutRightCheck($flySystem->getId());
             if ($flySystem->{Tinebase_Model_Tree_FlySystem::FLD_MOUNT_POINT}) {
                 $this->syncFlySystem($flySystem->{Tinebase_Model_Tree_FlySystem::FLD_MOUNT_POINT});
             }
