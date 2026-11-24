@@ -147,7 +147,7 @@ Alternativ zu NGINX kann man auch traefik zur docker-composer.yml hinzufügen:
 
 ```yaml
   traefik:
-    image: "traefik:v2.6"
+    image: "traefik:v3.7"
     restart: always
     container_name: "traefik"
     command:

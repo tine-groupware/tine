@@ -229,4 +229,60 @@ class Tinebase_FileSystem_RecordAttachmentsTest extends TestCase
 
         self::assertStringContainsString('Tinebase_FileSystem_RecordAttachmentsTest', $output);
     }
+
+    /**
+     * a file node id sent by the client is only copied into a record attachment if the user may download the node
+     */
+    public function testAttachForeignFileNodeByIdIsRefused()
+    {
+        $node = $this->_createPersonalFileNode($this->_personas['sclever'], 'foreign file content');
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => Tinebase_Record_Abstract::generateUID(),
+        ]));
+
+        $contactData = (new Addressbook_Frontend_Json())->getContact($contact->getId());
+        $contactData['attachments'] = [['id' => $node->getId(), 'name' => 'attached.txt']];
+        try {
+            (new Addressbook_Frontend_Json())->saveContact($contactData);
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+
+        $attachments = Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($contact);
+        self::assertCount(0, $attachments, 'file of another user has been copied into the record attachment');
+    }
+
+    /**
+     * attaching an own file by node id still works
+     */
+    public function testAttachOwnFileNodeById()
+    {
+        $node = $this->_createPersonalFileNode(Tinebase_Core::getUser(), 'own file content');
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => Tinebase_Record_Abstract::generateUID(),
+        ]));
+
+        $contactData = (new Addressbook_Frontend_Json())->getContact($contact->getId());
+        $contactData['attachments'] = [['id' => $node->getId(), 'name' => 'attached.txt']];
+        $contactData = (new Addressbook_Frontend_Json())->saveContact($contactData);
+
+        self::assertCount(1, $contactData['attachments']);
+        self::assertEquals('attached.txt', $contactData['attachments'][0]['name']);
+        self::assertEquals($node->hash, $contactData['attachments'][0]['hash']);
+    }
+
+    protected function _createPersonalFileNode(Tinebase_Model_User $owner, string $content): Tinebase_Model_Tree_Node
+    {
+        $fs = Tinebase_FileSystem::getInstance();
+        $currentUser = Tinebase_Core::getUser();
+        Tinebase_Core::setUser($owner);
+        try {
+            $path = $fs->getApplicationBasePath('Filemanager', Tinebase_FileSystem::FOLDER_TYPE_PERSONAL)
+                . '/' . $owner->getId() . '/' . Tinebase_Record_Abstract::generateUID(8);
+            $fs->createAclNode($path);
+            file_put_contents(Tinebase_Model_Tree_Node_Path::STREAMWRAPPERPREFIX . $path . '/file.txt', $content);
+            return $fs->stat($path . '/file.txt');
+        } finally {
+            Tinebase_Core::setUser($currentUser);
+        }
+    }
 }
