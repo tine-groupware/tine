@@ -142,7 +142,7 @@ server {
 
 ```yaml
   traefik:
-    image: "traefik:v2.6"
+    image: "traefik:v3.7"
     restart: always
     container_name: "traefik"
     command:

@@ -17,7 +17,7 @@ docker-compose.yml:
     - "traefik.http.services.web.loadbalancer.server.port=80"
 
   traefik:
-    image: "traefik:v2.6"
+    image: "traefik:v3.7"
     restart: always
     container_name: "traefik"
     command:
@@ -90,7 +90,7 @@ docker-compose.yml (only the relavant lines):
       - "traefik.http.services.web.loadbalancer.server.port=80"
 
 traefik:
-    image: "traefik:v3.6"
+    image: "traefik:v3.7"
     command:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
