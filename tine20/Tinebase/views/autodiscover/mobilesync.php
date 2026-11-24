@@ -10,19 +10,19 @@
  */
 ?><?xml version="1.0" encoding="utf-8"?>
 <Autodiscover xmlns="http://schemas.microsoft.com/exchange/autodiscover/responseschema/2006">
-    <Response xmlns="<?php echo $this->schema;?>">
+    <Response xmlns="<?php echo htmlspecialchars((string) $this->schema, ENT_XML1 | ENT_QUOTES, 'UTF-8');?>">
         <?php if ($this->email) {?>
             <User>
-                <DisplayName><?php echo $this->email;?></DisplayName>
-                <EMailAddress><?php echo $this->email;?></EMailAddress>
+                <DisplayName><?php echo htmlspecialchars((string) $this->email, ENT_XML1 | ENT_QUOTES, 'UTF-8');?></DisplayName>
+                <EMailAddress><?php echo htmlspecialchars((string) $this->email, ENT_XML1 | ENT_QUOTES, 'UTF-8');?></EMailAddress>
             </User>
         <?php }?>
         <Action>
             <Settings>
                 <Server>
                     <Type>MobileSync</Type>
-                    <Url><?php echo $this->url;?></Url>
-                    <Name><?php echo $this->serverName;?></Name>
+                    <Url><?php echo htmlspecialchars((string) $this->url, ENT_XML1 | ENT_QUOTES, 'UTF-8');?></Url>
+                    <Name><?php echo htmlspecialchars((string) $this->serverName, ENT_XML1 | ENT_QUOTES, 'UTF-8');?></Name>
                 </Server>
             </Settings>
         </Action>
