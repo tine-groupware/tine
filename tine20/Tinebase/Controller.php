@@ -2348,7 +2348,10 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         $response = new \Laminas\Diactoros\Response();
         $response = $response->withHeader('Content-Type', 'text/xml');
 
-        if (!$reqXml || empty($reqXml->Request) || empty($reqXml->Request->AcceptableResponseSchema)) {
+        if (!$reqXml || empty($reqXml->Request) || empty($reqXml->Request->AcceptableResponseSchema)
+            // the schema is echoed as namespace uri of the response
+            || !preg_match('#^[\w.:/\-]+$#D', (string)$reqXml->Request->AcceptableResponseSchema)
+        ) {
             $response->getBody()->write($view->render('error.php'));
 
         } elseif (strpos($reqXml->Request->AcceptableResponseSchema, 'mobilesync') ||

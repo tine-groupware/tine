@@ -122,5 +122,77 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
         static::assertSame(Tinebase_Config::getInstance()->{Tinebase_Config::BRANDING_TITLE},
             (string)$responseXml->Response->Action->Settings->Server->Name);
     }
-}
 
+    /**
+     * request values are data: markup in the e-mail address or the schema must not become part of the response
+     * document (security audit 2026-11, TINE-05)
+     *
+     * @group ServerTests
+     */
+    public function testMobilesyncRequestEscapesRequestValues()
+    {
+        $this->_testMobilesyncRequestWithMarkup(
+            'http://schemas.microsoft.com/exchange/autodiscover/mobilesync/responseschema/2006a');
+    }
+
+    /**
+     * a schema that is no plain uri is answered with the error document (security audit 2026-11, TINE-05)
+     *
+     * @group ServerTests
+     */
+    public function testMobilesyncRequestRefusesMarkupInSchema()
+    {
+        $this->_testMobilesyncRequestWithMarkup(
+            'http://schemas.microsoft.com/exchange/autodiscover/mobilesync/responseschema/2006a"><audit-marker/><x y="',
+            false);
+    }
+
+    protected function _testMobilesyncRequestWithMarkup($schema, $expectUser = true)
+    {
+        $enabledFeatures = Tinebase_Config::getInstance()->get(Tinebase_Config::ENABLED_FEATURES);
+        Tinebase_Config::getInstance()->clearCache();
+        $enabledFeatures[Tinebase_Config::FEATURE_AUTODISCOVER] = true;
+
+        Tinebase_Config::getInstance()->set(Tinebase_Config::ENABLED_FEATURES, $enabledFeatures);
+
+        $emitter = new Tinebase_Server_UnittestEmitter();
+        $server = new Tinebase_Server_Expressive($emitter);
+
+        $email = 'poc<b xmlns="http://www.w3.org/1999/xhtml">AUDIT-MARKER</b>@mail.test';
+
+        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
+            'POST /autodiscover/autodiscover.xml HTTP/1.1' . "\r\n"
+            . 'Host: localhost' . "\r\n"
+            . 'Content-Type: text/plain' . "\r\n"
+            . "\r\n"
+            . '<?xml version="1.0" encoding="utf-8" ?>
+<Autodiscover xmlns="http://schemas.microsoft.com/exchange/autodiscover/outlook/requestschema/2006">
+    <Request>
+        <AcceptableResponseSchema>' . htmlspecialchars($schema, ENT_XML1) . '</AcceptableResponseSchema>
+        <EMailAddress>' . htmlspecialchars($email, ENT_XML1) . '</EMailAddress>
+    </Request>
+</Autodiscover>' . "\r\n\r\n"
+        ));
+
+        /** @var \Symfony\Component\DependencyInjection\Container $container */
+        $container = Tinebase_Core::getPreCompiledContainer();
+        $container->set(\Psr\Http\Message\RequestInterface::class, $request);
+        Tinebase_Core::setContainer($container);
+
+        $server->handle();
+
+        $body = (string)$emitter->response->getBody();
+        static::assertStringNotContainsString('<b xmlns', $body, 'markup of the request is part of the response');
+        static::assertStringNotContainsString('<audit-marker', $body, 'markup of the request is part of the response');
+
+        static::assertTrue((bool)$responseXml = simplexml_load_string($body), 'response is not well-formed: ' . $body);
+        if (!$expectUser) {
+            static::assertFalse((bool)$responseXml->Response->User);
+            return;
+        }
+        static::assertSame($email, (string)$responseXml->Response->User->DisplayName);
+        static::assertSame($email, (string)$responseXml->Response->User->EMailAddress);
+        static::assertCount(0, $responseXml->Response->User->DisplayName->children('http://www.w3.org/1999/xhtml'));
+        static::assertSame('MobileSync', (string)$responseXml->Response->Action->Settings->Server->Type);
+    }
+}
