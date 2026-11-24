@@ -149,7 +149,7 @@ Tine.Tinebase.tineInit = {
                     grid = centerPanel && Ext.isFunction(centerPanel.getGrid) ? centerPanel.getGrid() : null,
                     sm = grid ? grid.getSelectionModel() : null;
                 if (grid) {
-                    if (e.getKey() === e.ESC && sm) {
+                    if (e.getKey() === e.ESC && Ext.isFunction(sm?.selectFirstRow)) {
                         sm.selectFirstRow();
                         grid.getView().focusRow(0);
                     } else {
