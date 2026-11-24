@@ -290,4 +290,90 @@ class Tinebase_NotesTest extends TestCase
         }
         $this->assertTrue($found, 'note found in notes: ' . print_r($notes, true));
     }
+
+    /**
+     * the record_model filter of the json search decides which controller checks the access to the record:
+     * any operator but equals must be refused
+     */
+    public function testSearchNotesRequiresEqualsOperatorOnRecordModel()
+    {
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => 'notes acl test',
+            'notes'    => [['note_type_id' => Tinebase_Model_Note::SYSTEM_NOTE_NAME_NOTE, 'note' => 'test note']],
+        ]));
+
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        (new Tinebase_Frontend_Json())->searchNotes([
+            ['field' => 'record_model', 'operator' => 'not', 'value' => Tinebase_Model_User::class],
+            ['field' => 'record_id', 'operator' => 'equals', 'value' => $contact->getId()],
+        ], []);
+    }
+
+    /**
+     * a model without record controller must not skip the access check
+     */
+    public function testSearchNotesWithoutRecordControllerReturnsNothing()
+    {
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => 'notes acl test',
+            'notes'    => [['note_type_id' => Tinebase_Model_Note::SYSTEM_NOTE_NAME_NOTE, 'note' => 'test note']],
+        ]));
+
+        $result = (new Tinebase_Frontend_Json())->searchNotes([
+            ['field' => 'record_model', 'operator' => 'equals', 'value' => Tinebase_Model_User::class],
+            ['field' => 'record_id', 'operator' => 'equals', 'value' => $contact->getId()],
+        ], []);
+
+        self::assertCount(0, $result['results']);
+    }
+
+    /**
+     * container notes: visible for users with admin container right or read grant, else nothing
+     */
+    public function testSearchContainerNotes()
+    {
+        $container = $this->_getTestContainer('Addressbook', Addressbook_Model_Contact::class);
+        $this->_instance->addNote(new Tinebase_Model_Note([
+            'note'          => 'container note',
+            'note_type_id'  => Tinebase_Model_Note::SYSTEM_NOTE_NAME_NOTE,
+            'record_id'     => $container->getId(),
+            'record_model'  => Tinebase_Model_Container::class,
+        ]));
+        $filter = [
+            ['field' => 'record_model', 'operator' => 'equals', 'value' => Tinebase_Model_Container::class],
+            ['field' => 'record_id', 'operator' => 'equals', 'value' => $container->getId()],
+        ];
+
+        $result = (new Tinebase_Frontend_Json())->searchNotes($filter, []);
+        self::assertContains('container note', array_column($result['results'], 'note'));
+
+        $this->_setUser($this->_personas['sclever']);
+        $result = (new Tinebase_Frontend_Json())->searchNotes($filter, []);
+        self::assertCount(0, $result['results']);
+    }
+
+    /**
+     * tree node notes: visible for users with read grant of the node, else nothing
+     */
+    public function testSearchTreeNodeNotes()
+    {
+        $node = $this->_getPersonalContainerNode();
+        $this->_instance->addNote(new Tinebase_Model_Note([
+            'note'          => 'node note',
+            'note_type_id'  => Tinebase_Model_Note::SYSTEM_NOTE_NAME_NOTE,
+            'record_id'     => $node->getId(),
+            'record_model'  => Tinebase_Model_Tree_Node::class,
+        ]));
+        $filter = [
+            ['field' => 'record_model', 'operator' => 'equals', 'value' => Tinebase_Model_Tree_Node::class],
+            ['field' => 'record_id', 'operator' => 'equals', 'value' => $node->getId()],
+        ];
+
+        $result = (new Tinebase_Frontend_Json())->searchNotes($filter, []);
+        self::assertContains('node note', array_column($result['results'], 'note'));
+
+        $this->_setUser($this->_personas['sclever']);
+        $result = (new Tinebase_Frontend_Json())->searchNotes($filter, []);
+        self::assertCount(0, $result['results']);
+    }
 }
