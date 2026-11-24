@@ -20,6 +20,17 @@
  */
 class Tinebase_Export
 {
+    /**
+     * export options that must never be taken from http / json clients (cli or stored definition only)
+     *
+     * NOTE: 'template' (node id, sent by the export button) and 'columns' are legitimately sent by the client and
+     *       need their own checks (read grant on the template node, no twig from client columns)
+     */
+    public const CLIENT_FORBIDDEN_OPTIONS = [
+        'filename',
+        'definitionFilename',
+    ];
+
     protected static $_pdfLegacyHandling = true;
 
     /**
