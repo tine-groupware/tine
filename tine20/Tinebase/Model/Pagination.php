@@ -425,6 +425,12 @@ class Tinebase_Model_Pagination extends Tinebase_Record_Abstract
             return;
         }
 
+        // only plain (optionally table qualified) column names are allowed here, anything else would be turned
+        // into a raw Zend_Db_Expr by Zend_Db_Select::group()
+        if (!is_string($this->group) || !preg_match('/^\w+(\.\w+)?$/D', $this->group)) {
+            throw new Tinebase_Exception_UnexpectedValue('invalid group by column');
+        }
+
         $_select->group($this->group);
     }
 
@@ -578,6 +584,8 @@ class Tinebase_Model_Pagination extends Tinebase_Record_Abstract
      */
     protected function _setFromJson(array &$_data)
     {
+        // group must never be set by clients, it ends up as (raw) GROUP BY expression
+        unset($_data['group']);
         if (isset($_data['sort'])) {
             if (!is_array($_data['sort'])) {
                 $_data['sort'] = [$_data['sort']];
