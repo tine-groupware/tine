@@ -22,15 +22,18 @@ expectations". Reviews: skill `review`.
 * Find out which branches have the bug / need the change. A feature may exist only on newer branches, e.g.
   `git log origin/2026.11..origin/main -S<symbol>`. Ask the user if unclear.
 * The target is the **oldest supported major branch** that needs it (e.g. `2025.11` for a bug that exists there).
-  Major branches are merged forward into the newer ones (`2025.11` → `2026.11` → `main`), so the change reaches
-  them without cherry-picks. Never target a newer branch to "save" the merge.
+  The supported major branches are defined by the CI variables `TINE_VERSION_LTS` (oldest), `TINE_VERSION_BE`,
+  `TINE_VERSION_BETA` (optional) and `TINE_VERSION_NEXT` (`main`), see the job `merge` in
+  `ci/gitlab-ci/merge_jobs.yml`; older branches are out of support. Major branches are merged forward into the
+  newer ones (`2025.11` → `2026.11` → `main`), so the change reaches them without cherry-picks. Never target a newer
+  branch to "save" the merge.
 * Work on an own topic branch on top of it (`pu/<you>/<topic>`), never directly on a major branch or on someone
   else's branch. For a fix on top of someone else's merge request: an own branch on top of theirs, merge request
   into their branch.
-* Changes under `.agents/` (these skills): in the oldest major branch that has the file, merged forward. The CI job
-  `prevent_dot_agents_changes` fails merge requests that modify existing `.agents` files on a newer branch; if the
-  file exists only from that branch on, set the label `allow-failure-prevent-dot-agents-changes` and say why in the
-  description. New files are not affected.
+* Changes under `.agents/` (these skills) - new, changed and deleted files: in the LTS branch
+  (`TINE_VERSION_LTS`), merged forward. The CI job `prevent_dot_agents_changes` fails merge requests into newer major
+  branches that change `.agents`; if a change is needed only there, set the label
+  `allow-failure-prevent-dot-agents-changes` and say why in the description.
 
 ## Which tests to run locally
 
