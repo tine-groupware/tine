@@ -544,4 +544,27 @@ class Addressbook_Import_CsvTest extends ImportTestCase
         self::assertCount(1, $contact->tags, 'tag not found');
         self::assertEquals($sharedTag->name, $contact->tags->getFirstRecord()->name, print_r($contact->toArray(), true));
     }
+
+    /**
+     * hook path, controller methods, model and plugin are definition only options: the json import must ignore
+     * them when they are sent by the client
+     */
+    public function testJsonImportIgnoresClientSuppliedHook()
+    {
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('adb_tine_import_csv');
+        $this->_filename = $path = Tinebase_TempFile::getTempPath();
+        file_put_contents($path, '"n_family","n_given"' . "\n" . '"ImportHookTest","Client"' . "\n");
+        $tempFile = Tinebase_TempFile::getInstance()->createTempFile($path, 'hooktest.csv', 'text/csv');
+
+        $result = (new Addressbook_Frontend_Json())->importContacts($tempFile->getId(), $definition->getId(), [
+            'dryrun' => 1,
+            'postMappingHook' => ['path' => '/nonexistent/import-hook'],
+        ], []);
+
+        // with the hook honoured every row fails with "Script does not exists or isn't executable"
+        self::assertSame(0, $result['failcount'], print_r($result['exceptions'] ?? [], true));
+        foreach (['postMappingHook', 'createMethod', 'updateMethod', 'model', 'plugin'] as $option) {
+            self::assertContains($option, Tinebase_Import_Abstract::CLIENT_FORBIDDEN_OPTIONS);
+        }
+    }
 }
