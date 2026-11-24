@@ -228,6 +228,8 @@ class Tinebase_FileSystem_RecordAttachments
                 try {
                     $tmpNode = $this->_fsController->get($attachment->id, true);
                     $tmpPath = $this->_fsController->getPathOfNode($tmpNode, true);
+                    // the node id comes from the client: the content is only copied if the user may download it
+                    $this->_checkSourceNodeAccess($tmpNode, $tmpPath);
                     $attachment = $this->_fsController->stat($tmpPath, null, true);
                 } catch (Tinebase_Exception_NotFound) {
                     if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' .
@@ -279,6 +281,40 @@ class Tinebase_FileSystem_RecordAttachments
         return $this->_fsController->stat($attachmentPath);
     }
     
+    /**
+     * check if the current user is allowed to copy the content of an existing file node into a record attachment
+     *
+     * - attachment of another record: the user needs access to that record
+     * - any other node: path acl (read) and download grant
+     *
+     * @param Tinebase_Model_Tree_Node $node
+     * @param string $statPath
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _checkSourceNodeAccess(Tinebase_Model_Tree_Node $node, string $statPath): void
+    {
+        if (!Tinebase_Core::getUser() instanceof Tinebase_Model_User) {
+            // setup / no user context
+            return;
+        }
+
+        $pathRecord = Tinebase_Model_Tree_Node_Path::createFromPath($statPath);
+        try {
+            $this->_fsController->checkPathACL($pathRecord, 'get');
+            $hasAccess = $pathRecord->isRecordPath()
+                || Tinebase_Core::getUser()->hasGrant($node, Tinebase_Model_Grants::GRANT_DOWNLOAD);
+        } catch (Tinebase_Exception_AccessDenied) {
+            $hasAccess = false;
+        }
+
+        if (!$hasAccess) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' .
+                __LINE__ . ' User ' . Tinebase_Core::getUser()->getId() . ' is not allowed to attach node '
+                . $node->getId());
+            throw new Tinebase_Exception_AccessDenied('No permission to attach node ' . $node->getId());
+        }
+    }
+
     /**
      * delete attachments of record
      * 
