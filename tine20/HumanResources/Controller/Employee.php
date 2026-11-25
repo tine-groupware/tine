@@ -490,7 +490,9 @@ class HumanResources_Controller_Employee extends Tinebase_Controller_Record_Abst
         
         return array(
             'feast_calendar_id'  => $feastCalendar ? $feastCalendar->toArray() : NULL,
-            'vacation_days'      => isset($contractData['vacationDays']) ? $contractData['vacationDays'] : NULL,
+            'vacation_days'      => $contractData['vacationDays'] ?? null,
+            // the vacation days of a 5-day week (the conversion to the working days is done in the contract dialog)
+            HumanResources_Model_Contract::FLD_VACATION_ENTITLEMENT_BASE => $contractData['vacationDays'] ?? null,
             'workingtime_json'   => $workingTimeModel ? $workingTimeModel->json : '',
             'working_time_scheme'=> $workingTimeModel->getId(),
             'start_date'         => $contractData['startDate']

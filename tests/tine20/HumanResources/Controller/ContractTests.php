@@ -421,4 +421,40 @@ class HumanResources_Controller_ContractTests extends HumanResources_TestCase
         $wts = HumanResources_Controller_WorkingTimeScheme::getInstance()->get($createdContract->working_time_scheme);
         static::assertTrue(is_array($wts->json));
     }
+
+    /**
+     * vacation days of part-time employees: the vacation days of a 5-day week converted to the weekly working days of
+     * the working time scheme (the client calculates them, the update script derives the weekly days)
+     */
+    public function testVacationDaysOfPartTime()
+    {
+        $scheme = new HumanResources_Model_WorkingTimeScheme([
+            'type' => HumanResources_Model_WorkingTimeScheme::TYPES_SHARED,
+            'json' => ['days' => [28800, 28800, 28800, 28800, 28800, 0, 0]],
+            'versions' => [[
+                'valid_from' => new Tinebase_DateTime('2026-09-01'),
+                'json' => ['days' => [14400, 14400, 0, 14400, 0, 0, 0]],
+            ]],
+        ], true);
+        $contract = new HumanResources_Model_Contract([
+            'start_date' => new Tinebase_DateTime('2026-08-01'),
+            'working_time_scheme' => $scheme,
+        ], true);
+
+        static::assertSame(5, $contract->getWeeklyWorkingDays($contract->start_date));
+        static::assertSame(3, $contract->getWeeklyWorkingDays(new Tinebase_DateTime('2026-10-01')));
+
+        foreach ([[30, 5, 30], [30, 3, 18], [27, 3, 16], [28, 3, 17], [27, 4, 22], [27, 1, 5], [28, 1, 6],
+                     [26, 6, 31], [30, 0, 0]] as [$base, $weeklyDays, $expected]) {
+            static::assertSame($expected, HumanResources_Model_Contract::calculateVacationDays($base, $weeklyDays),
+                "$base days of a 5-day week with $weeklyDays weekly working days");
+        }
+
+        // the update script keeps the vacation days of existing contracts
+        $findBase = new ReflectionMethod(HumanResources_Setup_Update_20::class, '_findBaseVacationDays');
+        foreach ([[30, 5, 30], [18, 3, 30], [17, 3, 28], [31, 6, 26], [20, 4, 25], [0, 2, 0]] as
+                 [$vacationDays, $weeklyDays, $expected]) {
+            static::assertSame($expected, $findBase->invoke(null, $vacationDays, $weeklyDays));
+        }
+    }
 }

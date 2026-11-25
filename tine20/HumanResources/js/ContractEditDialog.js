@@ -87,6 +87,10 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
 
         this.loadedWorkingTimeSchemeId = _.get(this.record.get('working_time_scheme'), 'id', null);
         this.applyWorkingTimeSchema(this.record.get('working_time_scheme'));
+        // existing contracts keep their vacation days until the vacation days of a 5-day week or the working time change
+        if (isNewRecord) {
+            this.updateVacationDays();
+        }
 
         // the holiday calendar and the working time scheme (another scheme) can't be changed if there are cleared
         // working time reports in the period of the contract (is_editable is resolved by the server, which also checks
@@ -185,6 +189,61 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
         }
         
         this.getForm().findField('working_hours').setValue(sum);
+        this.updateVacationDays();
+    },
+
+    /**
+     * the weekly working days for the vacation: the weekdays with working time of the scheme valid at the start of
+     * the contract (individual schemes: the working hours of the form, shared schemes: the version valid at the start)
+     *
+     * @return {Number|null} null if there is no working time scheme
+     */
+    getWeeklyWorkingDays: function() {
+        const scheme = this.record.get('working_time_scheme');
+        if (!_.isObject(scheme)) {
+            return null;
+        }
+
+        let json = this.getJsonData();
+        if (_.get(scheme, 'type') === 'shared') {
+            const startDate = this.getForm().findField('start_date').getValue();
+            const start = Ext.isDate(startDate) ? startDate.format('Y-m-d') : null;
+            const version = _.last(_.sortBy(_.filter(_.get(scheme, 'versions') || [], (v) =>
+                start && String(v.valid_from).substr(0, 10) <= start), (v) => String(v.valid_from).substr(0, 10)));
+            json = _.get(version || scheme, 'json');
+            json = Ext.isString(json) ? Ext.decode(json) : json;
+        }
+
+        return _.filter(_.get(json, 'days') || [], (seconds) => parseFloat(seconds) > 0).length;
+    },
+
+    /**
+     * the vacation days of a calendar year: the vacation days of a 5-day week converted to the weekly working days,
+     * rounded to whole days (half days up, like Section 5 (2) BUrlG) - same as HumanResources_Model_Contract::
+     * calculateVacationDays
+     *
+     * @param {Number} baseDays vacation days of a 5-day week
+     * @param {Number} weeklyWorkingDays
+     * @return {Number}
+     */
+    calculateVacationDays: function(baseDays, weeklyWorkingDays) {
+        return Math.round(baseDays * weeklyWorkingDays / 5);
+    },
+
+    /**
+     * derives the weekly working days from the working time scheme and calculates the vacation days
+     */
+    updateVacationDays: function() {
+        const form = this.getForm();
+        const weeklyWorkingDays = this.getWeeklyWorkingDays();
+        if (weeklyWorkingDays === null) {
+            return;
+        }
+        form.findField('vacation_entitlement_days').setValue(weeklyWorkingDays);
+
+        const baseDays = form.findField('vacation_entitlement_base').getValue();
+        form.findField('vacation_days').setValue(Ext.isNumber(baseDays) ?
+            this.calculateVacationDays(baseDays, weeklyWorkingDays) : '');
     },
 
     /**
@@ -310,11 +369,42 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                         xtype: 'columnform',
                         defaults: {columnWidth: 1/2},
                         items: [[
-                                {xtype: 'datefield', name: 'start_date', fieldLabel: this.app.i18n._('Start Date'), allowBlank: false, columnWidth: 1/2 },
+                                {xtype: 'datefield', name: 'start_date', fieldLabel: this.app.i18n._('Start Date'), allowBlank: false, columnWidth: 1/2,
+                                    // shared schemes: the version valid at the start gives the weekly working days
+                                    listeners: {scope: this, change: this.updateVacationDays, select: this.updateVacationDays}},
                                 {xtype: 'extuxclearabledatefield', name: 'end_date',   fieldLabel: this.app.i18n._('End Date'), columnWidth: 1/2}
                             ], [
-                                fieldManager('feast_calendar_id', { allowBlank: false, blurOnSelect: true, columnWidth: 1/2 }),
-                                {name: 'vacation_days', fieldLabel: this.app.i18n._('Vacation days of one calendar year'), allowBlank: false, columnWidth: 1/2}
+                                fieldManager('feast_calendar_id', { allowBlank: false, blurOnSelect: true, columnWidth: 1/2 })
+                            ], [
+                                // the vacation days are calculated from the vacation days of a 5-day week and the
+                                // weekly working days of the working time scheme (see updateVacationDays)
+                                {
+                                    xtype: 'numberfield',
+                                    name: 'vacation_entitlement_base',
+                                    fieldLabel: this.app.i18n._('Vacation days of a 5-day week'),
+                                    allowBlank: false,
+                                    allowDecimals: false,
+                                    allowNegative: false,
+                                    enableKeyEvents: true,
+                                    columnWidth: 1/3,
+                                    listeners: {
+                                        scope: this,
+                                        keyup: this.updateVacationDays,
+                                        change: this.updateVacationDays
+                                    }
+                                }, {
+                                    xtype: 'numberfield',
+                                    name: 'vacation_entitlement_days',
+                                    fieldLabel: this.app.i18n._('Weekly working days for vacation'),
+                                    readOnly: true,
+                                    columnWidth: 1/3
+                                }, {
+                                    xtype: 'numberfield',
+                                    name: 'vacation_days',
+                                    fieldLabel: this.app.i18n._('Vacation days of one calendar year'),
+                                    readOnly: true,
+                                    columnWidth: 1/3
+                                }
                         ]]
                     }]
                 }, {
@@ -421,5 +511,6 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
     onWorkingtimeSchemaSelect: function(combo, record, index) {
         this.record.set('working_time_scheme', record.data);
         this.applyWorkingTimeSchema(record);
+        this.updateVacationDays();
     }
 });

@@ -979,8 +979,8 @@ msgstr "Arbeitszeiten"
 msgid "GENDER_Contract"
 msgstr "male"
 
-msgid "Base Vacation Days"
-msgstr "Urlaubsanspruch: Basistage"
+msgid "Vacation days of a 5-day week"
+msgstr "Urlaubstage bei 5-Tage-Woche"
 
 msgid "Weekly working days for vacation"
 msgstr "Urlaubsanspruch: Wöchentliche Arbeitstage"
