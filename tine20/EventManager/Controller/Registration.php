@@ -927,6 +927,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $request = json_decode(Tinebase_Core::get(Tinebase_Core::REQUEST)->getContent(), true);
 
             $email = $this->_getEmailFromToken((string) ($request['token'] ?? ''));
+            // no registrations for draft events
+            EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
             $request['eventId'] = $event_id;
 
             $registration = $this->_processRegistration($request, $event_id, false, $email);
@@ -1271,6 +1273,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             if (!$key = EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}) {
                 throw new Tinebase_Exception_SystemGeneric('EventManager JWT key is not configured');
             }
+            $event = EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
 
             $pendingId = Tinebase_Record_Abstract::generateUID();
             $ttl = 7 * 24 * 60 * 60;
@@ -1297,7 +1300,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 'exp' => time() + $ttl,
             ], $key, 'HS256');
 
-            $event = EventManager_Controller_Event::getInstance()->get($event_id);
             $eventName = EventManager_Controller_Event::getInstance()->getEventName($event);
             $participantName = trim(
                 ($request['contactDetails']['n_given'] ?? '') . ' ' . ($request['contactDetails']['n_family'] ?? '')
@@ -1329,6 +1331,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $assertAclUsage = $this->assertPublicUsage();
         try {
             [$decoded] = $this->_loadPendingParentConsent($token);
+            // no registrations for draft events (the event may have been set back to draft meanwhile)
+            EventManager_Controller_Event::getInstance()->getPublicEvent((string) $decoded->eventId);
 
             $request = json_decode(Tinebase_Core::get(Tinebase_Core::REQUEST)->getContent(), true) ?: [];
 
@@ -1727,6 +1731,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         header('Content-Type: application/json');
         try {
             $email = $this->_getEmailFromToken((string) ($_POST['token'] ?? ''));
+            // no uploads for draft events
+            EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
             $registration = $this->get($registration_id);
             $this->_assertRegistrationAccess($registration, $email, (string) $event_id);
 
@@ -1888,6 +1894,11 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 throw $e;
             }
 
+            // no registration links for draft events ('null': link to the account page)
+            $event = $event_id === 'null'
+                ? null
+                : EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
+
             $email = $sessionEmail !== '' ? $sessionEmail : trim((string) ($request['email'] ?? ''));
 
             if (!preg_match(Tinebase_Mail::EMAIL_ADDRESS_REGEXP, $email)) {
@@ -1915,8 +1926,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 'contact' => $contact ?: new Addressbook_Model_Contact(['email' => $email]),
                 'email'   => $email,
             ];
-            if ($event_id !== 'null') {
-                $context['event'] = EventManager_Controller_Event::getInstance()->get($event_id);
+            if ($event) {
+                $context['event'] = $event;
             }
             $this->_sendMessageWithTemplate('SendRegistrationLink', $context);
 
