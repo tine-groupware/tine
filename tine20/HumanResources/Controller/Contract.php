@@ -118,6 +118,18 @@ class HumanResources_Controller_Contract extends Tinebase_Controller_Record_Abst
         $this->_inspectEmploymentEnd($_record);
         $this->_checkDates($_record);
 
+        if ((int) $_record->vacation_days < (int) $_oldRecord->vacation_days) {
+            $this->_checkVacationDaysReduction($_record);
+        }
+
+        if ($this->_isWorkingTimeChanged($_record, $_oldRecord) && $this->hasClearedWTReports($_oldRecord, $_record)) {
+            // the message is translated by the client (HumanResources ExceptionHandler)
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one string for the translation extraction
+            throw new HumanResources_Exception_ContractNotEditable('The holiday calendar can not be changed and the working time scheme can not be replaced by another one, as there are cleared working time reports in the period of the contract.'); // _('The holiday calendar can not be changed and the working time scheme can not be replaced by another one, as there are cleared working time reports in the period of the contract.')
+        }
+
+        $this->_checkPeriodReduction($_record, $_oldRecord);
+
         if (!empty($_record->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME})) {
             $oldWts = $_oldRecord->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME} ?: null;
             $this->_inspectWorkingTimeScheme($_record, $oldWts);
@@ -126,12 +138,336 @@ class HumanResources_Controller_Contract extends Tinebase_Controller_Record_Abst
         $this->_checkDateOverlap($_record);
     }
 
+    /**
+     * vacation days of a contract may be reduced only as long as the requested and accepted vacation days of every
+     * vacation account (year) touched by the contract still fit into the reduced vacation entitlement
+     *
+     * @param HumanResources_Model_Contract $_record
+     * @throws Tinebase_Exception_SystemGeneric
+     */
+    protected function _checkVacationDaysReduction(HumanResources_Model_Contract $_record): void
+    {
+        $employeeId = $_record->getIdFromProperty('employee_id');
+        $accountCtrl = HumanResources_Controller_Account::getInstance();
+
+        // the user may update the contract, the check needs to see all accounts / vacations of the employee
+        $raiis = [];
+        $ctrls = [
+            $accountCtrl,
+            HumanResources_Controller_FreeTime::getInstance(),
+            HumanResources_Controller_FreeDay::getInstance(),
+            HumanResources_Controller_VacationCorrection::getInstance(),
+        ];
+        foreach ($ctrls as $ctrl) {
+            $raiis[] = new Tinebase_RAII($ctrl->assertPublicUsage());
+        }
+
+        // the contracts of the employee as they will be after the update (calculateVacationDays modifies dates)
+        $contracts = $this->_backend->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            HumanResources_Model_Contract::class,
+            [
+                ['field' => 'employee_id', 'operator' => 'equals', 'value' => $employeeId],
+                ['field' => 'id', 'operator' => 'not', 'value' => $_record->getId()],
+            ]
+        ));
+        $contracts->addRecord(clone $_record);
+
+        $accounts = $accountCtrl->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            HumanResources_Model_Account::class,
+            [
+                ['field' => 'employee_id', 'operator' => 'equals', 'value' => $employeeId],
+            ]
+        ));
+
+        /** @var HumanResources_Model_Account $account */
+        foreach ($accounts as $account) {
+            $period = $account->getAccountPeriod();
+            if (!$this->_isInPeriod($_record, $period)) {
+                continue;
+            }
+
+            $account->contracts = $contracts->filter(fn ($contract) => $this->_isInPeriod($contract, $period));
+            $vacation = $accountCtrl->resolveVacation($account);
+
+            if ($vacation['scheduled_remaining_vacation_days'] < 0) {
+                $translation = Tinebase_Translation::getTranslation($this->_applicationName);
+                $tesg = new Tinebase_Exception_SystemGeneric(sprintf(
+                    // phpcs:ignore Generic.Files.LineLength.TooLong -- one string for the translation extraction
+                    $translation->_('The vacation days can not be reduced to %1$d: In %2$d %3$d vacation days are requested or accepted already, but only %4$d vacation days would be available.'),
+                    $_record->vacation_days,
+                    $account->year,
+                    $vacation['scheduled_taken_vacation_days'] + $vacation['scheduled_requested_vacation_days'],
+                    $vacation['possible_vacation_days']
+                ), 600, $this->_applicationName);
+                $tesg->setTitle($translation->_('Contract not editable'));
+                throw $tesg;
+            }
+        }
+
+        unset($raiis);
+    }
+
+    /**
+     * @param HumanResources_Model_Contract $contract
+     * @param Tinebase_DateTime[] $period
+     * @return bool
+     */
+    protected function _isInPeriod(HumanResources_Model_Contract $contract, array $period): bool
+    {
+        return $contract->start_date && $contract->start_date->isEarlierOrEquals($period['until'])
+            && (!$contract->end_date || $contract->end_date->isLaterOrEquals($period['from']));
+    }
+
+    /**
+     * the period of a contract must not be reduced (later start date / earlier end date) such that cleared working
+     * time reports of the contract are outside of it - they would lose their contract
+     *
+     * @param HumanResources_Model_Contract $_record
+     * @param HumanResources_Model_Contract $_oldRecord
+     * @throws HumanResources_Exception_ContractNotEditable
+     */
+    protected function _checkPeriodReduction(
+        HumanResources_Model_Contract $_record,
+        HumanResources_Model_Contract $_oldRecord
+    ): void {
+        $employeeId = $_oldRecord->getIdFromProperty('employee_id');
+        $removed = false;
+        if ($_record->start_date && $_oldRecord->start_date && $_record->start_date->isLater($_oldRecord->start_date)) {
+            $removed = $this->_countClearedWTReports($employeeId, [
+                ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $_oldRecord->start_date],
+                ['field' => 'date', 'operator' => 'before', 'value' => $_record->start_date],
+            ]) > 0;
+        }
+        $endDateEarlier = $_record->end_date &&
+            (!$_oldRecord->end_date || $_record->end_date->isEarlier($_oldRecord->end_date));
+        if (!$removed && $endDateEarlier) {
+            $removed = $this->_countClearedWTReports($employeeId, array_merge([
+                ['field' => 'date', 'operator' => 'after', 'value' => $_record->end_date],
+            ], $_oldRecord->end_date ? [
+                ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $_oldRecord->end_date],
+            ] : [])) > 0;
+        }
+
+        if ($removed) {
+            // the message is translated by the client (HumanResources ExceptionHandler)
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one string for the translation extraction
+            throw new HumanResources_Exception_ContractNotEditable('The period of the contract can not be reduced such that cleared working time reports are outside of it.'); // _('The period of the contract can not be reduced such that cleared working time reports are outside of it.')
+        }
+    }
+
+    /**
+     * @param string $employeeId
+     * @param array $dateFilters
+     * @return int number of cleared daily working time reports of the employee matching the date filters
+     */
+    protected function _countClearedWTReports(string $employeeId, array $dateFilters): int
+    {
+        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
+        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
+
+        /** @phpstan-ignore-next-line */
+        $count = (int) $dwtrCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            HumanResources_Model_DailyWTReport::class,
+            array_merge([
+                ['field' => 'employee_id', 'operator' => 'equals', 'value' => $employeeId],
+                ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
+            ], $dateFilters)
+        ));
+
+        unset($dwtrRaii);
+        return $count;
+    }
+
+    /**
+     * contracts are saved as dependent records of the employee, which are updated only if the contract itself
+     * changed - a changed content of the (individual) working time scheme of a contract is not detected there
+     *
+     * @param array $workingTimeSchemes contract id => working time scheme (array or record) as given by the client
+     * @return bool true if a contract was updated
+     */
+    public function updateChangedWorkingTimeSchemes(array $workingTimeSchemes): bool
+    {
+        $updated = false;
+        foreach ($workingTimeSchemes as $contractId => $wts) {
+            try {
+                $currentContract = $this->get($contractId);
+            } catch (Tinebase_Exception_NotFound) {
+                // new contract (client id)
+                continue;
+            }
+            $currentWts = $currentContract->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME};
+            if ($this->_getWorkingTimeSignature($wts) !== $this->_getWorkingTimeSignature($currentWts)) {
+                $currentContract->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME} = $wts;
+                $this->update($currentContract);
+                $updated = true;
+            }
+        }
+        return $updated;
+    }
+
+    /**
+     * working time relevant data of the contract is changed: the holiday calendar or the working time scheme - another
+     * scheme, changes of the data of the scheme itself are checked by
+     * HumanResources_Controller_WorkingTimeScheme::_checkVersions
+     */
+    protected function _isWorkingTimeChanged(
+        HumanResources_Model_Contract $_record,
+        HumanResources_Model_Contract $_oldRecord
+    ): bool {
+        if (
+            ($_record->getIdFromProperty('feast_calendar_id') ?: null) !==
+            ($_oldRecord->getIdFromProperty('feast_calendar_id') ?: null)
+        ) {
+            return true;
+        }
+
+        $wts = $_record->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME};
+        $oldWtsId = $_oldRecord->getIdFromProperty(HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME);
+        if (empty($wts)) {
+            return false;
+        }
+        $wtsId = is_array($wts) ? ($wts['id'] ?? null) :
+            ($wts instanceof Tinebase_Record_Interface ? $wts->getId() : $wts);
+        if ($wtsId === $oldWtsId) {
+            return false;
+        }
+
+        // another scheme with the same data (e.g. a template) is no change
+        return $this->_getWorkingTimeSignature($wts) !== $this->_getWorkingTimeSignature($oldWtsId);
+    }
+
+    /**
+     * @param HumanResources_Model_WorkingTimeScheme|array|string|null $wts
+     * @return string signature of the data of the scheme (including its versions) as it will be stored
+     */
+    protected function _getWorkingTimeSignature($wts): string
+    {
+        if (empty($wts)) {
+            return '';
+        }
+        if (is_array($wts)) {
+            $wts = new HumanResources_Model_WorkingTimeScheme($wts);
+        }
+        $wtsCtrl = HumanResources_Controller_WorkingTimeScheme::getInstance();
+        if (!$wts instanceof HumanResources_Model_WorkingTimeScheme || $wts->getId()) {
+            $wtsRaii = new Tinebase_RAII($wtsCtrl->assertPublicUsage());
+            $wtsId = $wts instanceof HumanResources_Model_WorkingTimeScheme ? $wts->getId() : $wts;
+            try {
+                $storedWts = $wtsCtrl->get($wtsId, null, true, true);
+                // a contract refers to a shared scheme only, changes of its data given with the contract are ignored
+                $isShared = HumanResources_Model_WorkingTimeScheme::TYPES_SHARED ===
+                    $storedWts->{HumanResources_Model_WorkingTimeScheme::FLDS_TYPE};
+                if (!$wts instanceof HumanResources_Model_WorkingTimeScheme || $isShared) {
+                    $wts = $storedWts;
+                }
+            } catch (Tinebase_Exception_NotFound) {
+                // new inline defined scheme
+            }
+            unset($wtsRaii);
+        }
+        if (!$wts instanceof HumanResources_Model_WorkingTimeScheme) {
+            return '';
+        }
+
+        return $wtsCtrl->getSignature($wts, true);
+    }
+
+    /**
+     * true if there are cleared working time reports in the period of the given contract(s)
+     *
+     * @param HumanResources_Model_Contract ...$contracts of the same employee, the periods are joined
+     * @return bool
+     */
+    public function hasClearedWTReports(HumanResources_Model_Contract ...$contracts): bool
+    {
+        $startDate = null;
+        $endDate = null;
+        $openEnd = false;
+        foreach ($contracts as $contract) {
+            if ($contract->start_date && (!$startDate || $contract->start_date->isEarlier($startDate))) {
+                $startDate = $contract->start_date;
+            }
+            if (!$contract->end_date) {
+                $openEnd = true;
+            } elseif (!$endDate || $contract->end_date->isLater($endDate)) {
+                $endDate = $contract->end_date;
+            }
+        }
+
+        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
+        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
+
+        /** @phpstan-ignore-next-line */
+        $result = $dwtrCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            HumanResources_Model_DailyWTReport::class,
+            array_merge([
+                ['field' => 'employee_id', 'operator' => 'equals',
+                    'value' => $contracts[0]->getIdFromProperty('employee_id')],
+                ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
+            ], $startDate ? [
+                ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $startDate],
+            ] : [], $endDate && !$openEnd ? [
+                ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $endDate],
+            ] : [])
+        )) > 0;
+
+        unset($dwtrRaii);
+        return $result;
+    }
+
+    /**
+     * date of the last cleared working time report in the period of the given contract
+     *
+     * @param HumanResources_Model_Contract $contract
+     * @return Tinebase_DateTime|null null: no cleared working time report in the period
+     */
+    public function getLastClearedDate(HumanResources_Model_Contract $contract): ?Tinebase_DateTime
+    {
+        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
+        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
+
+        /** @var HumanResources_Model_DailyWTReport|null $report */
+        $report = $dwtrCtrl->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            HumanResources_Model_DailyWTReport::class,
+            array_merge([
+                ['field' => 'employee_id', 'operator' => 'equals',
+                    'value' => $contract->getIdFromProperty('employee_id')],
+                ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
+            ], $contract->start_date ? [
+                ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $contract->start_date],
+            ] : [], $contract->end_date ? [
+                ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $contract->end_date],
+            ] : [])
+        ), new Tinebase_Model_Pagination(['sort' => 'date', 'dir' => 'DESC', 'limit' => 1]))->getFirstRecord();
+
+        unset($dwtrRaii);
+        return $report ? $report->date : null;
+    }
+
+    /**
+     * resolves virtual field is_editable: working time relevant data (working time scheme, holiday calendar) of a
+     * contract is editable as long as there are no cleared working time reports in its period - and the virtual
+     * fields cleared_until and working_time_changeable_from
+     *
+     * @param Tinebase_Record_RecordSet $contracts
+     */
+    public function resolveEditableState(Tinebase_Record_RecordSet $contracts): void
+    {
+        /** @var HumanResources_Model_Contract $contract */
+        foreach ($contracts as $contract) {
+            $clearedUntil = $contract->getId() ? $this->getLastClearedDate($contract) : null;
+            $contract->{HumanResources_Model_Contract::FLD_CLEARED_UNTIL} = $clearedUntil;
+            $contract->{HumanResources_Model_Contract::FLD_IS_EDITABLE} = null === $clearedUntil;
+            $wtsId = $contract->getIdFromProperty(HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME);
+            $contract->{HumanResources_Model_Contract::FLD_WORKING_TIME_CHANGEABLE_FROM} = $wtsId ?
+                HumanResources_Controller_WorkingTimeScheme::getInstance()->getEarliestChangeDate($wtsId) : null;
+        }
+    }
+
     protected function _inspectBookedResources(HumanResources_Model_Contract $contract): bool
     {
         $ftCtrl = HumanResources_Controller_FreeTime::getInstance();
         $ftRaii = new Tinebase_RAII($ftCtrl->assertPublicUsage());
-        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
-        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
 
         /** @phpstan-ignore-next-line */
         if ($ftCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
@@ -145,22 +481,9 @@ class HumanResources_Controller_Contract extends Tinebase_Controller_Record_Abst
             return false;
         }
 
-        /** @phpstan-ignore-next-line */
-        if ($dwtrCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-                HumanResources_Model_DailyWTReport::class, array_merge([
-                    ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $contract->start_date],
-                    ['field' => 'employee_id', 'operator' => 'equals', 'value' => $contract->employee_id],
-                    ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
-                ], $contract->end_date ? [
-                    ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $contract->end_date],
-                ] : []))) > 0) {
-            return false;
-        }
-
-        unset($dwtrRaii);
         unset($ftRaii);
 
-        return true;
+        return !$this->hasClearedWTReports($contract);
     }
 
     public function getFreeTimes(HumanResources_Model_Contract $contract): Tinebase_Record_RecordSet
@@ -300,6 +623,7 @@ class HumanResources_Controller_Contract extends Tinebase_Controller_Record_Abst
         /** @var HumanResources_Model_WorkingTimeScheme $recordWts */
         $recordWts = $_record->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME};
         $wtsId = null;
+        $wts = null;
         if (is_array($recordWts)) {
             if (isset($recordWts['id'])) {
                 $wtsId = $recordWts['id'];
@@ -338,9 +662,17 @@ class HumanResources_Controller_Contract extends Tinebase_Controller_Record_Abst
             $recordWts->{HumanResources_Model_WorkingTimeScheme::FLDS_TYPE} =
                 HumanResources_Model_WorkingTimeScheme::TYPES_INDIVIDUAL;
 
-            if ($recordWts->getId()) {
-                $wtsController->update($recordWts);
+            if (null !== $wts && $recordWts->getId()) {
+                // the individual scheme belongs to the contract: update it only if its data changed, the contract
+                // dialog is the only place to edit it (no concurrency handling needed)
+                if ($wtsController->getSignature($recordWts, true) !== $wtsController->getSignature($wts, true)) {
+                    $recordWts->seq = $wts->seq;
+                    $wtsController->update($recordWts);
+                }
             } else {
+                // a copy (of a template or of the scheme of a previous contract), individual schemes have no versions
+                $recordWts->{HumanResources_Model_WorkingTimeScheme::FLDS_VERSIONS} =
+                    new Tinebase_Record_RecordSet(HumanResources_Model_WorkingTimeSchemeVersion::class);
                 $employee = $_record->employee_id;
                 if (is_string($employee)) {
                     $employee = HumanResources_Controller_Employee::getInstance()->get($employee);
@@ -524,18 +856,15 @@ class HumanResources_Controller_Contract extends Tinebase_Controller_Record_Abst
             $lastDate = $this->_getLastDate($contract, $lastDate);
             
             $date = clone $firstDate;
-            $json = $contract->getWorkingTimeJson();
-            $weekdays = $json['days'];
 
-            if ($weekdays) {
-                // datetime format w uses day 0 as sunday
-                $monday = array_pop($weekdays);
-                array_unshift($weekdays, $monday);
+            if ($contract->getWorkingTimeJson()['days'] ?? null) {
                 while ($date->isEarlier($lastDate)) {
+                    // the working time scheme may have versions valid from different dates
+                    $weekdays = $contract->getWorkingTimeJson($date)['days'];
                     // if calculated working day is not a feast day, add to days to work on
                     $ds = $date->format('Y-m-d');
-                    $weekday = $date->format('w');
-                    $hrs = $weekdays[$weekday];
+                    // json days start with monday, datetime format w uses day 0 as sunday
+                    $hrs = $weekdays[((int) $date->format('w') + 6) % 7] ?? 0;
                     if (!in_array($ds, $freeDayStrings) && $hrs > 0) {
                         $results[] = clone $date;
                         $sumHours += $hrs;

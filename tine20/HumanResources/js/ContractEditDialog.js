@@ -85,42 +85,77 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
             this.window.setTitle(String.format(i18n._('Edit {0}'), this.i18nRecordName));
         }
 
+        this.loadedWorkingTimeSchemeId = _.get(this.record.get('working_time_scheme'), 'id', null);
         this.applyWorkingTimeSchema(this.record.get('working_time_scheme'));
 
-        // disable fields if there are already some vacations booked
-        // but allow setting end_date
-        if (this.record.get('creation_time')) {
-            if (! this.record.get('is_editable')) {
-                this.getForm().items.each(function(formField) {
-                    if (formField.name != 'end_date') {
-                        formField.setDisabled(true);
-                    }
-                }, this);
-
-                this.blConfigPanel.setReadOnly(true);
-            }
+        // the holiday calendar and the working time scheme (another scheme) can't be changed if there are cleared
+        // working time reports in the period of the contract (is_editable is resolved by the server, which also checks
+        // it on save) - a change of the working time is a new contract (see ContractGridPanel.onNewContract)
+        if (this.record.get('creation_time') && this.record.get('is_editable') === false) {
+            this.getForm().items.each(function(formField) {
+                if (['start_date', 'feast_calendar_id', 'working_time_scheme'].includes(formField.name)) {
+                    formField.setDisabled(true);
+                }
+            }, this);
         }
+
+        // the period can't be reduced such that cleared working time reports are outside of it (checked by the server)
+        const clearedUntil = this.record.get('cleared_until');
+        const endDateField = this.getForm().findField('end_date');
+        endDateField.setMinValue(!clearedUntil ? null : (Ext.isDate(clearedUntil) ? clearedUntil.clearTime(true) :
+            Date.parseDate(String(clearedUntil).substr(0, 10), 'Y-m-d')));
+        endDateField.minText = this.app.i18n._('There are cleared working time reports until {0}, the contract can not end before.');
+        endDateField.validate();
     },
 
     applyWorkingTimeSchema: function(workingtimeSchema) {
-        if (! workingtimeSchema) {
+        // the record holds the data of the scheme (see onWorkingtimeSchemaSelect)
+        const schemeData = this.record.get('working_time_scheme');
+        if (! workingtimeSchema || ! _.isObject(schemeData)) {
             return;
         }
 
-        var _ = window.lodash,
-            type = _.get(workingtimeSchema, 'data.type', _.get(workingtimeSchema, 'type'));
+        // shared schemes are edited in the working time scheme dialog
+        const readOnly = _.get(schemeData, 'type') === 'shared';
+        if (!readOnly) {
+            // individual schemes (and templates copied into them) have no versions
+            schemeData.versions = [];
+        }
+        const changeableFrom = schemeData.id && schemeData.id === this.loadedWorkingTimeSchemeId ?
+            this.record.get('working_time_changeable_from') : null;
 
-        this.applyJsonData(_.get(workingtimeSchema, 'data.json', _.get(workingtimeSchema, 'json')));
-        this.blConfigPanel.onParentRecordLoad(this, this.record);
+        // only shared schemes have versions (edited in the working time scheme dialog), a change of an individual
+        // scheme after cleared working time reports is a new contract
+        this.workingTimeSchemeVersions.init(schemeData, changeableFrom, readOnly, false);
 
-        var readOnly = type == 'shared';
+        const locked = !!changeableFrom;
+        const hint = locked ? String.format(
+            this.app.i18n._('There are cleared working time reports in the period of the contract. A change of the working time is a new contract from {0} on.'),
+            Date.parseDate(this.workingTimeSchemeVersions.changeableFrom, 'Y-m-d').format(Ext.form.DateField.prototype.format)) : '';
+        // the contract grid of the employee dialog creates the new contract (see onNewContract)
+        const canCreate = !!this.record.get('creation_time') && this.hasListener('newcontract');
+        if (this.workingTimeLockedHint.rendered) {
+            this.workingTimeLockedHint.update(Ext.util.Format.htmlEncode(hint));
+        } else {
+            this.workingTimeLockedHint.html = Ext.util.Format.htmlEncode(hint);
+        }
+        this.newContractButton.setVisible(canCreate);
+        this.newContractBar.setVisible(locked || canCreate);
+        this.newContractBar.ownerCt.doLayout();
+    },
 
-        this.blConfigPanel.setReadOnly(readOnly);
-        this.getForm().items.each(function(formField) {
-            if (formField.name.match(/^weekdays/)) {
-                formField.setDisabled(readOnly);
-            }
-        }, this);
+    /**
+     * the contract grid of the employee dialog asks for the start date and opens the new contract - changes of this
+     * dialog are applied to the contract before, the new contract starts with them
+     */
+    onNewContract: async function() {
+        this.onRecordUpdate();
+        if (Object.keys(this.record.getChanges()).length) {
+            // resolves only if the changes are valid (else the dialog shows the errors and stays open)
+            await this.applyChanges();
+        }
+        this.fireEvent('newcontract', this.record.id);
+        this.onCancel(true);
     },
 
     /**
@@ -180,6 +215,9 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
      * @private
      */
     onRecordUpdate: function() {
+        // the shown working hours / rules may be the ones of a version (see WorkingTimeSchemeVersions)
+        this.workingTimeSchemeVersions.beforeRecordUpdate();
+
         const working_time_scheme = this.record.get('working_time_scheme');
 
         Tine.HumanResources.ContractEditDialog.superclass.onRecordUpdate.call(this);
@@ -187,6 +225,14 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
         this.record.set('working_time_scheme', working_time_scheme);
         this.blConfigPanel.onParentRecordUpdate(this, this.record);
         _.set(this.record, 'data.working_time_scheme.json', this.getJsonData());
+        this.workingTimeSchemeVersions.afterRecordUpdate(this.record.get('working_time_scheme'));
+
+        // in local mode the data of the selected record of record pickers is returned - this would be the scheme as
+        // loaded / selected without the changed working hours and rules
+        const wtsPicker = this.getForm().findField('working_time_scheme');
+        if (_.get(wtsPicker, 'selectedRecord.data') && _.isObject(this.record.get('working_time_scheme'))) {
+            wtsPicker.selectedRecord.data = this.record.get('working_time_scheme');
+        }
     },
     
     /**
@@ -212,6 +258,14 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
             owningRecordClass: Tine.HumanResources.Model.WorkingTimeScheme,
             dataPath: 'data.working_time_scheme.blpipe',
             title: this.app.i18n._('Working Time Rules')
+        });
+
+        this.workingTimeSchemeVersions = new Tine.HumanResources.WorkingTimeSchemeVersions({
+            app: this.app,
+            blConfigPanel: this.blConfigPanel,
+            applyJsonData: this.applyJsonData.bind(this),
+            getJsonData: this.getJsonData.bind(this),
+            getWeekdayFields: () => _.map(_.range(7), (index) => this.getForm().findField('weekdays_' + index))
         });
 
         var weekdayFieldDefaults = {
@@ -268,7 +322,22 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                     layout: 'hfit',
                     autoHeight: true,
                     title: this.app.i18n._('Working Time'),
-                    items: [{
+                    items: [this.newContractBar = new Ext.Container({
+                        // hint and button for a new contract (a change of the working time)
+                        hidden: true,
+                        layout: 'column',
+                        style: 'padding-bottom: 8px;',
+                        items: [this.workingTimeLockedHint = new Ext.BoxComponent({
+                            columnWidth: 1,
+                            style: 'padding: 4px 8px 0 0;'
+                        }), this.newContractButton = new Ext.Button({
+                            text: this.app.i18n._('New contract from ...'),
+                            tooltip: this.app.i18n._('A change of the working time is a new contract: the current contract ends, the new one starts with its data.'),
+                            iconCls: 'action_add',
+                            scope: this,
+                            handler: this.onNewContract
+                        })]
+                    }), {
                         xtype: 'columnform',
                         labelAlign: 'top',
                         items: [
@@ -291,6 +360,7 @@ Tine.HumanResources.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                                     columnWidth: 1/3
                                 }
                             ],
+                            this.workingTimeSchemeVersions.getItems(),
                             
                             [Ext.apply({
                                 fieldLabel: this.app.i18n._('Mon.'),

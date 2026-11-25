@@ -22,5 +22,14 @@ class HumanResources_Convert_Employee_Json extends Tinebase_Convert_Json
         parent::_resolveBeforeToArray($records, $modelConfiguration, $multiple);
 
         Tinebase_Record_Expander::expandRecords($records);
+
+        // one query per contract, only for the employee dialog
+        if (!$multiple) {
+            foreach ($records as $employee) {
+                if ($employee->contracts instanceof Tinebase_Record_RecordSet) {
+                    HumanResources_Controller_Contract::getInstance()->resolveEditableState($employee->contracts);
+                }
+            }
+        }
     }
 }

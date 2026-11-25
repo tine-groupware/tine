@@ -28,7 +28,7 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
     modelName: 'WorkingTimeScheme',
     
     
-    windowHeight: 500,
+    windowHeight: 580,
     evalGrants: false,
     
 
@@ -50,16 +50,12 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
     onRecordLoad: function() {
         Tine.HumanResources.WorkingTimeSchemeEditDialog.superclass.onRecordLoad.call(this);
         
-        var jsonData = this.record.get('json') || null;
-        if (Ext.isString(jsonData)) {
-            jsonData = Ext.decode(jsonData);
-        }
-
-        if (jsonData) {
-            this.applyJsonData(jsonData);
-        }
-
         var type = this.record.get('type');
+
+        // working hours and rules of the selected version (the data of the scheme itself is the basic version)
+        this.workingTimeSchemeVersions.init(this.record.data, this.record.get('changeable_from'),
+            type == 'individual', type == 'shared');
+
         if (type == 'individual') {
             this.setReadOnly(true);
         }
@@ -136,9 +132,13 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
      * @private
      */
     onRecordUpdate: function() {
+        // the shown working hours / rules may be the ones of a version (see WorkingTimeSchemeVersions)
+        this.workingTimeSchemeVersions.beforeRecordUpdate();
+
         Tine.HumanResources.ContractEditDialog.superclass.onRecordUpdate.call(this);
-        
+
         this.record.set('json', this.getJson());
+        this.workingTimeSchemeVersions.afterRecordUpdate(this.record.data);
 
     },
 
@@ -160,6 +160,14 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
             app: this.app,
             editDialog: this,
             title: this.app.i18n._('Working Time Rules')
+        });
+
+        this.workingTimeSchemeVersions = new Tine.HumanResources.WorkingTimeSchemeVersions({
+            app: this.app,
+            blConfigPanel: this.blConfigPanel,
+            applyJsonData: this.applyJsonData.bind(this),
+            getJsonData: this.getJson.bind(this),
+            getWeekdayFields: () => _.map(_.range(7), (index) => this.getForm().findField('weekdays_' + index))
         });
 
         var weekdayFieldDefaults = {
@@ -198,7 +206,7 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
             },
             items: [{
                 region: 'north',
-                height: 130,
+                height: 250,
                 layout: 'hfit',
                 border: false,
                 items: [this.typeCombo = new Ext.form.ComboBox ({
@@ -207,7 +215,13 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
                     store: [
                         ['template', this.app.i18n._('Template (individual working time schemas are created for each contract)')],
                         ['shared', this.app.i18n._('Shared (this working time schemas can be shared among contracts)')]
-                    ]
+                    ],
+                    listeners: {
+                        scope: this,
+                        // only shared schemes have versions
+                        select: (combo, record) => this.workingTimeSchemeVersions.setAllowVersions(
+                            combo.getValue() === 'shared')
+                    }
                 }),{
                     xtype: 'fieldset',
                     layout: 'hfit',
@@ -232,7 +246,8 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog = Ext.extend(Tine.widgets.dialog
                                 disabled: true,
                                 columnWidth: 1/3
                             }],
-                            
+                            this.workingTimeSchemeVersions.getItems(),
+
                             [Ext.apply({
                                 fieldLabel: this.app.i18n._('Mon.'),
                                 name: 'weekdays_0'
@@ -286,7 +301,7 @@ Tine.HumanResources.WorkingTimeSchemeEditDialog.openWindow = function (config) {
     const id = config.recordId ?? config.record?.id ?? 0;
     var window = Tine.WindowFactory.getWindow({
         width: 600,
-        height: 520,
+        height: 600,
         name: Tine.HumanResources.WorkingTimeSchemeEditDialog.prototype.windowNamePrefix + id,
         contentPanelConstructor: 'Tine.HumanResources.WorkingTimeSchemeEditDialog',
         contentPanelConstructorConfig: config

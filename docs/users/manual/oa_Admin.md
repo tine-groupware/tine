@@ -323,7 +323,12 @@ Gehen wir ins Detail - klappen Sie dazu mit Klick auf das kleine +-Zeichen vor d
     * Admin – Darf der Benutzer sämtliche Einstellungen in der HumanResources-Anwendung bearbeiten?
     * Ausführen – Sieht der Benutzer die Anwendung und darf er sie demzufolge auch bedienen?
     * Persönliche Tags - Darf der Benutzer persönliche Tags sehen und verwalten?
-    * Private Daten des Mitarbeiters bearbeiten - Darf der Benutzer die internen und persönlichen Daten eines Mitarbeiters bearbeiten?
+    * Abteilungen hinzufügen - Darf der Benutzer neue Abteilungen anlegen?
+    * Alle Mitarbeitenden verwalten - Darf der Benutzer alle Mitarbeitenden verwalten, unabhängig von den Zugriffsrechten der Abteilungen?
+    * Arbeitszeiten verwalten - Darf der Benutzer die Arbeitszeiten aller Mitarbeitenden verwalten, unabhängig von den Zugriffsrechten der Abteilungen?
+    * Streams verwalten - Darf der Benutzer Streams sehen und bearbeiten (nur mit der Funktion Streams)?
+
+    Welche Mitarbeitenden ein Benutzer ohne die Rechte Alle Mitarbeitenden verwalten bzw. Arbeitszeiten verwalten sehen und bearbeiten darf, legen die Zugriffsrechte der Abteilungen fest (siehe [HumanResources – Abteilungen](ka_HumanResources.md/#abteilungen)).
 9. Inventarisierung
     * Admin – Darf der Benutzer sämtliche Einstellungen in der Inventarisierungs-Anwendung bearbeiten?
     * Ausführen - Sieht der Benutzer die Anwendung und darf er sie demzufolge auch bedienen?
@@ -558,14 +563,20 @@ Unter den anderen beiden Drop-Down-Menüs haben Sie die Möglichkeit, die verfü
 ![Abbildung: Die Einstellungen der HumanResources-Anwendung]({{ img_url_mobile }}Administration/17_admin_hr_einstellungen_dark.png#only-dark){.mobile-img}
 
 <!--Feiertagskalender-->
-HumanResources – hier finden Sie zwei Einstellungen: Standard-Feiertagskalender als Pulldown, sowie Urlaub verfällt als Eingabefeld.
+In den Einstellungen von HumanResources legen Sie fest:
 
-* Über Standard Feiertagskalender können Sie, wie Sie das auch von der Kalender-Anwendung her kennen, einen beliebigen Kalender zuweisen. Dieser sollte die für Ihr Unternehmen gültigen Feiertage enthalten, denn sie werden bei der Eingabe und Abrechnung von Urlaubs- und Krankheitstagen vom System in die Berechnung einbezogen.
+* Standard-Feiertagskalender: Der Feiertagskalender, der in neuen Verträgen vorausgewählt ist. Feiertagskalender werden in den [Stammdaten](ma_Coredata.md) unter Allgemeine Daten → Feiertagskalender gepflegt und können über die Aufgabenplanung automatisch mit den gesetzlichen Feiertagen gefüllt werden (siehe [HumanResources – Feiertagskalender](ka_HumanResources.md/#feiertagskalender)). Die Feiertage werden bei Urlaub, Krankheit und der Soll-Arbeitszeit berücksichtigt.
 
 !!! info "Wichtig"
-    Wenn hier kein Kalender angegeben wird, finden die entsprechenden Berechnungen ohne Berücksichtigung von Feiertagen statt!
+    Jeder Vertrag braucht einen Feiertagskalender. Enthält der Kalender keine Feiertage, wird ohne Feiertage gerechnet.
 
-* Urlaub verfällt – Die hier vorgefundene Angabe MM-DD interpretieren Sie als Monat und Tag, und zwar immer des folgenden Jahres. Vom System vorgegeben wird hier der 15.03. Das entspricht der in Deutschland allgemein üblichen Regelung, dass nicht genommener Urlaub im März des Folgejahres verfällt. Ändern Sie die Angabe, wenn in Ihrem Unternehmen eine andere Regelung gilt.
+* Urlaub verfällt – Die Angabe MM-DD ist Monat und Tag des Folgejahres, an dem nicht genommener Resturlaub aus dem Vorjahr verfällt. Vorgegeben ist 03-31, also der 31. März. Ändern Sie die Angabe, wenn in Ihrem Unternehmen eine andere Regelung gilt.
+* Zeitkonto für die Arbeitszeiterfassung: Auf dieses Zeitkonto der Zeiterfassung wird die Arbeitszeit gebucht, sofern die Abteilung kein eigenes Zeitkonto hat. Ist keines eingestellt, legt das System ein Standard-Zeitkonto an.
+* Standard-Erfassungsgerät für die Arbeitszeit bzw. für die Projektzeit: die Erfassungsgeräte, die neue Mitarbeitende erhalten, z. B. die Stempeluhr der Oberfläche.
+* Beschreibung der Stundenzettel der Stempeluhr: der Text, den die von der Stempeluhr erzeugten Stundenzettel als Beschreibung erhalten.
+* Verfügbare Stream-Typen: nur mit der Funktion Streams.
+
+Die Funktionen der Anwendung – Tägliche Berichte berechnen, Arbeitszeiterfassung, Umsatzanalyse und Streams – werden in der Konfiguration der Installation geschaltet, nicht in diesen Einstellungen. Wenden Sie sich dafür an den Betrieb Ihrer {{ branding.title }}-Installation.
 
 ### Sales
 
@@ -784,7 +795,7 @@ In der Eingabemaske erhalten Sie eine Reihe von Merkmalen zur Definition eines Z
 
 Anwendung ist als Pulldown ausgeführt; es bietet Ihnen die relevanten {{ branding.title }}-Anwendungen an, in deren Datencontainern Sie Zusatzfelder definieren können.
 
-Modell ist ebenfalls ein Pulldown und kann nur in Abhängigkeit von Anwendung eingestellt werden. In den meisten Anwendungen haben Sie hier nur eine Auswahl, da es nur eine Art von Containern pro Anwendung gibt. Die Ausnahme ist HumanResources, hier haben Sie die Wahl zwischen Mitarbeiter und Personalkonto, denn in dieser Anwendung gibt es diese beiden Arten von Containern.
+Modell ist ebenfalls ein Pulldown und kann nur in Abhängigkeit von Anwendung eingestellt werden. In den meisten Anwendungen haben Sie hier nur eine Auswahl, da es nur eine Art von Containern pro Anwendung gibt. In einigen Anwendungen gibt es mehrere Modelle, in HumanResources z. B. Mitarbeitende, Vertrag, Personalkonto, Täglicher und Monatlicher Arbeitszeitbericht, Lohnart und Abwesenheitsgrund.
 
 Unter Zusatzfeld-Definition müssen Sie nun dem Zusatzfeld einige unerlässliche Eigenschaften zuweisen.
 

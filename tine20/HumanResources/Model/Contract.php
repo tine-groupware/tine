@@ -30,6 +30,9 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
     public const FLD_WORKING_TIME_SCHEME = 'working_time_scheme';
     public const FLD_VACATION_ENTITLEMENT_DAYS = 'vacation_entitlement_days';
     public const FLD_VACATION_ENTITLEMENT_BASE =  'vacation_entitlement_base';
+    public const FLD_IS_EDITABLE = 'is_editable';
+    public const FLD_WORKING_TIME_CHANGEABLE_FROM = 'working_time_changeable_from';
+    public const FLD_CLEARED_UNTIL = 'cleared_until';
 
     /**
      * holds the configuration object (must be set in the concrete class)
@@ -127,7 +130,6 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
                 self::TYPE => self::TYPE_INTEGER,
                 self::DEFAULT_VAL => 27,
                 'sortable'   => false,
-                'showInDetailsPanel' => true,
                 self::DISABLED  => true, // not working yet, calculation in update script was wrong, no ui yet
             ],
             self::FLD_VACATION_ENTITLEMENT_DAYS => [
@@ -135,7 +137,6 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
                 self::TYPE => self::TYPE_INTEGER,
                 self::DEFAULT_VAL => 5,
                 'sortable'   => false,
-                'showInDetailsPanel' => true,
                 self::DISABLED => true, // not working yet
             ],
             'feast_calendar_id' => array(
@@ -168,6 +169,31 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
                 self::LABEL             => 'Yearly turnover goal', // _('Yearly turnover goal')
                 self::DEFAULT_VAL       => 0,
             ],
+            // the holiday calendar and the working time scheme (another scheme) can be changed, resolved for single
+            // records only, see HumanResources_Controller_Contract::resolveEditableState
+            self::FLD_IS_EDITABLE => [
+                self::TYPE              => self::TYPE_VIRTUAL,
+                self::CONFIG            => [
+                    self::TYPE              => self::TYPE_BOOLEAN,
+                ],
+            ],
+            // the data of the working time scheme can be changed (with a version) from this date on, null: no
+            // restriction - resolved for single records only, see HumanResources_Controller_Contract::resolveEditableState
+            self::FLD_WORKING_TIME_CHANGEABLE_FROM => [
+                self::TYPE              => self::TYPE_VIRTUAL,
+                self::CONFIG            => [
+                    self::TYPE              => self::TYPE_DATE,
+                ],
+            ],
+            // date of the last cleared working time report in the period of the contract (the end date can't be
+            // earlier), null: none - resolved for single records only, see
+            // HumanResources_Controller_Contract::resolveEditableState
+            self::FLD_CLEARED_UNTIL => [
+                self::TYPE              => self::TYPE_VIRTUAL,
+                self::CONFIG            => [
+                    self::TYPE              => self::TYPE_DATE,
+                ],
+            ],
         )
     );
     
@@ -176,13 +202,24 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
      * 
      * @return mixed
      */
-    public function getWorkingTimeJson()
+    public function getWorkingTimeJson(?Tinebase_DateTime $date = null)
+    {
+        return $this->getWorkingTimeScheme($date)->{HumanResources_Model_WorkingTimeScheme::FLDS_JSON};
+    }
+
+    /**
+     * @param Tinebase_DateTime|null $date returns the version of the scheme valid at this date
+     * @return HumanResources_Model_WorkingTimeScheme
+     */
+    public function getWorkingTimeScheme(?Tinebase_DateTime $date = null): HumanResources_Model_WorkingTimeScheme
     {
         if (!$this->{self::FLD_WORKING_TIME_SCHEME} instanceof HumanResources_Model_WorkingTimeScheme) {
             $this->{self::FLD_WORKING_TIME_SCHEME} = HumanResources_Controller_WorkingTimeScheme::getInstance()
                 ->get($this->{self::FLD_WORKING_TIME_SCHEME});
         }
-        return $this->{self::FLD_WORKING_TIME_SCHEME}->{HumanResources_Model_WorkingTimeScheme::FLDS_JSON};
+        /** @var HumanResources_Model_WorkingTimeScheme $wts */
+        $wts = $this->{self::FLD_WORKING_TIME_SCHEME};
+        return $date ? $wts->getVersionAt($date) : $wts;
     }
     
     /**

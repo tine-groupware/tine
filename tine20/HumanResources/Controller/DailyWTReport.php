@@ -362,7 +362,9 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
 
                 $monthlyWTR = $this->_getOrCreateMonthlyWTR();
 
-                if (false === ($blPipe = $this->_getBLPipe($contract->working_time_scheme))) {
+                // the working time scheme may have versions valid from different dates
+                $wts = $contract->getWorkingTimeScheme($this->_currentDate);
+                if (false === ($blPipe = $this->_getBLPipe($wts))) {
                     if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ .
                             '::' . __LINE__ . 'employees ' . $employee->getId() . ' ' . $employee->getTitle() .
                             ' Contract has no valid working time scheme for daily reporting at ' .
@@ -385,7 +387,7 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
                 $blPipe->recycle();
 
                 $blPipeData = new HumanResources_BL_DailyWTReport_Data();
-                $blPipeData->workingTimeModel = $contract->working_time_scheme;
+                $blPipeData->workingTimeModel = $wts;
                 $blPipeData->date = $this->_currentDate->getClone();
                 if (isset($freeTimes[$dateStr])) {
                     $blPipeData->freeTimes = $freeTimes[$dateStr];
@@ -482,7 +484,11 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
      */
     protected function _getBLPipe(HumanResources_Model_WorkingTimeScheme $_wts)
     {
-        if (!isset($this->_wtsBLPipes[$_wts->getId()])) {
+        // the scheme may be a version of the scheme (see HumanResources_Model_WorkingTimeScheme::getVersionAt)
+        $cacheKey = $_wts->getId() . '#' . md5(json_encode($_wts->{HumanResources_Model_WorkingTimeScheme::FLDS_BLPIPE}
+            instanceof Tinebase_Record_RecordSet ? $_wts->{HumanResources_Model_WorkingTimeScheme::FLDS_BLPIPE}
+                ->toArray() : $_wts->{HumanResources_Model_WorkingTimeScheme::FLDS_BLPIPE}));
+        if (!isset($this->_wtsBLPipes[$cacheKey])) {
             $rs = new Tinebase_Record_RecordSet(HumanResources_Model_BLDailyWTReport_Config::class);
             $record = new HumanResources_Model_BLDailyWTReport_Config([
                 HumanResources_Model_BLDailyWTReport_Config::FLDS_CLASSNAME =>
@@ -504,9 +510,9 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
             ]);
             $record->runConvertToRecord();
             $rs->addRecord($record);
-            $this->_wtsBLPipes[$_wts->getId()] = new Tinebase_BL_Pipe($rs);
+            $this->_wtsBLPipes[$cacheKey] = new Tinebase_BL_Pipe($rs);
         }
-        return $this->_wtsBLPipes[$_wts->getId()];
+        return $this->_wtsBLPipes[$cacheKey];
     }
 
     /**

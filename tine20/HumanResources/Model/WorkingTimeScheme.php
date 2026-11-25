@@ -34,6 +34,8 @@ class HumanResources_Model_WorkingTimeScheme extends Tinebase_Record_NewAbstract
     const FLDS_TYPE = 'type';
     const FLDS_JSON = 'json';
     const FLDS_BLPIPE = 'blpipe';
+    const FLDS_VERSIONS = 'versions';
+    const FLDS_CHANGEABLE_FROM = 'changeable_from';
 
     /**
      * holds the configuration object (must be declared in the concrete class)
@@ -58,6 +60,11 @@ class HumanResources_Model_WorkingTimeScheme extends Tinebase_Record_NewAbstract
         self::APP_NAME              => HumanResources_Config::APP_NAME,
         self::MODEL_NAME            => self::MODEL_NAME_PART,
         self::EXPOSE_JSON_API       => true,
+        self::JSON_EXPANDER         => [
+            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                self::FLDS_VERSIONS         => [],
+            ],
+        ],
 
         self::TABLE                 => [
             self::NAME                  => self::TABLE_NAME,
@@ -99,7 +106,102 @@ class HumanResources_Model_WorkingTimeScheme extends Tinebase_Record_NewAbstract
                     self::MODEL_NAME            => HumanResources_Model_BLDailyWTReport_Config::MODEL_NAME_PART,
                     self::STORAGE               => self::TYPE_JSON,
                 ],
-            ]
+            ],
+            self::FLDS_VERSIONS         => [
+                self::TYPE                  => self::TYPE_RECORDS,
+                self::LABEL                 => 'Versions', // _('Versions')
+                self::CONFIG                => [
+                    self::APP_NAME              => HumanResources_Config::APP_NAME,
+                    self::MODEL_NAME            => HumanResources_Model_WorkingTimeSchemeVersion::MODEL_NAME_PART,
+                    self::REF_ID_FIELD          => HumanResources_Model_WorkingTimeSchemeVersion::FLD_WORKING_TIME_SCHEME_ID,
+                    self::DEPENDENT_RECORDS     => true,
+                    self::PAGING                => [
+                        'sort' => HumanResources_Model_WorkingTimeSchemeVersion::FLD_VALID_FROM,
+                        'dir' => 'ASC',
+                    ],
+                ],
+            ],
+            // the data can be changed (with a version) from this date on, null: no restriction - resolved for single
+            // records only, see HumanResources_Convert_WorkingTimeScheme_Json
+            self::FLDS_CHANGEABLE_FROM  => [
+                self::TYPE                  => self::TYPE_VIRTUAL,
+                self::CONFIG                => [
+                    self::TYPE                  => self::TYPE_DATE,
+                ],
+            ],
         ]
     );
+
+    /**
+     * returns the working time scheme as valid at the given date: the data of the last version valid from this date
+     * on, or the data of the scheme itself if there is no such version
+     *
+     * @param Tinebase_DateTime $date
+     * @return HumanResources_Model_WorkingTimeScheme
+     */
+    public function getVersionAt(Tinebase_DateTime $date): HumanResources_Model_WorkingTimeScheme
+    {
+        $version = $this->getVersionRecordAt($date);
+        if (null === $version) {
+            return $this;
+        }
+
+        $wts = clone $this;
+        $wts->{self::FLDS_JSON} = $version->{self::FLDS_JSON};
+        $wts->{self::FLDS_BLPIPE} = $version->{self::FLDS_BLPIPE};
+        return $wts;
+    }
+
+    /**
+     * @param Tinebase_DateTime $date
+     * @return HumanResources_Model_WorkingTimeSchemeVersion|null the version valid at the given date
+     */
+    public function getVersionRecordAt(Tinebase_DateTime $date): ?HumanResources_Model_WorkingTimeSchemeVersion
+    {
+        $date = $date->getClone();
+        $date->hasTime(false);
+        $result = null;
+        /** @var HumanResources_Model_WorkingTimeSchemeVersion $version */
+        foreach ($this->getVersions() as $version) {
+            $validFrom = $version->{HumanResources_Model_WorkingTimeSchemeVersion::FLD_VALID_FROM};
+            $isLater = null === $result ||
+                $validFrom->isLater($result->{HumanResources_Model_WorkingTimeSchemeVersion::FLD_VALID_FROM});
+            if ($validFrom->isEarlierOrEquals($date) && $isLater) {
+                $result = $version;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * @return Tinebase_Record_RecordSet of HumanResources_Model_WorkingTimeSchemeVersion, fetched if not resolved yet
+     */
+    public function getVersions(): Tinebase_Record_RecordSet
+    {
+        if (!$this->{self::FLDS_VERSIONS} instanceof Tinebase_Record_RecordSet) {
+            if (is_array($this->{self::FLDS_VERSIONS})) {
+                $this->{self::FLDS_VERSIONS} = new Tinebase_Record_RecordSet(
+                    HumanResources_Model_WorkingTimeSchemeVersion::class,
+                    $this->{self::FLDS_VERSIONS}
+                );
+            } elseif (!$this->getId()) {
+                $this->{self::FLDS_VERSIONS} = new Tinebase_Record_RecordSet(
+                    HumanResources_Model_WorkingTimeSchemeVersion::class
+                );
+            } else {
+                $ctrl = HumanResources_Controller_WorkingTimeSchemeVersion::getInstance();
+                $raii = new Tinebase_RAII($ctrl->assertPublicUsage());
+                $this->{self::FLDS_VERSIONS} = $ctrl->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+                    HumanResources_Model_WorkingTimeSchemeVersion::class,
+                    [[
+                        'field' => HumanResources_Model_WorkingTimeSchemeVersion::FLD_WORKING_TIME_SCHEME_ID,
+                        'operator' => 'equals',
+                        'value' => $this->getId(),
+                    ]]
+                ));
+                unset($raii);
+            }
+        }
+        return $this->{self::FLDS_VERSIONS};
+    }
 }

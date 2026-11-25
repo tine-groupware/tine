@@ -836,6 +836,44 @@ class HumanResources_JsonTests extends HumanResources_TestCase
     }
     
     /**
+     * only accepted vacation corrections change the possible vacation days
+     */
+    public function testVacationCorrectionStatus()
+    {
+        $employee = $this->_getEmployee(Tinebase_Core::getUser()->accountLoginName);
+        $employee->employment_begin = new Tinebase_DateTime('2013-01-01');
+        $contract = $this->_getContract(new Tinebase_DateTime('2013-01-01'));
+        $contract->vacation_days = 25;
+        $employee->contracts = new Tinebase_Record_RecordSet(HumanResources_Model_Contract::class, [$contract]);
+        $employee = HumanResources_Controller_Employee::getInstance()->create($employee);
+        HumanResources_Controller_Account::getInstance()->createMissingAccounts(2013, $employee);
+
+        $json = new HumanResources_Frontend_Json();
+        $account = $json->searchAccounts([
+            ['field' => 'employee_id', 'operator' => 'equals', 'value' => $employee->getId()],
+            ['field' => 'year', 'operator' => 'equals', 'value' => 2013],
+        ], [])['results'][0];
+        $possible = $json->getAccount($account['id'])['possible_vacation_days'];
+
+        $vcCtrl = HumanResources_Controller_VacationCorrection::getInstance();
+        foreach ([
+            HumanResources_Config::WTR_CORRECTION_STATUS_REQUESTED => 3,
+            HumanResources_Config::WTR_CORRECTION_STATUS_DECLINED => -1,
+            HumanResources_Config::WTR_CORRECTION_STATUS_ACCEPTED => 2,
+        ] as $status => $days) {
+            $vcCtrl->create(new HumanResources_Model_VacationCorrection([
+                HumanResources_Model_VacationCorrection::FLD_EMPLOYEE_ID => $employee->getId(),
+                HumanResources_Model_VacationCorrection::FLD_ACCOUNT_ID => $account['id'],
+                HumanResources_Model_VacationCorrection::FLD_TITLE => $status,
+                HumanResources_Model_VacationCorrection::FLD_CORRECTION => $days,
+                HumanResources_Model_VacationCorrection::FLD_STATUS => $status,
+            ]));
+        }
+
+        $this->assertEquals($possible + 2, $json->getAccount($account['id'])['possible_vacation_days']);
+    }
+
+    /**
      * tests account summary and getFeastAndFreeDays method calculation
      */
     public function testCalculation()

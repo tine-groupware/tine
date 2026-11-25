@@ -66,7 +66,11 @@ class HumanResources_Model_Employee extends Tinebase_Record_Abstract
                 ],
                 'contracts' => [
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                        HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME => [],
+                        HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME => [
+                            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                                HumanResources_Model_WorkingTimeScheme::FLDS_VERSIONS => [],
+                            ],
+                        ],
                         'notes' => [],
                     ],
                 ],

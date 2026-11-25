@@ -107,7 +107,7 @@ class HumanResources_Model_FreeTime extends Tinebase_Record_Abstract
                 )
             ),
             'account_id'       => array(
-                'label'      => 'Account',    // _('Account')
+                'label'      => 'Employee account',    // _('Employee account')
                 'validators' => array(Zend_Filter_Input::ALLOW_EMPTY => FALSE),
                 'type'       => 'record',
                 'config' => array(

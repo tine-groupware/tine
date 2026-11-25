@@ -52,6 +52,10 @@ class HumanResources_TestCase extends TestCase
      */
     protected function setUp(): void
     {
+        // the test transaction is started by the parent - the cleanup must run inside of it, otherwise all employees
+        // (and the cost centers) of the instance are deleted permanently
+        parent::setUp();
+
         // remove employees and costcenters, if there are some already
         $filter = new HumanResources_Model_EmployeeFilter(array());
         HumanResources_Controller_Employee::getInstance()->deleteByFilter($filter);
@@ -64,8 +68,6 @@ class HumanResources_TestCase extends TestCase
             $cc->{Tinebase_Model_EvaluationDimension::FLD_ITEMS}->removeAll();
             Tinebase_Controller_EvaluationDimension::getInstance()->update($cc);
         }
-        
-        parent::setUp();
     }
 
     protected function tearDown(): void
