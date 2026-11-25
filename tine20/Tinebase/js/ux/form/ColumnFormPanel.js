@@ -89,7 +89,8 @@ Ext.ux.form.ColumnFormPanel = Ext.extend(Ext.Panel, {
                 items: [],
                 listeners: {
                     scope: this,
-                    beforeadd: this.onBeforeAddFromItem
+                    beforeadd: this.onBeforeAddFromItem,
+                    afterlayout: this.equalizeLabelHeights
                 }
             };
 
@@ -140,6 +141,38 @@ Ext.ux.form.ColumnFormPanel = Ext.extend(Ext.Panel, {
             row.setVisible(setVisible);
             row.doLayout();
         }
+    },
+
+    /**
+     * the fields of the cells side by side in a row start at the same height - a label that wraps (long text, narrow
+     * cell) would put its field lower than the fields beside it otherwise. The fields below lower labels get the
+     * difference as top margin (the labels are inline, a min-height would have no effect).
+     *
+     * cells wrapped into an own line (narrow screens) are aligned with the cells of their line only
+     *
+     * @param {Ext.Container} row
+     */
+    equalizeLabelHeights: function(row) {
+        if (this.labelAlign !== 'top' || !row.rendered || !row.isVisible()) {
+            return;
+        }
+
+        const labels = _.compact(_.map(row.items.items, (cell) => {
+            const label = cell.rendered && cell.el.dom.querySelector('.x-form-item-label');
+            const field = label && label.nextElementSibling;
+            return field ? {top: cell.el.getTop(), label, field} : null;
+        }));
+        labels.forEach(({field}) => { field.style.marginTop = ''; });
+
+        _.forEach(_.groupBy(labels, 'top'), (line) => {
+            const visible = _.filter(line, ({label}) => label.offsetHeight > 0);
+            const height = _.max(_.map(visible, ({label}) => label.offsetHeight));
+            visible.forEach(({label, field}) => {
+                if (label.offsetHeight < height) {
+                    field.style.marginTop = (height - label.offsetHeight) + 'px';
+                }
+            });
+        });
     },
 
     onBeforeAddFromItem: function(column, c, index) {
