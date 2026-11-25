@@ -906,7 +906,10 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                         $restoreFns[] = $ctrl->assertPublicUsage();
                     }
 
-                    $contact = Addressbook_Controller_Contact::getInstance()->getContactByEmail($email_registrant);
+                    // NOTE: exact match only - getContactByEmail() searches with "contains", a verified
+                    //       anna@example.org got the contact (and the dependants) of johanna@example.org
+                    $contact = EventManager_Controller_Registration::getInstance()
+                        ->findContactByEmail($email_registrant);
                     $dependant_participant = [];
                     $registrations_data = [];
                     $accountOwner = [];
@@ -951,7 +954,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                         ->search($filter)->getFirstRecord();
 
                     if ($ownParticipant) {
-                        $accountOwner[] = $ownParticipant->toArray();
+                        $accountOwner[] = $this->_toPublicContactArray($ownParticipant);
                     }
 
                     foreach ($registrationIds as $registrationId) {
@@ -980,22 +983,13 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                     }
 
                     if (!empty($contact)) {
-                        if (count($registrations_data) === 0) {
-                            $registrations_data = $contact->toArray();
+                        $dependant_participant = array_map(
+                            fn (Addressbook_Model_Contact $dependant) => $this->_toPublicContactArray($dependant),
+                            EventManager_Controller_Registration::getInstance()->getDependantContacts($contact)
+                        );
+                        if (count($accountOwner) === 0) {
+                            $accountOwner[] = $this->_toPublicContactArray($contact);
                         }
-
-                        $contact = Addressbook_Controller_Contact::getInstance()
-                            ->get($contact->getId()); // necessary to get relations
-                        $dependant_participant = $this->getRelatedContacts($contact);
-                    } else {
-                        $registrant = [
-                            'email' => $email_registrant,
-                        ];
-                        $registrations_data = $registrant;
-                    }
-
-                    if (count($accountOwner) === 0 && !empty($contact)) {
-                        $accountOwner[] = $contact->toArray();
                     }
 
                     $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
@@ -1026,24 +1020,27 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         return $response;
     }
 
-    public function getRelatedContacts($contact)
+    /**
+     * contact fields the public registration form may be prefilled with - the public account endpoint
+     * returns these only (no notes, groups, accounts, custom fields, relations, ...)
+     */
+    public const PUBLIC_CONTACT_FIELDS = [
+        'id', 'n_fileas', 'n_fn', 'salutation', 'n_prefix', 'n_given', 'n_middle', 'n_family', 'n_suffix',
+        'title', 'org_name', 'org_unit', 'bday', 'language',
+        'email', 'email_home', 'tel_work', 'tel_home', 'tel_cell', 'tel_cell_private',
+        'adr_one_street', 'adr_one_street2', 'adr_one_postalcode', 'adr_one_locality', 'adr_one_region',
+        'adr_one_countryname',
+        'adr_two_street', 'adr_two_street2', 'adr_two_postalcode', 'adr_two_locality', 'adr_two_region',
+        'adr_two_countryname',
+        'preferred_address',
+    ];
+
+    /**
+     * @param Addressbook_Model_Contact|EventManager_Model_Register_Contact $contact
+     */
+    protected function _toPublicContactArray(Tinebase_Record_Interface $contact): array
     {
-        $related_contacts = [];
-        foreach ($contact->relations as $related_contact) {
-            try {
-                if ($related_contact->related_model === Addressbook_Model_Contact::class) {
-                    $related_contacts[] = Addressbook_Controller_Contact::getInstance()
-                        ->get($related_contact->related_id)->toArray();
-                }
-            } catch (Tinebase_Exception_NotFound $tenf) {
-                if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
-                    Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                        . ' Skipping dangling relation to missing contact ' . $related_contact->related_id
-                        . ': ' . $tenf->getMessage());
-                }
-            }
-        }
-        return $related_contacts;
+        return array_intersect_key($contact->toArray(), array_flip(self::PUBLIC_CONTACT_FIELDS));
     }
 
     protected function _createImageWatermarks(EventManager_Model_Event $event): void
