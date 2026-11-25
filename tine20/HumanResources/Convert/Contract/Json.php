@@ -25,10 +25,17 @@ class HumanResources_Convert_Contract_Json extends Tinebase_Convert_Json
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME => [
                     Tinebase_Record_Expander::GET_DELETED => true,
+                    Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                        HumanResources_Model_WorkingTimeScheme::FLDS_VERSIONS => [],
+                    ],
                 ],
             ],
         ];
         $expander = new Tinebase_Record_Expander(HumanResources_Model_Contract::class, $expanderDef);
         $expander->expand($records);
+
+        if (!$multiple) {
+            HumanResources_Controller_Contract::getInstance()->resolveEditableState($records);
+        }
     }
 }

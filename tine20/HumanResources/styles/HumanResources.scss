@@ -227,3 +227,12 @@
     70% { opacity: 0.7; }
     0% { opacity: 0; }
 }
+
+// previous / next version of a working time scheme (arrows as in the period picker)
+.HumanResourcesVersionPrev {
+    background-image:url(../../images/icon-set/icon_arrow_left.svg) !important;
+}
+
+.HumanResourcesVersionNext {
+    background-image:url(../../images/icon-set/icon_arrow_right.svg) !important;
+}

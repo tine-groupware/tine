@@ -216,11 +216,36 @@ class HumanResources_Controller_Employee extends Tinebase_Controller_Record_Abst
         $this->_checkContractsOverlap($_record);
         $this->_recordArraysToId($_record);
         HumanResources_Controller_Contract::getInstance()->setEmployee($_record);
+
+        // the working time schemes given with the contracts are reduced to their ids while saving the contracts
+        $this->_contractsWorkingTimeSchemes = [];
+        foreach ($_record->contracts ?? [] as $contract) {
+            $wts = is_array($contract) ? ($contract[HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME] ?? null) :
+                $contract->{HumanResources_Model_Contract::FLD_WORKING_TIME_SCHEME};
+            $id = is_array($contract) ? ($contract['id'] ?? null) : $contract->getId();
+            if ($id && (is_array($wts) || $wts instanceof Tinebase_Record_Interface)) {
+                $this->_contractsWorkingTimeSchemes[$id] = is_array($wts) ? $wts : clone $wts;
+            }
+        }
     }
+
+    /**
+     * working time schemes given with the contracts of the employee update, contract id => scheme
+     */
+    protected array $_contractsWorkingTimeSchemes = [];
 
     protected function _inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord)
     {
         parent::_inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord);
+
+        $contractsWorkingTimeSchemes = $this->_contractsWorkingTimeSchemes;
+        $this->_contractsWorkingTimeSchemes = [];
+        $contractCtrl = HumanResources_Controller_Contract::getInstance();
+        if ($contractCtrl->updateChangedWorkingTimeSchemes($contractsWorkingTimeSchemes)) {
+            // the expander may have cached the working time schemes before the update
+            Tinebase_Record_Expander_DataRequest::clearCache();
+            $updatedRecord->contracts = $contractCtrl->getContractsByEmployeeId($updatedRecord->getId());
+        }
 
         if ($updatedRecord->employment_end && $updatedRecord->employment_end !== $currentRecord->employment_end) {
             if (($contract = HumanResources_Controller_Contract::getInstance()->getValidContract($updatedRecord->employment_end)) &&

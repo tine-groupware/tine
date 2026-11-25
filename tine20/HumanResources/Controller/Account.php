@@ -277,6 +277,9 @@ class HumanResources_Controller_Account extends Tinebase_Controller_Record_Abstr
         $vacCorrections = HumanResources_Controller_VacationCorrection::getInstance()->search(
             Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_VacationCorrection::class, [
                 ['field' => HumanResources_Model_VacationCorrection::FLD_ACCOUNT_ID, 'operator' => 'equals', 'value' => $account->getId()],
+                // requested and declined corrections don't change the vacation entitlement
+                ['field' => HumanResources_Model_VacationCorrection::FLD_STATUS, 'operator' => 'equals',
+                    'value' => HumanResources_Config::WTR_CORRECTION_STATUS_ACCEPTED],
             ]));
 
         $possibleVacationDays += (int)$vacCorrections->sum(HumanResources_Model_VacationCorrection::FLD_CORRECTION);

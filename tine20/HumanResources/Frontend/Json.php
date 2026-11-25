@@ -561,7 +561,6 @@ class HumanResources_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         
         // find out disabled days for the different contracts
         foreach ($contracts as $contract) {
-            $json = $contract->getWorkingTimeJson();
             $startDay = ($contract->start_date == NULL) ? $minDate : (($contract->start_date < $minDate) ? $minDate : $contract->start_date);
             $stopDay  = ($contract->end_date == NULL)   ? $maxDate : (($contract->end_date > $maxDate)   ? $maxDate : $contract->end_date);
 
@@ -569,21 +568,13 @@ class HumanResources_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 $firstDay = clone $startDay;
                 $first = FALSE;
             }
-            
-            // find out weekdays to disable
-            if (is_array($json)) {
-                foreach($json['days'] as $index => $hours) {
-                    $hours = intval($hours);
-                    if ($hours === 0) {
-                        $day = clone $startDay;
-                        $day->setWeekDay(($index+1));
-                        if ($day->compare($startDay) < 0) $day->addWeek(1);
-                        while ($day->compare($stopDay) < 1) {
-                            $exdate = clone $day;
-                            $excludeDates[] = $exdate;
-                            $day->addWeek(1);
-                        }
-                    }
+
+            // find out weekdays to disable (the working time scheme may have versions valid from different dates)
+            for ($day = clone $startDay; $day->compare($stopDay) < 1; $day->addDay(1)) {
+                $json = $contract->getWorkingTimeJson($day);
+                $index = ((int) $day->format('w') + 6) % 7; // json days start with monday
+                if (is_array($json) && 0 === intval($json['days'][$index] ?? 0)) {
+                    $excludeDates[] = clone $day;
                 }
             }
             // search feast days

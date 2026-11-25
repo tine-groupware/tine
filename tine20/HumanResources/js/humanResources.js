@@ -13,6 +13,7 @@ import './Application';
 import './Models'
 import './EmployeeGridPanel'
 import './ExceptionHandler'
+import './WorkingTimeSchemeVersions'
 import './ContractEditDialog'
 import './EmployeeEditDialog'
 import './FreeDayGridPanel'

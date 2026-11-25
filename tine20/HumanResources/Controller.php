@@ -100,7 +100,7 @@ class HumanResources_Controller extends Tinebase_Controller_Event
             'id' => 'hr_wts',
             'application_id' => $application,
             'model' => 'HumanResources_Model_WorkingTimeScheme',
-            'label' => 'Working time scheme' // _('Working time scheme')
+            'label' => 'Working time schemes' // _('Working time schemes')
         )));
 
         return $result;

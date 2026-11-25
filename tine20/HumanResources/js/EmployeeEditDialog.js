@@ -555,7 +555,7 @@ Tine.HumanResources.EmployeeEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
         }];
 
         this.costCenterGridPanel = new Ext.Panel({
-            title: 'Evaluation Dimensions',
+            title: this.app.i18n._('Evaluation Dimensions'),
             app: this.app,
             editDialog: this,
             items: [
@@ -572,7 +572,7 @@ Tine.HumanResources.EmployeeEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
 
         if (Tine.Tinebase.appMgr.isEnabled('Inventory')) {
             this.inventoryGridPanel = new Tine.Inventory.InventoryItemGridPanel({
-                title: 'Inventory',
+                title: this.app.i18n._('Inventory'),
                 app: this.app,
                 editDialog: this,
                 frame: false,

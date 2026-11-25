@@ -78,7 +78,7 @@ class HumanResources_Model_DivisionGrants extends Tinebase_Model_Grants
             ],
             self::READ_BASIC_EMPLOYEE_DATA => [
                 self::LABEL         => 'Read basic employee',  // _('Read basic employee')
-                self::DESCRIPTION   => 'The permission to read basic employee data for all employees in this division..',  // _('The permission to read basic employee data for all employees in this division.')
+                self::DESCRIPTION   => 'The permission to read basic employee data for all employees in this division.',  // _('The permission to read basic employee data for all employees in this division.')
             ],
             self::READ_EMPLOYEE_DATA => [
                 self::LABEL         => 'Read employee',  // _('Read employee')
