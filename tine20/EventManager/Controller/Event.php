@@ -454,8 +454,18 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         $startChanged = array_key_exists('start', $changed_fields);
         $endChanged   = array_key_exists('end', $changed_fields);
         $appointments = $updatedRecord->{EventManager_Model_Event::FLD_APPOINTMENTS};
-        $wholeEventEntry = null;
+        $appointments_diff = $currentRecord->{EventManager_Model_Event::FLD_APPOINTMENTS}->diff($appointments);
 
+        if (
+            !$nameChanged && !$startChanged && !$endChanged
+            && count($appointments_diff->added) === 0
+            && count($appointments_diff->modified) === 0
+            && count($appointments_diff->removed) === 0
+        ) {
+            return; // e.g. statistics-only update from the public registration
+        }
+
+        $wholeEventEntry = null;
         foreach ($this->_getCalendarEventRelations($updatedRecord) as $relation) {
             if (empty($relation->remark)) {
                 if (!$calendarEvent = $this->_getRelatedCalendarEvent($relation)) {
