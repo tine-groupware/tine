@@ -737,12 +737,31 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         return $response;
     }
 
+    /**
+     * returns an event for the public endpoints - draft events (status 2) are not public, they are
+     * handled like not existing events
+     *
+     * @param string $eventId
+     * @param bool $allowDraft true for the registration preview (token 'preview')
+     * @return EventManager_Model_Event
+     * @throws Tinebase_Exception_NotFound
+     */
+    public function getPublicEvent(string $eventId, bool $allowDraft = false): EventManager_Model_Event
+    {
+        $event = $this->get($eventId);
+        if (!$allowDraft && $event->getIdFromProperty(EventManager_Model_Event::FLD_STATUS) === '2') {
+            throw new Tinebase_Exception_NotFound('Event not found');
+        }
+        return $event;
+    }
+
     public function publicApiGetEvent($event_id, $token = null)
     {
         $assertAclUsage = $this->assertPublicUsage();
         try {
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
-            $event = $this->get($event_id);
+            $event = $this->getPublicEvent((string) $event_id, $token === 'preview');
+
             Tinebase_CustomField::getInstance()->resolveRecordCustomFields($event);
 
             $converter = Tinebase_Convert_Factory::factory($event);

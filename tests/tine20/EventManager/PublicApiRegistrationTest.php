@@ -863,6 +863,113 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $this->_assertCheckboxBookedPlaces($checkbox, 0);
     }
 
+    /************ publicApiGetEvent *************/
+
+    public function testPublicApiGetEventActive()
+    {
+        [$event] = $this->_createEventWithOptions();
+
+        self::assertSame(200, $this->_getPublicEvent($event->getId())[0]);
+        self::assertSame(200, $this->_getPublicEvent($event->getId(), 'preview')[0]);
+        self::assertSame(200, $this->_getPublicEvent(
+            $event->getId(),
+            $this->_getAccountToken($this->_getUniqueEmail('active'))
+        )[0]);
+    }
+
+    public function testPublicApiGetEventDraftIsOnlyAvailableInPreview()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $event = $this->_setEventToDraft($event);
+
+        // event detail page
+        self::assertSame(404, $this->_getPublicEvent($event->getId())[0]);
+        // registration page with a real token
+        self::assertSame(404, $this->_getPublicEvent(
+            $event->getId(),
+            $this->_getAccountToken($this->_getUniqueEmail('draft'))
+        )[0]);
+        // registration preview
+        [$status, $data] = $this->_getPublicEvent($event->getId(), 'preview');
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame($event->getId(), $data['id']);
+    }
+
+    /**
+     * someone who knows the id of a draft event can't register / request registration links for it
+     */
+    public function testPublicApiPostEndpointsDeniedForDraftEvent()
+    {
+        [$event, $checkbox] = $this->_createEventWithOptions();
+        $email = $this->_getUniqueEmail('draft');
+        $parentEmail = $this->_getUniqueEmail('draftparent');
+        // created while the event was still active
+        [$consentToken] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $this->_getMinorContactDetails(),
+            [$checkbox->getId() => 'true']
+        );
+        $event = $this->_setEventToDraft($event);
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $email)
+        );
+        self::assertSame(404, $status, 'registration: ' . print_r($data, true));
+
+        [$status, $data] = $this->_callPublicApi(
+            '/EventManager/registration/doubleOptIn/' . $event->getId(),
+            ['email' => $email],
+            fn() => EventManager_Controller_Registration::getInstance()
+                ->publicApiPostDoubleOptIn($event->getId())
+        );
+        self::assertSame(404, $status, 'double opt-in: ' . print_r($data, true));
+
+        [$status, $data] = $this->_callPublicApi(
+            '/EventManager/registration/parentConsent/' . $event->getId(),
+            [
+                'eventId'        => $event->getId(),
+                'parentEmail'    => $parentEmail,
+                'contactDetails' => $this->_getMinorContactDetails(),
+                'replies'        => [$checkbox->getId() => 'true'],
+            ],
+            fn() => EventManager_Controller_Registration::getInstance()
+                ->publicApiPostParentConsentRequest($event->getId())
+        );
+        self::assertSame(400, $status, 'parent consent request: ' . print_r($data, true));
+
+        [$status, $data] = $this->_postParentConsentConfirm($consentToken, [
+            'token'          => $this->_getAccountToken($parentEmail),
+            'eventId'        => $event->getId(),
+            'contactDetails' => $this->_getMinorContactDetails() + ['registration_id' => ''],
+            'registrantDetails' => ['n_given' => 'Parent', 'n_family' => 'Phpunit'],
+            'replies'        => [$checkbox->getId() => 'true'],
+        ]);
+        self::assertSame(400, $status, 'parent consent confirm: ' . print_r($data, true));
+
+        $this->_assertNoRegistrations($event);
+    }
+
+    protected function _setEventToDraft(EventManager_Model_Event $event): EventManager_Model_Event
+    {
+        $event->status = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_STATUS)
+            ->records->getById('2');
+        return EventManager_Controller_Event::getInstance()->update($event);
+    }
+
+    /**
+     * @return array [statusCode, decodedBody]
+     */
+    protected function _getPublicEvent(string $eventId, ?string $token = null): array
+    {
+        /** @var \Laminas\Diactoros\Response $response */
+        $response = EventManager_Controller_Event::getInstance()->publicApiGetEvent($eventId, $token);
+        $response->getBody()->rewind();
+
+        return [$response->getStatusCode(), json_decode($response->getBody()->getContents(), true)];
+    }
+
     /************ transaction / cleanup helpers *************/
 
     /**
