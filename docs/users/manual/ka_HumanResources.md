@@ -266,7 +266,9 @@ Verträge legen Sie unter dem Reiter Verträge an. Klicken Sie unterhalb der Tab
 
 - Anfang und Ende: der Zeitraum des Vertrags; Anfang ist Pflicht. Ein Vertrag ohne Ende gilt unbefristet. Verträge einer Person dürfen sich nicht überschneiden. Legen Sie einen Vertrag an, während der vorherige noch kein Ende hat, wird der vorherige automatisch am Vortag beendet.
 - Feiertagskalender (Pflicht): der [Feiertagskalender](#feiertagskalender) für diese Person. Ist ein Standard-Feiertagskalender eingestellt, ist er vorausgewählt.
-- Urlaubstage eines Kalenderjahrs (Pflicht): der vertraglich vereinbarte Jahresurlaub in Tagen. Beginnt oder endet der Vertrag im Laufe des Jahres, wird der Anspruch anteilig berechnet.
+- Urlaubstage bei 5-Tage-Woche (Pflicht): der vertraglich vereinbarte Jahresurlaub, bezogen auf eine Woche mit 5 Arbeitstagen.
+- Urlaubsanspruch: Wöchentliche Arbeitstage: die Wochentage mit Arbeitszeit im Arbeitszeitschema, bei einem gemeinsamen Schema mit Versionen die Version, die zum Anfang des Vertrags gilt. Wird automatisch ermittelt.
+- Urlaubstage eines Kalenderjahrs: wird berechnet – Urlaubstage bei 5-Tage-Woche × wöchentliche Arbeitstage ÷ 5, auf ganze Tage gerundet (ab einem halben Tag aufgerundet). Beispiel: 30 Tage bei 3 Arbeitstagen pro Woche ergeben 18 Urlaubstage. Wie viele Stunden an einem Tag gearbeitet wird, spielt keine Rolle. Beginnt oder endet der Vertrag im Laufe des Jahres, wird der Anspruch anteilig berechnet.
 - Jährliches Umsatzziel: nur mit der Funktion [Umsatzanalyse](#umsatzanalyse).
 - Arbeitszeit: Wählen Sie unter Arbeitszeitschema eine Vorlage oder ein gemeinsames Schema (siehe [Arbeitszeitschemata](#arbeitszeitschemata)). Bei einer Vorlage übernimmt der Vertrag die Wochentage und Regeln als eigenes, individuelles Schema, das Sie hier anpassen können. Ein gemeinsames Schema wird nur angezeigt und in den Stammdaten geändert.
 

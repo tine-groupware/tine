@@ -125,19 +125,21 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
                 'sortable'   => FALSE,
                 'showInDetailsPanel' => TRUE,
             ),
+            // vacation_days is calculated from the next two fields by the client (see calculateVacationDays)
             self::FLD_VACATION_ENTITLEMENT_BASE => [
-                self::LABEL => 'Base Vacation Days',    // _('Base Vacation Days')
+                self::LABEL => 'Vacation days of a 5-day week',    // _('Vacation days of a 5-day week')
                 self::TYPE => self::TYPE_INTEGER,
                 self::DEFAULT_VAL => 27,
                 'sortable'   => false,
-                self::DISABLED  => true, // not working yet, calculation in update script was wrong, no ui yet
+                'showInDetailsPanel' => true,
             ],
+            // derived from the working time scheme: weekdays with working time (see getWeeklyWorkingDays)
             self::FLD_VACATION_ENTITLEMENT_DAYS => [
                 self::LABEL => 'Weekly working days for vacation',    // _('Weekly working days for vacation')
                 self::TYPE => self::TYPE_INTEGER,
                 self::DEFAULT_VAL => 5,
                 'sortable'   => false,
-                self::DISABLED => true, // not working yet
+                'showInDetailsPanel' => true,
             ],
             'feast_calendar_id' => array(
                 'label' => 'Holiday Calendar',    // _('Holiday Calendar')
@@ -246,6 +248,32 @@ class HumanResources_Model_Contract extends Tinebase_Record_Abstract
         }
         
         return $whours;
+    }
+
+    /**
+     * the number of weekdays with working time
+     *
+     * @param Tinebase_DateTime|null $date the version of the working time scheme valid at this date
+     * @return int
+     */
+    public function getWeeklyWorkingDays(?Tinebase_DateTime $date = null): int
+    {
+        $json = $this->getWorkingTimeJson($date);
+        return count(array_filter($json['days'] ?? [], fn ($seconds) => (float)$seconds > 0));
+    }
+
+    /**
+     * the vacation days of a calendar year: the vacation days of a 5-day week converted to the weekly working days,
+     * rounded to whole days (half days up, like Section 5 (2) BUrlG) - the client calculates the same
+     * (ContractEditDialog.calculateVacationDays)
+     *
+     * @param int $baseDays vacation days of a 5-day week
+     * @param int $weeklyWorkingDays
+     * @return int
+     */
+    public static function calculateVacationDays(int $baseDays, int $weeklyWorkingDays): int
+    {
+        return (int)round($baseDays * $weeklyWorkingDays / 5);
     }
 
     /**

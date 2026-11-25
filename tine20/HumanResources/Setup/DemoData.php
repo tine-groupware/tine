@@ -303,6 +303,7 @@ class HumanResources_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
             'end_date'   => null,
             'employee_id' => null,
             'vacation_days' => 30,
+            HumanResources_Model_Contract::FLD_VACATION_ENTITLEMENT_BASE => 30,
             'feast_calendar_id' => $this->_feastCalendar,
             'working_time_scheme'  => $this->_getWorkingTime()->getId(),
             'yearly_turnover_goal' => 12000 * mt_rand(2, 10),

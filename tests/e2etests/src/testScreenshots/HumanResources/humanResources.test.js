@@ -88,7 +88,8 @@ beforeAll(async () => {
             n_given: 'Doku', n_family: employeeName, n_fn: 'Doku ' + employeeName,
             number: 90000 + Math.floor(Math.random() * 9999), division_id: division.id,
             employment_begin: month(-2) + ' 00:00:00',
-            contracts: [{id: 'e2econtract', vacation_days: 30, feast_calendar_id: calendar.id, start_date: month(-2) + ' 00:00:00',
+            contracts: [{id: 'e2econtract', vacation_days: 30, vacation_entitlement_base: 30, feast_calendar_id: calendar.id,
+                start_date: month(-2) + ' 00:00:00',
                 working_time_scheme: Object.assign({}, template, {id: null})}],
         });
         await HR.recalculateEmployeesWTReports(employee.id, true);
@@ -264,9 +265,12 @@ describe('employee', () => {
             expect(await endDateInvalid(startDate)).toBe(true);
             expect(await endDateInvalid('')).toBe(false);
 
-            // changes of the dialog are applied to the contract before the new contract is created
-            await contractDialog.$eval('input[name=vacation_days]', (el) => { el.focus(); el.select(); });
-            await contractDialog.type('input[name=vacation_days]', '31');
+            // changes of the dialog are applied to the contract before the new contract is created - the vacation days
+            // are calculated from the vacation days of a 5-day week and the weekly working days of the scheme
+            await contractDialog.$eval('input[name=vacation_entitlement_base]', (el) => { el.focus(); el.select(); });
+            await contractDialog.type('input[name=vacation_entitlement_base]', '31');
+            const weeklyDays = +await contractDialog.$eval('input[name=vacation_entitlement_days]', (el) => el.value);
+            const vacationDays = String(Math.round(31 * weeklyDays / 5));
 
             // the contract dialog closes, the employee dialog asks for the start date of the new contract
             const contractClosed = new Promise((resolve) => contractDialog.once('close', resolve));
@@ -286,7 +290,8 @@ describe('employee', () => {
             await (await visibleRow(editDialog, '.x-grid3-row')).click();
             const changedDialog = await lib.getEditDialog('Bearbeiten', editDialog);
             await changedDialog.waitForSelector('input[name=weekdays_0]', {visible: true});
-            expect(await changedDialog.$eval('input[name=vacation_days]', (el) => el.value)).toBe('31');
+            expect(await changedDialog.$eval('input[name=vacation_entitlement_base]', (el) => el.value)).toBe('31');
+            expect(await changedDialog.$eval('input[name=vacation_days]', (el) => el.value)).toBe(vacationDays);
             await lib.clickOnElementWaitPageClosed(changedDialog, 'button', 'Abbrechen');
             if (await editDialog.evaluate(() => Array.from(document.querySelectorAll('.x-btn-text'))
                 .some((el) => el.textContent.trim() === 'Zurück' && el.getBoundingClientRect().width > 0))) {

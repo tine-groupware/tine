@@ -30,6 +30,9 @@ Tine.HumanResources.FreeTimePlanningPanel = Ext.extend(Tine.widgets.grid.GridPan
     // border: false,
     // layout: 'border',
     recordClass: 'Tine.HumanResources.Model.Employee',
+    // own state - the default (from the record class) is the one of the employee grid, its column order and hidden
+    // columns were applied here
+    stateId: 'HumanResources-FreeTimePlanning-GridPanel',
     autoRefreshInterval: null,
     listenMessageBus: false,
     displaySelectionHelper: false,
@@ -77,6 +80,23 @@ Tine.HumanResources.FreeTimePlanningPanel = Ext.extend(Tine.widgets.grid.GridPan
 
         // me.gridConfig.autoExpandColumn = 'account_id';
         me.gridConfig.forceFit = false;
+
+        // the order is fixed: number, name, division, remaining vacation, then the days of the period
+        me.gridConfig.enableColumnMove = false;
+        // the saved state can only change the width / visibility of the fixed columns - the day columns change with the
+        // period, and the grid moves each column of the state to its index in the state
+        me.gridConfig.applyState = function(state, ...args) {
+            if (state && state.columns) {
+                state = Object.assign({}, state, {
+                    columns: _.compact(_.map(me.fixedColumnIds, (id) => _.find(state.columns, {id})))
+                });
+                if (state.columns.length !== me.fixedColumnIds.length) {
+                    // incomplete (e.g. from an older version) - keep the default order
+                    delete state.columns;
+                }
+            }
+            return this.constructor.prototype.applyState.call(this, state, ...args);
+        };
         me.gridConfig.cm = new Ext.grid.ColumnModel({
             defaults: {
                 width: 30,
@@ -133,6 +153,7 @@ Tine.HumanResources.FreeTimePlanningPanel = Ext.extend(Tine.widgets.grid.GridPan
                 }
             }, defaults)
         ];
+        me.fixedColumnIds = _.map(columns, 'id');
 
         let period = me.periodPicker.getValue();
         let day = period.from;
