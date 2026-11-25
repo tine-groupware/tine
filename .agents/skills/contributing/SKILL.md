@@ -8,7 +8,7 @@ description: >-
 license: AGPL-3.0
 metadata:
   author: Cornelius Weiss with Claude Code
-  version: "1.0"
+  version: "1.1"
 ---
 
 # Contributing a change
@@ -54,7 +54,15 @@ The CI runs the full suites on every merge request pipeline. Locally run only wh
 
 * Conventional commits (AGENTS.md), the subject says what changed for the user, the body explains the why (cause,
   and which commit introduced it if known).
-* One commit per logical change; fixups of an unpushed / unmerged own branch: amend or squash.
+* Meaningful commits: one commit per logical change - they are merged as they are (no squash, see "Merge
+  request"), so the history of the merge request is the history of the target branch. Several logical changes in
+  one merge request stay separate commits, e.g. a feature and a fix found on the way. A change of shared code
+  (Tinebase, widgets, base classes) is an own commit with its own scope, also when a feature needs it or showed
+  the problem, and also when asked for "in the same change / merge request" - that means the same merge request,
+  not the same commit.
+* Corrections of an own commit not merged yet (review findings, a forgotten case, a failed test) go into that
+  commit: amend, or `git commit --fixup <commit>` + `git rebase -i --autosquash <target branch>` (without an editor:
+  `GIT_SEQUENCE_EDITOR=true`), then push with force with lease - no "fix review" commits on top.
 * Only when the user asks for it. Never commit secrets, temporary scripts, screenshots or local config.
 * The repo is public (GitHub): no internal hostnames / URLs, internal project paths, customer names or customer
   data in code, tests, config defaults, commit messages or skills.
@@ -62,6 +70,7 @@ The CI runs the full suites on every merge request pipeline. Locally run only wh
 ## Merge request
 
 * Title = subject of the (main) commit, target = the target branch, remove the source branch after merge.
+* No squash: switch off "Squash commits" (the gitlab project preselects it) - the commits are merged as they are.
 * Description in English (not all developers speak German):
   * what was wrong / is new
   * the cause (and which commit introduced it, if known)
