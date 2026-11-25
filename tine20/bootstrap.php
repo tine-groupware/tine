@@ -33,6 +33,30 @@ if (extension_loaded('mbstring')) {
     mb_internal_encoding("UTF-8");
 }
 
+// CLI: stop if the shell working directory is stale after a switch of the release symlink.
+// The shell keeps the old directory, thus a relative call (php tine20.php) runs the old release.
+if (PHP_SAPI === 'cli') {
+    (static function () {
+        $cwd = getcwd();
+        $pwd = getenv('PWD');
+        if (! $cwd || ! $pwd || ! str_starts_with($cwd . '/', __DIR__ . '/')) {
+            return;
+        }
+        $pwdReal = realpath($pwd);
+        $relPath = substr($cwd, strlen(__DIR__));
+        if (! $pwdReal || $pwdReal === $cwd || ! str_ends_with($pwdReal, $relPath)) {
+            return;
+        }
+        $otherRelease = substr($pwdReal, 0, strlen($pwdReal) - strlen($relPath));
+        if ($otherRelease !== __DIR__ && is_file($otherRelease . '/bootstrap.php')) {
+            fwrite(STDERR, "ERROR: stale working directory $cwd\n"
+                . "$pwd now points to $pwdReal\n"
+                . "Run \"cd $pwd\" and try again.\n");
+            exit(1);
+        }
+    })();
+}
+
 // intialize composers autoloader
 $autoloader = require __DIR__ . '/vendor/autoload.php';
 
