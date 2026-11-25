@@ -24,26 +24,9 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('EventManager'), Tine.Tinebase.A
         window.open(`${getBaseUrl()}/EventManager/view/event/${eventId}`);
     };
 
-    const openRegistrationPage = async (eventId) => {
+    const openRegistrationPage = (eventId) => {
         if (!eventId) return;
-        const baseUrl = getBaseUrl();
-        const previewUrl = `${baseUrl}/EventManager/view/event/${eventId}/registration/preview`;
-        const win = window.open('about:blank');
-
-        try {
-            const resp = await fetch(`${baseUrl}/EventManager/registration/doubleOptIn/${eventId}`, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ eventId, email: '' }),
-            });
-            const data = resp.ok ? await resp.json() : null;
-            const link = Array.isArray(data) && data[0] ? `${baseUrl}${data[0]}` : previewUrl;
-            win ? (win.location.href = link) : window.open(link);
-        } catch (e) {
-            console.error(e);
-            if (win) win.location.href = previewUrl;
-        }
+        window.open(`${getBaseUrl()}/EventManager/view/event/${eventId}/registration/preview`);
     };
 
     // --- grid panel ---
