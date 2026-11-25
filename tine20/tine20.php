@@ -13,7 +13,7 @@ if (php_sapi_name() != 'cli') {
     die('Not allowed: wrong sapi name!');
 }
 
-require_once 'bootstrap.php';
+require_once __DIR__ . '/bootstrap.php';
 
 /**
  * options

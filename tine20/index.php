@@ -12,7 +12,7 @@
 $time_start = microtime(true);
 $pid = getmypid();
 
-require_once 'bootstrap.php';
+require_once __DIR__ . '/bootstrap.php';
 
 Tinebase_Core::set(Tinebase_Core::STARTTIME, $time_start);
 
