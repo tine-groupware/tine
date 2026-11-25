@@ -976,6 +976,74 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      * commits the unittest transaction, because a failing _processRegistration() rolls back
      * everything that is open - data created afterwards is removed in tearDown()
      */
+    /************ publicApiGetAccountDetails *************/
+
+    /**
+     * a verified address must only find the contact with exactly this address: anna@… got the contact
+     * (and the children) of johanna@… - and only dependants and the form fields are returned
+     */
+    public function testPublicApiGetAccountDetailsExactEmailOnly()
+    {
+        $annaEmail = $this->_getUniqueEmail('anna');
+        $johannaEmail = 'joh' . $annaEmail; // contains $annaEmail
+        $this->_cleanupEmails[] = $johannaEmail;
+
+        $cc = Addressbook_Controller_Contact::getInstance();
+        $kid = $cc->create(new Addressbook_Model_Contact(['n_given' => 'Kid', 'n_family' => 'PHPUNIT']));
+        $colleague = $cc->create(new Addressbook_Model_Contact(['n_given' => 'Colleague', 'n_family' => 'PHPUNIT']));
+        $johanna = $cc->create(new Addressbook_Model_Contact([
+            'n_given' => 'Johanna',
+            'n_family' => 'PHPUNIT',
+            'email' => $johannaEmail,
+            'adr_one_locality' => 'Hamburg',
+            'note' => 'internal note',
+            'relations' => [[
+                'related_model' => Addressbook_Model_Contact::class,
+                'related_backend' => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                'related_id' => $kid->getId(),
+                'related_degree' => Tinebase_Model_Relation::DEGREE_CHILD,
+                'type' => EventManager_Controller_Registration::RELATION_TYPE_DEPENDANT,
+            ], [
+                'related_model' => Addressbook_Model_Contact::class,
+                'related_backend' => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                'related_id' => $colleague->getId(),
+                'related_degree' => Tinebase_Model_Relation::DEGREE_SIBLING,
+                'type' => 'COLLEAGUE',
+            ]],
+        ]));
+        $this->_cleanupContactIds = array_merge($this->_cleanupContactIds, [$kid->getId(), $colleague->getId()]);
+
+        // anna: no contact of her own - nothing of johanna
+        [$accountOwner, $registrations, $dependants] = $this->_getAccountDetails($annaEmail);
+        self::assertSame([], $accountOwner, 'contact of another address returned');
+        self::assertSame([], $registrations);
+        self::assertSame([], $dependants);
+
+        // johanna: her contact with the form fields only, and her dependants only
+        [$accountOwner, $registrations, $dependants] = $this->_getAccountDetails($johannaEmail);
+        self::assertCount(1, $accountOwner);
+        self::assertSame($johanna->getId(), $accountOwner[0]['id']);
+        self::assertSame('Hamburg', $accountOwner[0]['adr_one_locality']);
+        $publicFields = EventManager_Controller_Event::PUBLIC_CONTACT_FIELDS;
+        self::assertSame([], array_diff(array_keys($accountOwner[0]), $publicFields));
+        self::assertArrayNotHasKey('note', $accountOwner[0]);
+        self::assertSame([], $registrations, 'the contact must not be returned as registrations');
+        self::assertSame([$kid->getId()], array_column($dependants, 'id'), 'only dependants, no other relations');
+        self::assertSame([], array_diff(array_keys($dependants[0]), $publicFields));
+    }
+
+    /**
+     * @return array [accountOwner, registrations, dependants]
+     */
+    protected function _getAccountDetails(string $email): array
+    {
+        $response = EventManager_Controller_Event::getInstance()
+            ->publicApiGetAccountDetails($this->_getAccountToken($email));
+        $response->getBody()->rewind();
+        self::assertSame(200, $response->getStatusCode());
+        return json_decode($response->getBody()->getContents(), true);
+    }
+
     protected function _commitTestTransaction(): void
     {
         $this->_testNeedsTransaction();

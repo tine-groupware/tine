@@ -1009,7 +1009,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $request['registrantDetails']['registration_id'] = $requestedRegistrationId;
         } else {
             // same lookup as _syncAddressbookContact(), so both pick the same contact
-            $ownerContact = $this->_findContactByEmail(
+            $ownerContact = $this->findContactByEmail(
                 $verifiedEmail,
                 $isOnBehalf
                     ? ($request['registrantDetails']['n_given'] ?? null)
@@ -1555,7 +1555,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $cc = Addressbook_Controller_Contact::getInstance();
         $oldAcl = $cc->doContainerACLChecks(false);
         try {
-            $contact = $this->_findContactByEmail($email, $data['n_given'] ?? null);
+            $contact = $this->findContactByEmail($email, $data['n_given'] ?? null);
 
             if (!$contact) {
                 $contact = new Addressbook_Model_Contact([], true);
@@ -1586,6 +1586,44 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     public const RELATION_TYPE_DEPENDANT = 'EVENTMANAGER_DEPENDANT';
 
     /**
+     * the dependants of a contact (e.g. children registered by a guardian): contacts related with
+     * RELATION_TYPE_DEPENDANT only - other relations of the contact (employer, colleagues, ...) are
+     * none of the business of the public registration
+     *
+     * Runs without ACL/right checks: only call this for a contact verified via JWT.
+     *
+     * @return Addressbook_Model_Contact[]
+     */
+    public function getDependantContacts(Addressbook_Model_Contact $contact): array
+    {
+        $cc = Addressbook_Controller_Contact::getInstance();
+        $restore = $cc->assertPublicUsage();
+        try {
+            $relations = Tinebase_Relations::getInstance()->getRelations(
+                Addressbook_Model_Contact::class,
+                Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                $contact->getId(),
+                null,
+                [self::RELATION_TYPE_DEPENDANT],
+                true
+            );
+        } finally {
+            $restore();
+        }
+
+        $dependants = [];
+        foreach ($relations as $relation) {
+            if (
+                $relation->type === self::RELATION_TYPE_DEPENDANT
+                && $relation->related_record instanceof Addressbook_Model_Contact
+            ) {
+                $dependants[] = $relation->related_record;
+            }
+        }
+        return $dependants;
+    }
+
+    /**
      * Participant without email, registered on behalf of someone else (e.g. a child):
      * the email can't identify the contact, so it is looked up among the contacts related to
      * the registrant's contact by first + last name. If none matches, a new contact is created
@@ -1607,20 +1645,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $cc = Addressbook_Controller_Contact::getInstance();
         $restore = $cc->assertPublicUsage();
         try {
-            $relations = Tinebase_Relations::getInstance()->getRelations(
-                Addressbook_Model_Contact::class,
-                Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
-                $registrantContact->getId(),
-                null,
-                [],
-                true
-            );
-
-            foreach ($relations as $relation) {
-                $related = $relation->related_record;
-                if (!$related instanceof Addressbook_Model_Contact) {
-                    continue;
-                }
+            foreach ($this->getDependantContacts($registrantContact) as $related) {
                 if (
                     $normalize($related->n_given) === $givenName
                     && $normalize($related->n_family) === $familyName
@@ -1908,7 +1933,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             }
 
             $token = JWT::encode(['email' => $email], $key, 'HS256');
-            $contact = $this->_findContactByEmail($email);
+            $contact = $this->findContactByEmail($email);
 
             $link = $event_id === 'null'
                 ? '/EventManager/view/account/' . $token
@@ -1953,7 +1978,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
      * on the contact containers. Only call this with an email address the caller may act for
      * (verified via JWT, or the recipient of the mail that is about to be sent).
      */
-    private function _findContactByEmail(string $email, ?string $givenName = null): ?Addressbook_Model_Contact
+    public function findContactByEmail(string $email, ?string $givenName = null): ?Addressbook_Model_Contact
     {
         $email = strtolower(trim($email));
         if ($email === '') {
