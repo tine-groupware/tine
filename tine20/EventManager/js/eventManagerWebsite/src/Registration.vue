@@ -1851,7 +1851,8 @@ const handleGuardianFromConsent = (pending) => {
 
 const fetchEvent = async () => {
   let eventId = route.params.id;
-  const response = await fetch(`/EventManager/event/${eventId}`, {
+  // the token is needed: draft events are only available in the preview
+  const response = await fetch(`/EventManager/event/${eventId}/registration/${route.params.token}`, {
     method: 'GET'
   });
   const data = await response.json();
