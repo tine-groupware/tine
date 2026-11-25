@@ -957,6 +957,13 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             Tinebase_Exception::log($tecc);
             $response = new \Laminas\Diactoros\Response('php://memory', 409, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($tecc->getMessage()));
+        } catch (Tinebase_Exception_Duplicate $ted) {
+            Tinebase_Exception::log($ted);
+            $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+            $response = new \Laminas\Diactoros\Response('php://memory', 422, ['Content-Type' => 'application/json']);
+            $response->getBody()->write(json_encode([
+                'error' => $translate->_('It is not possible to add the same participant multiple times'),
+            ]));
         } catch (Throwable $t) {
             Tinebase_Exception::log($t);
             $response = new \Laminas\Diactoros\Response('php://memory', 500, ['Content-Type' => 'application/json']);
@@ -975,6 +982,13 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $registration = $this->_doProcessRegistration($request, $event_id, $parentConsentGiven, $verifiedEmail);
             $tm->commitTransaction($transactionId);
             return $registration;
+        } catch (Tinebase_Exception_Duplicate $ted) {
+            $tm->rollBack();
+            Tinebase_Exception::log($ted);
+            $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+            throw new Tinebase_Exception_SystemGeneric(
+                $translate->_('It is not possible to add the same participant multiple times')
+            );
         } catch (Throwable $t) {
             $tm->rollBack();
             throw $t;
@@ -1559,7 +1573,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 $contact->email = $email;
                 $contact->container_id = $containerId;
                 $this->_applyContactNames($contact);
-                return $cc->create($contact);
+                return $cc->create($contact, false);
             }
 
             if (
@@ -1637,7 +1651,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $contact->container_id = EventManager_Config::getInstance()
                 ->get(EventManager_Config::DEFAULT_CONTACT_EVENT_CONTAINER);
             $this->_applyContactNames($contact);
-            $contact = $cc->create($contact);
+            $contact = $cc->create($contact, false);
 
             Tinebase_Relations::getInstance()->addRelation(new Tinebase_Model_Relation([
                 'own_model'       => Addressbook_Model_Contact::class,
