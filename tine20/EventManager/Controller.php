@@ -77,7 +77,7 @@ class EventManager_Controller extends Tinebase_Controller_Event
                 'publicApiGetEvent',
                 [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
             ))->toArray());
-            $routeCollector->get('/account/{token}', (new Tinebase_Expressive_RouteHandler(
+            $routeCollector->get('/account/{token}[/event/{event_id}]', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiGetAccountDetails',
                 [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
@@ -107,6 +107,11 @@ class EventManager_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/registration/parentConsent/confirm/{token}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiGetParentConsentConfirm',
+                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+            ))->toArray());
+            $routeCollector->post('/registration/parentConsent/resend/{token}', (new Tinebase_Expressive_RouteHandler(
+                EventManager_Controller_Registration::class,
+                'publicApiPostParentConsentResend',
                 [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
             ))->toArray());
             $routeCollector->get('/registration/parentConsent/data/{token}', (new Tinebase_Expressive_RouteHandler(

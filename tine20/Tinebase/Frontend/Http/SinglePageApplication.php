@@ -39,6 +39,34 @@ class Tinebase_Frontend_Http_SinglePageApplication {
         return new \Laminas\Diactoros\Response\HtmlResponse($html, 200, self::getHeaders());
     }
 
+    /**
+     * simple public page with the default header / footer (public pages): title, message and an optional form button
+     * e.g. "link expired" pages of public workflows
+     *
+     * @param string      $title   already translated
+     * @param string|null $message already translated
+     * @param array|null  $action  ['url' => form action (POST), 'label' => already translated button label]
+     * @param int         $status  http status code
+     * @return \Laminas\Diactoros\Response\HtmlResponse
+     */
+    public static function getMessageHTML(
+        string $title,
+        ?string $message = null,
+        ?array $action = null,
+        int $status = 200
+    ): \Laminas\Diactoros\Response\HtmlResponse {
+        $fallbackHtml = '<h1>' . htmlspecialchars($title) . '</h1>'
+            . ($message ? '<p>' . htmlspecialchars($message) . '</p>' : '')
+            . ($action ? '<form method="post" action="' . htmlspecialchars($action['url']) . '">'
+                . '<button type="submit">' . htmlspecialchars($action['label']) . '</button></form>' : '');
+
+        return self::getClientHTML([], 'Tinebase', 'message.html.twig', [
+            'title' => $title,
+            'message' => $message,
+            'action' => $action,
+        ], $fallbackHtml)->withStatus($status);
+    }
+
     protected static function _getTwigRenderedClientHTML($entryPoints, $appName, $template, $context): string
     {
         $locale = $context['lang'] ?? Tinebase_Core::getLocale();

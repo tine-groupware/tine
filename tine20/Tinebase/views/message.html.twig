@@ -1,0 +1,23 @@
+{#
+ # simple public page with the default header / footer: a title, a message and an optional form button
+ # (see Tinebase_Frontend_Http_SinglePageApplication::getMessageHTML)
+ #}
+{% extends 'Tinebase/views/base.html.twig' %}
+
+{% block title %}
+    <title>{{ title }}</title>
+{% endblock %}
+
+{% block content %}
+    <div class="text-center">
+        <h2 class="mb-4 text-primary">{{ title }}</h2>
+        {% if message %}
+            <p>{{ message }}</p>
+        {% endif %}
+        {% if action %}
+            <form method="post" action="{{ action.url }}">
+                <button type="submit" class="btn btn-primary">{{ action.label }}</button>
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

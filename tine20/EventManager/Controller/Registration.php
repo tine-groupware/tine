@@ -159,8 +159,14 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectAfterCreate($_createdRecord, Tinebase_Record_Interface $_record)
     {
         parent::_inspectAfterCreate($_createdRecord, $_record);
-        $this->_processBookedOptionsAfterCreate($_record);
+        if (!$this->_isAwaitingParentConsent($_record)) {
+            $this->_processBookedOptionsAfterCreate($_record);
+        }
         $this->_updateParentStatistics($_record, false, true);
+        if ($this->_isAwaitingParentConsent($_record)) {
+            // the guardian gets the consent email, the confirmation follows when the guardian confirmed
+            return;
+        }
         $template = $this->_getTemplate($_record);
         $this->_sendProcessEmail($_record, $template);
     }
@@ -168,7 +174,17 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectAfterUpdate($_updatedRecord, $_record, $_oldRecord)
     {
         parent::_inspectAfterUpdate($_updatedRecord, $_record, $_oldRecord);
-        $this->_processBookedOptionsAfterUpdate($_updatedRecord, $_oldRecord);
+
+        // booked checkbox options take a place unless the registration awaits the parent consent
+        $wasPending = $this->_isAwaitingParentConsent($_oldRecord);
+        $isPending = $this->_isAwaitingParentConsent($_updatedRecord);
+        if (!$wasPending && !$isPending) {
+            $this->_processBookedOptionsAfterUpdate($_updatedRecord, $_oldRecord);
+        } elseif ($wasPending && !$isPending) {
+            $this->_processBookedOptionsAfterCreate($_updatedRecord);
+        } elseif (!$wasPending && $isPending) {
+            $this->_processBookedOptionsAfterDelete($_oldRecord);
+        }
 
         $isDeregistration = $_updatedRecord->{EventManager_Model_Registration::FLD_STATUS} === '3'
             && $_oldRecord->{EventManager_Model_Registration::FLD_STATUS} !== '3';
@@ -178,12 +194,16 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 $this->moveFilesToDeregistered($_record);
                 $this->_deleteBookedOptions($_record);
             }
-            $this->_sendProcessEmail($_record, 'SendDeregistrationEmail');
+            if (!$wasPending) {
+                $this->_sendProcessEmail($_record, 'SendDeregistrationEmail');
+            }
         }
 
+        // reactivated, or confirmed by the guardian: confirmation or waiting list email
         if (
             $_updatedRecord->{EventManager_Model_Registration::FLD_STATUS} !== "3"
-            && $_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === "3"
+            && !$isPending
+            && ($_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === "3" || $wasPending)
         ) {
             $template = $this->_getTemplate($_record);
             $this->_sendProcessEmail($_record, $template);
@@ -197,10 +217,53 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $this->_sendProcessEmail($_record, $template);
         }
 
-        $isReactivation = $_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === '3'
-            && $_updatedRecord->{EventManager_Model_Registration::FLD_STATUS} !== '3';
+        $isReactivation = ($_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === '3' || $wasPending)
+            && $_updatedRecord->{EventManager_Model_Registration::FLD_STATUS} !== '3'
+            && !$isPending;
 
         $this->_updateParentStatistics($_updatedRecord, true, $isReactivation);
+    }
+
+    /**
+     * deletes registrations that awaited the parent consent for longer than PARENT_CONSENT_EXPIRY_DAYS
+     * (scheduler task, see EventManager_Scheduler_Task::addDeleteExpiredParentConsentsTask)
+     *
+     * @return bool
+     */
+    public function deleteExpiredParentConsents(): bool
+    {
+        $days = max(1, (int) EventManager_Config::getInstance()->{EventManager_Config::PARENT_CONSENT_EXPIRY_DAYS});
+        $assertAclUsage = $this->assertPublicUsage();
+        try {
+            $ids = $this->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                    ['field' => EventManager_Model_Registration::FLD_STATUS, 'operator' => 'equals',
+                        'value' => EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT],
+                    ['field' => 'creation_time', 'operator' => 'before',
+                        'value' => Tinebase_DateTime::now()->subDay($days)],
+                ]),
+                null,
+                false,
+                true
+            );
+            if (!empty($ids)) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                        . ' Deleting ' . count($ids) . ' registrations awaiting the parent consent for more than '
+                        . $days . ' days');
+                }
+                $this->delete($ids);
+            }
+        } finally {
+            $assertAclUsage();
+        }
+        return true;
+    }
+
+    protected function _isAwaitingParentConsent($registration): bool
+    {
+        return $registration->{EventManager_Model_Registration::FLD_STATUS}
+            === EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT;
     }
 
     public function delete($_ids)
@@ -212,7 +275,11 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 
         foreach ($_ids as $id) {
             $registration = $this->get($id);
-            if ($registration->{EventManager_Model_Registration::FLD_STATUS} !== '3') {
+            // no deregistration email for cancelled registrations and drafts awaiting the parent consent
+            if (
+                $registration->{EventManager_Model_Registration::FLD_STATUS} !== '3'
+                && !$this->_isAwaitingParentConsent($registration)
+            ) {
                 try {
                     $this->_notificationDataBeforeDelete[$id] = [
                         'recipients'  => $this->_getNotificationRecipients($registration),
@@ -234,7 +301,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectAfterDelete($_record)
     {
         parent::_inspectAfterDelete($_record);
-        $this->_processBookedOptionsAfterDelete($_record);
+        if (!$this->_isAwaitingParentConsent($_record)) {
+            $this->_processBookedOptionsAfterDelete($_record);
+        }
 
         $id = $_record->getId();
         $notificationData = $this->_notificationDataBeforeDelete[$id] ?? null;
@@ -969,12 +1038,27 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         return $response;
     }
 
-    private function _processRegistration(array $request, $event_id, bool $parentConsentGiven, string $verifiedEmail)
-    {
+    /**
+     * @param bool $awaitingParentConsent creates the registration of a minor with the status
+     *        STATUS_AWAITING_PARENT_CONSENT (parent consent request) - the guardian completes it later
+     */
+    private function _processRegistration(
+        array $request,
+        $event_id,
+        bool $parentConsentGiven,
+        string $verifiedEmail,
+        bool $awaitingParentConsent = false
+    ) {
         $tm = Tinebase_TransactionManager::getInstance();
         $transactionId = $tm->startTransaction(Tinebase_Core::getDb());
         try {
-            $registration = $this->_doProcessRegistration($request, $event_id, $parentConsentGiven, $verifiedEmail);
+            $registration = $this->_doProcessRegistration(
+                $request,
+                $event_id,
+                $parentConsentGiven,
+                $verifiedEmail,
+                $awaitingParentConsent
+            );
             $tm->commitTransaction($transactionId);
             return $registration;
         } catch (Throwable $t) {
@@ -983,8 +1067,13 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
     }
 
-    private function _doProcessRegistration(array $request, $event_id, bool $parentConsentGiven, string $verifiedEmail)
-    {
+    private function _doProcessRegistration(
+        array $request,
+        $event_id,
+        bool $parentConsentGiven,
+        string $verifiedEmail,
+        bool $awaitingParentConsent = false
+    ) {
         $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
 
         $isOnBehalf = $this->_resolveIsOnBehalf($request);
@@ -1038,7 +1127,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $participant = $this->getOrCreateRegisterContact($request['contactDetails'], 'participant');
         $isUpdatingExistingRegistration = !empty($participant->registration_id);
 
-        if ($isUnderage) {
+        if ($isUnderage && !$awaitingParentConsent) {
             if ($isOnBehalf) {
                 if (!$isLegalGuardian) {
                     throw new Tinebase_Exception_SystemGeneric(
@@ -1057,7 +1146,12 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 
         $isSelfRegistration = !$isOnBehalf;
 
-        if ($isSelfRegistration) {
+        if ($awaitingParentConsent) {
+            // nothing goes into the addressbook before the guardian consented: the registration keeps the data
+            // (register contacts), the contacts are synced and linked when the guardian confirms
+            $participantContact = null;
+            $registrantContact = null;
+        } elseif ($isSelfRegistration) {
             $participantContact = $this->_syncAddressbookContact($request['contactDetails'], true);
             $registrantContact = $participantContact;
         } else {
@@ -1148,7 +1242,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 ->search($filter);
 
             if (!empty($regs)) {
-                if ($registration->{EventManager_Model_Registration::FLD_STATUS} === '3') {
+                if (
+                    $registration->{EventManager_Model_Registration::FLD_STATUS} === '3'
+                    || (!$awaitingParentConsent && $this->_isAwaitingParentConsent($registration))
+                ) {
                     $registration->{EventManager_Model_Registration::FLD_STATUS} = $default_values['status'];
                 }
                 $booked_options = $this->keepFilesAfterUpdate($registration, $booked_options);
@@ -1173,10 +1270,24 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                     $isSelfRegistration
                 );
 
-                $this->_setOriginalId($registration
-                    ->{EventManager_Model_Registration::FLD_PARTICIPANT}, $participantContact);
-                $this->_setOriginalId($registration
-                    ->{EventManager_Model_Registration::FLD_REGISTRANT}, $registrantContact);
+                // the register contacts are saved by updateRegisterContact() - links set here need their own save
+                // (e.g. a registration awaiting the parent consent is linked to the contacts on confirmation)
+                $contactsByField = [
+                    EventManager_Model_Registration::FLD_PARTICIPANT => $participantContact,
+                    EventManager_Model_Registration::FLD_REGISTRANT => $registrantContact,
+                ];
+                foreach ($contactsByField as $field => $contact) {
+                    $registerContact = $registration->{$field};
+                    if (
+                        $registerContact instanceof EventManager_Model_Register_Contact
+                        && $contact
+                        && empty($registerContact->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID})
+                    ) {
+                        $this->_setOriginalId($registerContact, $contact);
+                        $registration->{$field} = EventManager_Controller_Register_Contact::getInstance()
+                            ->update($registerContact);
+                    }
+                }
                 $registration = $this->update($registration);
             }
         } else {
@@ -1190,7 +1301,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 'registrant' => $registrant,
                 'function' => $default_values['function'],
                 'source' => $default_values['source'],
-                'status' => $default_values['status'],
+                'status' => $awaitingParentConsent
+                    ? EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT
+                    : $default_values['status'],
                 'booked_options' => $booked_options,
                 'description' => '',
                 'has_registrant' => $has_registrant,
@@ -1262,6 +1375,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $assertAclUsage = $this->assertPublicUsage();
         try {
             $request = json_decode(Tinebase_Core::get(Tinebase_Core::REQUEST)->getContent(), true) ?: [];
+            // only with a verified email address (account token of the double opt-in), like the registration itself
+            $this->_getEmailFromToken((string) ($request['token'] ?? ''));
             $parentEmail = trim((string)($request['parentEmail'] ?? ''));
 
             if (!$parentEmail || !preg_match(Tinebase_Mail::EMAIL_ADDRESS_REGEXP, $parentEmail)) {
@@ -1273,49 +1388,31 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             if (!$key = EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}) {
                 throw new Tinebase_Exception_SystemGeneric('EventManager JWT key is not configured');
             }
-            $event = EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
+            // no registrations for draft events
+            EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
 
-            $pendingId = Tinebase_Record_Abstract::generateUID();
-            $ttl = 7 * 24 * 60 * 60;
-
-            Tinebase_Core::getCache()->save(
-                json_encode([
-                    'eventId' => $event_id,
-                    'contactDetails' => $request['contactDetails'] ?? [],
-                    'replies' => $request['replies'] ?? [],
-                    'registrantDetails' => [],
-                    'isAlreadyRegistered' => false,
-                    'isOnBehalf' => false,
-                    'isLegalGuardian' => false,
-                ]),
-                'EventManagerParentConsent_' . $pendingId,
-                ['eventmanager', 'parentConsent'],
-                $ttl
-            );
-
-            $token = JWT::encode([
+            // the registration is created right away: the guardian registers on behalf of the minor, but with the
+            // status STATUS_AWAITING_PARENT_CONSENT until the guardian confirmed it (publicApiPostParentConsentConfirm)
+            $registration = $this->_processRegistration([
                 'eventId' => $event_id,
-                'parentEmail' => $parentEmail,
-                'pendingId' => $pendingId,
-                'exp' => time() + $ttl,
-            ], $key, 'HS256');
+                'isOnBehalf' => true,
+                'isLegalGuardian' => false,
+                'contactDetails' => array_diff_key(
+                    is_array($request['contactDetails'] ?? null) ? $request['contactDetails'] : [],
+                    ['id' => true, 'registration_id' => true]
+                ),
+                'registrantDetails' => [],
+                'replies' => is_array($request['replies'] ?? null) ? $request['replies'] : [],
+            ], $event_id, false, strtolower($parentEmail), true);
 
-            $eventName = EventManager_Controller_Event::getInstance()->getEventName($event);
-            $participantName = trim(
-                ($request['contactDetails']['n_given'] ?? '') . ' ' . ($request['contactDetails']['n_family'] ?? '')
-            );
-
-            $this->_sendMessageWithTemplate('SendParentConsentEmail', [
-                'link' => Tinebase_Core::getUrl() . '/EventManager/registration/parentConsent/confirm/' . $token,
-                'contact' => new Addressbook_Model_Contact(['email' => $parentEmail]),
-                'email' => $parentEmail,
-                'event' => $event,
-                'eventName' => $eventName,
-                'participantName' => $participantName,
-            ]);
+            $this->_sendParentConsentEmail($registration, $parentEmail);
 
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode(['success' => true]));
+        } catch (Tinebase_Exception_AccessDenied $tead) {
+            Tinebase_Exception::log($tead);
+            $response = new \Laminas\Diactoros\Response('php://memory', 403, ['Content-Type' => 'application/json']);
+            $response->getBody()->write(json_encode(['error' => $tead->getMessage()]));
         } catch (Exception $e) {
             Tinebase_Exception::log($e);
             $response = new \Laminas\Diactoros\Response('php://memory', 400, ['Content-Type' => 'application/json']);
@@ -1343,6 +1440,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 ? $request['registrantDetails']
                 : [];
             $request['registrantDetails']['email'] = $decoded->parentEmail;
+            // completes the registration created by the consent request (status awaiting parent consent)
+            $request['contactDetails'] = is_array($request['contactDetails'] ?? null) ? $request['contactDetails'] : [];
+            $request['contactDetails']['registration_id'] = $decoded->registrationId;
 
             $registration = $this->_processRegistration(
                 $request,
@@ -1350,8 +1450,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 true,
                 strtolower(trim((string) $decoded->parentEmail))
             );
-
-            Tinebase_Core::getCache()->remove('EventManagerParentConsent_' . $decoded->pendingId);
 
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($registration->toArray()));
@@ -1369,6 +1467,14 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         return $response;
     }
 
+    /**
+     * lifetime of the tokens in the links of the public registration (email verification, parent consent) in seconds
+     */
+    protected function _getPublicTokenTtl(): int
+    {
+        return max(60, (int) EventManager_Config::getInstance()->{EventManager_Config::JWT_TTL});
+    }
+
     public function publicApiGetParentConsentConfirm($token): \Laminas\Diactoros\Response
     {
         $assertAclUsage = $this->assertPublicUsage();
@@ -1376,7 +1482,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             [$decoded] = $this->_loadPendingParentConsent($token);
 
             $key = EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET};
-            $accountToken = JWT::encode(['email' => $decoded->parentEmail], $key, 'HS256');
+            $accountToken = JWT::encode([
+                'email' => $decoded->parentEmail,
+                'exp' => time() + $this->_getPublicTokenTtl(),
+            ], $key, 'HS256');
 
             $url = Tinebase_Core::getUrl()
                 . '/EventManager/view/event/' . rawurlencode((string) $decoded->eventId)
@@ -1390,15 +1499,64 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $message = $e instanceof Tinebase_Exception_SystemGeneric
                 ? $e->getMessage()
                 : $translate->_('This confirmation link is invalid or has expired.');
-            $response = new \Laminas\Diactoros\Response('php://memory', 400, ['Content-Type' => 'text/html']);
-            $response->getBody()->write('<h1>' . htmlspecialchars($message) . '</h1>');
+            $title = $message;
+            $action = null;
+
+            // expired, but the registration still awaits the consent: offer a new link
+            try {
+                $this->_loadPendingParentConsent($token, true);
+                $title = $translate->_('This confirmation link has expired.');
+                $action = [
+                    'url' => Tinebase_Core::getUrl() . '/EventManager/registration/parentConsent/resend/'
+                        . rawurlencode($token),
+                    'label' => $translate->_('Send a new link'),
+                ];
+            } catch (Exception) {
+                // invalid, used up or deleted - no new link
+            }
+
+            $response = Tinebase_Frontend_Http_SinglePageApplication::getMessageHTML($title, null, $action, 400);
         } finally {
             $assertAclUsage();
         }
         return $response;
     }
 
-    private function _loadPendingParentConsent(string $token): array
+    /**
+     * sends a new consent link to the guardian, also for an expired link - as long as the registration awaits the
+     * consent. The email goes to the guardian address of the (signed) token only.
+     */
+    public function publicApiPostParentConsentResend($token): \Laminas\Diactoros\Response
+    {
+        $assertAclUsage = $this->assertPublicUsage();
+        $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        try {
+            [$decoded, $registration] = $this->_loadPendingParentConsent($token, true);
+            // no new links for draft events (the event may have been set back to draft meanwhile)
+            EventManager_Controller_Event::getInstance()->getPublicEvent((string) $decoded->eventId);
+            $this->_sendParentConsentEmail($registration, (string) $decoded->parentEmail);
+
+            $response = Tinebase_Frontend_Http_SinglePageApplication::getMessageHTML(
+                $translate->_('We have sent you a new link. Please check your emails.')
+            );
+        } catch (Exception $e) {
+            Tinebase_Exception::log($e);
+            $response = Tinebase_Frontend_Http_SinglePageApplication::getMessageHTML(
+                $translate->_('This confirmation link is invalid or has expired.'),
+                null,
+                null,
+                400
+            );
+        } finally {
+            $assertAclUsage();
+        }
+        return $response;
+    }
+
+    /**
+     * @param bool $allowExpired an expired (but valid) token is accepted to send a new link
+     */
+    private function _loadPendingParentConsent(string $token, bool $allowExpired = false): array
     {
         $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
         $invalid = $translate->_('This confirmation link is invalid or has expired.');
@@ -1408,33 +1566,120 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
         try {
             $decoded = JWT::decode($token, new \Firebase\JWT\Key($key, 'HS256'));
+        } catch (\Firebase\JWT\ExpiredException $ee) {
+            // the signature is verified before the expiry
+            if (!$allowExpired) {
+                throw new Tinebase_Exception_SystemGeneric($invalid);
+            }
+            $decoded = $ee->getPayload();
         } catch (Exception $e) {
             throw new Tinebase_Exception_SystemGeneric($invalid);
         }
-        if (empty($decoded->pendingId) || empty($decoded->parentEmail) || empty($decoded->eventId)) {
+        if (empty($decoded->registrationId) || empty($decoded->parentEmail) || empty($decoded->eventId)) {
             throw new Tinebase_Exception_SystemGeneric($invalid);
         }
 
-        $cached = Tinebase_Core::getCache()->load('EventManagerParentConsent_' . $decoded->pendingId);
-        if ($cached === false) {
+        // the link is valid as long as the registration awaits the consent: once confirmed (or deleted) it's used up
+        try {
+            $registration = $this->get($decoded->registrationId);
+            $this->_assertRegistrationAccess(
+                $registration,
+                strtolower(trim((string) $decoded->parentEmail)),
+                (string) $decoded->eventId
+            );
+        } catch (Tinebase_Exception_NotFound | Tinebase_Exception_AccessDenied) {
+            throw new Tinebase_Exception_SystemGeneric($invalid);
+        }
+        if (!$this->_isAwaitingParentConsent($registration)) {
             throw new Tinebase_Exception_SystemGeneric($invalid);
         }
 
-        return [$decoded, json_decode($cached, true) ?: []];
+        return [$decoded, $registration];
+    }
+
+    /**
+     * sends the email with the consent link (new token) to the guardian
+     */
+    private function _sendParentConsentEmail(EventManager_Model_Registration $registration, string $parentEmail): void
+    {
+        $eventId = (string) $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID);
+        $token = $this->_createParentConsentToken($eventId, $parentEmail, $registration->getId());
+
+        $event = EventManager_Controller_Event::getInstance()->get($eventId);
+        $participant = $registration->{EventManager_Model_Registration::FLD_PARTICIPANT};
+        $participantName = $participant instanceof Tinebase_Record_Interface
+            ? trim($participant->n_given . ' ' . $participant->n_family)
+            : '';
+
+        $this->_sendMessageWithTemplate('SendParentConsentEmail', [
+            'link' => Tinebase_Core::getUrl() . '/EventManager/registration/parentConsent/confirm/' . $token,
+            'contact' => new Addressbook_Model_Contact(['email' => $parentEmail]),
+            'email' => $parentEmail,
+            'event' => $event,
+            'eventName' => EventManager_Controller_Event::getInstance()->getEventName($event),
+            'participantName' => $participantName,
+        ]);
+    }
+
+    private function _createParentConsentToken(string $eventId, string $parentEmail, string $registrationId): string
+    {
+        return JWT::encode([
+            'eventId' => $eventId,
+            'parentEmail' => $parentEmail,
+            'registrationId' => $registrationId,
+            'exp' => time() + $this->_getPublicTokenTtl(),
+        ], EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256');
+    }
+
+    /**
+     * replies in the format of the registration form (option id => reply), see _doProcessRegistration
+     */
+    private function _getRepliesOfRegistration(EventManager_Model_Registration $registration): array
+    {
+        $replies = [];
+        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
+            $optionId = $this->_getOptionId($bookedOption);
+            $config = $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
+            if (!$optionId || (!is_array($config) && !$config instanceof Tinebase_Record_Interface)) {
+                continue;
+            }
+            $get = fn(string $property) => is_array($config) ? ($config[$property] ?? null) : $config->{$property};
+            $bool = fn(string $property) => filter_var($get($property), FILTER_VALIDATE_BOOLEAN) ? 'true' : 'false';
+            switch ($bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS}) {
+                case EventManager_Model_Selections_Checkbox::class:
+                    $replies[$optionId] = $bool('booked');
+                    break;
+                case EventManager_Model_Selections_TextInput::class:
+                    $replies[$optionId] = (string) $get('response');
+                    break;
+                case EventManager_Model_Selections_File::class:
+                    $replies[$optionId] = $bool('file_acknowledgement');
+                    break;
+            }
+        }
+        return $replies;
     }
 
     public function publicApiGetParentConsentData($token): \Laminas\Diactoros\Response
     {
         $assertAclUsage = $this->assertPublicUsage();
         try {
-            [$decoded, $pending] = $this->_loadPendingParentConsent($token);
+            [$decoded, $registration] = $this->_loadPendingParentConsent($token);
+            $participant = $registration->{EventManager_Model_Registration::FLD_PARTICIPANT};
+            $contactDetails = $participant instanceof Tinebase_Record_Interface
+                ? array_diff_key($participant->toArray(), array_flip([
+                    'id', 'registration_id', 'registration_type', 'original_id', 'created_by', 'creation_time',
+                    'last_modified_by', 'last_modified_time', 'seq', 'deleted_by', 'deleted_time', 'is_deleted',
+                ]))
+                : [];
 
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode([
                 'eventId'        => $decoded->eventId,
                 'parentEmail'    => $decoded->parentEmail,
-                'contactDetails' => $pending['contactDetails'] ?? [],
-                'replies'        => $pending['replies'] ?? [],
+                'registrationId' => $registration->getId(),
+                'contactDetails' => $contactDetails,
+                'replies'        => $this->_getRepliesOfRegistration($registration),
             ]));
         } catch (Tinebase_Exception_SystemGeneric $tesg) {
             $response = new \Laminas\Diactoros\Response('php://memory', 400, ['Content-Type' => 'application/json']);
@@ -1932,7 +2177,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 return $response;
             }
 
-            $token = JWT::encode(['email' => $email], $key, 'HS256');
+            $token = JWT::encode(['email' => $email, 'exp' => time() + $this->_getPublicTokenTtl()], $key, 'HS256');
             $contact = $this->findContactByEmail($email);
 
             $link = $event_id === 'null'

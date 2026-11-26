@@ -744,7 +744,8 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         const store = this.form.findField('registrations').store;
         return store.getRange().filter(r => {
             const status = String(r.get('status'));
-            return (r.get('id') || r.id) !== excludeId && status !== '2' && status !== '3';
+            // waiting list, cancelled and awaiting parent consent (4) don't take a place
+            return (r.get('id') || r.id) !== excludeId && !['2', '3', '4'].includes(status);
         }).length;
     },
 

@@ -70,6 +70,9 @@ msgstr "Waiting list"
 msgid "Cancelled"
 msgstr "Cancelled"
 
+msgid "Awaiting parent consent"
+msgstr "Awaiting parent consent"
+
 msgid "Reason Waiting List"
 msgstr "Reason Waiting List"
 
@@ -214,6 +217,18 @@ msgstr "Sender name for the notification emails"
 msgid "EVENT_TEMPLATES_CONTAINER_NAME"
 msgstr "EVENT_TEMPLATES_CONTAINER_NAME"
 
+msgid "Lifetime of public links (seconds)"
+msgstr "Lifetime of public links (seconds)"
+
+msgid "Validity of the links in the emails of the public registration, in seconds"
+msgstr "Validity of the links in the emails of the public registration, in seconds"
+
+msgid "Days to wait for the parent consent"
+msgstr "Days to wait for the parent consent"
+
+msgid "Registrations awaiting the parent consent are deleted after this number of days"
+msgstr "Registrations awaiting the parent consent are deleted after this number of days"
+
 msgid "Guardian required age"
 msgstr "Guardian required age"
 
@@ -271,6 +286,15 @@ msgstr "Parent or guardian consent is required for participants under %d."
 
 msgid "This confirmation link is invalid or has expired."
 msgstr "This confirmation link is invalid or has expired."
+
+msgid "This confirmation link has expired."
+msgstr "This confirmation link has expired."
+
+msgid "Send a new link"
+msgstr "Send a new link"
+
+msgid "We have sent you a new link. Please check your emails."
+msgstr "We have sent you a new link. Please check your emails."
 
 msgid "Export Events"
 msgstr "Export Events"
@@ -499,6 +523,22 @@ msgstr "More Information"
 
 msgid "No events found matching your search."
 msgstr "No events found matching your search."
+
+msgid "Link expired"
+msgstr "Link expired"
+
+msgid "This link has expired. Please start again on the event page."
+msgstr "This link has expired. Please start again on the event page."
+
+#, python-brace-format
+msgid "This link has expired. Shall we send you a new link to {email}?"
+msgstr "This link has expired. Shall we send you a new link to {email}?"
+
+msgid "Email sent"
+msgstr "Email sent"
+
+msgid "Could not send a new link. Please try again."
+msgstr "Could not send a new link. Please try again."
 
 msgid "My Registrations"
 msgstr "My Registrations"
@@ -1095,9 +1135,6 @@ msgstr "Templates"
 
 msgid "All templates for events"
 msgstr "All templates for events"
-
-msgid "Arial"
-msgstr "Arial"
 
 msgid "Select an Event"
 msgstr "Select an Event"
