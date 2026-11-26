@@ -2611,6 +2611,7 @@ class Setup_Controller
             $db->query('DROP TABLE ' . SQL_TABLE_PREFIX . 'applications');
             $db->query('DROP TABLE ' . SQL_TABLE_PREFIX . 'application_states');
             $db->query('DROP TABLE ' . SQL_TABLE_PREFIX . 'application_tables');
+            Tinebase_Model_Pagination::resetCustomFieldConfigTableExistsCache();
         }
 
         if ($disabledFK) {

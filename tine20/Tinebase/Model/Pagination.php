@@ -109,11 +109,23 @@ class Tinebase_Model_Pagination extends Tinebase_Record_Abstract
         return $this->_sortColumns;
     }
 
+    /**
+     * during install table might not be available, we only check this until it succeeds for all pagination models alike
+     */
+    protected static bool $_customFieldConfigTableExists = false;
+
     protected function _customFieldConfigTableExists()
     {
-        // during install table might not be available, we only check this until it succeeds for all pagination models alike
-        static $cache = false;
-        return $cache || ($cache = (new Setup_Backend_Mysql())->tableExists('customfield_config'));
+        return self::$_customFieldConfigTableExists
+            || (self::$_customFieldConfigTableExists = (new Setup_Backend_Mysql())->tableExists('customfield_config'));
+    }
+
+    /**
+     * to be called when the tables are dropped (uninstall of Tinebase)
+     */
+    public static function resetCustomFieldConfigTableExistsCache(): void
+    {
+        self::$_customFieldConfigTableExists = false;
     }
 
     protected function _readModelConfig()
