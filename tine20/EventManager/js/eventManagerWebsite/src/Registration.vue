@@ -25,8 +25,12 @@
         <template v-if="canRegisterSomeoneNew">
           {{ formatMessage('If you want to register someone new, please') }}
           <a href="#" @click.prevent="startNewRegistration">{{ formatMessage('click here') }}</a>.
+          {{ formatMessage('Otherwise you can continue to update your registration.') }}
         </template>
-        {{ formatMessage('Otherwise you can continue to update your registration.') }}
+        <!-- "Only themselves": no one new to register, so no "otherwise" -->
+        <template v-else>
+          {{ formatMessage('You can continue to update your registration.') }}
+        </template>
       </div>
 
       <div class="registrant-section">

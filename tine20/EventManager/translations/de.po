@@ -569,13 +569,16 @@ msgid "Welcome back! "
 msgstr "Willkommen zurück! "
 
 msgid "If you want to register someone new, please"
-msgstr "Wenn Sie eine neue Person anmelden möchten"
+msgstr "Wenn Sie eine neue Person anmelden möchten,"
 
 msgid "click here"
 msgstr "klicken Sie hier"
 
 msgid "Otherwise you can continue to update your registration."
 msgstr "Andernfalls können Sie mit der Aktualisierung Ihrer Anmeldung fortfahren."
+
+msgid "You can continue to update your registration."
+msgstr "Sie können mit der Aktualisierung Ihrer Anmeldung fortfahren."
 
 msgid "Please review the participant's details and complete the registration as the legal guardian."
 msgstr "Bitte überprüfen Sie die Angaben zur teilnehmende Person und schließen Sie die Anmeldung als sorgeberechtigte Person ab."
