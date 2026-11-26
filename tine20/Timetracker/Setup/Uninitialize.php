@@ -24,6 +24,18 @@ class Timetracker_Setup_Uninitialize extends Setup_Uninitialize
         Tinebase_Record_PersistentObserver::getInstance()->removeObserverByIdentifier('calculateBudgetDelete');
     }
 
+    protected function _uninitializeCostCenter()
+    {
+        if (Tinebase_Core::isReplica()) {
+            return;
+        }
+
+        Tinebase_Controller_EvaluationDimension::removeModelsFromDimension(
+            Tinebase_Model_EvaluationDimension::COST_CENTER,
+            [Timetracker_Model_Timeaccount::class]
+        );
+    }
+
     /**
      * uninitialize custom fields
      *
