@@ -29,6 +29,8 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE013 = __CLASS__ . '::update013';
     protected const RELEASE019_UPDATE014 = __CLASS__ . '::update014';
     protected const RELEASE019_UPDATE015 = __CLASS__ . '::update015';
+    protected const RELEASE019_UPDATE016 = __CLASS__ . '::update016';
+    protected const RELEASE019_UPDATE017 = __CLASS__ . '::update017';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -97,6 +99,14 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE015          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update015',
+            ],
+            self::RELEASE019_UPDATE016          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update016',
+            ],
+            self::RELEASE019_UPDATE017          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update017',
             ],
         ],
     ];
@@ -305,5 +315,34 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
         EventManager_Setup_Initialize::getContactEventContainer();
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.15', self::RELEASE019_UPDATE015);
+    }
+
+    /**
+     * registration status 4 'Awaiting parent consent' - for installations with a customized status keyfield
+     */
+    public function update016()
+    {
+        $config = EventManager_Config::getInstance();
+        $status = $config->get(EventManager_Config::REGISTRATION_STATUS);
+        if (!$status->records->getById(EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT)) {
+            $data = $status->toArray();
+            $data['records'][] = [
+                'id' => (int) EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT,
+                'value' => 'Awaiting parent consent',
+            ];
+            $config->set(EventManager_Config::REGISTRATION_STATUS, $data);
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.16', self::RELEASE019_UPDATE016);
+    }
+
+    /**
+     * scheduler task deleting registrations that awaited the parent consent for too long
+     */
+    public function update017()
+    {
+        EventManager_Scheduler_Task::addDeleteExpiredParentConsentsTask(Tinebase_Core::getScheduler());
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.17', self::RELEASE019_UPDATE017);
     }
 }

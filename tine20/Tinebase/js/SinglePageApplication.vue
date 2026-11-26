@@ -16,8 +16,10 @@
 /* eslint-disable */
 import { computed, ref, onBeforeMount, shallowRef, defineProps, defineExpose } from 'vue';
 
-defineProps({
-  autoFetch: {type: Boolean, default: true}
+const props = defineProps({
+  autoFetch: {type: Boolean, default: true},
+  // false: the route components load their data themselves and handle errors (e.g. an expired link)
+  showFetchErrors: {type: Boolean, default: true}
 })
 
 const initialData = shallowRef({});
@@ -48,8 +50,10 @@ const fetchData = async () => {
     }
 
     if(!response.ok) {
-      errorMessage.value = 'Content not found';
       console.error('Error fetching data:', responseData.value)
+      if (props.showFetchErrors) {
+        errorMessage.value = 'Content not found';
+      }
     }
   } catch(e) {
     errorMessage.value = e?.message ?? 'Content not found';

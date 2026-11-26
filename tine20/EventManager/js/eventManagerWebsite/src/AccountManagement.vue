@@ -120,6 +120,7 @@ import { ref, reactive, computed } from 'vue';
 import { escape as escapeHtml } from 'lodash';
 import { useRoute } from 'vue-router';
 import { useFormatMessage } from './index.es6';
+import { handleExpiredLink } from './expiredLink';
 
 const { formatMessage } = useFormatMessage();
 const route = useRoute();
@@ -458,6 +459,14 @@ async function fetchAccountData() {
     const resp = await fetch(`/EventManager/account/${token}`, {
       method: 'GET'
     });
+    if (!resp.ok && token) {
+      // expired (or invalid) link: offer a new link
+      accountOwner.value = [];
+      registrations.value = [];
+      dependantParticipants.value = [];
+      handleExpiredLink({ token, eventId: null, showModal, formatMessage });
+      return;
+    }
 
     const data = await resp.json();
     const [accountOwnerData, registrationsData, dependants] = data;

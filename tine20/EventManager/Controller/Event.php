@@ -94,6 +94,9 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                 if (
                     $registration->is_deleted !== 1
                     && $registration->{EventManager_Model_Registration::FLD_STATUS} !== "3"
+                    // registrations awaiting the parent consent don't take a place (yet)
+                    && $registration->{EventManager_Model_Registration::FLD_STATUS}
+                        !== EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT
                 ) {
                     $accepted_registrations[] = $registration;
                 }
@@ -117,6 +120,8 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                         $registration->id !== $registration_id
                         || $registration->{EventManager_Model_Registration::FLD_STATUS} === "3"
                         || $registration->{EventManager_Model_Registration::FLD_STATUS} === "2"
+                        || $registration->{EventManager_Model_Registration::FLD_STATUS}
+                            === EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT
                     ) {
                         continue;
                     }
@@ -868,7 +873,16 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         return $eventArray;
     }
 
-    public function publicApiGetAccountDetails($token)
+    /**
+     * account of the verified email address: [account owner (to prefill the form), registrations, dependants]
+     *
+     * the form is never prefilled with addressbook data, only with the data of previous registrations
+     * (see _getPrefillContact())
+     *
+     * @param string $token
+     * @param string|null $event_id event of the registration form (its registrations come first for the prefill)
+     */
+    public function publicApiGetAccountDetails($token, $event_id = null)
     {
         //$assertAclUsage = $this->assertPublicUsage();
         $restoreFns = [$this->assertPublicUsage()];
@@ -935,26 +949,9 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                         $registrantContacts->registration_id
                     )));
 
-                    $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-                        EventManager_Model_Register_Contact::class,
-                        [
-                            [
-                                'field' => EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE,
-                                'operator' => 'equals',
-                                'value' => 'participant'
-                            ],
-                            [
-                                'field' => 'email',
-                                'operator' => 'equals',
-                                'value' => $email_registrant
-                            ],
-                        ],
-                    );
-                    $ownParticipant = EventManager_Controller_Register_Contact::getInstance()
-                        ->search($filter)->getFirstRecord();
-
-                    if ($ownParticipant) {
-                        $accountOwner[] = $this->_toPublicContactArray($ownParticipant);
+                    $prefillContact = $this->_getPrefillContact($email_registrant, $event_id ?: null);
+                    if ($prefillContact) {
+                        $accountOwner[] = $this->_toPublicContactArray($prefillContact);
                     }
 
                     foreach ($registrationIds as $registrationId) {
@@ -981,14 +978,23 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                         $registrationArray['status_id'] = $statusId;
                         $registrations_data[] = $registrationArray;
                     }
+                    // newest first: the form prefills a participant registered on behalf with its latest data
+                    usort($registrations_data, fn(array $a, array $b) =>
+                        $this->_getModificationTime($b) <=> $this->_getModificationTime($a));
 
                     if (!empty($contact)) {
                         $dependant_participant = array_map(
                             fn (Addressbook_Model_Contact $dependant) => $this->_toPublicContactArray($dependant),
                             EventManager_Controller_Registration::getInstance()->getDependantContacts($contact)
                         );
+
                         if (count($accountOwner) === 0) {
-                            $accountOwner[] = $this->_toPublicContactArray($contact);
+                            // known contact without previous registrations: no addressbook data for the form, the
+                            // id only identifies the account (e.g. registering on behalf of others)
+                            $accountOwner[] = [
+                                'id'    => $contact->getId(),
+                                'email' => $email_registrant,
+                            ];
                         }
                     }
 
@@ -1018,6 +1024,84 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
             }
         }
         return $response;
+    }
+
+    /**
+     * data to prefill the registration form for the verified email address - never from the addressbook, only from
+     * previous registrations (participant / registrant data with this email):
+     * 1. a registration of the given event, the own registration (participant) first, the newest
+     * 2. otherwise the newest of all other events
+     * registrations awaiting the parent consent don't count: their data was entered by the minor
+     *
+     * runs with public usage asserted by the caller (publicApiGetAccountDetails)
+     */
+    protected function _getPrefillContact(string $email, ?string $eventId): ?EventManager_Model_Register_Contact
+    {
+        $registerContacts = EventManager_Controller_Register_Contact::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Register_Contact::class, [
+                ['field' => 'email', 'operator' => 'equals', 'value' => $email],
+            ])
+        );
+        if (count($registerContacts) === 0) {
+            return null;
+        }
+
+        // event of each registration (deleted registrations don't count)
+        $registrationIds = array_values(array_unique(array_filter(
+            $registerContacts->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID}
+        )));
+        $eventIdByRegistration = [];
+        if ($registrationIds) {
+            $registrations = EventManager_Controller_Registration::getInstance()->getMultiple($registrationIds);
+            foreach ($registrations as $registration) {
+                // awaiting the parent consent: the data was entered by the minor (of the guardian: only the
+                // email), not by the owner of the email address
+                if (
+                    $registration->{EventManager_Model_Registration::FLD_STATUS}
+                    === EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT
+                ) {
+                    continue;
+                }
+                $eventIdByRegistration[$registration->getId()] =
+                    $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID);
+            }
+        }
+
+        $candidates = [];
+        foreach ($registerContacts as $registerContact) {
+            $registrationId = $registerContact->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID};
+            if (!isset($eventIdByRegistration[$registrationId])) {
+                continue;
+            }
+            $inEvent = $eventId !== null && $eventIdByRegistration[$registrationId] === $eventId;
+            $candidates[] = [
+                'contact' => $registerContact,
+                'inEvent' => $inEvent,
+                // in the event: the own registration before the data as registrant of someone else
+                'ownInEvent' => $inEvent && $registerContact
+                        ->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE} === 'participant',
+                'time' => $this->_getModificationTime($registerContact->toArray()),
+            ];
+        }
+
+        usort($candidates, fn(array $a, array $b) => [$b['inEvent'], $b['ownInEvent'], $b['time']]
+            <=> [$a['inEvent'], $a['ownInEvent'], $a['time']]);
+
+        return $candidates[0]['contact'] ?? null;
+    }
+
+    /**
+     * @param array $record record data with modlog fields
+     * @return string time of the last change (sortable, empty if unknown)
+     */
+    protected function _getModificationTime(array $record): string
+    {
+        $time = !empty($record['last_modified_time']) ? $record['last_modified_time']
+            : ($record['creation_time'] ?? null);
+        if ($time instanceof DateTimeInterface) {
+            return $time->format('Y-m-d H:i:s');
+        }
+        return (string) $time;
     }
 
     /**

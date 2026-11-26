@@ -25,7 +25,6 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     protected $_originalRequest = null;
     protected $_originalUser = null;
-    protected array $_pendingConsentIds = [];
 
     protected ?Tinebase_Model_Container $_contactEventContainer = null;
     protected bool $_committed = false;
@@ -57,10 +56,6 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         Tinebase_Core::setUser($this->_originalUser);
         Tinebase_Core::set(Tinebase_Core::REQUEST, $this->_originalRequest);
-
-        foreach ($this->_pendingConsentIds as $pendingId) {
-            Tinebase_Core::getCache()->remove('EventManagerParentConsent_' . $pendingId);
-        }
 
         if ($this->_committed) {
             $this->_cleanupCommittedData();
@@ -388,6 +383,123 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame('Phpunit, Adult', $updated->n_fileas);
     }
 
+    /************ publicApiGetAccountDetails *************/
+
+    /**
+     * the form is prefilled with the data of the previous registration, never with the addressbook data
+     */
+    public function testPublicApiGetAccountDetailsPrefillsFromRegistrationNotAddressbook()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $email = $this->_getUniqueEmail('prefill');
+
+        [$status, $data] = $this->_postRegistration($event->getId(), $this->_getSelfRegistrationBody(
+            $event->getId(),
+            $email
+        ));
+        self::assertSame(200, $status, print_r($data, true));
+
+        // the addressbook contact changes afterwards (e.g. corrected by the office)
+        $contact = Addressbook_Controller_Contact::getInstance()->getContactByEmail($email);
+        $contact->adr_one_locality = 'Addressbook City';
+        Addressbook_Controller_Contact::getInstance()->update($contact);
+
+        [$owner] = $this->_getAccountDetails($email, $event->getId());
+        self::assertSame('Hamburg', $owner['adr_one_locality']);
+        self::assertSame($this->_getRegisterContact($data['id'], 'participant')->getId(), $owner['id']);
+    }
+
+    /**
+     * a registration of the event of the form comes first, otherwise the newest registration of another event
+     */
+    public function testPublicApiGetAccountDetailsPrefersRegistrationOfTheEvent()
+    {
+        [$eventA] = $this->_createEventWithOptions();
+        [$eventB] = $this->_createEventWithOptions();
+        [$eventC] = $this->_createEventWithOptions();
+        $email = $this->_getUniqueEmail('prefill');
+
+        [$status, $dataA] = $this->_postRegistration($eventA->getId(), $this->_getSelfRegistrationBody(
+            $eventA->getId(),
+            $email,
+            ['adr_one_locality' => 'City A']
+        ));
+        self::assertSame(200, $status, print_r($dataA, true));
+        [$status, $dataB] = $this->_postRegistration($eventB->getId(), $this->_getSelfRegistrationBody(
+            $eventB->getId(),
+            $email,
+            ['adr_one_locality' => 'City B']
+        ));
+        self::assertSame(200, $status, print_r($dataB, true));
+        // registration B is the newer one (both may be created in the same second)
+        $this->_setRegistrationTime($dataA['id'], Tinebase_DateTime::now()->subHour(2));
+        $this->_setRegistrationTime($dataB['id'], Tinebase_DateTime::now()->subHour(1));
+
+        [$owner] = $this->_getAccountDetails($email, $eventA->getId());
+        self::assertSame('City A', $owner['adr_one_locality'], 'the registration of the event comes first');
+
+        [$owner] = $this->_getAccountDetails($email, $eventB->getId());
+        self::assertSame('City B', $owner['adr_one_locality']);
+
+        [$owner] = $this->_getAccountDetails($email, $eventC->getId());
+        self::assertSame('City B', $owner['adr_one_locality'], 'no registration for the event: the newest one');
+
+        [$owner, $registrations] = $this->_getAccountDetails($email, null);
+        self::assertSame('City B', $owner['adr_one_locality']);
+        self::assertSame([$dataB['id'], $dataA['id']], array_column($registrations, 'id'), 'newest first');
+    }
+
+    /**
+     * the guardian data of a registration awaiting the parent consent (entered by the minor: the email only) is not
+     * used to prefill the form of the guardian - it would hide the data of a previous registration of the guardian
+     */
+    public function testPublicApiGetAccountDetailsIgnoresPendingParentConsent()
+    {
+        [$eventA] = $this->_createEventWithOptions();
+        [$eventB] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+
+        // guardian without previous registration: nothing to prefill
+        $this->_createPendingParentConsent($eventA->getId(), $parentEmail, $this->_getMinorContactDetails());
+        [$owner] = $this->_getAccountDetails($parentEmail, $eventA->getId());
+        self::assertNull($owner, print_r($owner, true));
+
+        // guardian with a previous registration of another event: its data, not the pending registration of the event
+        [$status, $data] = $this->_postRegistration($eventB->getId(), $this->_getSelfRegistrationBody(
+            $eventB->getId(),
+            $parentEmail,
+            ['adr_one_locality' => 'Guardian City']
+        ));
+        self::assertSame(200, $status, print_r($data, true));
+        [$owner] = $this->_getAccountDetails($parentEmail, $eventA->getId());
+        self::assertSame('Guardian City', $owner['adr_one_locality'] ?? null, print_r($owner, true));
+        // self-registration: participant and registrant data are the same (either may be used for another event)
+        self::assertContains($owner['id'] ?? null, [
+            $this->_getRegisterContact($data['id'], 'participant')->getId(),
+            $this->_getRegisterContact($data['id'], 'registrant')->getId(),
+        ], print_r($owner, true));
+    }
+
+    /**
+     * a known addressbook contact without previous registrations: nothing to prefill, the id only identifies the
+     * account
+     */
+    public function testPublicApiGetAccountDetailsWithoutRegistrationHasNoAddressbookData()
+    {
+        $email = $this->_getUniqueEmail('known');
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'          => 'Known',
+            'n_family'         => 'Contact',
+            'adr_one_locality' => 'Addressbook City',
+            'email'            => $email,
+        ]));
+        $this->_cleanupContactIds[] = $contact->getId();
+
+        [$owner, $registrations] = $this->_getAccountDetails($email, null);
+        self::assertSame(['id' => $contact->getId(), 'email' => $email], $owner);
+        self::assertSame([], $registrations);
+    }
+
     public function testPublicApiPostRegistrationUpdateExistingRegistration()
     {
         [$event, $checkbox] = $this->_createEventWithOptions();
@@ -528,17 +640,64 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $this->_assertNoRegistrations($event);
     }
 
+    public function testPublicApiPostRegistrationWithExpiredTokenIsDenied()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $email = $this->_getUniqueEmail('expired');
+
+        $body = $this->_getOnBehalfBody($event->getId(), $email, []);
+        $body['token'] = JWT::encode(
+            ['email' => $email, 'exp' => time() - 10],
+            EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET},
+            'HS256'
+        );
+        [$status] = $this->_postRegistration($event->getId(), $body);
+
+        self::assertSame(403, $status);
+        $this->_assertNoRegistrations($event);
+    }
+
+    public function testPublicTokenLifetimeFromConfig()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $config = EventManager_Config::getInstance();
+        $oldTtl = $config->{EventManager_Config::JWT_TTL};
+        $restore = new Tinebase_RAII(fn() => $config->setInMemory(EventManager_Config::JWT_TTL, $oldTtl));
+        $config->setInMemory(EventManager_Config::JWT_TTL, 120);
+
+        [$token] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $this->_getUniqueEmail('parent'),
+            $this->_getMinorContactDetails()
+        );
+        $response = EventManager_Controller_Registration::getInstance()->publicApiGetParentConsentConfirm($token);
+
+        // the redirect contains the account token of the guardian
+        self::assertSame(302, $response->getStatusCode());
+        self::assertMatchesRegularExpression('#/registration/([^/?]+)\?#', $response->getHeaderLine('Location'));
+        preg_match('#/registration/([^/?]+)\?#', $response->getHeaderLine('Location'), $matches);
+        $decoded = JWT::decode(
+            $matches[1],
+            new \Firebase\JWT\Key($config->{EventManager_Config::JWT_SECRET}, 'HS256')
+        );
+        self::assertGreaterThan(time() + 100, $decoded->exp);
+        self::assertLessThanOrEqual(time() + 120, $decoded->exp);
+        unset($restore);
+    }
+
     /************ parent consent *************/
 
     public function testPublicApiPostParentConsentRequest()
     {
         [$event, $checkbox] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
 
         [$status, $data] = $this->_callPublicApi(
             '/EventManager/registration/parentConsent/' . $event->getId(),
             [
                 'eventId'        => $event->getId(),
-                'parentEmail'    => $this->_getUniqueEmail('parent'),
+                'token'          => $this->_getAccountToken($this->_getUniqueEmail('minor')),
+                'parentEmail'    => $parentEmail,
                 'contactDetails' => $this->_getMinorContactDetails(),
                 'replies'        => [$checkbox->getId() => 'true'],
             ],
@@ -548,8 +707,17 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
         self::assertSame(200, $status, print_r($data, true));
         self::assertTrue($data['success'] ?? false);
-        // nothing is registered before the guardian confirmed
-        $this->_assertNoRegistrations($event);
+
+        // registration awaiting the consent: no place taken, nothing in the addressbook yet
+        $pending = $this->_getPendingRegistrations($event->getId());
+        self::assertCount(1, $pending);
+        $registrationId = $pending->getFirstRecord()->getId();
+        self::assertSame('Kid', $this->_getRegisterContact($registrationId, 'participant')->n_given);
+        self::assertSame($parentEmail, strtolower((string) $this->_getRegisterContact($registrationId, 'registrant')->email));
+        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        self::assertSame(0, (int) EventManager_Controller_Event::getInstance()->get($event->getId())
+            ->{EventManager_Model_Event::FLD_BOOKED_PLACES});
+        self::assertNull(Addressbook_Controller_Contact::getInstance()->getContactByEmail($parentEmail));
     }
 
     public function testPublicApiPostParentConsentRequestRejectsInvalidInput()
@@ -559,8 +727,11 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             ->publicApiPostParentConsentRequest($event->getId());
         $uri = '/EventManager/registration/parentConsent/' . $event->getId();
 
+        $token = $this->_getAccountToken($this->_getUniqueEmail('minor'));
+
         // invalid parent email
         [$status] = $this->_callPublicApi($uri, [
+            'token'          => $token,
             'parentEmail'    => 'no-email',
             'contactDetails' => $this->_getMinorContactDetails(),
         ], $call);
@@ -570,10 +741,21 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $adult = $this->_getMinorContactDetails();
         $adult['bday'] = $this->_getBday(30);
         [$status] = $this->_callPublicApi($uri, [
+            'token'          => $token,
             'parentEmail'    => $this->_getUniqueEmail('parent'),
             'contactDetails' => $adult,
         ], $call);
         self::assertSame(400, $status);
+
+        // without a verified email address (account token)
+        foreach (['', 'not-a-jwt'] as $invalidToken) {
+            [$status] = $this->_callPublicApi($uri, [
+                'token'          => $invalidToken,
+                'parentEmail'    => $this->_getUniqueEmail('parent'),
+                'contactDetails' => $this->_getMinorContactDetails(),
+            ], $call);
+            self::assertSame(403, $status, 'token: ' . $invalidToken);
+        }
     }
 
     public function testPublicApiPostParentConsentConfirm()
@@ -581,7 +763,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
         $parentEmail = $this->_getUniqueEmail('parent');
         $replies = [$checkbox->getId() => 'true', $textInput->getId() => 'Hamburg'];
-        [$token, $pendingId] = $this->_createPendingParentConsent(
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails(),
@@ -625,8 +807,12 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame($parentContact->getId(), $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
         self::assertNull(Addressbook_Controller_Contact::getInstance()->getContactByEmail('manipulated@example.org'));
 
-        // pending consent is consumed -> link can't be used twice (fails before the registration transaction)
-        self::assertFalse(Tinebase_Core::getCache()->load('EventManagerParentConsent_' . $pendingId));
+        // the registration awaiting the consent is completed (not a second one) and takes its place now
+        self::assertSame($pendingRegistrationId, $data['id']);
+        self::assertSame('1', (string) $registration->{EventManager_Model_Registration::FLD_STATUS});
+        self::assertCount(0, $this->_getPendingRegistrations($event->getId()));
+
+        // consent is given -> link can't be used twice (fails before the registration transaction)
         [$status, $data] = $this->_postParentConsentConfirm($token, [
             'contactDetails'  => $this->_getMinorContactDetails(),
             'replies'         => [],
@@ -636,13 +822,144 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame($this->_translate('This confirmation link is invalid or has expired.'), $data['error']);
     }
 
+    public function testPublicApiGetParentConsentData()
+    {
+        [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+        $contactDetails = $this->_getMinorContactDetails();
+        [$token, $registrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $contactDetails,
+            [$checkbox->getId() => 'true', $textInput->getId() => 'Hamburg']
+        );
+
+        // the form of the guardian is prefilled with the data of the request
+        $response = EventManager_Controller_Registration::getInstance()->publicApiGetParentConsentData($token);
+        self::assertSame(200, $response->getStatusCode());
+        $response->getBody()->rewind();
+        $data = json_decode($response->getBody()->getContents(), true);
+
+        self::assertSame($registrationId, $data['registrationId']);
+        self::assertSame($parentEmail, $data['parentEmail']);
+        self::assertSame($contactDetails['n_given'], $data['contactDetails']['n_given']);
+        self::assertSame($contactDetails['n_family'], $data['contactDetails']['n_family']);
+        self::assertStringStartsWith(substr($contactDetails['bday'], 0, 10), (string) $data['contactDetails']['bday']);
+        self::assertArrayNotHasKey('registration_id', $data['contactDetails']);
+        self::assertSame(
+            [$checkbox->getId() => 'true', $textInput->getId() => 'Hamburg'],
+            $data['replies']
+        );
+    }
+
+    public function testPendingParentConsentCancelledOrDeletedTakesNoPlace()
+    {
+        [$event, $checkbox] = $this->_createEventWithOptions();
+        $controller = EventManager_Controller_Registration::getInstance();
+
+        // cancelled by the organizer
+        [, $registrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $this->_getUniqueEmail('parent'),
+            $this->_getMinorContactDetails(),
+            [$checkbox->getId() => 'true']
+        );
+        $registration = $controller->get($registrationId);
+        $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
+        $controller->update($registration);
+        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+
+        // deleted (e.g. by the cleanup of expired consents)
+        [, $registrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $this->_getUniqueEmail('parent'),
+            $this->_getMinorContactDetails(),
+            [$checkbox->getId() => 'true']
+        );
+        $controller->delete([$registrationId]);
+        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        self::assertSame(0, (int) EventManager_Controller_Event::getInstance()->get($event->getId())
+            ->{EventManager_Model_Event::FLD_BOOKED_PLACES});
+    }
+
+    public function testExpiredParentConsentLinkOffersNewLink()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [, $registrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $this->_getMinorContactDetails()
+        );
+        $expiredToken = JWT::encode([
+            'eventId'        => $event->getId(),
+            'parentEmail'    => $parentEmail,
+            'registrationId' => $registrationId,
+            'exp'            => time() - 60,
+        ], EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256');
+        $controller = EventManager_Controller_Registration::getInstance();
+
+        // the link page offers a new link
+        $response = $controller->publicApiGetParentConsentConfirm($expiredToken);
+        self::assertSame(400, $response->getStatusCode());
+        $response->getBody()->rewind();
+        $html = $response->getBody()->getContents();
+        self::assertStringContainsString('/EventManager/registration/parentConsent/resend/', $html);
+
+        // ... which is sent
+        $response = $controller->publicApiPostParentConsentResend($expiredToken);
+        self::assertSame(200, $response->getStatusCode());
+
+        // not for a forged token
+        $forged = JWT::encode([
+            'eventId' => $event->getId(), 'parentEmail' => 'attacker@example.org',
+            'registrationId' => $registrationId, 'exp' => time() - 60,
+        ], 'wrong-secret-0123456789abcdef', 'HS256');
+        self::assertSame(400, $controller->publicApiPostParentConsentResend($forged)->getStatusCode());
+
+        // not once the registration doesn't await the consent anymore
+        $registration = $controller->get($registrationId);
+        $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
+        $controller->update($registration);
+        self::assertSame(400, $controller->publicApiPostParentConsentResend($expiredToken)->getStatusCode());
+        $response = $controller->publicApiGetParentConsentConfirm($expiredToken);
+        $response->getBody()->rewind();
+        self::assertStringNotContainsString('/resend/', $response->getBody()->getContents());
+    }
+
+    public function testDeleteExpiredParentConsents()
+    {
+        [$event] = $this->_createEventWithOptions();
+        [, $expiredId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $this->_getUniqueEmail('parent'),
+            $this->_getMinorContactDetails()
+        );
+        $days = (int) EventManager_Config::getInstance()->{EventManager_Config::PARENT_CONSENT_EXPIRY_DAYS};
+        $db = Tinebase_Core::getDb();
+        $db->update(
+            SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME,
+            ['creation_time' => Tinebase_DateTime::now()->subDay($days + 1)->toString()],
+            $db->quoteInto('id = ?', $expiredId)
+        );
+        [, $freshId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $this->_getUniqueEmail('parent'),
+            $this->_getMinorContactDetails()
+        );
+
+        self::assertTrue(EventManager_Controller_Registration::getInstance()->deleteExpiredParentConsents());
+
+        self::assertSame([$freshId], $this->_getPendingRegistrations($event->getId())->getArrayOfIds());
+    }
+
     public function testPublicApiPostParentConsentConfirmWithoutGuardianFlagFails()
     {
         $this->_commitTestTransaction();
 
         [$event] = $this->_createEventWithOptions();
         $parentEmail = $this->_getUniqueEmail('parent');
-        [$token, $pendingId] = $this->_createPendingParentConsent(
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails()
@@ -657,10 +974,12 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
         self::assertSame(422, $status, print_r($data, true));
         self::assertSame($this->_translate('Minors must be registered by a legal guardian!'), $data['error']);
-        $this->_assertNoRegistrations($event);
         self::assertNull(Addressbook_Controller_Contact::getInstance()->getContactByEmail($parentEmail));
         // consent still pending, guardian can retry
-        self::assertNotFalse(Tinebase_Core::getCache()->load('EventManagerParentConsent_' . $pendingId));
+        self::assertSame(
+            [$pendingRegistrationId],
+            $this->_getPendingRegistrations($event->getId())->getArrayOfIds()
+        );
     }
 
     public function testPublicApiPostParentConsentConfirmWithInvalidToken()
@@ -673,15 +992,15 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             'garbage'         => 'not-a-jwt',
             'wrong signature' => JWT::encode([
                 'eventId' => $event->getId(), 'parentEmail' => 'p@example.org',
-                'pendingId' => 'x', 'exp' => time() + 60,
+                'registrationId' => 'x', 'exp' => time() + 60,
             ], 'wrong-secret-0123456789abcdef', 'HS256'),
             'expired'         => JWT::encode([
                 'eventId' => $event->getId(), 'parentEmail' => 'p@example.org',
-                'pendingId' => 'x', 'exp' => time() - 60,
+                'registrationId' => 'x', 'exp' => time() - 60,
             ], $key, 'HS256'),
-            'unknown pending' => JWT::encode([
+            'unknown registration' => JWT::encode([
                 'eventId' => $event->getId(), 'parentEmail' => 'p@example.org',
-                'pendingId' => Tinebase_Record_Abstract::generateUID(), 'exp' => time() + 60,
+                'registrationId' => Tinebase_Record_Abstract::generateUID(), 'exp' => time() + 60,
             ], $key, 'HS256'),
             'account token'   => $this->_getAccountToken('p@example.org'),
         ];
@@ -904,7 +1223,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $email = $this->_getUniqueEmail('draft');
         $parentEmail = $this->_getUniqueEmail('draftparent');
         // created while the event was still active
-        [$consentToken] = $this->_createPendingParentConsent(
+        [$consentToken, $consentRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails(),
@@ -929,6 +1248,8 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         [$status, $data] = $this->_callPublicApi(
             '/EventManager/registration/parentConsent/' . $event->getId(),
             [
+                // verified email address: denied because of the draft, not because of a missing token
+                'token'          => $this->_getAccountToken($this->_getUniqueEmail('draftminor')),
                 'eventId'        => $event->getId(),
                 'parentEmail'    => $parentEmail,
                 'contactDetails' => $this->_getMinorContactDetails(),
@@ -948,11 +1269,24 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         ]);
         self::assertSame(400, $status, 'parent consent confirm: ' . print_r($data, true));
 
-        $this->_assertNoRegistrations($event);
+        // only the registration awaiting the consent (created while the event was active) - still not confirmed
+        $registrations = EventManager_Controller_Registration::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                ['field' => 'event_id', 'operator' => 'equals', 'value' => $event->getId()],
+            ])
+        );
+        self::assertSame([$consentRegistrationId], $registrations->getArrayOfIds());
+        self::assertSame(
+            [$consentRegistrationId],
+            $this->_getPendingRegistrations($event->getId())->getArrayOfIds()
+        );
     }
 
     protected function _setEventToDraft(EventManager_Model_Event $event): EventManager_Model_Event
     {
+        // reload: the registrations are dependent records - a stale event would delete the registrations created
+        // meanwhile (e.g. awaiting the parent consent)
+        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
         $event->status = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_STATUS)
             ->records->getById('2');
         return EventManager_Controller_Event::getInstance()->update($event);
@@ -980,7 +1314,8 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     /**
      * a verified address must only find the contact with exactly this address: anna@… got the contact
-     * (and the children) of johanna@… - and only dependants and the form fields are returned
+     * (and the children) of johanna@… - and only dependants (with the form fields) are returned, no addressbook data
+     * of the contact itself
      */
     public function testPublicApiGetAccountDetailsExactEmailOnly()
     {
@@ -1014,34 +1349,18 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $this->_cleanupContactIds = array_merge($this->_cleanupContactIds, [$kid->getId(), $colleague->getId()]);
 
         // anna: no contact of her own - nothing of johanna
-        [$accountOwner, $registrations, $dependants] = $this->_getAccountDetails($annaEmail);
-        self::assertSame([], $accountOwner, 'contact of another address returned');
+        [$accountOwner, $registrations, $dependants] = $this->_getAccountDetails($annaEmail, null);
+        self::assertNull($accountOwner, 'contact of another address returned');
         self::assertSame([], $registrations);
         self::assertSame([], $dependants);
 
-        // johanna: her contact with the form fields only, and her dependants only
-        [$accountOwner, $registrations, $dependants] = $this->_getAccountDetails($johannaEmail);
-        self::assertCount(1, $accountOwner);
-        self::assertSame($johanna->getId(), $accountOwner[0]['id']);
-        self::assertSame('Hamburg', $accountOwner[0]['adr_one_locality']);
-        $publicFields = EventManager_Controller_Event::PUBLIC_CONTACT_FIELDS;
-        self::assertSame([], array_diff(array_keys($accountOwner[0]), $publicFields));
-        self::assertArrayNotHasKey('note', $accountOwner[0]);
+        // johanna: her contact (without registrations: the id only, no addressbook data), and her dependants only
+        [$accountOwner, $registrations, $dependants] = $this->_getAccountDetails($johannaEmail, null);
+        self::assertSame(['id' => $johanna->getId(), 'email' => $johannaEmail], $accountOwner);
         self::assertSame([], $registrations, 'the contact must not be returned as registrations');
         self::assertSame([$kid->getId()], array_column($dependants, 'id'), 'only dependants, no other relations');
+        $publicFields = EventManager_Controller_Event::PUBLIC_CONTACT_FIELDS;
         self::assertSame([], array_diff(array_keys($dependants[0]), $publicFields));
-    }
-
-    /**
-     * @return array [accountOwner, registrations, dependants]
-     */
-    protected function _getAccountDetails(string $email): array
-    {
-        $response = EventManager_Controller_Event::getInstance()
-            ->publicApiGetAccountDetails($this->_getAccountToken($email));
-        $response->getBody()->rewind();
-        self::assertSame(200, $response->getStatusCode());
-        return json_decode($response->getBody()->getContents(), true);
     }
 
     protected function _commitTestTransaction(): void
@@ -1145,6 +1464,44 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
     }
 
+    /**
+     * @return array [account owner (or null), registrations, dependants]
+     */
+    protected function _getAccountDetails(string $email, ?string $eventId): array
+    {
+        /** @var \Laminas\Diactoros\Response $response */
+        $response = EventManager_Controller_Event::getInstance()
+            ->publicApiGetAccountDetails($this->_getAccountToken($email), $eventId);
+        $response->getBody()->rewind();
+        $body = $response->getBody()->getContents();
+        self::assertSame(200, $response->getStatusCode(), $body);
+
+        [$owners, $registrations, $dependants] = json_decode($body, true);
+        return [$owners[0] ?? null, $registrations, $dependants];
+    }
+
+    /**
+     * sets the modlog times of a registration and its participant / registrant data
+     */
+    protected function _setRegistrationTime(string $registrationId, Tinebase_DateTime $time): void
+    {
+        $db = Tinebase_Core::getDb();
+        $times = [
+            'creation_time'      => $time->format('Y-m-d H:i:s'),
+            'last_modified_time' => $time->format('Y-m-d H:i:s'),
+        ];
+        $db->update(
+            SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME,
+            $times,
+            $db->quoteInto('id = ?', $registrationId)
+        );
+        $db->update(
+            SQL_TABLE_PREFIX . EventManager_Model_Register_Contact::TABLE_NAME,
+            $times,
+            $db->quoteInto(EventManager_Model_Register_Contact::FLD_REGISTRATION_ID . ' = ?', $registrationId)
+        );
+    }
+
     protected function _postParentConsentConfirm(string $token, array $body): array
     {
         return $this->_callPublicApi(
@@ -1167,10 +1524,10 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
-     * creates the pending consent exactly like publicApiPostParentConsentRequest does,
-     * so we get hold of the token without parsing the notification mail
+     * creates the pending consent with publicApiPostParentConsentRequest (registration awaiting the consent) and
+     * builds the token of the consent link like the server does, so we don't need to parse the notification mail
      *
-     * @return array [token, pendingId]
+     * @return array [token, registrationId]
      */
     protected function _createPendingParentConsent(
         string $eventId,
@@ -1178,33 +1535,43 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         array $contactDetails,
         array $replies = []
     ): array {
-        $pendingId = Tinebase_Record_Abstract::generateUID();
-        $ttl = 600;
-        $this->_pendingConsentIds[] = $pendingId;
-
-        Tinebase_Core::getCache()->save(
-            json_encode([
-                'eventId'             => $eventId,
-                'contactDetails'      => $contactDetails,
-                'replies'             => $replies,
-                'registrantDetails'   => [],
-                'isAlreadyRegistered' => false,
-                'isOnBehalf'          => false,
-                'isLegalGuardian'     => false,
-            ]),
-            'EventManagerParentConsent_' . $pendingId,
-            ['eventmanager', 'parentConsent'],
-            $ttl
+        $before = $this->_getPendingRegistrations($eventId)->getArrayOfIds();
+        [$status, $data] = $this->_callPublicApi(
+            '/EventManager/registration/parentConsent/' . $eventId,
+            [
+                'token'          => $this->_getAccountToken($this->_getUniqueEmail('minor')),
+                'eventId'        => $eventId,
+                'parentEmail'    => $parentEmail,
+                'contactDetails' => $contactDetails,
+                'replies'        => $replies,
+            ],
+            fn() => EventManager_Controller_Registration::getInstance()->publicApiPostParentConsentRequest($eventId)
         );
+        self::assertSame(200, $status, print_r($data, true));
+
+        $new = array_values(array_diff($this->_getPendingRegistrations($eventId)->getArrayOfIds(), $before));
+        self::assertCount(1, $new);
+        $registrationId = $new[0];
 
         $token = JWT::encode([
-            'eventId'     => $eventId,
-            'parentEmail' => $parentEmail,
-            'pendingId'   => $pendingId,
-            'exp'         => time() + $ttl,
+            'eventId'        => $eventId,
+            'parentEmail'    => $parentEmail,
+            'registrationId' => $registrationId,
+            'exp'            => time() + 600,
         ], EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256');
 
-        return [$token, $pendingId];
+        return [$token, $registrationId];
+    }
+
+    protected function _getPendingRegistrations(string $eventId): Tinebase_Record_RecordSet
+    {
+        return EventManager_Controller_Registration::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                ['field' => 'event_id', 'operator' => 'equals', 'value' => $eventId],
+                ['field' => 'status', 'operator' => 'equals',
+                    'value' => EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT],
+            ])
+        );
     }
 
     protected function _getOnBehalfBody(string $eventId, string $registrantEmail, array $replies): array

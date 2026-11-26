@@ -31,6 +31,9 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
     public const FLD_FUNCTION = 'function';
     public const FLD_SOURCE = 'source';
     public const FLD_STATUS = 'status';
+
+    // registration of a minor, created by the parent consent request, until the guardian confirmed it
+    public const STATUS_AWAITING_PARENT_CONSENT = '4';
     public const FLD_REASON_WAITING = 'reason_waiting_list';
     public const FLD_BOOKED_OPTIONS = 'booked_options';
     public const FLD_DESCRIPTION = 'description';

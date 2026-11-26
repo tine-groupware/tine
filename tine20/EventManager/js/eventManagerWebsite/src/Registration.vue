@@ -333,6 +333,7 @@
 <script setup>
 import {computed, ref, reactive, watch, onMounted} from 'vue';
 import {useFormatMessage} from './index.es6';
+import { handleExpiredLink } from './expiredLink';
 const { formatMessage } = useFormatMessage();
 import _ from 'lodash';
 import { useRoute, useRouter } from 'vue-router';
@@ -1690,6 +1691,7 @@ const requestParentConsent = async () => {
 
   const body = {
     eventId,
+    token: route.params.token,
     parentEmail: parentEmail.value.trim(),
     contactDetails: contactDetails.value,
     replies: buildFilteredReplies(),
@@ -1880,9 +1882,19 @@ const fetchAccountData = async () => {
   }
 
   try {
-    const resp = await fetch(`/EventManager/account/${token}`, {
+    // with the event: the data of a registration for this event comes first in the prefill
+    const resp = await fetch(`/EventManager/account/${token}/event/${encodeURIComponent(route.params.id)}`, {
       method: 'GET'
     });
+    if (!resp.ok && isJwt(token)) {
+      // expired (or invalid) link: no account data, the form can't be submitted - offer a new link
+      isPreview.value = true;
+      accountOwner.value = [];
+      registrations.value = [];
+      dependantParticipants.value = [];
+      handleExpiredLink({ token, eventId: route.params.id, showModal, formatMessage });
+      return;
+    }
     const data = await resp.json();
     const [accountOwnerData, registrationsData, dependants] = data;
     accountOwner.value = Array.isArray(accountOwnerData) ? accountOwnerData[0] : [];
