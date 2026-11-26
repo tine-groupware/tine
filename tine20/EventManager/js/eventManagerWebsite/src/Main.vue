@@ -28,7 +28,7 @@
     </div>
     <main>
       <div>
-        <SinglePage ref="singlePageRef" />
+        <SinglePage ref="singlePageRef" :show-fetch-errors="!handlesExpiredLink" />
         <b-modal
           v-model="modal.show"
           :title="modal.title"
@@ -75,6 +75,11 @@ import {
 } from 'vue';
 
 import SinglePage from './../../../../Tinebase/js/SinglePageApplication.vue';
+import { useRoute } from 'vue-router';
+
+// these pages load the account data themselves and offer a new link if it has expired
+const route = useRoute();
+const handlesExpiredLink = computed(() => ['account-management', 'registration'].includes(route.name));
 import {useFormatMessage} from './index.es6';
 const { formatMessage } = useFormatMessage();
 import { navigateToEvents } from './searchUtils';

@@ -326,6 +326,11 @@ class EventManager_Setup_Initialize extends Setup_Initialize
         EventManager_Setup_EventTemplates::getInstance()->createEventForOptionTemplates();
     }
 
+    protected function _initializeSchedulerTasks()
+    {
+        EventManager_Scheduler_Task::addDeleteExpiredParentConsentsTask(Tinebase_Core::getScheduler());
+    }
+
     protected function _initializeCostCenterCostBearer()
     {
         self::initializeCostCenterCostBearer();

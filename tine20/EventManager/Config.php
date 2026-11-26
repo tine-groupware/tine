@@ -43,6 +43,8 @@ class EventManager_Config extends Tinebase_Config_Abstract
 
     public const EVENT_FOLDER_FILEMANAGER_PATH = 'eventFolderFileManagerPath';
     public const JWT_SECRET = 'jwtSecret';
+    public const JWT_TTL = 'jwtTtl';
+    public const PARENT_CONSENT_EXPIRY_DAYS = 'parentConsentExpiryDays';
     public const EVENT_REGISTER_OTHERS = 'eventRegisterOthers';
     public const EVENT_PASTORAL_URL = 'eventPastoralUrl';
 
@@ -138,6 +140,7 @@ class EventManager_Config extends Tinebase_Config_Abstract
                     ['id' => 1,      'value' => 'Confirmed'], //_('Confirmed')
                     ['id' => 2,      'value' => 'Waiting list'], //_('Waiting list')
                     ['id' => 3,      'value' => 'Cancelled'], //_('Cancelled')
+                    ['id' => 4,      'value' => 'Awaiting parent consent'], //_('Awaiting parent consent')
                 ],
                 self::DEFAULT_STR => 1
             ]
@@ -376,6 +379,28 @@ class EventManager_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => true,
             self::DEFAULT_STR           => 'Vorlagen',
+        ],
+        self::JWT_TTL => [
+            self::LABEL                 => 'Lifetime of public links (seconds)',
+            //_('Lifetime of public links (seconds)')
+            self::DESCRIPTION           =>
+                'Validity of the links in the emails of the public registration, in seconds',
+            //_('Validity of the links in the emails of the public registration, in seconds')
+            self::TYPE                  => Tinebase_Config_Abstract::TYPE_INT,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::DEFAULT_STR           => 3600,
+        ],
+        self::PARENT_CONSENT_EXPIRY_DAYS => [
+            self::LABEL                 => 'Days to wait for the parent consent',
+            //_('Days to wait for the parent consent')
+            self::DESCRIPTION           =>
+                'Registrations awaiting the parent consent are deleted after this number of days',
+            //_('Registrations awaiting the parent consent are deleted after this number of days')
+            self::TYPE                  => Tinebase_Config_Abstract::TYPE_INT,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::DEFAULT_STR           => 14,
         ],
         self::GUARDIAN_REQUIRED_AGE => [
             self::LABEL                 => 'Guardian required age',

@@ -74,6 +74,9 @@ msgstr "Warteliste"
 msgid "Cancelled"
 msgstr "Abgemeldet"
 
+msgid "Awaiting parent consent"
+msgstr "Wartet auf Zustimmung der Sorgeberechtigten"
+
 msgid "Reason Waiting List"
 msgstr "Wartelistegrund"
 
@@ -218,6 +221,18 @@ msgstr "Absendername für die Benachrichtigungs-E-Mails"
 msgid "EVENT_TEMPLATES_CONTAINER_NAME"
 msgstr "NAME DES GEMEINSAMEN CONTAINERS FÜR EVENT TEMPLATES"
 
+msgid "Lifetime of public links (seconds)"
+msgstr "Gültigkeit öffentlicher Links (Sekunden)"
+
+msgid "Validity of the links in the emails of the public registration, in seconds"
+msgstr "Gültigkeitsdauer der Links in den E-Mails der öffentlichen Anmeldung, in Sekunden"
+
+msgid "Days to wait for the parent consent"
+msgstr "Tage bis zur Zustimmung der Sorgeberechtigten"
+
+msgid "Registrations awaiting the parent consent are deleted after this number of days"
+msgstr "Anmeldungen, die auf die Zustimmung der Sorgeberechtigten warten, werden nach dieser Anzahl von Tagen gelöscht"
+
 msgid "Guardian required age"
 msgstr "Alter erforderliche Sorgeberechtigteangaben"
 
@@ -275,6 +290,15 @@ msgstr "Die Einwilligung einer Sorgeberechtigten Person ist erforderlich, wenn d
 
 msgid "This confirmation link is invalid or has expired."
 msgstr "Dieser Bestätigungslink ist ungültig oder abgelaufen."
+
+msgid "This confirmation link has expired."
+msgstr "Dieser Bestätigungslink ist abgelaufen."
+
+msgid "Send a new link"
+msgstr "Neuen Link senden"
+
+msgid "We have sent you a new link. Please check your emails."
+msgstr "Wir haben Ihnen einen neuen Link gesendet. Bitte prüfen Sie Ihre E-Mails."
 
 msgid "Export Events"
 msgstr "Veranstaltungen exportieren"
@@ -503,6 +527,22 @@ msgstr "Mehr Information"
 
 msgid "No events found matching your search."
 msgstr "Es wurden keine Veranstaltungen gefunden, die Ihrer Suche entsprechen."
+
+msgid "Link expired"
+msgstr "Link abgelaufen"
+
+msgid "This link has expired. Please start again on the event page."
+msgstr "Dieser Link ist abgelaufen. Bitte beginnen Sie erneut auf der Seite der Veranstaltung."
+
+#, python-brace-format
+msgid "This link has expired. Shall we send you a new link to {email}?"
+msgstr "Dieser Link ist abgelaufen. Sollen wir Ihnen einen neuen Link an {email} senden?"
+
+msgid "Email sent"
+msgstr "E-Mail gesendet"
+
+msgid "Could not send a new link. Please try again."
+msgstr "Der neue Link konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
 
 msgid "My Registrations"
 msgstr "Meine Anmeldungen"
@@ -1100,9 +1140,6 @@ msgstr "Vorlagen"
 msgid "All templates for events"
 msgstr "Alle Vorlagen für Veranstaltungen"
 
-msgid "Arial"
-msgstr "Arial"
-
 msgid "Select an Event"
 msgstr "Wählen Sie eine Veranstaltung aus"
 
@@ -1177,3 +1214,6 @@ msgstr "Die Anmeldefrist für die Veranstaltung %1$s ist abgelaufen. Wir setzen 
 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf unsere Warteliste. Sobald ein Platz frei wird, werden wir Sie informieren."
+
+#~ msgid "Arial"
+#~ msgstr "Arial"

@@ -70,6 +70,9 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
+msgid "Awaiting parent consent"
+msgstr ""
+
 msgid "Reason Waiting List"
 msgstr ""
 
@@ -214,6 +217,18 @@ msgstr ""
 msgid "EVENT_TEMPLATES_CONTAINER_NAME"
 msgstr ""
 
+msgid "Lifetime of public links (seconds)"
+msgstr ""
+
+msgid "Validity of the links in the emails of the public registration, in seconds"
+msgstr ""
+
+msgid "Days to wait for the parent consent"
+msgstr ""
+
+msgid "Registrations awaiting the parent consent are deleted after this number of days"
+msgstr ""
+
 msgid "Guardian required age"
 msgstr ""
 
@@ -270,6 +285,15 @@ msgid "Parent or guardian consent is required for participants under %d."
 msgstr ""
 
 msgid "This confirmation link is invalid or has expired."
+msgstr ""
+
+msgid "This confirmation link has expired."
+msgstr ""
+
+msgid "Send a new link"
+msgstr ""
+
+msgid "We have sent you a new link. Please check your emails."
 msgstr ""
 
 msgid "Export Events"
@@ -494,6 +518,22 @@ msgid "More Information"
 msgstr ""
 
 msgid "No events found matching your search."
+msgstr ""
+
+msgid "Link expired"
+msgstr ""
+
+msgid "This link has expired. Please start again on the event page."
+msgstr ""
+
+#, python-brace-format
+msgid "This link has expired. Shall we send you a new link to {email}?"
+msgstr ""
+
+msgid "Email sent"
+msgstr ""
+
+msgid "Could not send a new link. Please try again."
 msgstr ""
 
 msgid "My Registrations"
@@ -1090,9 +1130,6 @@ msgid "Templates"
 msgstr ""
 
 msgid "All templates for events"
-msgstr ""
-
-msgid "Arial"
 msgstr ""
 
 msgid "Select an Event"
