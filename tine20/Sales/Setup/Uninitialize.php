@@ -52,9 +52,14 @@ class Sales_Setup_Uninitialize extends Setup_Uninitialize
             Sales_Model_Document_Invoice::class,
             Sales_Model_Document_Offer::class,
             Sales_Model_Document_Order::class,
+            Sales_Model_Document_PurchaseInvoice::class,
+            Sales_Model_Document_Credit::class,
             Sales_Model_DocumentPosition_Invoice::class,
             Sales_Model_DocumentPosition_Offer::class,
             Sales_Model_DocumentPosition_Order::class,
+            Sales_Model_DocumentPosition_PurchaseInvoice::class,
+            Sales_Model_DocumentPosition_Credit::class,
+            Sales_Model_Supplier::class,
         ]);
         Tinebase_Controller_EvaluationDimension::removeModelsFromDimension(Tinebase_Model_EvaluationDimension::COST_BEARER, [
             Sales_Model_Product::class,
@@ -62,9 +67,14 @@ class Sales_Setup_Uninitialize extends Setup_Uninitialize
             Sales_Model_Document_Invoice::class,
             Sales_Model_Document_Offer::class,
             Sales_Model_Document_Order::class,
+            Sales_Model_Document_PurchaseInvoice::class,
+            Sales_Model_Document_Credit::class,
             Sales_Model_DocumentPosition_Invoice::class,
             Sales_Model_DocumentPosition_Offer::class,
             Sales_Model_DocumentPosition_Order::class,
+            Sales_Model_DocumentPosition_PurchaseInvoice::class,
+            Sales_Model_DocumentPosition_Credit::class,
+            Sales_Model_Supplier::class,
         ]);
     }
 }
