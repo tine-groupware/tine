@@ -35,15 +35,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
      */
     protected $_notificationDataBeforeDelete = [];
 
-    private const PROTECTED_CONTACT_FIELDS = [
-        'id', 'seq', 'registration_id', 'registration_type', 'original_id',
-        'created_by', 'creation_time', 'last_modified_by', 'last_modified_time',
-        'is_deleted', 'deleted_by', 'deleted_time', 'purge_date',
-        'container_id', 'relations', 'notes', 'tags', 'attachments',
-        'customfields', 'xprops', 'syncBackendIds', 'matrix_id',
-        'GDPR_DataExpiryDate', 'GDPR_Blacklist', 'jpegphoto',
-    ];
-
     private const SELECTION_CLASS_BY_OPTION_CLASS = [
         EventManager_Model_CheckboxOption::class  => EventManager_Model_Selections_Checkbox::class,
         EventManager_Model_TextInputOption::class => EventManager_Model_Selections_TextInput::class,
@@ -119,7 +110,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     private function _copyContactData($target, iterable $source, bool $skipEmpty = false): void
     {
         foreach ($source as $field => $value) {
-            if (!$target->has($field) || in_array($field, self::PROTECTED_CONTACT_FIELDS, true)) {
+            if (!$target->has($field) || !EventManager_Model_ContactFields::isAllowed((string) $field)) {
                 continue;
             }
             $isEmpty = $value === null || (is_string($value) && trim($value) === '');
@@ -538,6 +529,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 && $participant->original_id === $registrant->original_id
             ) {
                 $this->_copyContactData($registrant, $participant);
+                $this->_applyContactNames($registrant);
             }
 
             return parent::update($_record, $_duplicateCheck, $_updateDeleted);
@@ -1097,7 +1089,17 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             ? $request['registrantDetails']
             : [];
         $requestedRegistrationId = (string) ($request['contactDetails']['registration_id'] ?? '');
-        unset($request['contactDetails']['registration_id'], $request['registrantDetails']['registration_id']);
+
+        // only the fields the form of the event shows - nothing else of a contact is written by the public
+        $event = EventManager_Controller_Event::getInstance()->get($event_id);
+        $request['contactDetails'] = EventManager_Model_ContactFields::filterRequestData(
+            $request['contactDetails'],
+            $event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS}
+        );
+        $request['registrantDetails'] = EventManager_Model_ContactFields::filterRequestData(
+            $request['registrantDetails'],
+            $event->{EventManager_Model_Event::FLD_REGISTRANT_CONTACT_FIELDS}
+        );
 
         if ($isOnBehalf) {
             $request['registrantDetails']['email'] = $verifiedEmail;
@@ -1310,7 +1312,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $has_registrant = !$isSelfRegistration;
 
             $registration = new EventManager_Model_Registration([
-                'event_id' => EventManager_Controller_Event::getInstance()->get($event_id),
+                'event_id' => $event,
                 'participant' => $participant,
                 'registrant' => $registrant,
                 'function' => $default_values['function'],
@@ -1681,11 +1683,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             [$decoded, $registration] = $this->_loadPendingParentConsent($token);
             $participant = $registration->{EventManager_Model_Registration::FLD_PARTICIPANT};
             $contactDetails = $participant instanceof Tinebase_Record_Interface
-                ? array_diff_key($participant->toArray(), array_flip([
-                    'id', 'registration_id', 'registration_type', 'original_id', 'created_by', 'creation_time',
-                    'last_modified_by', 'last_modified_time', 'seq', 'deleted_by', 'deleted_time', 'is_deleted',
-                ]))
+                ? EventManager_Model_ContactFields::filterPublicData($participant->toArray())
                 : [];
+            unset($contactDetails['id']);
 
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode([

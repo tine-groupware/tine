@@ -52,6 +52,13 @@ class EventManager_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $registryData = parent::getRegistryData();
 
+        // field picker of the public registration form (EventEditDialog)
+        $registryData['contactFields'] = [
+            'fields'         => EventManager_Model_ContactFields::FIELDS,
+            'defaultFields'  => EventManager_Model_ContactFields::DEFAULT_FIELDS,
+            'requiredFields' => EventManager_Model_ContactFields::DEFAULT_REQUIRED_FIELDS,
+        ];
+
         try {
             $eventContainerName = EventManager_Config::getInstance()
                 ->get(EventManager_Config::EVENT_SHARED_CONTAINER_NAME);

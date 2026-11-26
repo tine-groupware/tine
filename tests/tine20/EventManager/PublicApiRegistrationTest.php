@@ -381,6 +381,100 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame('Phpunit, Adult', $updated->n_fileas);
     }
 
+    /**
+     * the public request must not write contact fields outside the allowlist (note, type, url of a user, ...)
+     * into the addressbook contact of the verified email address
+     */
+    public function testPublicApiPostRegistrationIgnoresNotAllowedContactFields()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $email = $this->_getUniqueEmail('allowlist');
+
+        $existing = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'  => 'Adult',
+            'n_family' => 'Phpunit',
+            'email'    => $email,
+            'note'     => 'internal note',
+        ]));
+        $this->_cleanupContactIds[] = $existing->getId();
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $email, [
+                'note'   => 'overwritten by the public',
+                'type'   => Addressbook_Model_Contact::CONTACTTYPE_USER,
+                'n_fn'   => 'Forged Name',
+                'pubkey' => 'forged key',
+            ])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+
+        $updated = Addressbook_Controller_Contact::getInstance()->get($existing->getId());
+        self::assertSame('internal note', $updated->note);
+        self::assertSame(Addressbook_Model_Contact::CONTACTTYPE_CONTACT, $updated->type);
+        self::assertEmpty($updated->pubkey);
+        self::assertSame('Adult Phpunit', $updated->n_fn);
+        self::assertSame('Hamburg', $updated->adr_one_locality, 'allowed fields are taken over');
+
+        $participant = $this->_getRegisterContact($data['id'], 'participant');
+        self::assertEmpty($participant->note);
+        self::assertSame('Adult Phpunit', $participant->n_fn);
+    }
+
+    /**
+     * the public request writes only the fields the form of the event shows
+     */
+    public function testPublicApiPostRegistrationIgnoresContactFieldsNotConfiguredForTheEvent()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS} = [
+            'n_given'          => ['optional' => true, 'required' => true],
+            'n_family'         => ['optional' => true, 'required' => true],
+            'bday'             => ['optional' => true, 'required' => true],
+            'email'            => ['optional' => true, 'required' => false],
+            'adr_one_locality' => ['optional' => false, 'required' => false],
+        ];
+        $event = EventManager_Controller_Event::getInstance()->update($event);
+        $email = $this->_getUniqueEmail('configured');
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $email, ['tel_cell' => '+49 170 1234567'])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+
+        $participant = $this->_getRegisterContact($data['id'], 'participant');
+        self::assertSame('Adult', $participant->n_given);
+        self::assertSame($email, $participant->email);
+        self::assertEmpty($participant->adr_one_locality, 'field is hidden in the form of the event');
+        self::assertEmpty($participant->tel_cell, 'field is not configured for the event');
+
+        $contact = Addressbook_Controller_Contact::getInstance()->get(
+            $participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+        );
+        $this->_cleanupContactIds[] = $contact->getId();
+        self::assertSame('Adult', $contact->n_given);
+        self::assertEmpty($contact->adr_one_locality);
+        self::assertEmpty($contact->tel_cell);
+    }
+
+    public function testEventSaveKeepsAllowedContactFieldsOnly()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS} = [
+            'n_given' => ['optional' => true, 'required' => true],
+            'note'    => ['optional' => true, 'required' => false],
+        ];
+        $event->{EventManager_Model_Event::FLD_REGISTRANT_CONTACT_FIELDS} = [
+            'email'      => ['optional' => true, 'required' => true],
+            'account_id' => ['optional' => true, 'required' => false],
+        ];
+        $event = EventManager_Controller_Event::getInstance()->update($event);
+
+        self::assertSame(['n_given'], array_keys($event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS}));
+        self::assertSame(['email'], array_keys($event->{EventManager_Model_Event::FLD_REGISTRANT_CONTACT_FIELDS}));
+    }
+
     /************ publicApiGetAccountDetails *************/
 
     /**
@@ -1357,7 +1451,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame(['id' => $johanna->getId(), 'email' => $johannaEmail], $accountOwner);
         self::assertSame([], $registrations, 'the contact must not be returned as registrations');
         self::assertSame([$kid->getId()], array_column($dependants, 'id'), 'only dependants, no other relations');
-        $publicFields = EventManager_Controller_Event::PUBLIC_CONTACT_FIELDS;
+        $publicFields = EventManager_Model_ContactFields::getPublicFields();
         self::assertSame([], array_diff(array_keys($dependants[0]), $publicFields));
     }
 

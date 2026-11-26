@@ -792,21 +792,6 @@ class EventManager_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
 
     protected function _getDefaultContactFields(): array
     {
-        $fields = [
-            'n_given', 'n_middle', 'n_family', 'bday', 'email', 'tel_cell', 'tel_work',
-            'adr_one_street', 'adr_one_street2', 'adr_one_postalcode',
-            'adr_one_locality', 'adr_one_region', 'adr_one_countryname',
-        ];
-
-        $required = ['n_given', 'n_family', 'bday'];
-
-        $result = [];
-        foreach ($fields as $field) {
-            $result[$field] = [
-                'optional' => true,
-                'required' => in_array($field, $required, true),
-            ];
-        }
-        return $result;
+        return EventManager_Model_ContactFields::getDefaultConfig();
     }
 }

@@ -18,6 +18,10 @@ const ContactFieldsFieldset = Ext.extend(Ext.form.Field, {
     layout: 'column',
     autoHeight: true,
     unwantedFields: [],
+    /**
+     * @cfg {Array|null} allowedFields only these contact fields can be picked (null: all but the unwantedFields)
+     */
+    allowedFields: null,
     defaultCheckedFields: [],
     defaultRequiredFields: [],
 
@@ -195,7 +199,8 @@ const ContactFieldsFieldset = Ext.extend(Ext.form.Field, {
     },
 
     _buildContactFields: function () {
-        const allFields = Tine.Addressbook.Model.Contact.getFieldDefinitions();
+        const allFields = Tine.Addressbook.Model.Contact.getFieldDefinitions()
+            .filter(f => !this.allowedFields || this.allowedFields.includes(f.name));
         return {
             checked: allFields.filter(f => this.defaultCheckedFields.includes(f.name) || this.defaultRequiredFields.includes(f.name)),
             unchecked: allFields.filter(
