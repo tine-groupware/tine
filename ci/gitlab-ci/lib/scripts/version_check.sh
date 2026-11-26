@@ -9,7 +9,7 @@ version_check_update_file () {
     release_time="$(date "+%Y-%m-%d 00:00:00")"
     version="{\\\"codeName\\\":\\\"${CODE_NAME}\\\",\\\"packageString\\\":\\\"${PACKAGE_STRING}\\\",\\\"releaseTime\\\":\\\"${release_time}\\\",\\\"critical\\\":\\\"false\\\",\\\"build\\\":\\\"${BUILD}\\\"}"
 
-    curl --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
+    curl --fail --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
      --header "Content-Type: application/json" \
      --data '{"branch": "master", "commit_message": "update version", "content": "'"$version"'"}' \
      "${CI_API_V4_URL}/projects/${VERSION_CHECK_PROJECT_ID}/repository/files/$path"

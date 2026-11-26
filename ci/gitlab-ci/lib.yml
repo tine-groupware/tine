@@ -1534,7 +1534,7 @@
           release_time="$(date "+%Y-%m-%d 00:00:00")"
           version="{\\\"codeName\\\":\\\"${CODE_NAME}\\\",\\\"packageString\\\":\\\"${PACKAGE_STRING}\\\",\\\"releaseTime\\\":\\\"${release_time}\\\",\\\"critical\\\":\\\"false\\\",\\\"build\\\":\\\"${BUILD}\\\"}"
       
-          curl --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
+          curl --fail --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
            --header "Content-Type: application/json" \
            --data '{"branch": "master", "commit_message": "update version", "content": "'"$version"'"}' \
            "${CI_API_V4_URL}/projects/${VERSION_CHECK_PROJECT_ID}/repository/files/$path"
@@ -1889,8 +1889,8 @@
         
         function docs_build_php_doc() {
             cd tine20
-            composer install --ignore-platform-reqs
-            vendor/bin/phpdoc-md
+            #composer install --ignore-platform-reqs
+            #vendor/bin/phpdoc-md
             cd ..
         
         }
@@ -2333,6 +2333,53 @@
             matrix_send_message $MATRIX_ROOM "$message"
         }
 
+        # lib/scripts/prevent_dot_agents_changes.sh
+        function prevent_dot_agents_changes() {
+            # changes of .agents files (new, changed and deleted files) start in the lts branch and are merged upwards
+            if [ -z "${TINE_VERSION_LTS}" ]; then
+                echo "TINE_VERSION_LTS is not set, .agents changes are not checked"
+                return 0
+            fi
+        
+            downstream=${MAJOR_COMMIT_REF_NAME}
+        
+            # merge requests into the lts branch and merge requests of the major branches (merge upwards)
+            if [ "${BASE_MAJOR_COMMIT_REF_NAME}" == "${TINE_VERSION_LTS}" ] || [ "$downstream" == "$CI_COMMIT_REF_NAME" ]; then
+                return 0
+            fi
+            for major in "${TINE_VERSION_LTS}" "${TINE_VERSION_BE}" "${TINE_VERSION_BETA}" "${TINE_VERSION_NEXT}"; do
+                if [ -n "$major" ] && [ "$CI_COMMIT_REF_NAME" == "$major" ]; then
+                    return 0
+                fi
+            done
+        
+            # the changes of the merge request are compared with the merge base - no rebase (it fails on conflicts and in
+            # shallow clones), the clone is shallow and the merge base may be missing
+            if [ "$(git rev-parse --is-shallow-repository)" == "true" ]; then
+                git fetch --quiet --unshallow origin || return 1
+            fi
+            if ! base="$(git merge-base "origin/$downstream" HEAD)"; then
+                echo "no merge base of origin/$downstream and HEAD"
+                return 1
+            fi
+        
+            changes="$(git diff --name-status "$base" HEAD -- ./.agents/)"
+        
+            if [[ -z "$changes" ]]; then
+                return 0
+            fi
+        
+            echo -e "\033[0;31m"
+            echo "Changes of .agents files (new, changed or deleted files) have to be made in the lts branch ${TINE_VERSION_LTS}"
+            echo 'and are merged upwards from there. If changing them here is necessary, disable this job with the merge'
+            echo 'request label "allow-failure-prevent-dot-agents-changes"'
+            echo -n -e "\033[0m"
+            echo Changes:
+            echo "$changes"
+        
+            return 1
+        }
+
         # lib/scripts/prevent_upsteam_changes.sh
         function prevent_upstream_change() {
             downstream=${MAJOR_COMMIT_REF_NAME}
@@ -2750,7 +2797,9 @@
             pushd ${TINE20ROOT}/tine20
             # trigger customapploader plugin, to create links
             rm -rf vendor/metaways
-            COMPOSER_ALLOW_SUPERUSER=1 composer install --no-ansi --no-progress --no-suggest
+            # needed for update test from 2025.11 to 2026.11. needs to be removed
+            rm -rf vendor/simplesamlphp
+            COMPOSER_ALLOW_SUPERUSER=1 composer install --no-ansi --no-progress
             popd
         
             # Store cache, but not for custom apps. composer.lock contains commit specific data. Therefor the cache will be never reused.
@@ -2935,7 +2984,9 @@
             helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml write-values --output-file-template=/tmp/values.yaml
         
             if helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml status; then
-                helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml destroy
+                if ! helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml destroy; then
+                    helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml destroy --set flags.noHooks=true
+                fi
             fi
         
             test_cloud_teardown_database
@@ -3004,7 +3055,7 @@
             release_time="$(date "+%Y-%m-%d 00:00:00")"
             version="{\\\"codeName\\\":\\\"${CODE_NAME}\\\",\\\"packageString\\\":\\\"${PACKAGE_STRING}\\\",\\\"releaseTime\\\":\\\"${release_time}\\\",\\\"critical\\\":\\\"false\\\",\\\"build\\\":\\\"${BUILD}\\\"}"
         
-            curl --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
+            curl --fail --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
              --header "Content-Type: application/json" \
              --data '{"branch": "master", "commit_message": "update version", "content": "'"$version"'"}' \
              "${CI_API_V4_URL}/projects/${VERSION_CHECK_PROJECT_ID}/repository/files/$path"
@@ -3813,6 +3864,53 @@
             matrix_send_message $MATRIX_ROOM "$message"
         }
 
+        # lib/scripts/prevent_dot_agents_changes.sh
+        function prevent_dot_agents_changes() {
+            # changes of .agents files (new, changed and deleted files) start in the lts branch and are merged upwards
+            if [ -z "${TINE_VERSION_LTS}" ]; then
+                echo "TINE_VERSION_LTS is not set, .agents changes are not checked"
+                return 0
+            fi
+        
+            downstream=${MAJOR_COMMIT_REF_NAME}
+        
+            # merge requests into the lts branch and merge requests of the major branches (merge upwards)
+            if [ "${BASE_MAJOR_COMMIT_REF_NAME}" == "${TINE_VERSION_LTS}" ] || [ "$downstream" == "$CI_COMMIT_REF_NAME" ]; then
+                return 0
+            fi
+            for major in "${TINE_VERSION_LTS}" "${TINE_VERSION_BE}" "${TINE_VERSION_BETA}" "${TINE_VERSION_NEXT}"; do
+                if [ -n "$major" ] && [ "$CI_COMMIT_REF_NAME" == "$major" ]; then
+                    return 0
+                fi
+            done
+        
+            # the changes of the merge request are compared with the merge base - no rebase (it fails on conflicts and in
+            # shallow clones), the clone is shallow and the merge base may be missing
+            if [ "$(git rev-parse --is-shallow-repository)" == "true" ]; then
+                git fetch --quiet --unshallow origin || return 1
+            fi
+            if ! base="$(git merge-base "origin/$downstream" HEAD)"; then
+                echo "no merge base of origin/$downstream and HEAD"
+                return 1
+            fi
+        
+            changes="$(git diff --name-status "$base" HEAD -- ./.agents/)"
+        
+            if [[ -z "$changes" ]]; then
+                return 0
+            fi
+        
+            echo -e "\033[0;31m"
+            echo "Changes of .agents files (new, changed or deleted files) have to be made in the lts branch ${TINE_VERSION_LTS}"
+            echo 'and are merged upwards from there. If changing them here is necessary, disable this job with the merge'
+            echo 'request label "allow-failure-prevent-dot-agents-changes"'
+            echo -n -e "\033[0m"
+            echo Changes:
+            echo "$changes"
+        
+            return 1
+        }
+
         # lib/scripts/prevent_upsteam_changes.sh
         function prevent_upstream_change() {
             downstream=${MAJOR_COMMIT_REF_NAME}
@@ -4488,7 +4586,7 @@
             release_time="$(date "+%Y-%m-%d 00:00:00")"
             version="{\\\"codeName\\\":\\\"${CODE_NAME}\\\",\\\"packageString\\\":\\\"${PACKAGE_STRING}\\\",\\\"releaseTime\\\":\\\"${release_time}\\\",\\\"critical\\\":\\\"false\\\",\\\"build\\\":\\\"${BUILD}\\\"}"
         
-            curl --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
+            curl --fail --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
              --header "Content-Type: application/json" \
              --data '{"branch": "master", "commit_message": "update version", "content": "'"$version"'"}' \
              "${CI_API_V4_URL}/projects/${VERSION_CHECK_PROJECT_ID}/repository/files/$path"
@@ -5333,6 +5431,53 @@
             matrix_send_message $MATRIX_ROOM "$message"
         }
 
+        # lib/scripts/prevent_dot_agents_changes.sh
+        function prevent_dot_agents_changes() {
+            # changes of .agents files (new, changed and deleted files) start in the lts branch and are merged upwards
+            if [ -z "${TINE_VERSION_LTS}" ]; then
+                echo "TINE_VERSION_LTS is not set, .agents changes are not checked"
+                return 0
+            fi
+        
+            downstream=${MAJOR_COMMIT_REF_NAME}
+        
+            # merge requests into the lts branch and merge requests of the major branches (merge upwards)
+            if [ "${BASE_MAJOR_COMMIT_REF_NAME}" == "${TINE_VERSION_LTS}" ] || [ "$downstream" == "$CI_COMMIT_REF_NAME" ]; then
+                return 0
+            fi
+            for major in "${TINE_VERSION_LTS}" "${TINE_VERSION_BE}" "${TINE_VERSION_BETA}" "${TINE_VERSION_NEXT}"; do
+                if [ -n "$major" ] && [ "$CI_COMMIT_REF_NAME" == "$major" ]; then
+                    return 0
+                fi
+            done
+        
+            # the changes of the merge request are compared with the merge base - no rebase (it fails on conflicts and in
+            # shallow clones), the clone is shallow and the merge base may be missing
+            if [ "$(git rev-parse --is-shallow-repository)" == "true" ]; then
+                git fetch --quiet --unshallow origin || return 1
+            fi
+            if ! base="$(git merge-base "origin/$downstream" HEAD)"; then
+                echo "no merge base of origin/$downstream and HEAD"
+                return 1
+            fi
+        
+            changes="$(git diff --name-status "$base" HEAD -- ./.agents/)"
+        
+            if [[ -z "$changes" ]]; then
+                return 0
+            fi
+        
+            echo -e "\033[0;31m"
+            echo "Changes of .agents files (new, changed or deleted files) have to be made in the lts branch ${TINE_VERSION_LTS}"
+            echo 'and are merged upwards from there. If changing them here is necessary, disable this job with the merge'
+            echo 'request label "allow-failure-prevent-dot-agents-changes"'
+            echo -n -e "\033[0m"
+            echo Changes:
+            echo "$changes"
+        
+            return 1
+        }
+
         # lib/scripts/prevent_upsteam_changes.sh
         function prevent_upstream_change() {
             downstream=${MAJOR_COMMIT_REF_NAME}
@@ -6008,7 +6153,7 @@
             release_time="$(date "+%Y-%m-%d 00:00:00")"
             version="{\\\"codeName\\\":\\\"${CODE_NAME}\\\",\\\"packageString\\\":\\\"${PACKAGE_STRING}\\\",\\\"releaseTime\\\":\\\"${release_time}\\\",\\\"critical\\\":\\\"false\\\",\\\"build\\\":\\\"${BUILD}\\\"}"
         
-            curl --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
+            curl --fail --request PUT --header "PRIVATE-TOKEN: ${VERSION_CHECK_UPDATE_TOKEN}" \
              --header "Content-Type: application/json" \
              --data '{"branch": "master", "commit_message": "update version", "content": "'"$version"'"}' \
              "${CI_API_V4_URL}/projects/${VERSION_CHECK_PROJECT_ID}/repository/files/$path"
