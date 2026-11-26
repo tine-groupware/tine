@@ -1012,8 +1012,7 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $fileLocation = $this->_jsonToRecord($fileLocation, Tinebase_Model_FileLocation::class);
         /** @var Tinebase_Model_FileLocation $fileLocation */
-        $invoice = Sales_Model_Document_Invoice::createPositionsFromFileLocation($fileLocation);
-        return $this->_recordToJson($invoice);
+        return Sales_Model_Document_Invoice::createPositionsFromFileLocation($fileLocation)->toArray();
     }
 
     /**
