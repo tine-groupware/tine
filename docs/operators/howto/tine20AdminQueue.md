@@ -124,3 +124,9 @@ restore:
 Der Worker kann dafür genutzt werden, bestimmte Jobs asynchron abzuarbeiten. Es kann hier z.b. die Anzahl der Child-Prozesse definiert werden, ausserdem kann eine "Long-Running"-Queue definiert werden, in der Jobs landen, die keine so hohe Priorität haben.
 
 Der Cronjob (triggerAsyncEvents) wiederum sollte 1x pro Minute ausgeführt werden und steuert/startet die Jobs im Scheduler (die zu bestimmten Zeiten laufen sollen, siehe Admin/Scheduler).
+
+## Queue Worker Children reduzieren
+
+Es kann vorkommen, dass der Server z.B. beim Datei-Indizieren durch parallele Prozesse zu viel Last erzeugt.
+In diesem fall kann man die `maxChildren` reduzieren - im Docker Setup geht das am einfachsten über die ENV Variable
+`TINE_ACTIONQUEUE_MAXCHILDREN` (Default ist 10).
