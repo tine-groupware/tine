@@ -882,7 +882,7 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
                 $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} = null;
             }
 
-            if (mb_strlen($position->title) > 255) {
+            if (mb_strlen((string)$position->title) > 255) {
                 $position->title = mb_substr($position->title, 0, 252) . '...';
             }
         }
