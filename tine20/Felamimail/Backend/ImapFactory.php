@@ -68,8 +68,13 @@ class Felamimail_Backend_ImapFactory
              return new Felamimail_Backend_ImapProxy($imapConfig, $account);
         } catch (Felamimail_Exception_IMAPInvalidCredentials $feiic) {
             // add account and username to Felamimail_Exception_IMAPInvalidCredentials
+            $username = $imapConfig['user'];
+            if (! $username && $account->type === Felamimail_Model_Account::TYPE_SYSTEM) {
+                // credential cache lost: client asks for the password of the tine user
+                $username = Tinebase_Core::getUser()?->accountLoginName;
+            }
             $feiic->setAccount($account)
-                ->setUsername($imapConfig['user']);
+                ->setUsername($username);
             throw $feiic;
         }
     }

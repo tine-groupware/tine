@@ -655,7 +655,10 @@ Tine.Felamimail.Application = Ext.extend(Tine.Tinebase.Application, {
             
             var filter = [{field: 'id', operator: 'in', value: ids}];
             Tine.log.debug('Requesting folder status of ' + rangeOfFolders.length + ' folders ...');
-            Tine.Felamimail.getFolderStatus(filter, this.onGetFolderStatusSuccess.createDelegate(this));
+            Tine.Felamimail.getFolderStatus(filter).then(
+                this.onGetFolderStatusSuccess.createDelegate(this),
+                this.onGetFolderStatusFail.createDelegate(this)
+            );
             this.getFolderStatusTransactionInProgress = true;
         }
     },
@@ -681,6 +684,18 @@ Tine.Felamimail.Application = Ext.extend(Tine.Tinebase.Application, {
             this.checkMailsDelayedTask.delay(1000);
         } else {
             Tine.log.debug('Tine.Felamimail.Application::onGetFolderStatusSuccess() -> No folders for update found.');
+        }
+    },
+    
+    /**
+     * get folder status failure handler -> route through exception handler
+     *
+     * @param {Object} error json rpc error
+     */
+    onGetFolderStatusFail: function(error) {
+        this.getFolderStatusTransactionInProgress = false;
+        if (error?.data) {
+            Tine.Felamimail.handleRequestException(error.data);
         }
     },
     
@@ -1024,13 +1039,22 @@ Tine.Felamimail.Application = Ext.extend(Tine.Tinebase.Application, {
             listeners: {
                 scope: this,
                 'update': function(data) {
-                    // reload all folders of account and try to select inbox
-                    const account = this.getAccountStore().getById(accountId);
-                    const accountNode = this.getMainScreen().getTreePanel().getNodeById(accountId);
+                    var account = this.getAccountStore().getById(accountId);
+                    var isSystemAccount = account && account.get('type') === 'system';
                     
-                    const folderStore = this.getFolderStore();
+                    // For system accounts, just refresh the checkMails task
+                    // (no folder tree to reload since system accounts are admin-managed)
+                    if (isSystemAccount) {
+                        this.checkMailsDelayedTask.delay(0);
+                        return;
+                    }
+                    
+                    // For user-owned accounts, reload the folder tree
+                    var accountNode = this.getMainScreen().getTreePanel().getNodeById(accountId);
+                    var folderStore = this.getFolderStore();
                     folderStore.queriesDone.remove(folderStore.getKey('parent_path', '/' + accountId));
                     folderStore.resetQueryAndRemoveRecords('parent_path', '/' + accountId);
+                    
                     account.set('all_folders_fetched', true);
                     account.commit();
                     

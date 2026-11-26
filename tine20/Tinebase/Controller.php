@@ -227,7 +227,7 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         $this->initUser($user);
 
         if (null !== $password) {
-            $this->_updateCredentialCache($user->accountLoginName, $password);
+            $this->updateCredentialCache($user->accountLoginName, $password);
         }
 
         $this->_updateAccessLog($user, $accessLog);
@@ -831,7 +831,7 @@ class Tinebase_Controller extends Tinebase_Controller_Event
      * @param string $loginName
      * @param string $password
      */
-    protected function _updateCredentialCache($loginName, $password)
+    public function updateCredentialCache($loginName, $password)
     {
         $credentialCache = Tinebase_Auth_CredentialCache::getInstance()->cacheCredentials($loginName, $password);
         Tinebase_Core::set(Tinebase_Core::USERCREDENTIALCACHE, $credentialCache);

@@ -126,13 +126,18 @@ Tine.Felamimail.handleRequestException = function(exception) {
             if (account) {
                 account.set('all_folders_fetched', true);
                 account.commit();
-                if (account.get('type') == 'system') {
-                    // just show message box for system accounts
+                if (account.get('type') === 'system') {
                     Ext.Msg.show({
                         title:   app.i18n._('IMAP Credentials Error'),
-                        msg:     app.i18n._('Your email login details are incorrect. Please check them or contact your administrator'),
+                        msg:     app.i18n._('Your email login details are incorrect. Please re-enter them.'),
                         icon:    Ext.MessageBox.ERROR,
-                        buttons: Ext.Msg.OK
+                        buttons: Ext.Msg.OK,
+                        scope: this,
+                        fn: function(btn) {
+                            if (btn === 'ok') {
+                                app.showCredentialsDialog(account, exception.username);
+                            }
+                        }
                     });
                 } else {
                     app.showCredentialsDialog(account, exception.username);
