@@ -219,7 +219,15 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('EventManager'), Tine.Tinebase.A
     // Registrations inside EventEditDialog:
 
     let actionParticipantsRegistrations;
-    let sharedRecords = [];
+
+    // all registrations of the grid the action was used in (in the edit dialog: the registrations of the edited
+    // event) - not the selection of the event grid of the main screen: the edit dialog is opened without the main
+    // screen as well (e.g. from another app), and its selection may belong to another event
+    const getGridRegistrations = function (component) {
+        const grid = component?.findParentBy?.((ct) => ct.store && typeof ct.getSelectionModel === 'function')
+            ?? actionParticipantsRegistrations.initialConfig.selectionModel?.grid;
+        return grid?.store ? grid.store.getRange().map((record) => record.data) : [];
+    }
 
     const sendMailToSelectedRegistrations = function (item, status, records) {
         const responsibility = item === 'All' ? 'All' : item;
@@ -243,36 +251,33 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('EventManager'), Tine.Tinebase.A
         iconCls: 'action_email_forward',
         text: app.i18n._('Notify Participants'),
         actionUpdater(action, grants, records) {
-            sharedRecords = [];
-            const regs = action.app.mainScreen.EventGridPanel.selectionModel.selections.items;
-            if (regs.some(reg => (reg.data ?? reg).registrations)) {
-                const flatRegs = (regs[0].data ?? regs[0]).registrations.flat();
-                sharedRecords.push(...flatRegs);
+            const hasWaitingList = records.some(record => (record.data ?? record).status === '2')
+            const waitingListMenuItem = action.menu?.items?.get(2)
+            if (waitingListMenuItem) {
+                waitingListMenuItem.setDisabled(!hasWaitingList)
             }
-            let enabled = true;
-            if (enabled) {
-                const hasWaitingList = records.some(record => (record.data ?? record).status === '2')
-                const waitingListMenuItem = action.menu.items.get(2)
-                if (waitingListMenuItem) {
-                    waitingListMenuItem.setDisabled(!hasWaitingList)
-                }
-            }
-            action.setDisabled(!enabled)
-            action.baseAction.setDisabled(!enabled)
+            action.setDisabled(false)
+            action.baseAction.setDisabled(false)
         },
         menu: [{
             app: app,
             text: app.i18n._('All Confirmed Participants'),
-            handler: function () { sendMailToSelectedRegistrations('All', 'Confirmed', sharedRecords); },
+            handler: function (item) {
+                sendMailToSelectedRegistrations('All', 'Confirmed', getGridRegistrations(item));
+            },
         }, {
             text: app.i18n._('All Selected Participants'),
             handler: function () { sendMailToSelectedRegistrations('All', 'All', []); },
         }, {
             text: app.i18n._('Waiting List'),
-            handler: function () { sendMailToSelectedRegistrations('All', 'Waiting list', sharedRecords); },
+            handler: function (item) {
+                sendMailToSelectedRegistrations('All', 'Waiting list', getGridRegistrations(item));
+            },
         }],
 
-        handler: function () { sendMailToSelectedRegistrations('All', 'Confirmed', sharedRecords); },
+        handler: function (button) {
+            sendMailToSelectedRegistrations('All', 'Confirmed', getGridRegistrations(button));
+        },
     }
 
     actionParticipantsRegistrations = new Ext.Action(actionParticipantsRegistrationsConfig);
