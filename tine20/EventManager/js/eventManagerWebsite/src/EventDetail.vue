@@ -9,7 +9,8 @@
 -->
 
 <template>
-  <div class="event-detail-container">
+  <EventNotFound v-if="eventNotFound" />
+  <div v-else class="event-detail-container">
     <div class="event-detail-card">
       <div class="title my-4">{{eventDetails.name}}</div>
       <div class="subtitle">{{eventDetails.subheading}}</div>
@@ -126,8 +127,12 @@ import {ref, computed, reactive} from 'vue';
 import {useRoute} from 'vue-router';
 import _ from 'lodash';
 import MarkdownRenderer from './../../../../Tinebase/js/MarkdownRenderer.vue';
+import EventNotFound from './EventNotFound.vue';
 import {useFormatMessage} from './index.es6';
 const { formatMessage } = useFormatMessage();
+
+// unknown id, deleted or draft event: the public api answers with an error (404), not with an event
+const eventNotFound = ref(false);
 const privacyPolicyUrl = `${window.location.origin}/GDPR/view/privacy-policy`;
 
 const route = useRoute();
@@ -301,8 +306,17 @@ async function getEvent() {
   let eventId = route.params.id
   await fetch(`/EventManager/event/${eventId}`, {
     method: 'GET'
-  }).then(resp => resp.json())
+  }).then(resp => {
+    if (!resp.ok) {
+      eventNotFound.value = true;
+      return null;
+    }
+    return resp.json();
+  })
     .then(data => {
+      if (!data) {
+        return;
+      }
       const dateFormat = {
         year: 'numeric',
         month: '2-digit',

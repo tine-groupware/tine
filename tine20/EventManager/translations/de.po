@@ -519,6 +519,15 @@ msgstr "Anmeldungsfehler"
 msgid "There was an error sending your registration request. Please try again later."
 msgstr "Beim Senden Ihrer Anmeldungsanfrage ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut."
 
+msgid "Event not found"
+msgstr "Veranstaltung nicht gefunden"
+
+msgid "This event does not exist or is not published (yet)."
+msgstr "Diese Veranstaltung existiert nicht oder ist (noch) nicht veröffentlicht."
+
+msgid "To the event overview"
+msgstr "Zur Veranstaltungsübersicht"
+
 msgid "Events"
 msgstr "Veranstaltungen"
 
@@ -1140,6 +1149,9 @@ msgstr "Vorlagen"
 msgid "All templates for events"
 msgstr "Alle Vorlagen für Veranstaltungen"
 
+msgid "Arial"
+msgstr "Arial"
+
 msgid "Select an Event"
 msgstr "Wählen Sie eine Veranstaltung aus"
 
@@ -1214,6 +1226,3 @@ msgstr "Die Anmeldefrist für die Veranstaltung %1$s ist abgelaufen. Wir setzen 
 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf unsere Warteliste. Sobald ein Platz frei wird, werden wir Sie informieren."
-
-#~ msgid "Arial"
-#~ msgstr "Arial"

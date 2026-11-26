@@ -28,7 +28,7 @@
     </div>
     <main>
       <div>
-        <SinglePage ref="singlePageRef" :show-fetch-errors="!handlesExpiredLink" />
+        <SinglePage ref="singlePageRef" :show-fetch-errors="!handlesFetchErrors" />
         <b-modal
           v-model="modal.show"
           :title="modal.title"
@@ -79,7 +79,8 @@ import { useRoute } from 'vue-router';
 
 // these pages load the account data themselves and offer a new link if it has expired
 const route = useRoute();
-const handlesExpiredLink = computed(() => ['account-management', 'registration'].includes(route.name));
+// these pages load their data themselves and show their own message when it fails (expired link, event not found)
+const handlesFetchErrors = computed(() => ['account-management', 'registration', 'event-detail'].includes(route.name));
 import {useFormatMessage} from './index.es6';
 const { formatMessage } = useFormatMessage();
 import { navigateToEvents } from './searchUtils';
