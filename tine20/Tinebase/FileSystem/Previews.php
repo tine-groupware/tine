@@ -18,6 +18,9 @@
  */
 class Tinebase_FileSystem_Previews
 {
+    /** @use Tinebase_Controller_SingletonTrait<Tinebase_FileSystem_Previews> */
+    use Tinebase_Controller_SingletonTrait;
+
     public static ?string $unittestTransactionId = null;
 
     /**
@@ -57,13 +60,6 @@ class Tinebase_FileSystem_Previews
     );
 
     /**
-     * holds the instance of the singleton
-     *
-     * @var Tinebase_FileSystem_Previews
-     */
-    private static $_instance = NULL;
-
-    /**
      * the constructor
      */
     protected function __construct()
@@ -83,20 +79,6 @@ class Tinebase_FileSystem_Previews
         $return = $this->_previewService;
         $this->_previewService = $_service;
         return $return;
-    }
-
-    /**
-     * the singleton pattern
-     *
-     * @return Tinebase_FileSystem_Previews
-     */
-    public static function getInstance()
-    {
-        if (self::$_instance === NULL) {
-            self::$_instance = new Tinebase_FileSystem_Previews();
-        }
-
-        return self::$_instance;
     }
 
     /**
