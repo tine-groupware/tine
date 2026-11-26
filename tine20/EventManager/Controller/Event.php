@@ -60,6 +60,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
     {
         parent::_inspectBeforeCreate($_record);
         $this->_assertUniqueEventName($_record);
+        $this->_filterContactFieldsConfig($_record);
         if ($_record->{EventManager_Model_Event::FLD_TOTAL_PLACES}) {
             $_record->{EventManager_Model_Event::FLD_AVAILABLE_PLACES} =
                 $_record->{EventManager_Model_Event::FLD_TOTAL_PLACES};
@@ -72,6 +73,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         if ($this->getEventName($_record) !== $this->getEventName($_oldRecord)) {
             $this->_assertUniqueEventName($_record);
         }
+        $this->_filterContactFieldsConfig($_record);
     }
 
     public function updateStatistics(string $event_id, ?string $registration_id = null, bool $is_update = false): void
@@ -847,7 +849,9 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
 
     protected function _enrichContactFields(array $eventArray, string $fieldsKey, string $requiredKey): array
     {
-        if (empty($eventArray[$fieldsKey]) || !is_array($eventArray[$fieldsKey])) {
+        // events saved before the allowlist may still hold other fields - the registration ignores them
+        $eventArray[$fieldsKey] = EventManager_Model_ContactFields::filterConfig($eventArray[$fieldsKey] ?? null);
+        if (empty($eventArray[$fieldsKey])) {
             return $eventArray;
         }
 
@@ -1115,26 +1119,29 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
     }
 
     /**
-     * contact fields the public registration form may be prefilled with - the public account endpoint
-     * returns these only (no notes, groups, accounts, custom fields, relations, ...)
-     */
-    public const PUBLIC_CONTACT_FIELDS = [
-        'id', 'n_fileas', 'n_fn', 'salutation', 'n_prefix', 'n_given', 'n_middle', 'n_family', 'n_suffix',
-        'title', 'org_name', 'org_unit', 'bday', 'language',
-        'email', 'email_home', 'tel_work', 'tel_home', 'tel_cell', 'tel_cell_private',
-        'adr_one_street', 'adr_one_street2', 'adr_one_postalcode', 'adr_one_locality', 'adr_one_region',
-        'adr_one_countryname',
-        'adr_two_street', 'adr_two_street2', 'adr_two_postalcode', 'adr_two_locality', 'adr_two_region',
-        'adr_two_countryname',
-        'preferred_address',
-    ];
-
-    /**
+     * the public account endpoint returns the public contact fields only (no notes, groups, accounts, custom
+     * fields, relations, ...)
+     *
      * @param Addressbook_Model_Contact|EventManager_Model_Register_Contact $contact
      */
     protected function _toPublicContactArray(Tinebase_Record_Interface $contact): array
     {
-        return array_intersect_key($contact->toArray(), array_flip(self::PUBLIC_CONTACT_FIELDS));
+        return EventManager_Model_ContactFields::filterPublicData($contact->toArray());
+    }
+
+    /**
+     * the field config of the public registration form holds allowed contact fields only
+     */
+    protected function _filterContactFieldsConfig(Tinebase_Record_Interface $record): void
+    {
+        foreach (
+            [
+                EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS,
+                EventManager_Model_Event::FLD_REGISTRANT_CONTACT_FIELDS,
+            ] as $field
+        ) {
+            $record->{$field} = EventManager_Model_ContactFields::filterConfig($record->{$field});
+        }
     }
 
     protected function _createImageWatermarks(EventManager_Model_Event $event): void
