@@ -1621,7 +1621,8 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         let matches = [];
 
         if (format === 'text/plain') {
-            const resolvedSignature = newSignature === '' ? '' : `--\n${newSignature}`;
+            // signature separator is "-- " (dash dash space), see RFC 3676 4.3
+            const resolvedSignature = newSignature === '' ? '' : `-- \n${newSignature}`;
             if (oldSignature !== '') {
                 matches = [...bodyContent.matchAll(new RegExp(`-*\\s*${oldSignature}`, 'g'))];
             }
@@ -1644,9 +1645,11 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             matches = this.htmlEditor.getDoc().getElementsByClassName('felamimail-body-signature-current');
             while (matches.length > 0) {
                 // if the existing signature is unchanged, it should be removed here
-                matches[0].outerHTML = matches[0].innerHTML.replace(`--<br>${oldSignature}`, '');
+                matches[0].outerHTML = matches[0].innerHTML
+                    .replace(`-- <br>${oldSignature}`, '')
+                    .replace(`--<br>${oldSignature}`, ''); // separator without space (e.g. older drafts)
             }
-            const resolvedSignature = newSignature === '' ? '' : `--<br>${newSignature}`;
+            const resolvedSignature = newSignature === '' ? '' : `-- <br>${newSignature}`;
             // bodyContent = this.appendSignatureHTML(format, newPosition, resolvedSignature);
             const signatureElement = document.createElement('span');
             signatureElement.className = 'felamimail-body-signature-current';
