@@ -515,6 +515,15 @@ msgstr "Registration Error"
 msgid "There was an error sending your registration request. Please try again later."
 msgstr "There was an error sending your registration request. Please try again later."
 
+msgid "Event not found"
+msgstr "Event not found"
+
+msgid "This event does not exist or is not published (yet)."
+msgstr "This event does not exist or is not published (yet)."
+
+msgid "To the event overview"
+msgstr "To the event overview"
+
 msgid "Events"
 msgstr "Events"
 
@@ -1135,6 +1144,9 @@ msgstr "Templates"
 
 msgid "All templates for events"
 msgstr "All templates for events"
+
+msgid "Arial"
+msgstr "Arial"
 
 msgid "Select an Event"
 msgstr "Select an Event"
