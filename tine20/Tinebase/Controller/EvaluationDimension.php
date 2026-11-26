@@ -131,7 +131,12 @@ class Tinebase_Controller_EvaluationDimension extends Tinebase_Controller_Record
     {
         /** @var string $model */
         foreach ($models as $model) {
-            $cfc = $dimension->getSystemCF($model);
+            try {
+                $cfc = $dimension->getSystemCF($model);
+            } catch (Tinebase_Exception_NotFound) {
+                // application of the model is not installed (anymore), e.g. during uninstall - nothing to update
+                continue;
+            }
             $existing = Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
                 $cfc->application_id, $cfc->name, $cfc->model, true);
             if (null !== $existing) {

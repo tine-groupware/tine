@@ -30,7 +30,9 @@ class Inventory_Setup_Uninitialize extends Setup_Uninitialize
 
     public static function removeInventoryItemInvoiceSysCF(): void
     {
-        if (Tinebase_Core::isReplica()) {
+        // uninitialize runs after the application was removed: then the cf is removed together with the application
+        if (Tinebase_Core::isReplica()
+                || !Tinebase_Application::getInstance()->isInstalled(Inventory_Config::APP_NAME)) {
             return;
         }
 
