@@ -36,7 +36,7 @@
         <b-form-checkbox
           v-if="showRegistrantCheckbox"
           v-model="isRegistrant"
-          :disabled="isGuardianConsentFlow"
+          :disabled="isGuardianConsentFlow || registersDependants"
         >
           {{ formatMessage('I am completing the registration form for another person') }}
         </b-form-checkbox>
@@ -435,6 +435,12 @@ const canRegisterOnBehalf = computed(() =>
   [REGISTER_OTHERS.ANYONE, REGISTER_OTHERS.DEPENDANTS].includes(registerOthersSetting.value)
 );
 
+// "Dependants": the registrant always registers another person (e.g. a parent the child), who becomes a dependant
+// of the registrant - the server refuses self registrations
+const registersDependants = computed(() =>
+  registerOthersSetting.value === REGISTER_OTHERS.DEPENDANTS
+);
+
 const isOnBehalfAllowed = computed(() =>
   canRegisterOnBehalf.value || isGuardianConsentFlow.value || (isAlreadyRegistered.value && isRegistrant.value)
 );
@@ -470,6 +476,16 @@ const eventDetails = ref({
   registerOthers: "",
   contactFields: [],
   unlimitedPlaces: false,
+});
+
+// "Dependants": the checkbox "for another person" is ticked and can't be unticked - new registrations only, an
+// existing self registration (e.g. from before the setting was changed) stays as it is
+// (after eventDetails: watch evaluates its sources right away)
+watch([registersDependants, isRegistrant, () => isAlreadyRegistered.value], () => {
+  if (registersDependants.value && !isRegistrant.value && !isAlreadyRegistered.value) {
+    isRegistrant.value = true;
+    shouldShowRegistrantCheckbox.value = true;
+  }
 });
 
 const communicationPreferenceOptions = computed(() =>
@@ -822,8 +838,9 @@ const resetFormState = () => {
 };
 
 const handleUnknownUser = async () => {
-  shouldShowRegistrantCheckbox.value = false;
-  isRegistrant.value = false;
+  // "Dependants": also the first registration of e.g. a parent is for another person
+  shouldShowRegistrantCheckbox.value = registersDependants.value;
+  isRegistrant.value = registersDependants.value;
 };
 
 const handleNewParticipantFromAccount = async () => {
@@ -899,7 +916,8 @@ const checkAndLoadExistingRegistration = async (participantId) => {
     }
 
   } else {
-    if (accountOwner.value.id === participantId || !canRegisterOnBehalf.value) {
+    // "Dependants": the account owner is the registrant, never the participant
+    if (!registersDependants.value && (accountOwner.value.id === participantId || !canRegisterOnBehalf.value)) {
       contactDetails.value = prefillParticipant(accountOwner.value);
       participantPrefilledFromOwner.value = true;
     } else {
