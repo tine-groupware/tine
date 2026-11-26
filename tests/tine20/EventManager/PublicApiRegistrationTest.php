@@ -576,6 +576,20 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      * a known addressbook contact without previous registrations: nothing to prefill, the id only identifies the
      * account
      */
+    /**
+     * the website keeps the account token out of its address: the page /EventManager/view/account loads
+     * /EventManager/account without token - an empty account, not a login of the server
+     */
+    public function testPublicApiGetAccountDetailsWithoutToken()
+    {
+        /** @var \Laminas\Diactoros\Response $response */
+        $response = EventManager_Controller_Event::getInstance()->publicApiGetAccountDetails();
+        $response->getBody()->rewind();
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame([], json_decode($response->getBody()->getContents(), true));
+    }
+
     public function testPublicApiGetAccountDetailsWithoutRegistrationHasNoAddressbookData()
     {
         $email = $this->_getUniqueEmail('known');
