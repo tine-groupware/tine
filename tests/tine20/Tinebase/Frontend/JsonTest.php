@@ -1468,4 +1468,27 @@ class Tinebase_Frontend_JsonTest extends TestCase
         // the empty filter gets removed
         static::assertEquals(1, count($result['filter']));
     }
+
+    /**
+     * a failed login must not remove the credential cache of a valid session
+     */
+    public function testLoginFailedKeepsCredentialCacheOfValidSession()
+    {
+        $credentialCache = Tinebase_Auth_CredentialCache::getInstance();
+        $adapterProperty = new ReflectionProperty($credentialCache, '_cacheAdapter');
+        $originalAdapter = $adapterProperty->getValue($credentialCache);
+        $originalUser = Tinebase_Core::getUser();
+
+        $adapter = $this->createMock(Tinebase_Auth_CredentialCache_Adapter_Interface::class);
+        $adapter->expects(self::once())->method('resetCache');
+        $adapterProperty->setValue($credentialCache, $adapter);
+        try {
+            $this->_instance->_getLoginFailedResponse(); // user logged in -> keep
+            Tinebase_Core::unsetUser();
+            $this->_instance->_getLoginFailedResponse(); // no user -> reset
+        } finally {
+            $adapterProperty->setValue($credentialCache, $originalAdapter);
+            Tinebase_Core::setUser($originalUser);
+        }
+    }
 }

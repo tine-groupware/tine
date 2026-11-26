@@ -166,6 +166,7 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      *
      * @param array  $filterData
      * @return array of folder status
+     * @throws Felamimail_Exception_IMAPInvalidCredentials
      * @throws Tinebase_Exception_SystemGeneric
      */
     public function getFolderStatus($filterData)
@@ -176,15 +177,13 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         $filter = new Felamimail_Model_FolderFilter($filterData);
         try {
             $result = Felamimail_Controller_Cache_Message::getInstance()->getFolderStatus($filter);
+        } catch (Felamimail_Exception_IMAPInvalidCredentials $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(
+                __METHOD__ . '::' . __LINE__ . ' ' . $e->getMessage());
+            // Re-throw as-is so the exception code 912 reaches the JS client
+            throw $e;
         } catch (Exception $e) {
-            if ($e instanceof Felamimail_Exception_IMAPInvalidCredentials) {
-                if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(
-                    __METHOD__ . '::' . __LINE__ . ' ' . $e->getMessage());
-            } else {
-                Tinebase_Exception::log($e);
-            }
-
-            // we have to convert this exception because the frontend does not handle the imap errors well...
+            Tinebase_Exception::log($e);
             throw new Tinebase_Exception_SystemGeneric('Failed to get folder status: ' . $e->getMessage());
         }
         return $this->_multipleRecordsToJson($result);

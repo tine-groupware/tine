@@ -886,7 +886,10 @@ class Tinebase_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             'errorMessage' => "Wrong username or password!",
         );
         
-        Tinebase_Auth_CredentialCache::getInstance()->getCacheAdapter()->resetCache();
+        // a failed login does not end a valid session -> keep its credential cache
+        if (! Tinebase_Core::getUser()) {
+            Tinebase_Auth_CredentialCache::getInstance()->getCacheAdapter()->resetCache();
+        }
         
         return $response;
     }

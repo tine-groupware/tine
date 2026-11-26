@@ -686,4 +686,68 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
             Felamimail_Controller_Account::getInstance()->deleteEmailAccountContact([$account->getId()], true);
         }
     }
+
+    /**
+     * Test that changeCredentials refills the credential cache for system accounts.
+     * System account credentials are admin-managed and should never be changed on the account record.
+     * However, when a user re-enters their correct password (triggered by IMAP auth failure),
+     * the credential cache must be refilled so the existing encrypted account credentials
+     * can be decrypted for IMAP/SMTP authentication.
+     *
+     * @see https://github.com/tine-groupware/tine/issues/XXX
+     */
+    public function testChangeCredentialsForSystemAccountUpdatesCredentialCache()
+    {
+        // Use the existing system account from the test fixture
+        $systemAccount = $this->_account;
+        self::assertEquals(Felamimail_Model_Account::TYPE_SYSTEM, $systemAccount->type);
+
+        // Get the current test user's password
+        $testCredentials = TestServer::getInstance()->getTestCredentials();
+        $username = $testCredentials['username'] . '@' . TestServer::getPrimaryMailDomain();
+        $password = $testCredentials['password'];
+
+        // Clear credential cache from session only (not from database)
+        try {
+            $session = Tinebase_Session::getSessionNamespace();
+            unset($session->{Tinebase_Auth_CredentialCache::SESSION_NAMESPACE});
+            Tinebase_Core::set(Tinebase_Core::USERCREDENTIALCACHE, null);
+        } catch (Zend_Session_Exception $e) {
+            // Session may not be available in some test environments
+        }
+
+        // Verify cache is cleared
+        self::assertNull(Tinebase_Core::getUserCredentialCache());
+
+        // the exception contains the login name for the credentials dialog
+        Felamimail_Backend_ImapFactory::reset();
+        try {
+            Felamimail_Backend_ImapFactory::factory($systemAccount->getId());
+            self::fail('expected Felamimail_Exception_IMAPInvalidCredentials');
+        } catch (Felamimail_Exception_IMAPInvalidCredentials $feiic) {
+            self::assertEquals(Tinebase_Core::getUser()->accountLoginName, $feiic->toArray()['username']);
+        }
+
+        // wrong password is rejected
+        $result = $this->_json->changeCredentials($systemAccount->getId(), $username, 'wrong password');
+        self::assertEquals('failure', $result['status']);
+        self::assertNull(Tinebase_Core::getUserCredentialCache());
+
+        // Call changeCredentials with the current test user's password
+        // This should refill the credential cache
+        $result = $this->_json->changeCredentials(
+            $systemAccount->getId(),
+            $username,
+            $password
+        );
+
+        // Verify success
+        self::assertEquals('success', $result['status']);
+
+        // Verify account can resolve credentials — getImapConfig() needs the credential cache
+        // to decrypt the stored password; without it resolveCredentials() returns false
+        $imapConfig = $systemAccount->getImapConfig();
+        self::assertNotFalse($imapConfig, 'getImapConfig should succeed with refilled credential cache');
+        self::assertEquals($password, $imapConfig['password'], 'Resolved password should match the test user password');
+    }
 }
