@@ -118,12 +118,14 @@
 <script setup>
 import { ref, reactive, computed } from 'vue';
 import { escape as escapeHtml } from 'lodash';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useFormatMessage } from './index.es6';
 import { handleExpiredLink } from './expiredLink';
+import { getToken } from './publicToken';
 
 const { formatMessage } = useFormatMessage();
 const route = useRoute();
+const router = useRouter();
 
 const isLoading = ref(true);
 const events = ref([]);
@@ -366,11 +368,11 @@ function getEventDate(eventId) {
 async function registerAgain(registration) {
   const baseUrl = window.location.origin;
   const eventId = registration.event_id;
-  const token = route.params.token;
   const participantId = registration.participant?.id;
   const registrationId = registration.id;
 
-  window.location.href = `${baseUrl}/EventManager/view/event/${eventId}/registration/${token}?registrationId=${registrationId}&participantId=${participantId}`;
+  // the account token stays in the tab (publicToken.js)
+  window.location.href = `${baseUrl}/EventManager/view/event/${eventId}/registration?registrationId=${registrationId}&participantId=${participantId}`;
 }
 
 function openCreateNewProfile() {
@@ -394,11 +396,10 @@ const handleProfileSubmit = async () => {
     return;
   }
   const baseUrl = window.location.origin;
-  const token = route.params.token;
   const ownerId = accountOwner.value?.id;
   const isSelfRegistration = String(selectedParticipantId.value) === String(ownerId);
   const newProfileParam = isSelfRegistration ? 'false' : 'true';
-  window.location.href = `${baseUrl}/EventManager/view/event/${selectedEventId.value}/registration/${token}?newProfile=${newProfileParam}&participantId=${selectedParticipantId.value}`;
+  window.location.href = `${baseUrl}/EventManager/view/event/${selectedEventId.value}/registration?newProfile=${newProfileParam}&participantId=${selectedParticipantId.value}`;
 };
 
 function openCancelConfirmation(registration) {
@@ -417,7 +418,7 @@ function openCancelConfirmation(registration) {
 
 async function confirmCancel(registration) {
   const eventId = registration.event_id;
-  const token = route.params.token;
+  const token = getToken(route);
   const registrationId = registration.id;
 
   try {
@@ -453,7 +454,7 @@ async function confirmCancel(registration) {
 }
 
 async function fetchAccountData() {
-  const token = route.params.token;
+  const token = getToken(route);
 
   try {
     const resp = await fetch(`/EventManager/account/${token}`, {
@@ -497,7 +498,12 @@ async function initializeData() {
   isLoading.value = false;
 }
 
-initializeData();
+// no account token in this tab (e.g. a copied or shared address): the double opt-in again
+if (getToken(route)) {
+  initializeData();
+} else {
+  router.replace({ name: 'events', query: { confirmEmail: '1' } });
+}
 
 </script>
 

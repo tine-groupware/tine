@@ -447,6 +447,9 @@ msgstr "Could not cancel your registration. Please try again later."
 msgid "Contact"
 msgstr "Contact"
 
+msgid "To register or to manage your registrations, please confirm your email address."
+msgstr "To register or to manage your registrations, please confirm your email address."
+
 msgid "Information of the event:"
 msgstr "Information of the event:"
 

@@ -12,6 +12,9 @@
   <EventNotFound v-if="eventNotFound" />
   <div v-else class="event-detail-container">
     <div class="event-detail-card">
+      <div v-if="confirmEmailNote" class="alert alert-info">
+        {{ formatMessage('To register or to manage your registrations, please confirm your email address.') }}
+      </div>
       <div class="title my-4">{{eventDetails.name}}</div>
       <div class="subtitle">{{eventDetails.subheading}}</div>
 
@@ -128,6 +131,7 @@ import {useRoute} from 'vue-router';
 import _ from 'lodash';
 import MarkdownRenderer from './../../../../Tinebase/js/MarkdownRenderer.vue';
 import EventNotFound from './EventNotFound.vue';
+import { openTokenLink } from './publicToken';
 import {useFormatMessage} from './index.es6';
 const { formatMessage } = useFormatMessage();
 
@@ -234,7 +238,7 @@ const openEmailModal = async () => {
     if (resp.ok) {
       const data = await resp.json();
       if (Array.isArray(data) && data[0]) {
-        window.location.href = `${window.location.origin}${data[0]}`;
+        openTokenLink(data[0]);
         return;
       }
     }
@@ -261,8 +265,7 @@ const handleEmailSubmit = async (email) => {
       const responseData = await response.json();
 
       if (Array.isArray(responseData) && responseData[0]) {
-        const baseUrl = window.location.origin;
-        window.location.href = `${baseUrl}${responseData[0]}`;
+        openTokenLink(responseData[0]);
         return;
       }
 
@@ -363,7 +366,14 @@ async function getEvent() {
     })
 }
 
-getEvent();
+// e.g. a copied address of the registration form (without account token): the double opt-in again
+const confirmEmailNote = !!route.query.confirmEmail;
+
+getEvent().then(() => {
+  if (confirmEmailNote && !eventNotFound.value) {
+    openEmailModal();
+  }
+});
 </script>
 
 <style lang="scss">
