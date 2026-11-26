@@ -32,6 +32,7 @@ tine Groupware Docker Options
 | TINE20_SESSION_PATH |                            | mandatory if TINE20_SESSION_BACKEND == Redis
 | TINE20_CREDENTIALCACHESCHAREDKEY | change_me                  | Encryption key needed for shared access to the tine credential cache, for example for shared mail accounts. Can be set to a random string.
 | TINE20__* |                            | All property which can be set with setup.php --setconfig, can also set with TINE20__<app>_<property> or for Tinebase with TINE20__<property>.
+| TINE_ACTIONQUEUE_MAXCHILDREN | 10                         | Maximum number of child processes (parallel jobs) the action queue worker (worker.php) forks. If unset, the worker default of 10 is used.
 | NGINX_CLIENT_MAX_BODY_SIZE | 1m                         
 | NGINX_KEEPALIVE_TIMEOUT | 65                         
 | NGINX_TCP_NOPUSH | off                        

@@ -9,7 +9,8 @@
 -->
 
 <template>
-  <div class="registration-container">
+  <EventNotFound v-if="eventNotFound" />
+  <div v-else class="registration-container">
     <b-container class="registration-wrapper">
       <b-row class="title text-center">
         <b-col>
@@ -334,7 +335,11 @@
 import {computed, ref, reactive, watch, onMounted} from 'vue';
 import {useFormatMessage} from './index.es6';
 import { handleExpiredLink } from './expiredLink';
+import EventNotFound from './EventNotFound.vue';
 const { formatMessage } = useFormatMessage();
+
+// unknown id, deleted or draft event (except the preview): the public api answers with an error (404)
+const eventNotFound = ref(false);
 import _ from 'lodash';
 import { useRoute, useRouter } from 'vue-router';
 import MarkdownRenderer from './../../../../Tinebase/js/MarkdownRenderer.vue';
@@ -1857,6 +1862,10 @@ const fetchEvent = async () => {
   const response = await fetch(`/EventManager/event/${eventId}/registration/${route.params.token}`, {
     method: 'GET'
   });
+  if (!response.ok) {
+    eventNotFound.value = true;
+    return;
+  }
   const data = await response.json();
   eventDetails.value = data;
   guardianRequiredAge.value = Number(data.guardian_required_age) || 16;
@@ -1922,6 +1931,9 @@ onMounted(async () => {
   consentToken.value = route.query.consent || null;
 
   await Promise.all([fetchEvent(), fetchAccountData()]);
+  if (eventNotFound.value) {
+    return;
+  }
 
   if (consentToken.value) {
     try {
