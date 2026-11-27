@@ -266,7 +266,8 @@ describe('employee', () => {
     describe('edit contract', () => {
         let employeeEditDialog, contractEditDialog, isMobile;
         test('edit dialog', async () => {
-            await page.waitForNetworkIdle();
+            // lib: page.waitForNetworkIdle() doesn't resolve in Firefox
+            await lib.waitForNetworkIdle(page, {timeout: 30000});
             await page.waitForFunction(() => {
                 return [...document.querySelectorAll('.x-grid3-col-account_id')]
                     .some(el => el.innerText.includes('test'));
