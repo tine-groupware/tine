@@ -483,6 +483,8 @@ Tine.Calendar.ImportDialog = Ext.extend(Tine.widgets.dialog.ImportDialog, {
     },
 
     getEventOptionsPanel: function () {
+        const defaults = Tine.Calendar.ImportDialog.defaultImportOptions;
+
         return {
             title: this.app.i18n._('Event Import Options'),
             baseCls: 'ux-subformpanel',
@@ -500,23 +502,26 @@ Tine.Calendar.ImportDialog = Ext.extend(Tine.widgets.dialog.ImportDialog, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Update Existing Events'),
                     boxLabel: this.app.i18n._('Update already existing events'),
-                    name: 'updateExisting'
+                    name: 'updateExisting',
+                    checked: defaults.updateExisting
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Force Update for Existing Events'),
                     boxLabel: this.app.i18n._("Update exiting events even if imported sequence number isn't higher"),
-                    name: 'forceUpdateExisting'
+                    name: 'forceUpdateExisting',
+                    checked: defaults.forceUpdateExisting
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Delete Missing Events'),
                     boxLabel: this.app.i18n._('Delete events missing from the import data (future events only).'),
-                    name: 'deleteMissing'
+                    name: 'deleteMissing',
+                    checked: defaults.deleteMissing
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Match Attendee'),
                     boxLabel: this.app.i18n._('Match attendee with existing users or contacts.'),
                     name: 'matchAttendees',
-                    checked: true
+                    checked: defaults.matchAttendees
                 }/*, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Basic Data Only'),
@@ -540,30 +545,32 @@ Tine.Calendar.ImportDialog = Ext.extend(Tine.widgets.dialog.ImportDialog, {
                         inputValue: 'add',
                         name: 'attendeeStrategy',
                         boxLabel: this.app.i18n._('Add Attendee to Import Data'),
-                        checked: true
+                        checked: defaults.attendeeStrategy === 'add'
                     }, {
                         inputValue: 'replace',
                         name: 'attendeeStrategy',
                         boxLabel: this.app.i18n._('Ignore Import Data and Replace Attendee'),
+                        checked: defaults.attendeeStrategy === 'replace'
                     }]
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Keep Existing Attendee'),
                     boxLabel: this.app.i18n._('Do not remove attendees from existing events that are not in the import data.'),
-                    name: 'keepExistingAttendee'
+                    name: 'keepExistingAttendee',
+                    checked: defaults.keepExistingAttendee
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Match Organizer'),
                     boxLabel: this.app.i18n._('Match organizer with existing user or contact.'),
                     name: 'matchOrganizer',
-                    checked: true
+                    checked: defaults.matchOrganizer
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Skip from other internal organizers') +
                         Tine.widgets.form.FieldManager.getDescriptionHTML(this.app.i18n._('Use this when events of other internal organizers are already present in this installation or get imported with an other job.')),
                     boxLabel: this.app.i18n._('Skip Events if organizer matched an other internal user than the import user.'),
                     name: 'skipInternalOtherOrganizer',
-                    checked: false,
+                    checked: defaults.skipInternalOtherOrganizer,
                     listeners: {
                         check: (cb, checked) => {
                             this.eventOptionsForm.getForm().findField('useOwnAttendeeForSkipInternalOtherOrganizerEvents').setDisabled(!checked);
@@ -585,23 +592,23 @@ Tine.Calendar.ImportDialog = Ext.extend(Tine.widgets.dialog.ImportDialog, {
                             Tine.widgets.form.FieldManager.getDescriptionHTML(this.app.i18n._('Use this when status in the attendees calendar is more accurate, e.g. because organizer did not receive/process response.')),
                         boxLabel: this.app.i18n._('Use attendee status of import user if event already exists, import user is attendee of import event and existing event and organizer matched an other internal user than the import user.'),
                         name: 'useOwnAttendeeForSkipInternalOtherOrganizerEvents',
-                        disabled: true,
-                        checked: false
+                        disabled: !defaults.skipInternalOtherOrganizer,
+                        checked: defaults.useOwnAttendeeForSkipInternalOtherOrganizerEvents
                     }, {
                         xtype: 'checkbox',
                         fieldLabel: this.app.i18n._('Allow party crushing for other internal organizer events') +
                             Tine.widgets.form.FieldManager.getDescriptionHTML(this.app.i18n._('Use this when attendee added themselves and organizer did not receive/process/accept response.')),
                         boxLabel: this.app.i18n._('Add attendee of import user if event already exists, import user is attendee of import event but not in existing event and organizer matched an other internal user than the import user.'),
                         name: 'allowPartyCrushForSkipInternalOtherOrganizerEvents',
-                        disabled: true,
-                        checked: false
+                        disabled: !defaults.skipInternalOtherOrganizer,
+                        checked: defaults.allowPartyCrushForSkipInternalOtherOrganizerEvents
                     }]
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Disable external organizer calendar'),
                     boxLabel: this.app.i18n._('Import events of external organizers directly into the import calendar.'),
                     name: 'disableExternalOrganizerCalendar',
-                    checked: false
+                    checked: defaults.disableExternalOrganizerCalendar
                 }, {
                     xtype: 'calendar-event-organizer-combo',
                     fieldLabel: this.app.i18n._('Force Organizer for new Events'),
@@ -640,6 +647,26 @@ Tine.Calendar.ImportDialog = Ext.extend(Tine.widgets.dialog.ImportDialog, {
         }
     }
 });
+
+/**
+ * default event import options (as preselected in the import dialog)
+ * NOTE: they are sent explicitly by clients as some server defaults (Calendar_Import_Abstract) differ
+ *
+ * @type {Object}
+ */
+Tine.Calendar.ImportDialog.defaultImportOptions = {
+    updateExisting: false,
+    forceUpdateExisting: false,
+    deleteMissing: false,
+    matchAttendees: true,
+    attendeeStrategy: 'add',
+    keepExistingAttendee: false,
+    matchOrganizer: true,
+    skipInternalOtherOrganizer: false,
+    useOwnAttendeeForSkipInternalOtherOrganizerEvents: false,
+    allowPartyCrushForSkipInternalOtherOrganizerEvents: false,
+    disableExternalOrganizerCalendar: false
+};
 
 /**
  * Create new import window
