@@ -513,15 +513,25 @@ Tine.Addressbook.ContactEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, 
             if (field) {
                 // @FIXME twing can't cope with null values yet, remove this once twing fixed it
                 const data = JSON.parse(JSON.stringify(this.record.data).replace(/:null([,}])/g, ':""$1'));
+                const isSuggested = !value || value === field.suggestedValue;
+                // the template may fall back to the field itself (n_fn without name parts, e.g. imported): while the
+                // field shows the suggestion, render from what the last suggestion was made of - feeding the suggestion
+                // back adds the salutation again with every keyup ("Frau Frau Frau ...")
+                if (!value) {
+                    data[fieldName] = '';
+                } else if (isSuggested && field.suggestionSource !== undefined) {
+                    data[fieldName] = field.suggestionSource;
+                }
                 const suggestion = await this.twingEnv.render(fieldName, data);
 
-                if (!value || value === field.suggestedValue) {
+                if (isSuggested) {
                     field.setValue(suggestion);
                     this.record.set(fieldName, suggestion);
                     this.onRecordUpdate();
                 }
 
                 field.suggestedValue = suggestion;
+                field.suggestionSource = data[fieldName];
             }
         }
 
