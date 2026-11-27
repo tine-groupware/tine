@@ -49,7 +49,7 @@ name and email address of the (human) creator of the file. we do not change the 
  * 
  * @package     Tinebase
  * @subpackage  Group
- * @license     https://www.gnu.org/licenses/agpl.html
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
  * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
 ~~~
