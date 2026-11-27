@@ -64,7 +64,16 @@ Ext.KeyNav.prototype = {
         var k = e.getKey();
         var h = this.keyToHandler[k];
         if(h && this[h]){
+            // Ext.EventObject is shared by all events Ext handles: a handler may focus an element synchronously (e.g.
+            // GridView.focusCell() in Gecko), and focus events handled by Ext (e.g. focusin / focusout listeners of
+            // the grid body) replace its browser event. The default action then hit the focus event instead of the key
+            // event, and the browser still scrolled for the arrow key (Firefox: grids scrolled away from the focused
+            // row with every arrow key) - so the key event is restored first.
+            var browserEvent = e.browserEvent;
             if(this.doRelay(e, this[h], h) !== true){
+                if(e.browserEvent !== browserEvent){
+                    e.setEvent(browserEvent);
+                }
                 e[this.defaultEventAction]();
             }
         }
