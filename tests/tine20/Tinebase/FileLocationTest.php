@@ -375,6 +375,29 @@ class Tinebase_FileLocationTest extends TestCase
         ]);
     }
 
+    public function testRecordAttachmentWithoutReadGrant(): void
+    {
+        // attachment of a contact in the personal addressbook of sclever
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => 'file location acl test',
+            'container_id' => $this->_getPersonalContainer(Addressbook_Model_Contact::class)->getId(),
+        ]));
+        $location = [
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_RecordAttachment::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_MODEL => Addressbook_Model_Contact::class,
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_RECORD_ID => $contact->getId(),
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_NAME => 'secret.txt',
+            ],
+        ];
+        $this->getFileLocationFromJson($location)->writeContent('secret');
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->getFileLocationFromJson($location)->canReadData();
+    }
+
     public function testRecordAttachment(): void
     {
         $recordId = $this->_originalTestUser->getIdFromProperty('contact_id');
