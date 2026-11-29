@@ -266,7 +266,8 @@ Tine.Felamimail.Application = Ext.extend(Tine.Tinebase.Application, {
     },
 
     initCalendarHook: function() {
-        if (!Tine.Tinebase.common.hasRight('run', 'Calendar')) {
+        // NOTE: appMgr.get() returns false if the Calendar app could not be initialised - don't break Felamimail then
+        if (!Tine.Tinebase.common.hasRight('run', 'Calendar') || !Tine.Tinebase.appMgr.get('Calendar')) {
             return;
         }
 
