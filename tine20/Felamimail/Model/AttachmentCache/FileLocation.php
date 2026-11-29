@@ -44,14 +44,14 @@ class Felamimail_Model_AttachmentCache_FileLocation extends Tinebase_Record_NewA
             return;
         }
 
-        $attachment = Felamimail_Controller_AttachmentCache::getInstance()->get($this->{self::FLD_CACHE_ID});
-        $attachment = $attachment->attachments->getFirstRecord();
+        // get() checks the access to the source record (message / file node)
+        $cache = Felamimail_Controller_AttachmentCache::getInstance()->get($this->{self::FLD_CACHE_ID});
 
-        $this->delegator = new Tinebase_Model_FileLocation_RecordAttachment([
-            Tinebase_Model_FileLocation_RecordAttachment::FLD_MODEL => Felamimail_Model_AttachmentCache::class,
-            Tinebase_Model_FileLocation_RecordAttachment::FLD_RECORD_ID => $this->{self::FLD_CACHE_ID},
-            Tinebase_Model_FileLocation_RecordAttachment::FLD_NAME => $attachment->name,
-        ]);
+        $this->delegator = Tinebase_Model_FileLocation_RecordAttachment::fromRecord(
+            $cache,
+            $cache->attachments->getFirstRecord(),
+            null
+        );
 
         $this->_init = true;
     }
