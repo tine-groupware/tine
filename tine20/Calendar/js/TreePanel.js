@@ -167,8 +167,139 @@ Tine.Calendar.TreePanel = Ext.extend(Tine.widgets.container.TreePanel, {
 
             return orig.apply(me.loader, _.drop(arguments));
         });
+
+        // import ics files dropped from the os onto calendars
+        if (this.isMainScreenFilterTree && !this.readOnly) {
+            this.plugins = this.plugins || [];
+            this.plugins.push({
+                ptype: 'ux.browseplugin',
+                enableFileDialog: false,
+                multiple: true,
+                onDragOver: function(e) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    const node = me.getIcsDropNode(e);
+                    e.browserEvent.dataTransfer.dropEffect = node ? 'copy' : 'none';
+                    me.setIcsDropHighlight(node);
+                },
+                onDragLeave: function(e) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    me.setIcsDropHighlight(null);
+                },
+                onDrop: function(e) {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    me.setIcsDropHighlight(null);
+                    // NOTE: Ext.EventObject is reused - resolve the target before the async file handling
+                    this.icsDropNode = me.getIcsDropNode(e);
+                    if (this.icsDropNode) {
+                        this.onInputFileChange(e);
+                    }
+                },
+                handler: this.onIcsFilesDrop.createDelegate(this)
+            });
+        }
     },
-    
+
+    /**
+     * returns calendar node of a (file) drag event if the user is allowed to add events there
+     *
+     * @param {Ext.EventObject} e
+     * @return {Ext.tree.TreeNode|null}
+     */
+    getIcsDropNode: function(e) {
+        const nodeEl = e.getTarget('div.x-tree-node-el');
+        const nodeId = nodeEl ? nodeEl.getAttribute('ext:tree-node-id') : null;
+        const node = nodeId ? this.getNodeById(nodeId) : null;
+
+        return node?.attributes?.container?.account_grants?.addGrant ? node : null;
+    },
+
+    /**
+     * highlights the given node as drop target (null to remove the highlight)
+     *
+     * @param {Ext.tree.TreeNode|null} node
+     */
+    setIcsDropHighlight: function(node) {
+        if (this.icsDropHighlightNode === node) return;
+        this.icsDropHighlightNode?.ui?.removeClass('x-tree-drag-append');
+        node?.ui?.addClass('x-tree-drag-append');
+        this.icsDropHighlightNode = node;
+    },
+
+    /**
+     * import ics files dropped onto a calendar (with import dialog defaults, current user as attendee)
+     *
+     * @param {Ext.ux.file.BrowsePlugin} fileSelector
+     */
+    onIcsFilesDrop: function(fileSelector) {
+        const node = fileSelector.icsDropNode;
+        const container = node?.attributes?.container;
+        fileSelector.icsDropNode = null;
+        if (!container) return;
+
+        const files = _.filter(fileSelector.getFileList(), file => /\.ics$/i.test(file.name));
+        if (!files.length) {
+            return Ext.Msg.alert(this.app.i18n._('Wrong File Type'), this.app.i18n._('Only files of type ics are allowed.'));
+        }
+
+        const question = String.format(this.app.i18n.ngettext(
+            'Do you really want to import the file "{0}" into the calendar "{1}"? You will be added as attendee.',
+            'Do you really want to import {2} files into the calendar "{1}"? You will be added as attendee.',
+            files.length), Ext.util.Format.htmlEncode(files[0].name), Ext.util.Format.htmlEncode(container.name), files.length);
+
+        Ext.MessageBox.confirm(this.app.i18n._('Import Events'), question, (btn) => {
+            if (btn === 'yes') {
+                this.importIcsFiles(files, container);
+            }
+        });
+    },
+
+    /**
+     * @param {File[]} files
+     * @param {Object} container
+     * @return {Promise}
+     */
+    importIcsFiles: async function(files, container) {
+        const centerPanel = this.app.getMainScreen().getCenterPanel();
+        const mask = new Ext.LoadMask(centerPanel.getEl(), {msg: this.app.i18n._('Importing Events...')});
+        mask.show();
+
+        const definitionId = this.app.getRegistry().get('defaultImportDefinition')?.id;
+        const importOptions = Object.assign({}, Tine.Calendar.ImportDialog.defaultImportOptions, {
+            container_id: container.id,
+            sourceType: 'upload',
+            importFileByScheduler: false,
+            attendee: [Tine.Calendar.Model.Attender.getDefaultData({
+                user_type: 'user',
+                user_id: Tine.Tinebase.registry.get('userContact'),
+                status: 'ACCEPTED'
+            })]
+        });
+
+        const results = await Promise.allSettled(_.map(files, async (file) => {
+            const upload = new Ext.ux.file.Upload({file: file});
+            upload.upload();
+            const tempFile = (await upload.promise).fileRecord.get('tempFile');
+            return Tine.Calendar.importEvents(tempFile.id, definitionId, importOptions, []);
+        }));
+
+        mask.hide();
+        centerPanel.refresh(true);
+
+        const errors = _.reduce(results, (errors, result, idx) => {
+            const messages = result.status === 'rejected' ?
+                [result.reason?.message || result.reason?.data?.message || String(result.reason)] :
+                _.map(result.value?.exceptions, exception => exception?.exception?.message || exception?.message);
+            return messages.length ? errors.concat(`${Ext.util.Format.htmlEncode(files[idx].name)}: ${Ext.util.Format.htmlEncode(_.compact(messages).join(', '))}`) : errors;
+        }, []);
+
+        if (errors.length) {
+            Ext.Msg.alert(this.app.i18n._('Import Failed'), errors.join('<br />'));
+        }
+    },
+
     initContextMenu: function() {
         this.supr().initContextMenu.call(this);
         this.contextModel = 'Event';
