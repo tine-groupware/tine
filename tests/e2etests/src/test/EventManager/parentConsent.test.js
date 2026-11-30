@@ -123,37 +123,43 @@ const getRegistrations = () => page.evaluate(async (eventId) => {
 const CONSENT_LINK_REGEXP = /https?:\/\/[^"'\s<>]+\/EventManager\/registration\/parentConsent\/confirm\/[A-Za-z0-9._-]+/;
 
 /**
- * consent link from the inbox of the test user (the guardian), read via the Felamimail api
+ * consent link from the mailbox of the test user (the guardian), read via the Felamimail api
+ *
+ * the consent mail is a notification of tine: with the feature accountMoveNotifications (e.g. customer builds) a sieve
+ * script of the account moves notifications into a folder of their own (sieve_notification_move_folder) - so the
+ * INBOX and that folder are searched
  */
 const getConsentLinkFromMailbox = (kidFamily, timeout, exclude) => page.evaluate(async (kidFamily, timeout, regexpSource, exclude) => {
     const regexp = new RegExp(regexpSource);
     const accountId = Tine.Felamimail.registry.get('preferences').get('defaultEmailAccount');
+    const account = await Tine.Felamimail.getAccount(accountId);
+    const notificationFolder = account.sieve_notification_move !== 'INACTIVE' && account.sieve_notification_move_folder;
+    const globalnames = ['INBOX', notificationFolder].filter(Boolean);
     const deadline = Date.now() + timeout;
     let inbox = null;
-    while (!inbox && Date.now() < deadline) {
-        // the INBOX is not necessarily in the folder cache yet (e.g. the mail client was never opened)
+    while (Date.now() < deadline) {
+        // the folders are not necessarily in the folder cache yet (e.g. the mail client was never opened, the
+        // notification folder is created by sieve with the first notification)
         await Tine.Felamimail.updateFolderCache(accountId, '');
-        const folders = await Tine.Felamimail.searchFolders([
+        const folders = (await Tine.Felamimail.searchFolders([
             {field: 'account_id', operator: 'equals', value: accountId},
             {field: 'globalname', operator: 'equals', value: ''},
-        ]);
-        inbox = folders.results.find((f) => f.globalname === 'INBOX');
-        if (!inbox) {
+        ])).results.filter((f) => globalnames.includes(f.globalname));
+        inbox = inbox || folders.find((f) => f.globalname === 'INBOX');
+        if (!folders.length) {
             await new Promise((resolve) => setTimeout(resolve, 1000)); // polling the folder cache
+            continue;
         }
-    }
-    if (!inbox) {
-        throw new Error('no INBOX for the email account of the test user');
-    }
-    while (Date.now() < deadline) {
-        // same call as the mail client (named params)
-        await new Promise((resolve, reject) => Tine.Felamimail.folderBackend.updateMessageCache(inbox.id, 10, {
-            success: resolve,
-            failure: reject,
-        }));
+        for (const folder of folders) {
+            // same call as the mail client (named params)
+            await new Promise((resolve, reject) => Tine.Felamimail.folderBackend.updateMessageCache(folder.id, 10, {
+                success: resolve,
+                failure: reject,
+            }));
+        }
         // the name of the participant is in the body only (the query filter searches subject / from)
         const messages = await Tine.Felamimail.searchMessages([
-            {field: 'path', operator: 'in', value: [`/${accountId}/${inbox.id}`]},
+            {field: 'path', operator: 'in', value: folders.map((f) => `/${accountId}/${f.id}`)},
         ], {sort: 'received', dir: 'DESC', start: 0, limit: 10});
         for (const result of messages.results) {
             const body = (await Tine.Felamimail.getMessage(result.id)).body || '';
@@ -163,6 +169,9 @@ const getConsentLinkFromMailbox = (kidFamily, timeout, exclude) => page.evaluate
             }
         }
         await new Promise((resolve) => setTimeout(resolve, 1000)); // polling the mail delivery
+    }
+    if (!inbox) {
+        throw new Error('no INBOX for the email account of the test user');
     }
     return null;
 }, kidFamily, timeout, CONSENT_LINK_REGEXP.source, exclude);
