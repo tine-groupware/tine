@@ -3,7 +3,8 @@
  * tine Groupware
  *
  * @package     Felamimail
- * @license     https://www.gnu.org/licenses/agpl.html
+ * @subpackage  Frontend
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
  * @copyright   Copyright (c) 2009-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
@@ -1475,6 +1476,40 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
             content: file_get_contents(dirname(__FILE__, 3) . '/Tinebase/files/multipage-text.pdf'));
     }
 
+    public function testImportIcsAttachmentIntoCalendar()
+    {
+        $message = $this->_appendMessageforForwarding('meetup.eml', 'Nächste Woche: HH.js Meetup');
+        $fullMessage = Felamimail_Controller_Message::getInstance()->getCompleteMessage($message['id']);
+        $icsAttachment = null;
+        foreach ($fullMessage->attachments as $attachment) {
+            if ($attachment['filename'] === 'meetup.ics') {
+                $icsAttachment = $attachment;
+            }
+        }
+        self::assertNotNull($icsAttachment, 'ics attachment not found: ' . print_r($fullMessage->attachments, true));
+
+        $calendar = $this->_getTestContainer(Calendar_Config::APP_NAME, Calendar_Model_Event::class);
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical');
+        $result = (new Calendar_Frontend_Json())->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Felamimail_Model_AttachmentCache_FileLocation::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Felamimail_Model_AttachmentCache_FileLocation::FLD_CACHE_ID => Felamimail_Model_Message::class
+                    . ':' . $fullMessage->getId() . ':' . $icsAttachment['partId'],
+            ],
+        ], $definition->getId(), [
+            'container_id' => $calendar->getId(),
+            'disableExternalOrganizerCalendar' => true,
+        ]);
+
+        self::assertEquals(1, $result['totalcount'], print_r($result, true));
+        self::assertCount(0, $result['exceptions'], print_r($result['exceptions'], true));
+        $events = Calendar_Controller_Event::getInstance()->search(new Calendar_Model_EventFilter([
+            ['field' => 'container_id', 'operator' => 'equals', 'value' => $calendar->getId()],
+            ['field' => 'uid', 'operator' => 'equals', 'value' => 'event_wsftpypqbzb@meetup.com'],
+        ]));
+        self::assertCount(1, $events, 'imported event not found in calendar');
+    }
+
     public function testAttachmentCacheOfOtherUser()
     {
         $message = $this->_appendMessageforForwarding('meetup.eml', 'Nächste Woche: HH.js Meetup');
@@ -2593,12 +2628,12 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
 
         $script = new Felamimail_Sieve_Backend_Sql($this->_account->getId());
         $scriptParts = $script->getScriptParts();
-        
+
         static::assertGreaterThan(0, $scriptParts->count(), 'at least 1 script part expected. script: '
             . $script->getSieve() . ' parts: '
             . print_r($scriptParts->toArray(), true)
         );
-        
+
         foreach ($scriptParts as $scriptPart) {
             if ($scriptPart['type'] === Felamimail_Model_Sieve_ScriptPart::TYPE_NOTIFICATION) {
                 $requires = ['"enotify"', '"variables"', '"copy"', '"body"'];

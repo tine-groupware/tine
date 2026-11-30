@@ -1,12 +1,12 @@
 <?php
 /**
- * tine Groupware
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Calendar
  * @subpackage  Frontend
- * @license     https://wwws.gnu.org/licenses/agpl.html AGPL Version 3
- * @author      Cornelius Weiss <c.weiss@metaways.de>
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
  * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @author      Cornelius Weiss <c.weiss@metaways.de>
  */
 
 /**
@@ -192,7 +192,121 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         }
         return $result;
     }
-    
+
+    /**
+     * import events from a file location (e.g. an ics attachment of an email)
+     *
+     * @param array $fileLocation Tinebase_Model_FileLocation data
+     * @param string $definitionId
+     * @param array $importOptions
+     * @param array $clientRecordData
+     * @return array
+     * @throws Tinebase_Exception_SystemGeneric
+     */
+    public function importEventsFromFileLocation(
+        array $fileLocation,
+        $definitionId,
+        $importOptions,
+        $clientRecordData = array()
+    ) {
+        // only file locations that check the read access of the current user
+        // (Tinebase_Model_FileLocation_RecordAttachment does not check the grants of the record)
+        $allowedModels = [
+            Felamimail_Model_AttachmentCache_FileLocation::class,
+            Filemanager_Model_FileLocation::class,
+            Tinebase_Model_FileLocation_TempFile::class,
+        ];
+        if (! in_array($fileLocation[Tinebase_Model_FileLocation::FLD_MODEL_NAME] ?? null, $allowedModels, true)) {
+            throw new Tinebase_Exception_AccessDenied('file location type not allowed for event import');
+        }
+        $modelName = $fileLocation[Tinebase_Model_FileLocation::FLD_MODEL_NAME];
+        if (Felamimail_Model_AttachmentCache_FileLocation::class === $modelName) {
+            $location = $fileLocation[Tinebase_Model_FileLocation::FLD_LOCATION] ?? [];
+            $this->_checkAttachmentSourceAccess(
+                (string)($location[Felamimail_Model_AttachmentCache_FileLocation::FLD_CACHE_ID] ?? '')
+            );
+        }
+
+        /** @var Tinebase_Model_FileLocation $fileLocation */
+        $fileLocation = $this->_jsonToRecord($fileLocation, Tinebase_Model_FileLocation::class);
+        if (! $fileLocation->isFile() || ! $fileLocation->canReadData()) {
+            throw new Tinebase_Exception_SystemGeneric('Import error: file location is no readable file');
+        }
+
+        $content = $fileLocation->getContent();
+
+        // iMIP messages (invitations, replies, ...) should be handled by the iMIP flow (that notifies the organizer)
+        $importOptions = (array)$importOptions;
+        if (empty($importOptions['ignoreImipMethod']) && ($method = $this->_getImipMethod($content))) {
+            throw new Calendar_Exception_ImportImipMethod($method);
+        }
+        unset($importOptions['ignoreImipMethod']);
+
+        $path = Tinebase_TempFile::getTempPath();
+        $tempFile = null;
+        try {
+            if (false === file_put_contents($path, $content)) {
+                throw new Tinebase_Exception_Backend('could not write temp file');
+            }
+            $tempFile = Tinebase_TempFile::getInstance()->createTempFile(
+                $path,
+                $fileLocation->getName(),
+                'text/calendar'
+            );
+            return $this->importEvents($tempFile->getId(), $definitionId, $importOptions, $clientRecordData);
+        } finally {
+            if ($tempFile) {
+                Tinebase_TempFile::getInstance()->deleteTempFile($tempFile);
+            } else {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
+     * returns the iMIP METHOD of an ical content (e.g. REQUEST) - PUBLISH is no iMIP scheduling method
+     *
+     * @param string $content
+     * @return string|null
+     */
+    protected function _getImipMethod(string $content): ?string
+    {
+        if (! preg_match('/^METHOD:([^\r\n]+)/mi', $content, $matches)) {
+            return null;
+        }
+        $method = strtoupper(trim($matches[1]));
+        return '' === $method || 'PUBLISH' === $method ? null : $method;
+    }
+
+    /**
+     * checks that the current user has access to the source record (email or eml file node) of an attachment
+     *
+     * NOTE: Felamimail_Controller_Message::get() does not check the account acl
+     *
+     * @param string $cacheId <source model>:<source id>:<part id>
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _checkAttachmentSourceAccess(string $cacheId): void
+    {
+        $parts = explode(':', $cacheId, 3);
+        if (count($parts) !== 3 || '' === $parts[1]) {
+            throw new Tinebase_Exception_AccessDenied('invalid attachment');
+        }
+        [$sourceModel, $sourceId] = $parts;
+
+        switch ($sourceModel) {
+            case Felamimail_Model_Message::class:
+                $message = Felamimail_Controller_Message::getInstance()->get($sourceId);
+                Felamimail_Controller_Account::getInstance()->checkAccess($message);
+                break;
+            case Filemanager_Model_Node::class:
+                Filemanager_Controller_Node::getInstance()->get($sourceId);
+                break;
+            default:
+                throw new Tinebase_Exception_AccessDenied('attachment source not allowed for event import');
+        }
+    }
+
     /**
      * creates a scheduled import
      * 
