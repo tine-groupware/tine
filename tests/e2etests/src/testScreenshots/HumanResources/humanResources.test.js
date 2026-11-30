@@ -30,14 +30,43 @@ async function visibleRow(page, rowSelector, text = '') {
     return row.asElement();
 }
 
+// searches with the quick filter of the shown grid ('': resets it) and waits for the result
+async function quickFilter(page, text) {
+    const input = (await page.waitForFunction(() => Array.from(document.querySelectorAll('input.x-form-search-trigger'))
+        .find((el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0;
+        }) || null, {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')})).asElement();
+    await input.click();
+    await input.evaluate((el) => el.select());
+    await page.keyboard.press('Backspace');
+    if (text) {
+        await page.keyboard.type(text);
+    }
+    await page.keyboard.press('Enter');
+    await lib.waitForAppReady(page);
+}
+
 // double click on the (first) grid row containing the text, returns the opened edit dialog
+// the record is not necessarily on the first page of the grid (e.g. builds with more users have more employees and
+// accounts): the grid is filtered by the text with its quick filter, and reset afterwards (screenshots of the lists
+// are taken before)
 async function openRow(page, rowSelector, text = '') {
-    const row = await visibleRow(page, rowSelector, text);
-    const popup = lib.getNewWindow();
-    await row.click({count: 2});
-    const editDialog = await popup;
-    await lib.waitForAppReady(editDialog);
-    return editDialog;
+    if (text) {
+        await quickFilter(page, text);
+    }
+    try {
+        const row = await visibleRow(page, rowSelector, text);
+        const popup = lib.getNewWindow();
+        await row.click({count: 2});
+        const editDialog = await popup;
+        await lib.waitForAppReady(editDialog);
+        return editDialog;
+    } finally {
+        if (text) {
+            await quickFilter(page, '');
+        }
+    }
 }
 
 // waits until an element matching the selector is shown (hidden: until none is shown)
@@ -310,7 +339,7 @@ describe('employee', () => {
     });
 });
 
-describe.skip('accounts', () => {
+describe('accounts', () => {
     test('account dialog', async () => {
         await openModule('Personalkonten', 'account');
         const editDialog = await openRow(global.page, gridRows('account'), EMPLOYEE_NAME);
