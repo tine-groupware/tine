@@ -265,6 +265,19 @@ class Sales_Controller_Contract extends Sales_Controller_NumberableAbstract
     }
 
     /**
+     * @param Sales_Model_Contract $updatedRecord
+     * @param Sales_Model_Contract $record
+     * @param Sales_Model_Contract $currentRecord
+     */
+    protected function _inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord)
+    {
+        parent::_inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord);
+
+        // after the relations are set: the customer of the contract may have changed
+        Sales_Controller_Invoice::getInstance()->updateUnbookedInvoicesOfContract($updatedRecord);
+    }
+
+    /**
      * merges source contracts into the target contract (relations and products)
      * 
      * @param Sales_Model_Contract $targetContract

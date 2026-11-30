@@ -239,48 +239,11 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                 }
             }
 
-            // remove invoice_id from billables
             $filter = new Sales_Model_InvoicePositionFilter(array());
             $filter->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'document_id', 'operator' => 'equals', 'value' => $invoice->getId())));
             $invoicePositions = Sales_Controller_InvoicePosition::getInstance()->search($filter);
 
-            $allModels = array_unique($invoicePositions->model);
-
-            foreach ($allModels as $model) {
-
-                if ($model == 'Sales_Model_ProductAggregate') {
-                    continue;
-                }
-
-                $billableControllerName = $model::getBillableControllerName();
-                $billableFilterName = $model::getBillableFilterName();
-
-                $filterInstance = new $billableFilterName(array());
-                $filterInstance->addFilter(new Tinebase_Model_Filter_Text(
-                    array('field' => 'invoice_id', 'operator' => 'equals', 'value' => $invoice->getId())
-                ));
-
-
-                // TODO move this to Timetracker (as on delete hook/fn)
-                if ($model == 'Timetracker_Model_Timeaccount') {
-                    // prevent throwing of Tinebase_Exception_Confirmation for closed accounts (see \Timetracker_Controller_Timesheet::_checkGrant)
-                    $billableControllerName::getInstance()->setRequestContext([
-                        'skipClosedCheck' => true,
-                    ]);
-                    $billableControllerName::getInstance()->updateMultiple($filterInstance, array('invoice_id' => NULL));
-                    $billableControllerName::getInstance()->setRequestContext([]);
-
-                    // set invoice ids of the timeaccounts
-                    $filterInstance = new Timetracker_Model_TimeaccountFilter(array());
-                    $filterInstance->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'invoice_id', 'operator' => 'equals', 'value' => $invoice->getId())));
-                    $filterInstance->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'status', 'operator' => 'equals', 'value' => Timetracker_Model_Timeaccount::STATUS_BILLED)));
-                    $filterInstance->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'cleared_at', 'operator' => 'isnull', 'value' => '')));
-
-                    Timetracker_Controller_Timeaccount::getInstance()->updateMultiple($filterInstance, array('invoice_id' => NULL, 'status' => Timetracker_Model_Timeaccount::STATUS_TO_BILL));
-                } else {
-                    $billableControllerName::getInstance()->updateMultiple($filterInstance, array('invoice_id' => NULL));
-                }
-            }
+            $this->unlinkBillables($invoice, $invoicePositions);
 
             // set last_autobill a period back
             if ($invoice->{SMD_Invoice::FLD_CONTRACT_ID}) {
@@ -359,6 +322,51 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
         }
     }
 
+    /**
+     * removes the invoice_id from the billables of the invoice
+     *
+     * @param SMD_Invoice $invoice
+     * @param Tinebase_Record_RecordSet<Sales_Model_InvoicePosition> $invoicePositions the invoice positions of the invoice
+     */
+    public function unlinkBillables(SMD_Invoice $invoice, Tinebase_Record_RecordSet $invoicePositions): void
+    {
+        foreach (array_unique($invoicePositions->model) as $model) {
+
+            if ($model == 'Sales_Model_ProductAggregate') {
+                continue;
+            }
+
+            $billableControllerName = $model::getBillableControllerName();
+            $billableFilterName = $model::getBillableFilterName();
+
+            $filterInstance = new $billableFilterName(array());
+            $filterInstance->addFilter(new Tinebase_Model_Filter_Text(
+                array('field' => 'invoice_id', 'operator' => 'equals', 'value' => $invoice->getId())
+            ));
+
+
+            // TODO move this to Timetracker (as on delete hook/fn)
+            if ($model == 'Timetracker_Model_Timeaccount') {
+                // prevent throwing of Tinebase_Exception_Confirmation for closed accounts (see \Timetracker_Controller_Timesheet::_checkGrant)
+                $billableControllerName::getInstance()->setRequestContext([
+                    'skipClosedCheck' => true,
+                ]);
+                $billableControllerName::getInstance()->updateMultiple($filterInstance, array('invoice_id' => NULL));
+                $billableControllerName::getInstance()->setRequestContext([]);
+
+                // set invoice ids of the timeaccounts
+                $filterInstance = new Timetracker_Model_TimeaccountFilter(array());
+                $filterInstance->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'invoice_id', 'operator' => 'equals', 'value' => $invoice->getId())));
+                $filterInstance->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'status', 'operator' => 'equals', 'value' => Timetracker_Model_Timeaccount::STATUS_BILLED)));
+                $filterInstance->addFilter(new Tinebase_Model_Filter_Text(array('field' => 'cleared_at', 'operator' => 'isnull', 'value' => '')));
+
+                Timetracker_Controller_Timeaccount::getInstance()->updateMultiple($filterInstance, array('invoice_id' => NULL, 'status' => Timetracker_Model_Timeaccount::STATUS_TO_BILL));
+            } else {
+                $billableControllerName::getInstance()->updateMultiple($filterInstance, array('invoice_id' => NULL));
+            }
+        }
+    }
+
     protected $_setAutoincrementValuesCounter = 0;
     public function create(Tinebase_Record_Interface $_record, $_duplicateCheck = true)
     {
@@ -372,11 +380,48 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
 
     public function update(Tinebase_Record_Interface $_record, $_duplicateCheck = true, $_updateDeleted = false)
     {
+        // before the transaction of the update is started, see Sales_Controller_Invoice::checkForUpdate()
+        $this->_checkAutoInvoiceForUpdateBeforeBooking($_record);
+
         $this->_setAutoincrementValuesCounter = 0;
         try {
             return parent::update($_record, $_duplicateCheck, $_updateDeleted);
         } finally {
             $this->_setAutoincrementValuesCounter = 0;
+        }
+    }
+
+    /**
+     * the accountables of an auto invoice may change after it was created (e.g. a timesheet was added): the invoice is
+     * checked for updates before it is booked. If its invoice positions changed, the booking is refused, the invoice
+     * is not updated here.
+     *
+     * @param SMD_Invoice $_record
+     * @throws Tinebase_Exception_SystemGeneric if the invoice positions changed
+     */
+    protected function _checkAutoInvoiceForUpdateBeforeBooking(Tinebase_Record_Interface $_record): void
+    {
+        if (!$_record->getId() || !$_record->isBooked()) {
+            return;
+        }
+
+        try {
+            /** @var SMD_Invoice $currentRecord */
+            $currentRecord = $this->getBackend()->get($_record->getId());
+        } catch (Tinebase_Exception_NotFound) {
+            // e.g. deleted, up to the update
+            return;
+        }
+        if ($currentRecord->isBooked() || $currentRecord->{SMD_Invoice::FLD_REVERSAL}
+                || null === $currentRecord->{SMD_Invoice::FLD_CONTRACT_ID}
+                || null === $currentRecord->{SMD_Invoice::FLD_AUTO_INVOICE_BILLING_DATE}) {
+            return;
+        }
+
+        if (!empty(Sales_Controller_Invoice::getInstance()->checkForUpdate($_record->getId(), persist: false))) {
+            throw new Tinebase_Exception_SystemGeneric(Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_(
+                'The accountables of the invoice changed, its positions are not up to date anymore. The invoice can only be booked after it has been updated.'
+            ));
         }
     }
 

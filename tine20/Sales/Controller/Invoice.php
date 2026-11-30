@@ -95,13 +95,6 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
     protected $_autoInvoiceIterationDetailResults = NULL;
 
     /**
-     * holds the recreation invoice mapping
-     *
-     * @var array
-     */
-    protected $_autoInvoiceRecreationResults = NULL;
-
-    /**
      * holds the failures caught on a run
      * 
      * @var array
@@ -585,71 +578,49 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
             Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' found ' . count($ids) . ' invoices with a contract change after creation time');
         }
-        $excludeIds = array();
         $contracts = array();
-        $result = array();
-        foreach ($ids as $row)
-        {
-            $excludeIds[$row[0]] = true;
-            if (!isset($contracts[$row[1]])) $contracts[$row[1]] = array($row[0]);
-            else $contracts[$row[1]][] = $row[0];
+        foreach ($ids as $row) {
+            $contracts[$row[1]][] = $row[0];
         }
-        foreach($contracts as $contractId => $ids)
-        {
+        foreach ($contracts as $contractId => $invoiceIds) {
             $tmpContract = $contractController->get($contractId);
-            if (!$tmpContract) {
-                Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' could not get contract with id: ' . $contractId);
-                continue;
-            }
             try {
-                $this->checkForRecreation($ids, $tmpContract);
+                $this->_deleteInvoicesNotGeneratedAnymore($invoiceIds, $tmpContract);
             } catch (Exception $e) {
-                $failure = 'Could not create auto invoice for contract "' . $contract->title . '" Exception: ' . $e->getCode() . ' has been thrown: "' . $e->getMessage() . '".';
+                $failure = 'Could not check invoices for recreation of contract "' . $tmpContract->title . '" Exception: ' . $e->getCode() . ' has been thrown: "' . $e->getMessage() . '".';
                 $this->_autoInvoiceIterationFailures[] = $failure;
                 Tinebase_Exception::log($e, FALSE);
-                continue;
             }
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' checkForRecreation result: ' . print_r($this->_autoInvoiceIterationResults, 1));
-            }
-            $result = array_merge($result, $this->_autoInvoiceIterationResults);
         }
 
-
-        //get ids of invoices that are not billed and which are not part of the above list
-        $tmp = array(
-            array('field' => 'is_auto', 'operator' => 'equals', 'value' => true),
-            array('field' => Sales_Model_Document_Invoice::FLD_INVOICE_STATUS, 'operator' => 'equals', 'value' => Sales_Model_Document_Invoice::STATUS_PROFORMA),
-        );
+        // update all auto invoices that are not billed yet
+        $filter = [
+            ['field' => Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE, 'operator' => 'notnull', 'value' => null],
+            ['field' => Sales_Model_Document_Invoice::FLD_INVOICE_STATUS, 'operator' => 'equals', 'value' => Sales_Model_Document_Invoice::STATUS_PROFORMA],
+        ];
         if ($contract) {
-            if ($contract->last_modified_time) {
-                $tmp[] = array('field' => 'creation_time', 'operator' => 'after', 'value' => $contract->last_modified_time);
-            }
-            $tmp[] = array('field' => Sales_Model_Document_Invoice::FLD_CONTRACT_ID, 'operator' => 'after', 'value' => $contract->getId());
+            $filter[] = ['field' => Sales_Model_Document_Invoice::FLD_CONTRACT_ID, 'operator' => 'equals', 'value' => $contract->getId()];
         }
-        $f = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, $tmp);
-
-        // ASC is important, we want to update the oldest invoice first! otherwise a newer invoice might take away data from an older one! Though not severely bad, we want to maintain order, do we?
-        $p = new Tinebase_Model_Pagination(array('sort' => 'creation_time', 'dir' => 'ASC'));
-
-        $invoices = Sales_Controller_Document_Invoice::getInstance()->search($f, $p, /* $_getRelations = */ false, /* only ids */ true);
+        // ASC is important, we want to update the oldest invoice first! otherwise a newer invoice might take away data from an older one!
+        $invoiceIds = Sales_Controller_Document_Invoice::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, $filter),
+            new Tinebase_Model_Pagination(['sort' => 'creation_time', 'dir' => 'ASC']),
+            /* $_getRelations = */ false,
+            /* only ids */ true
+        );
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' found ' . count($invoices) . ' invoices which are not yet cleared');
+            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' found ' . count($invoiceIds) . ' invoices which are not yet billed');
         }
 
-        foreach($invoices as $id)
-        {
-            if (!isset($excludeIds[$id])) {
-                try {
-                    $result = array_merge($result, $this->checkForUpdate($id));
-                } catch (Exception $e) {
-                    $contractTitle = $contract ? $contract->title : 'unknown';
-                    $failure = 'Could not create auto invoice for contract "' . $contractTitle
-                        . '" Exception: ' . $e->getCode() . ' has been thrown: "' . $e->getMessage() . '".';
-                    $this->_autoInvoiceIterationFailures[] = $failure;
-                    Tinebase_Exception::log($e, FALSE);
-                    continue;
-                }
+        $result = [];
+        foreach ($invoiceIds as $id) {
+            try {
+                $result = array_merge($result, $this->checkForUpdate($id));
+            } catch (Exception $e) {
+                $failure = 'Could not update auto invoice ' . $id
+                    . ' Exception: ' . $e->getCode() . ' has been thrown: "' . $e->getMessage() . '".';
+                $this->_autoInvoiceIterationFailures[] = $failure;
+                Tinebase_Exception::log($e, FALSE);
             }
         }
 
@@ -661,326 +632,339 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         return $this->_backend->getInvoicesWithChangedContract($contractId);
     }
 
-    public function checkForUpdate($id)
+    /**
+     * checks if the invoice positions of an auto invoice changed and updates them
+     *
+     * the newer invoices of the contract and the invoice are deleted (newest first) and the invoice positions are
+     * recreated like the auto invoicing does, then this is undone (rollback). If the recreated invoice positions differ
+     * from the existing ones, the invoice gets the recreated invoice positions and their billables.
+     *
+     * NOTE: the rollback rolls back all open transactions, so this does nothing inside a transaction
+     *
+     * @param string $id
+     * @param bool $persist false: only check, the invoice is not updated
+     * @return array the id of the invoice if it was updated (or would have been updated)
+     */
+    public function checkForUpdate($id, bool $persist = true)
     {
-        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($id);
-        $result = array();
-        if (!$invoice) {
-            Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' can not ::get invoice with id: ' . $id);
-            return $result;
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $invoice = $invoiceController->get($id);
+
+        if (null === $invoice->{Sales_Model_Document_Invoice::FLD_CONTRACT_ID}
+                || null === $invoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE}) {
+            Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' invoice ' . $id
+                . ' is no auto invoice of a contract');
+            return [];
         }
 
-        if (null === $invoice->{Sales_Model_Document_Invoice::FLD_CONTRACT_ID}) {
-            Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' can not find contract for invoice with id: ' . $id);
-            return $result;
-        }
-        $this->_currentBillingContract = Sales_Controller_Contract::getInstance()->get($invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_CONTRACT_ID));
-        if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
-            Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' found contract ' . $this->_currentBillingContract->getId() . ' for: ' . $id);
-        }
+        // newest first, an invoice can't be deleted if a newer one of the contract exists (see unrollInvoice())
+        $invoicesToDelete = $invoiceController->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, [
+                ['field' => Sales_Model_Document_Invoice::FLD_CONTRACT_ID, 'operator' => 'equals',
+                    'value' => $invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_CONTRACT_ID)],
+                ['field' => Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE, 'operator' => 'after',
+                    'value' => $invoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE}],
+                ['field' => Sales_Model_Document_Invoice::FLD_REVERSED_STATUS, 'operator' => 'not',
+                    'value' => Sales_Config::DOCUMENT_REVERSED_STATUS_REVERSED],
+                ['field' => Sales_Model_Document_Invoice::FLD_REVERSAL, 'operator' => 'equals', 'value' => false],
+            ]),
+            new Tinebase_Model_Pagination(['sort' => Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE, 'dir' => 'DESC'])
+        );
+        $invoicesToDelete->addRecord($invoice);
 
-        $this->_currentMonthToBill = clone $invoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
-
-        //find billableAccountables that need to be checked for update
-        $productAggregates = $this->_findProductAggregates();
-        $billableAccountables = array();
-        $modelsToBill = array();
-
-        foreach ($productAggregates as $productAggregate) {
-            $product = $this->_cachedProducts->getById($productAggregate->product_id);
-            if (! $product) {
-                $product = Sales_Controller_Product::getInstance()->get($productAggregate->product_id);
-                $this->_cachedProducts->addRecord($product);
-            }
-
-            if (($product->accountable != 'Sales_Model_Product') && ($product->accountable != '')) {
-                $modelsToBill[$product->accountable] = $productAggregate;
-            }
-        }
-
-        // iterate relations, look for accountables
-        foreach ($this->_currentBillingContract->relations as $relation) {
-            if (empty($relation->related_record)) {
-                continue;
-            }
-            // use productaggregate definition, if it has been found
-            if (isset($modelsToBill[$relation->related_model])) {
-                $billableAccountables[] = array(
-                    'ac' => $relation->related_record,
-                    'pa' => $modelsToBill[$relation->related_model]
-                );
-
-            } elseif (in_array('Sales_Model_Accountable_Interface', class_implements($relation->related_model))) {
-                // no product aggregate definition has been found -> use default values
-                $billableAccountables[] = array(
-                    'ac' => $relation->related_record,
-                    'pa' => $relation->related_record->getDefaultProductAggregate($this->_currentBillingContract)
-                );
-            }
-        }
-
-
-        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' found ' . count($billableAccountables) . ' accountables that need to be checked for: ' . $id);
-        }
-
-
-        // check if an accountable wants the invoice to be recreated
-        foreach($billableAccountables as $ba) {
-            if ($ba['ac']->needsInvoiceRecreation($this->_currentMonthToBill, $ba['pa'], $invoice, $this->_currentBillingContract)) {
-                $this->checkForRecreation(array($id), $this->_currentBillingContract);
-                return $this->_autoInvoiceIterationResults;
-            }
-        }
-
-        // this function should not return positions
-        // if it does, the positions will only contain what is not contained in the current existing invoice
-        // we cant just replace the positions, we have to join them
-        list($invoicePositions, $earliestStartDate, $latestEndDate) = $this->_findInvoicePositionsAndInvoiceInterval($billableAccountables);
-
-        if ($invoicePositions->count() > 0 ) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' found ' . $invoicePositions->count() . ' updates for: ' . $id);
-            }
-            if ($invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START}->isLater($earliestStartDate)) {
-                $invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START} = $earliestStartDate;
-            }
-            if ($invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_END}->isEarlier($latestEndDate)) {
-                $invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_END} = $latestEndDate;
-            }
-
-            // get the existing invoice positions
-            $ipc = Sales_Controller_InvoicePosition::getInstance();
-            $f = new Sales_Model_InvoicePositionFilter(array(
-                array('field' => 'document_id', 'operator' => 'equals', 'value' => $invoice->getId()),
-            ));
-            $positions = $ipc->search($f);
-
-            $relations = null;
-
-            $updated = false;
-            foreach ($invoicePositions as $position)
-            {
-                $found = false;
-                //find existing position in invoice to merge into
-                foreach($positions as $oldPosition)
-                {
-                    if ($oldPosition->accountable_id == $position->accountable_id && $oldPosition->month == $position->month)
-                    {
-                        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' updating invoice position: ' . $oldPosition->id . ' with model: ' . $oldPosition->model . ' and accountable_id: ' . $oldPosition->accountable_id . ' in month: ' . $oldPosition->month . ' for invoice: ' . $id);
-                        }
-                        $oldPosition->quantity += $position->quantity;
-                        $ipc->update($oldPosition);
-                        $updated = true;
-                        $found = true;
-                        break;
-                    }
+        foreach ($invoicesToDelete as $invoiceToDelete) {
+            // booked invoices are not deleted
+            if ($invoiceToDelete->isBooked()) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' invoice ' . $invoiceToDelete->getId()
+                        . ' is booked, not checking invoice ' . $id . ' for updates');
                 }
-                // add a new invoice position
-                if (!$found) {
-                    if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                        Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' adding invoice position with model: ' . $position->model . ' and accountable_id: ' . $position->accountable_id . ' in month: ' . $position->month . ' for invoice: ' . $id);
-                    }
-                    $position->document_id = $invoice->getId();
-                    $ipc->create($position);
-                    $updated = true;
-
-                    if (null === $relations) {
-                        $relations = $invoice->relations->toArray();
-                    }
-                    foreach ($relations as $relation) {
-                        if ($relation['related_id'] === $position->accountable_id) {
-                            $found = true;
-                            break;
-                        }
-                    }
-                    if (!$found) {
-                        $relations[] = array_merge([
-                            'related_model' => $position->model,
-                            'related_id'    => $position->accountable_id,
-                        ], $this->_getRelationDefaults());
-                    }
-                }
+                return [];
             }
-
-            if (null !== $relations) {
-                $invoice->relations = $relations;
-            }
-
-            if ($invoice->isDirty()) {
-                Sales_Controller_Document_Invoice::getInstance()->update($invoice);
-                $updated = true;
-            }
-            if ($updated) {
-                $result[] = $invoice->getId();
-            }
-
-            // mark the invoiced accountables as accounted / invoiced
-            foreach($billableAccountables as $ba) {
-                if ($ba['partOfInvoice']) {
-                    $ba['ac']->conjunctInvoiceWithBillables($invoice);
-                }
-            }
-
-            if ($updated) {
-                $dt = Tinebase_DateTime::now()->toString();
-                Sales_Controller_Document_Invoice::getInstance()->getBackend()->updateMultiple([$invoice->getId()], [
-                    'creation_time' => $dt,
-                    'last_modified_time' => $dt,
-                ]);
-            }
-
-        } elseif (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
-            Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' no updates found for: ' . $id);
         }
 
-        return $result;
-    }
-
-    public function checkForRecreation(array $ids, Sales_Model_Contract $contract)
-    {
-        //we should delete from recent to old
-        //we should create from old to recent
-        //then compare correctly...
-        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-            $forTrace = $contract->id . ' ' . print_r($ids, true);
-            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' for: ' . $forTrace);
+        if (Tinebase_TransactionManager::getInstance()->hasOpenTransactions()) {
+            // e.g. called by a timesheet update, the next check for updates updates the invoice
+            Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' the check would roll back the open'
+                . ' transactions, not checking invoice ' . $id . ' for updates');
+            return [];
         }
 
-        $this->_autoInvoiceIterationDetailResults = array();
-        $this->_autoInvoiceIterationResults = array();
-        $this->_autoInvoiceRecreationResults = array();
-        $oldInvoices = array();
-        $oldPositions = array();
-        $somethingChanged = false;
-        $failed = false;
+        $invoicePositionController = Sales_Controller_InvoicePosition::getInstance();
+        $oldInvoicePositions = $invoicePositionController->search(new Sales_Model_InvoicePositionFilter([
+            ['field' => 'document_id', 'operator' => 'equals', 'value' => $invoice->getId()],
+        ]));
+
+        Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        try {
+            foreach ($invoicesToDelete as $invoiceToDelete) {
+                $invoiceController->delete([$invoiceToDelete->getId()]);
+            }
+
+            // recreate the invoice positions like _createAutoInvoicesForContract() does
+            // get the contract after deleting the invoices, they changed its relations
+            $contract = Sales_Controller_Contract::getInstance()->get(
+                $invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_CONTRACT_ID));
+            if (! $this->_validateContract($contract)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' contract ' . $contract->getId()
+                    . ' can not be billed, not checking invoice ' . $id . ' for updates');
+                return [];
+            }
+            $this->_currentMonthToBill = clone $invoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
+            list(, $billableAccountables) = $this->_prepareInvoiceRelationsAndFindBillableAccountables(
+                $this->_findProductAggregates());
+            list($invoicePositions, $earliestStartDate, $latestEndDate) =
+                $this->_findInvoicePositionsAndInvoiceInterval($billableAccountables);
+        } finally {
+            // the invoices were deleted only to recreate the invoice positions
+            Tinebase_TransactionManager::getInstance()->rollBack();
+        }
+
+        if ($this->_getInvoicePositionsSignature($invoicePositions)
+                === $this->_getInvoicePositionsSignature($oldInvoicePositions)) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
+                Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' no updates found for: ' . $id);
+            }
+            return [];
+        }
+
+        if (! $persist) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' invoice positions of invoice ' . $id
+                    . ' changed, not updating them');
+            }
+            return [$invoice->getId()];
+        }
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' invoice positions of invoice ' . $id
+                . ' changed, updating them');
+        }
 
         $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
-        $invoicePositionController = Sales_Controller_InvoicePosition::getInstance();
+        try {
+            // the invoice gets the billables of the recreated invoice positions
+            $invoiceController->unlinkBillables($invoice, $oldInvoicePositions);
+            $relations = $invoice->relations->toArray();
+            foreach ($billableAccountables as $ba) {
+                if (! $ba['partOfInvoice']) {
+                    continue;
+                }
+                $ba['ac']->conjunctInvoiceWithBillables($invoice);
 
-        foreach ($ids as $id) {
-            $invoice = Sales_Controller_Document_Invoice::getInstance()->get($id);
-            if (!$invoice) {
-                Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' can not ::get invoice with id: ' . $id);
-                continue;
+                foreach ($relations as $relation) {
+                    if ($relation['related_id'] === $ba['ac']->getId()) {
+                        continue 2;
+                    }
+                }
+                $relations[] = array_merge([
+                    'related_model' => get_class($ba['ac']),
+                    'related_id'    => $ba['ac']->getId(),
+                ], $this->_getRelationDefaults());
             }
-            if ($invoice->isBooked()) {
-                $failed = true;
-                Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
-                    . ' Could not delete invoice with id: ' . $id . ' already booked');
-                break;
-            }
+            $invoice->relations = $relations;
 
-            $oldInvoices[] = $invoice;
-            $filter = new Sales_Model_InvoicePositionFilter(array());
-            $filter->addFilter(new Tinebase_Model_Filter_Text(
-                array('field' => 'document_id', 'operator' => 'equals', 'value' => $invoice->getId())
-            ));
-            $oldPositions[$invoice->getId()] = $invoicePositionController->search($filter);
-
-            try {
-                Sales_Controller_Document_Invoice::getInstance()->delete([$invoice]);
-            } catch (Sales_Exception_DeletePreviousInvoice $se) {
-                $failed = true;
-                Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
-                    . ' Could not delete invoice with id: ' . $id
-                    . ' Error: ' . $se->getMessage());
-                break;
+            // replaces the invoice positions (dependent records)
+            $invoice->invoice_positions = $invoicePositions;
+            if ($earliestStartDate) {
+                $invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START} = $earliestStartDate;
             }
-            // is $invoice still valid?!?!?
+            if ($latestEndDate) {
+                $invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_END} = $latestEndDate;
+            }
+            $invoiceController->update($invoice);
+
+            // like a recreated invoice: created after the last change of its contract
+            $dt = Tinebase_DateTime::now()->toString();
+            $invoiceController->getBackend()->updateMultiple([$invoice->getId()], [
+                'creation_time' => $dt,
+                'last_modified_time' => $dt,
+            ]);
+
+            Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
+        } catch (Exception $e) {
+            Tinebase_TransactionManager::getInstance()->rollBack();
+            throw $e;
         }
 
-        if (true === $failed) {
-            Tinebase_TransactionManager::getInstance()->rollBack();
+        return [$invoice->getId()];
+    }
+
+    /**
+     * @param Tinebase_Record_RecordSet<Sales_Model_InvoicePosition> $invoicePositions
+     * @return array<string> sorted, to compare invoice positions
+     */
+    protected function _getInvoicePositionsSignature(Tinebase_Record_RecordSet $invoicePositions): array
+    {
+        $signature = [];
+        foreach ($invoicePositions as $position) {
+            $signature[] = implode('|', [
+                $position->model,
+                $position->accountable_id,
+                $position->month,
+                (string) $position->type,
+                $position->title,
+                $position->unit,
+                sprintf('%.4F', (float) $position->quantity),
+            ]);
+        }
+        sort($signature);
+        return $signature;
+    }
+
+    /**
+     * the fields of an invoice taken from its contract and the customer / debitor of the contract
+     *
+     * @return array<string, mixed>
+     */
+    protected function _getContractInvoiceFields(Sales_Model_Contract $contract, Sales_Model_Customer $customer, ?Sales_Model_Debitor $debitor): array
+    {
+        return [
+            Sales_Model_Document_Invoice::FLD_VAT_PROCEDURE => $customer->{Sales_Model_Customer::FLD_VAT_PROCEDURE},
+            Sales_Model_Document_Invoice::FLD_BUYER_REFERENCE => $contract->{Sales_Model_Contract::FLD_BUYER_REFERENCE}
+                ?? $debitor?->{Sales_Model_Debitor::FLD_BUYER_REFERENCE},
+            Sales_Model_Document_Invoice::FLD_PURCHASE_ORDER_REFERENCE => $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE},
+            Sales_Model_Document_Invoice::FLD_PROJECT_REFERENCE => $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE},
+            Sales_Model_Document_Invoice::FLD_PAYMENT_TERMS => $customer->credit_term,
+        ];
+    }
+
+    /**
+     * saves the invoice relevant fields of the contract (and its customer / debitor) in its unbooked invoices
+     */
+    public function updateUnbookedInvoicesOfContract(Sales_Model_Contract $contract): void
+    {
+        $customer = Tinebase_Relations::getInstance()->getRelations(Sales_Model_Contract::class, 'Sql',
+            $contract->getId(), null, ['CUSTOMER'], false, [Sales_Model_Customer::class])
+            ->getFirstRecord()?->related_record;
+        if (! $customer instanceof Sales_Model_Customer) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' contract ' . $contract->getId()
+                    . ' has no customer, not updating its invoices');
+            }
             return;
         }
+        Tinebase_Record_Expander::expandRecord($customer);
+        $fields = $this->_getContractInvoiceFields($contract, $customer,
+            $customer->{Sales_Model_Customer::FLD_DEBITORS}?->getFirstRecord());
 
-        // reload relations as they may have changed as we deleted the invoices above
-        // TODO: could be made more efficient as we just need to reload releationsa actually and not the whole contract.
-        $contract = Sales_Controller_Contract::getInstance()->get($contract->getId());
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $invoiceIds = $invoiceController->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, [
+                ['field' => Sales_Model_Document_Invoice::FLD_CONTRACT_ID, 'operator' => 'equals', 'value' => $contract->getId()],
+                ['field' => Sales_Model_Document_Invoice::FLD_INVOICE_STATUS, 'operator' => 'in', 'value' =>
+                    Sales_Config::getInstance()->{Sales_Config::DOCUMENT_INVOICE_STATUS}->records
+                        ->filter(Sales_Model_Document_Status::FLD_BOOKED, false)->getArrayOfIds()],
+            ]),
+            null,
+            false,
+            true
+        );
 
-        $this->_currentBillingContract = $contract;
-
-        // the newest invoice!
-        $date = clone $oldInvoices[0]->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
-
-
-        $this->_createAutoInvoicesForContract($this->_currentBillingContract, $date);
-
-        if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
-            Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' deleted ' . count($oldInvoices) . ' and recreated ' . count($this->_autoInvoiceIterationDetailResults) . ' invoices for: ' . $forTrace);
-        }
-
-        if (count($oldInvoices) !== count($this->_autoInvoiceIterationDetailResults)) {
-            // something changed for sure. fine, commit => done
-            $somethingChanged = true;
-        } else {
-
-            // WE NEED TO DIFF POSITIONS TOO! diff on invoice does not do a diff on the positions!
-            // if diff on invoice is negative, then check the positions
-
-            foreach ($this->_autoInvoiceIterationDetailResults as $newInvoice) {
-                $diff = null;
-                foreach ($oldInvoices as $oldInvoice) {
-                    if ($newInvoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE}->equals($oldInvoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE})) {
-                        $diff = $newInvoice->diff($oldInvoice, array('description', 'id', 'relations', 'contract', 'customer', 'created_by', 'creation_time', 'last_modified_by', 'last_modified_time'));
-                        //if nothing changed, check the invoice positions
-                        if ($diff->isEmpty()) {
-                            $filter = new Sales_Model_InvoicePositionFilter(array());
-                            $filter->addFilter(new Tinebase_Model_Filter_Text(
-                                array('field' => 'document_id', 'operator' => 'equals', 'value' => $newInvoice->getId())
-                            ));
-                            $newPositions = $invoicePositionController->search($filter);
-                            $i = 0;
-                            foreach($oldPositions[$invoice->getId()] as $oldPosition)
-                            {
-                                if ($i + 1 > $newPositions->count()) {
-                                    $diff = null;
-                                    break;
-                                }
-                                $newPosition = $newPositions->getByIndex($i++);
-                                $diff = $newPosition->diff($oldPosition, array('id', 'document_id'));
-                                if (!$diff->isEmpty()) {
-                                    break;
-                                }
-                            }
-
-                        }
-                        break;
-                    }
+        foreach ($invoiceIds as $invoiceId) {
+            $invoice = $invoiceController->get($invoiceId);
+            $changed = false;
+            foreach ($fields as $field => $value) {
+                if ($invoice->{$field} != $value) {
+                    $invoice->{$field} = $value;
+                    $changed = true;
                 }
-                // null === $diff means that we could not match the new Invoice to the old one, though the count of invoices seems not to have changed
-                if (null === $diff || !$diff->isEmpty()) {
-                    if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
-                        Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' something changed with $diff = ' . (null===$diff?'null':print_r($diff->toArray(),true)) . ' for: ' . $forTrace);
-                    }
-                    $somethingChanged = true;
-                    break;
+            }
+            if ($changed) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' updating invoice ' . $invoiceId
+                        . ' with the fields of contract ' . $contract->getId());
                 }
+                $invoiceController->update($invoice);
             }
         }
+    }
 
-        if (true === $somethingChanged) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' something changed for: ' . $forTrace);
-            }
-            Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
+    /**
+     * checks which invoices would still be generated after their contract changed, deletes the others
+     *
+     * the invoices are deleted and recreated only to check that, then this is undone (rollback). The invoices that
+     * would not be generated anymore are deleted, the others are kept.
+     *
+     * @param array $ids ids of not yet booked invoices of the contract, newest first
+     * @param Sales_Model_Contract $contract
+     */
+    protected function _deleteInvoicesNotGeneratedAnymore(array $ids, Sales_Model_Contract $contract): void
+    {
+        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' for contract ' . $contract->getId()
+                . ' invoices: ' . print_r($ids, true));
+        }
 
-            //create mapping of old to new invoices
-            foreach ($this->_autoInvoiceIterationDetailResults as $newInvoice) {
-                foreach ($oldInvoices as $oldInvoice) {
-                    if ($newInvoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE}->equals($oldInvoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE})) {
-                        $this->_autoInvoiceRecreationResults[$oldInvoice->getId()] = $newInvoice->getId();
-                    }
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $oldInvoices = [];
+        $generatedBillingDates = [];
+
+        $this->_autoInvoiceIterationResults = [];
+        $this->_autoInvoiceIterationDetailResults = [];
+
+        Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        try {
+            foreach ($ids as $id) {
+                $invoice = $invoiceController->get($id);
+                $oldInvoices[$id] = $invoice;
+                if ($invoice->isBooked()) {
+                    Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' Invoice ' . $id
+                        . ' is already booked, keeping all invoices of contract ' . $contract->getId());
+                    return;
+                }
+                try {
+                    $invoiceController->delete([$invoice]);
+                } catch (Sales_Exception_DeletePreviousInvoice $sedpi) {
+                    // a newer invoice of the contract exists
+                    Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' Could not delete invoice '
+                        . $id . ' to check if it would still be generated, keeping all invoices of contract '
+                        . $contract->getId() . ' Error: ' . $sedpi->getMessage());
+                    return;
                 }
             }
 
-        } else {
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' nothing changed for: ' . $forTrace);
+            // reload the contract, its relations changed with deleting the invoices
+            $this->_currentBillingContract = Sales_Controller_Contract::getInstance()->get($contract->getId());
+            // up to the billing date of the newest invoice
+            $newestBillingDate = $oldInvoices[$ids[0]]->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
+            if (false === $this->_createAutoInvoicesForContract($this->_currentBillingContract, clone $newestBillingDate)) {
+                // the contract can't be billed (e.g. no billing address), don't delete its invoices because of that
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' Contract ' . $contract->getId()
+                    . ' can not be billed, keeping all its invoices');
+                return;
             }
+
+            foreach ($this->_autoInvoiceIterationDetailResults as $newInvoice) {
+                $generatedBillingDates[] = $newInvoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
+            }
+        } finally {
+            // the recreation was done only for the check
             Tinebase_TransactionManager::getInstance()->rollBack();
+            $this->_autoInvoiceIterationResults = [];
+            $this->_autoInvoiceIterationDetailResults = [];
+        }
+
+        // newest first, an invoice can't be deleted if a newer one of the contract exists
+        foreach ($ids as $id) {
+            $billingDate = $oldInvoices[$id]->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
+            foreach ($generatedBillingDates as $generatedBillingDate) {
+                if ($billingDate->equals($generatedBillingDate)) {
+                    continue 2;
+                }
+            }
+
+            try {
+                $invoiceController->delete([$id]);
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' deleted invoice ' . $id
+                        . ' of contract ' . $contract->getId() . ', it would not be generated anymore');
+                }
+            } catch (Sales_Exception_DeletePreviousInvoice $sedpi) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' Invoice ' . $id . ' of contract '
+                    . $contract->getId() . ' would not be generated anymore, but can not be deleted, keeping it. Error: '
+                    . $sedpi->getMessage());
+            }
         }
     }
 
@@ -1234,15 +1218,12 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                     Sales_Model_Document_Invoice::FLD_CONTRACT_ID => $contract,
                     Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => Sales_Controller_Address::getInstance()->get($this->_currentBillingContract->billing_address_id),
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_LANGUAGE => 'de',
-                    Sales_Model_Document_Invoice::FLD_VAT_PROCEDURE => $this->_currentBillingCustomer->{Sales_Model_Customer::FLD_VAT_PROCEDURE},
-                    Sales_Model_Document_Invoice::FLD_BUYER_REFERENCE =>  $contract->{Sales_Model_Debitor::FLD_BUYER_REFERENCE} ?? $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE},
-                    Sales_Model_Document_Invoice::FLD_PURCHASE_ORDER_REFERENCE => $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE},
-                    Sales_Model_Document_Invoice::FLD_PROJECT_REFERENCE => $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE},
+                    // vat procedure, buyer, purchase order and project reference, payment terms
+                    ...$this->_getContractInvoiceFields($contract, $this->_currentBillingCustomer, $debitor),
                     Sales_Model_Document_Invoice::FLD_POSITIONS => $positions,
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE => $newInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ?: ($prevInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ? preg_replace('/ \(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d\)$/', '', $prevInvoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE}) : ($this->_currentBillingContract->title . ' (' . $this->_currentMonthToBill->toString() . ')')),
                     'invoice_positions' => $invoicePositions,
                     'is_auto' => true,
-                    Sales_Model_Document_Invoice::FLD_PAYMENT_TERMS => $this->_currentBillingCustomer['credit_term'],
                     Sales_Model_Document_Invoice::FLD_EVAL_DIM_COST_CENTER => $this->_currentBillingCostCenter->getId(),
                 ]);
                 
@@ -1340,7 +1321,17 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         if (!Tinebase_Core::acquireMultiServerLock(__METHOD__)) {
             throw new Tinebase_Exception_ConcurrencyConflict('there is already a auto invoice process running');
         }
-        
+
+        try {
+            return $this->_createAutoInvoices($currentDate, $contract, $merge, $checkUpdate);
+        } finally {
+            // the lock lives as long as the db connection, a process (e.g. the tests) may create auto invoices again
+            Tinebase_Core::releaseMultiServerLock(__METHOD__);
+        }
+    }
+
+    protected function _createAutoInvoices(?Tinebase_DateTime $currentDate, ?Sales_Model_Contract $contract, bool $merge, bool $checkUpdate): array
+    {
         if (!$currentDate) {
             $currentDate = Tinebase_DateTime::now();
             $currentDate->setTimezone(Tinebase_Core::getUserTimezone());
@@ -1990,15 +1981,6 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         }
 
         parent::_checkRight($_action);
-    }
-
-    /**
-     * returns _autoInvoiceRecreationResults
-     * @return array
-     */
-    public function getAutoInvoiceRecreationResults()
-    {
-        return $this->_autoInvoiceRecreationResults;
     }
 
     /**

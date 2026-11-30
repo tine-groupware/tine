@@ -2747,3 +2747,6 @@ msgstr "Liest die Positionen neu aus dem PDF der vorherigen Rechnung des Vertrag
 
 msgid "The positions are read again from the PDF of the previous invoice and replace the current ones. Your own changes to this invoice are lost."
 msgstr "Die Positionen werden neu aus dem PDF der vorherigen Rechnung eingelesen und ersetzen die aktuellen. Ihre eigenen Änderungen an dieser Rechnung gehen verloren."
+
+msgid "The accountables of the invoice changed, its positions are not up to date anymore. The invoice can only be booked after it has been updated."
+msgstr "Die abzurechnenden Leistungen der Rechnung haben sich geändert, ihre Positionen sind nicht mehr aktuell. Die Rechnung kann erst nach ihrer Aktualisierung gebucht werden."

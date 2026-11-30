@@ -2536,11 +2536,6 @@ parameters:
 			path: tine20/Sales/Controller/Invoice.php
 
 		-
-			message: "#^Variable \\$forTrace might not be defined\\.$#"
-			count: 2
-			path: tine20/Sales/Controller/Invoice.php
-
-		-
 			message: "#^Variable \\$invoice might not be defined\\.$#"
 			count: 1
 			path: tine20/Sales/Controller/Invoice.php
