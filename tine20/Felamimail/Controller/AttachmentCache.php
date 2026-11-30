@@ -319,7 +319,11 @@ class Felamimail_Controller_AttachmentCache extends Tinebase_Controller_Record_A
             throw new Tinebase_Exception_AccessDenied(Felamimail_Model_AttachmentCache::class . ' may not be updated');
         }
         try {
-            $this->getSourceRecord($_record);
+            $sourceRecord = $this->getSourceRecord($_record);
+            if ($sourceRecord instanceof Felamimail_Model_Message && self::ACTION_DELETE !== $_action) {
+                // Felamimail_Controller_Message::get() does not check the account acl
+                Felamimail_Controller_Account::getInstance()->checkAccess($sourceRecord);
+            }
         } catch (Tinebase_Exception_NotFound $tenf) {
             if (self::ACTION_DELETE === $_action) {
                 // already removed - no problem

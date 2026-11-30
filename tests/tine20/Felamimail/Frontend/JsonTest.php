@@ -1475,6 +1475,36 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
             content: file_get_contents(dirname(__FILE__, 3) . '/Tinebase/files/multipage-text.pdf'));
     }
 
+    public function testAttachmentCacheOfOtherUser()
+    {
+        $message = $this->_appendMessageforForwarding('meetup.eml', 'Nächste Woche: HH.js Meetup');
+        $fullMessage = Felamimail_Controller_Message::getInstance()->getCompleteMessage($message['id']);
+        self::assertGreaterThan(0, count($fullMessage->attachments), 'attachment not found');
+        $id = get_class($fullMessage) . ':' . $fullMessage->getId() . ':' . $fullMessage->attachments[0]['partId'];
+
+        // cache is created by the owner of the account
+        $this->_json->getAttachmentCache($id);
+
+        // the access denied exception in create() rolls back all transactions - that would remove the message and
+        // cache of this test (created in the test transaction) and the next call would fail with not found
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        try {
+            Felamimail_Controller_AttachmentCache::getInstance()->get($id);
+            self::fail('other user must not get the attachment cache of a message of an other account');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+        try {
+            (new Felamimail_Model_AttachmentCache_FileLocation([
+                Felamimail_Model_AttachmentCache_FileLocation::FLD_CACHE_ID => $id,
+            ]))->getContent();
+            self::fail('other user must not read the attachment of a message of an other account');
+        } catch (Tinebase_Exception_AccessDenied) {
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+    }
+
     public function testAttachmentCacheNode()
     {
         $result = $this->_createTestNode(
