@@ -21,6 +21,8 @@ export default {
     ],
     verbose: true,
     maxWorkers: process.env.TEST_WORKER,
+    // long test files first, also if their cases are in a module next to them
+    testSequencer: '<rootDir>/testSequencer.cjs',
     testTimeout: 60000,
     setupFilesAfterEnv: ["expect-puppeteer", "<rootDir>/setupTests.js"],
     // Helps resolve imports without .js extensions
