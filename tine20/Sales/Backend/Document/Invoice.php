@@ -61,6 +61,8 @@ class Sales_Backend_Document_Invoice extends Tinebase_Backend_Sql_Abstract
             /* select */ array()
         );
         $select->where($this->_tableName . '.creation_time < tsc.last_modified_time AND ' . $this->_tableName . '.' . Sales_Model_Document_Invoice::FLD_INVOICE_STATUS . ' = \'' . Sales_Model_Document_Invoice::STATUS_PROFORMA . '\' AND ' . $this->_tableName . '.is_deleted = 0');
+        // only auto invoices, they are checked for recreation
+        $select->where($this->_db->quoteIdentifier($this->_tableName . '.' . Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE) . ' IS NOT NULL');
         $select->order($this->_tableName . '.creation_time DESC');
 
         $stmt = $this->_db->query($select);

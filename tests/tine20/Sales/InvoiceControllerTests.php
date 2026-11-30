@@ -20,6 +20,8 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
 
     protected $sharedTimesheet = null;
 
+    protected bool $_fixturesCommitted = false;
+
     /**
      * Sets up the fixture.
      * This method is called before a test is executed.
@@ -45,7 +47,11 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         if ($this->_testUser) {
             Tinebase_Core::set(Tinebase_Core::USER, $this->_testUser);
         }
-        
+
+        if ($this->_fixturesCommitted) {
+            $this->_removeCommittedFixtures();
+        }
+
         parent::tearDown();
         
     }
@@ -375,73 +381,104 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         return $result;
     }
 
-    public function testInvoiceRecreation()
+    /**
+     * a contract change keeps the invoices that would still be generated and updates them
+     */
+    public function testCheckForContractOrInvoiceUpdatesContractChangedKeepsInvoices()
     {
-        self::markTestSkipped('FIXME: this fails at random :(');
-
         $result = $this->_createInvoiceUpdateRecreationFixtures();
-
-        $oldInvoiceId0 = $result['created'][0];
-        $ipc = Sales_Controller_InvoicePosition::getInstance();
-        $f = new Sales_Model_InvoicePositionFilter(array(
-            array('field' => 'invoice_id', 'operator' => 'AND', 'value' => array(
-                array('field' => 'id', 'operator' => 'equals', 'value' => $oldInvoiceId0),
-            )),
-        ));
-        $positions = $ipc->search($f);
-        $this->assertEquals(9, $positions->count());
-
-        $oldInvoiceId1 = $result['created'][1];
-        $ipc = Sales_Controller_InvoicePosition::getInstance();
-        $f = new Sales_Model_InvoicePositionFilter(array(
-            array('field' => 'invoice_id', 'operator' => 'AND', 'value' => array(
-                array('field' => 'id', 'operator' => 'equals', 'value' => $oldInvoiceId1),
-            )),
-        ));
-        $positions = $ipc->search($f);
-        $this->assertEquals(4, $positions->count());
-
-        $contract4 = $this->_contractRecords->getByIndex(3);
-        $contract4->products->find('interval', 3)->interval = 4;
-        $contract4->title = $contract4->getTitle() . ' changed';
-        // don't update relations
-        unset($contract4->relations);
+        $this->_commitFixtures();
+        // invoices of 01-01 and 04-01, the timesheet of 03-18 is in the second one
+        list($invoiceId0, $invoiceId1) = $result['created'];
 
         sleep(1);
+        $contract4 = $this->_contractController->get($this->_contractRecords->getByIndex(3)->getId());
+        $contract4->title = $contract4->title . ' changed';
         $this->_contractController->update($contract4);
 
-        $this->sharedTimesheet->id = NULL;
+        $this->sharedTimesheet->id = null;
         $this->_timesheetController->create($this->sharedTimesheet);
 
         $result = $this->_invoiceController->checkForContractOrInvoiceUpdates();
 
-        $this->assertGreaterThanOrEqual(2, count($result));
+        $this->assertSame([$invoiceId1], $result, 'only the invoice with the new timesheet should be updated');
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $this->assertSame($invoiceId0, $invoiceController->get($invoiceId0)->getId());
+        $this->_checkInvoiceUpdateExistingTimeaccount($invoiceId1);
+    }
 
-        $mapping = $this->_invoiceController->getAutoInvoiceRecreationResults();
-        $this->assertEquals(true, isset($mapping[$oldInvoiceId0]), print_r($mapping, true));
-        $this->assertEquals(true, isset($mapping[$oldInvoiceId1]), print_r($mapping, true));
-        $newInvoiceId0 = $mapping[$oldInvoiceId0];
-        $newInvoiceId1 = $mapping[$oldInvoiceId1];
-        $this->assertNotEquals($oldInvoiceId0, $newInvoiceId0);
-        $this->assertNotEquals($oldInvoiceId1, $newInvoiceId1);
+    /**
+     * a contract change deletes the invoices that would not be generated anymore, they are not updated
+     */
+    public function testCheckForContractOrInvoiceUpdatesContractChangedDeletesInvoice()
+    {
+        // without timesheet: the invoice of 04-01 has only the quarterly product
+        $result = $this->_createInvoiceUpdateRecreationFixtures(false);
+        $this->_commitFixtures();
+        list($invoiceId0, $invoiceId1) = $result['created'];
 
-        $this->_checkInvoiceUpdateExistingTimeaccount($newInvoiceId1);
+        sleep(1);
+        // the contract ends before the 2nd quarter, the invoice of 04-01 would not be generated anymore
+        $contract4 = $this->_contractController->get($this->_contractRecords->getByIndex(3)->getId());
+        $contract4->end_date = $this->_referenceDate->getClone()->addMonth(3)->subDay(1);
+        $this->_contractController->update($contract4);
 
-        $f = new Sales_Model_InvoicePositionFilter(array(
-            array('field' => 'invoice_id', 'operator' => 'AND', 'value' => array(
-                array('field' => 'id', 'operator' => 'equals', 'value' => $newInvoiceId0),
-            )),
-        ));
-        $positions = $ipc->search($f);
-        $this->assertEquals(10, $positions->count());
+        $result = $this->_invoiceController->checkForContractOrInvoiceUpdates();
 
-        $f = new Sales_Model_InvoicePositionFilter(array(
-            array('field' => 'invoice_id', 'operator' => 'AND', 'value' => array(
-                array('field' => 'id', 'operator' => 'equals', 'value' => $newInvoiceId1),
-            )),
-        ));
-        $positions = $ipc->search($f);
-        $this->assertEquals(1, $positions->count());
+        $this->assertNotContains($invoiceId1, $result, 'the deleted invoice should not be updated');
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $this->assertSame($invoiceId0, $invoiceController->get($invoiceId0)->getId());
+        try {
+            $invoiceController->get($invoiceId1);
+            $this->fail('the invoice of 04-01 should be deleted');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
+    /**
+     * checkForContractOrInvoiceUpdates() undoes its recreation check with a rollback, that would roll back the test
+     * transaction as well: commit the fixtures, they are removed in tearDown()
+     */
+    protected function _commitFixtures(): void
+    {
+        $this->_testNeedsTransaction();
+        $this->_fixturesCommitted = true;
+    }
+
+    protected function _removeCommittedFixtures(): void
+    {
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        foreach ($this->_contractRecords ?? [] as $contract) {
+            // newest first, an invoice can't be deleted while a newer one of its contract exists
+            $invoiceIds = $invoiceController->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, [
+                    ['field' => Sales_Model_Document_Invoice::FLD_CONTRACT_ID, 'operator' => 'equals', 'value' => $contract->getId()],
+                ]),
+                new Tinebase_Model_Pagination(['sort' => Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE, 'dir' => 'DESC']),
+                false,
+                true
+            );
+            foreach ($invoiceIds as $invoiceId) {
+                $invoiceController->delete([$invoiceId]);
+            }
+        }
+        // before the customers (_removeFixtures()), the contracts use their billing addresses
+        if ($this->_contractRecords) {
+            $this->_contractController->delete($this->_contractRecords->getArrayOfIds());
+        }
+        foreach ($this->_timeaccountRecords ?? [] as $timeaccount) {
+            Timetracker_Controller_Timesheet::getInstance()->deleteByFilter(new Timetracker_Model_TimesheetFilter([
+                ['field' => 'timeaccount_id', 'operator' => 'equals', 'value' => $timeaccount->getId()],
+            ]));
+            Timetracker_Controller_Timeaccount::getInstance()->delete([$timeaccount->getId()]);
+        }
+        if ($this->_productRecords) {
+            Sales_Controller_Product::getInstance()->delete($this->_productRecords->getArrayOfIds());
+        }
+        // otherwise _createCostCenters() of the next tests fails (duplicate) and rolls back their test transaction
+        if ($this->_costcenterRecords) {
+            Tinebase_Controller_EvaluationDimensionItem::getInstance()->delete($this->_costcenterRecords->getArrayOfIds());
+        }
     }
 
     public function testInvoiceUpdateAddTimesheet()
