@@ -2802,6 +2802,7 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
         self::assertTrue(isset($message['attachments']), 'attachment set: ' . print_r($message, true));
         self::assertEquals(0, count($message['attachments']), 'attachment set: ' . print_r($message, true));
         self::assertStringContainsString('/download', $message['body'], 'no download link in body: ' . print_r($message, true));
+        $this->_assertDownloadLinkOfMessage($message);
     }
 
     /**
@@ -2818,6 +2819,38 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
         self::assertTrue(isset($message['attachments']), 'attachment set: ' . print_r($message, true));
         self::assertEquals(0, count($message['attachments']), 'attachment set: ' . print_r($message, true));
         self::assertStringContainsString('/download', $message['body'], 'no download link in body: ' . print_r($message, true));
+        $this->_assertDownloadLinkOfMessage($message);
+    }
+
+    /**
+     * download links created for mail attachments expire after 30 days and are listed at their node
+     *
+     * @param array $message
+     * @return Filemanager_Model_DownloadLink
+     */
+    protected function _assertDownloadLinkOfMessage(array $message): Filemanager_Model_DownloadLink
+    {
+        if (! preg_match('@download/show/([a-z0-9]+)"@', $message['body'], $matches)) {
+            self::fail('no download link found in message: ' . print_r($message, true));
+        }
+        $dl = Filemanager_Controller_DownloadLink::getInstance()->get($matches[1]);
+
+        self::assertInstanceOf(Tinebase_DateTime::class, $dl->expiry_time,
+            'download link has no expiry time: ' . print_r($dl->toArray(), true));
+        self::assertEqualsWithDelta(
+            Tinebase_DateTime::now()->addDay(30)->getTimestamp(),
+            $dl->expiry_time->getTimestamp(),
+            300,
+            'download link should expire in 30 days: ' . $dl->expiry_time
+        );
+
+        $result = (new Filemanager_Frontend_Json())->searchDownloadLinks([
+            ['field' => 'node_id', 'operator' => 'in', 'value' => $dl->node_id],
+        ], []);
+        self::assertContains($dl->getId(), array_column($result['results'], 'id'),
+            'download link not found at its node: ' . print_r($result, true));
+
+        return $dl;
     }
 
     /**
