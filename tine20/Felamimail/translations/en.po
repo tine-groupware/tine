@@ -1750,6 +1750,9 @@ msgstr "Setting the default font in the Email app"
 msgid "Setting the default Email display format in the Email app"
 msgstr "Setting the default Email display format in the Email app"
 
+msgid "All folders"
+msgstr "All folders"
+
 msgid "All folders of my email accounts"
 msgstr "All folders of my email accounts"
 

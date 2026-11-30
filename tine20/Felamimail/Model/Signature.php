@@ -65,6 +65,9 @@ class Felamimail_Model_Signature extends Tinebase_Record_NewAbstract
                 self::TYPE => self::TYPE_STRING,
                 self::LENGTH => 40,
                 self::SHY => true,
+                self::UI_CONFIG => [
+                    self::DISABLED => true,
+                ],
             ],
             'name' => [
                 self::TYPE => self::TYPE_STRING,

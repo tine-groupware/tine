@@ -52,6 +52,8 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
 
         this.items = [{
                 title: this.app.i18n._('General'),
+                // take the remaining height (and scroll) - otherwise the "Advanced" section below is pushed out of the dialog
+                flex: 1,
                 autoScroll: true,
                 border: false,
                 frame: true,
@@ -66,9 +68,15 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
             {
                 title: this.app.i18n._('Advanced'),
                 collapsible: true,
+                titleCollapse: true,
                 collapseMode: 'mini',
                 collapsed: true,
                 autoScroll: true,
+                listeners: {
+                    // vbox doesn't relayout on its own when a child changes its height
+                    expand: () => this.doLayout(),
+                    collapse: () => this.doLayout(),
+                },
                 border: false,
                 frame: true,
                 xtype: 'columnform',

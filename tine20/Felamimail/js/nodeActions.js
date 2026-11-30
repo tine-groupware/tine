@@ -313,7 +313,7 @@ Tine.Felamimail.nodeActions.AddFolderAction = {
         const selectedNode = action.node;
         const treePanel = selectedNode.ownerTree;
         
-        Ext.MessageBox.prompt(String.format(i18n._('New {0}'), app.i18n._('Folder')), String.format(i18n._('Please enter the name of the new {0}:'), app.i18n._('Folder')), async (btn, folderName) => {
+        Ext.MessageBox.prompt(String.format(app.i18n._('New {0}'), app.i18n._('Folder')), String.format(app.i18n._('Please enter the name of the new {0}:'), app.i18n._('Folder')), async (btn, folderName) => {
             if(btn === 'ok') {
                 if (! folderName) {
                     return Ext.Msg.alert(String.format(i18n._('No {0} added'), app.i18n._('Folder')), String.format(i18n._('You have to supply a {0} name!'), app.i18n._('Folder')));

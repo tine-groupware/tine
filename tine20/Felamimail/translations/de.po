@@ -1768,6 +1768,9 @@ msgstr "Einstellung für die Standardschriftart in dem E-Mail-Modul"
 msgid "Setting the default Email display format in the Email app"
 msgstr ""
 
+msgid "All folders"
+msgstr "Alle Ordner"
+
 msgid "All folders of my email accounts"
 msgstr "Alle Ordner meiner E-Mail Konten"
 
