@@ -1867,7 +1867,8 @@ class Filemanager_Controller_Node extends Tinebase_Controller_Record_Abstract
 
         $downloadLink = Filemanager_Controller_DownloadLink::getInstance()->create(new Filemanager_Model_DownloadLink(array(
             'node_id'       => $filenode->getId(),
-            'expiry_date'   => Tinebase_DateTime::now()->addDay(30)->toString(),
+            'expiry_time'   => Tinebase_DateTime::now()->addDay(
+                Filemanager_Config::getInstance()->{Filemanager_Config::PUBLIC_DOWNLOAD_DEFAULT_VALID_TIME}),
             'password'      => $_password
         )));
 

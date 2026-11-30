@@ -1298,7 +1298,8 @@ class Felamimail_Controller_Message_Send extends Felamimail_Controller_Message
 
             $downloadLink = Filemanager_Controller_DownloadLink::getInstance()->create(new Filemanager_Model_DownloadLink(array(
                 'node_id'       => $node->getId(),
-                'expiry_date'   => Tinebase_DateTime::now()->addDay(30)->toString(),
+                'expiry_time'   => Tinebase_DateTime::now()->addDay(
+                    Filemanager_Config::getInstance()->{Filemanager_Config::PUBLIC_DOWNLOAD_DEFAULT_VALID_TIME}),
                 'password'      => $password
             )));
         }

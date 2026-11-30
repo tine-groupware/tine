@@ -2290,7 +2290,7 @@ class Filemanager_Frontend_JsonTests extends TestCase
         
         return array(
             'node_id'       => $node['id'],
-            'expiry_date'   => Tinebase_DateTime::now()->addDay(1)->toString(),
+            'expiry_time'   => Tinebase_DateTime::now()->addDay(1)->toString(),
             'access_count'  => 7,
         );
     }

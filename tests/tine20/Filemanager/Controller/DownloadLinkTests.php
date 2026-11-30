@@ -44,7 +44,7 @@ class Filemanager_Controller_DownloadLinkTests extends TestCase
         $node = $this->_getPersonalRootNode();
         $downloadLink = $this->_getUit()->create(new Filemanager_Model_DownloadLink(array(
             'node_id'       => $node->getId(),
-            'expiry_date'   => Tinebase_DateTime::now()->addDay(1)->toString(),
+            'expiry_time'   => Tinebase_DateTime::now()->addDay(1)->toString(),
             'access_count'  => 7,
             'password'      => 'myDownloadPassword'
         )));
@@ -54,6 +54,42 @@ class Filemanager_Controller_DownloadLinkTests extends TestCase
         return $downloadLink;
     }
     
+    public function testCreateDownloadLinkExpiryTime()
+    {
+        $downloadLink = $this->testCreateDownloadLink();
+
+        self::assertInstanceOf(Tinebase_DateTime::class, $downloadLink->expiry_time);
+        self::assertEqualsWithDelta(Tinebase_DateTime::now()->addDay(1)->getTimestamp(),
+            $downloadLink->expiry_time->getTimestamp(), 300);
+    }
+
+    /**
+     * download links without expiry time get creation_time + default validity (Filemanager update 18.1)
+     */
+    public function testUpdateSetsExpiryTimeOfLinksWithoutExpiry()
+    {
+        $node = $this->_getPersonalRootNode();
+        $withoutExpiry = $this->_getUit()->create(new Filemanager_Model_DownloadLink([
+            'node_id'       => $node->getId(),
+        ]));
+        self::assertNull($withoutExpiry->expiry_time);
+        $expiry = Tinebase_DateTime::now()->addDay(3)->setTime(12, 0);
+        $withExpiry = $this->_getUit()->create(new Filemanager_Model_DownloadLink([
+            'node_id'       => $node->getId(),
+            'expiry_time'   => $expiry,
+        ]));
+
+        (new Filemanager_Setup_Update_18(Setup_Backend_Factory::factory()))->update001();
+
+        $days = Filemanager_Config::getInstance()->{Filemanager_Config::PUBLIC_DOWNLOAD_DEFAULT_VALID_TIME};
+        $updated = $this->_getUit()->get($withoutExpiry->getId());
+        self::assertInstanceOf(Tinebase_DateTime::class, $updated->expiry_time);
+        self::assertEquals($withoutExpiry->creation_time->getClone()->addDay($days)->toString(),
+            $updated->expiry_time->toString());
+        self::assertEquals($expiry->toString(), $this->_getUit()->get($withExpiry->getId())->expiry_time->toString(),
+            'existing expiry time must not change');
+    }
+
     /**
      * testGetNode
      */
