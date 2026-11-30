@@ -19,6 +19,17 @@ class Sales_JsonTest extends Sales_Document_Abstract
     protected $_instance = null;
 
     protected $_deleteContracts = array();
+
+    /**
+     * committed customers, removed in tearDown()
+     */
+    protected array $_deleteCustomers = [];
+
+    /**
+     * committed contacts, removed in tearDown()
+     */
+    protected array $_deleteContacts = [];
+
     /**
      * Runs the test methods of this class.
      *
@@ -47,6 +58,8 @@ class Sales_JsonTest extends Sales_Document_Abstract
         Sales_Controller_Contract::getInstance()->setNumberZerofill();
 
         $this->_deleteContracts = array();
+        $this->_deleteCustomers = [];
+        $this->_deleteContacts = [];
     }
 
     protected function tearDown(): void
@@ -57,6 +70,13 @@ class Sales_JsonTest extends Sales_Document_Abstract
 
         if (count($this->_deleteContracts) > 0) {
             $this->_instance->deleteContracts($this->_deleteContracts);
+        }
+        // after the contracts, they are related to the customers
+        if (count($this->_deleteCustomers) > 0) {
+            Sales_Controller_Customer::getInstance()->delete($this->_deleteCustomers);
+        }
+        if (count($this->_deleteContacts) > 0) {
+            Addressbook_Controller_Contact::getInstance()->delete($this->_deleteContacts);
         }
     }
 
@@ -302,6 +322,7 @@ class Sales_JsonTest extends Sales_Document_Abstract
                 Sales_Model_Debitor::FLD_DIVISION_ID => Sales_Controller_Division::getInstance()->getAll()->getFirstRecord()->getId(),
             ]],
         ]));
+        $this->_deleteCustomers = [$customer->getId()];
 
         $contract = $this->_getContract();
         $contractData = $this->_instance->saveContract($contract->toArray());
@@ -415,15 +436,21 @@ class Sales_JsonTest extends Sales_Document_Abstract
             ]],
         ]);
 
+        // the failing creates would roll back the test transaction, the customer created below would be committed
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         try {
-            $createFun();
-            $this->fail('validation should fail');
-        } catch (Tinebase_Exception_Record_Validation) {}
+            try {
+                $createFun();
+                $this->fail('validation should fail');
+            } catch (Tinebase_Exception_Record_Validation) {}
 
-        try {
-            $createFun('wrongId');
-            $this->fail('validation should fail');
-        } catch (Tinebase_Exception_Record_Validation) {}
+            try {
+                $createFun('wrongId');
+                $this->fail('validation should fail');
+            } catch (Tinebase_Exception_Record_Validation) {}
+        } finally {
+            Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(false);
+        }
 
         try {
             $customer = $createFun(Sales_Config::ATTACHED_DOCUMENT_TYPES_PAPERSLIP);
@@ -989,6 +1016,7 @@ class Sales_JsonTest extends Sales_Document_Abstract
         Tinebase_Core::getPreference()->setValue(Tinebase_Preference::ADVANCED_SEARCH, true);
         $contract = Sales_Controller_Contract::getInstance()->create($this->_getContract($title));
         list($contact1) = $this->_createContacts(1);
+        $this->_deleteContacts = [$contact1->getId()];
         $this->_setContractRelations($contract, array($contact1), 'RESPONSIBLE');
         $result = $this->_instance->searchContracts($this->_getFilter('wolf'), array());
 
