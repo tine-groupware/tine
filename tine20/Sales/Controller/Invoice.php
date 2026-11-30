@@ -813,6 +813,74 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
     }
 
     /**
+     * the fields of an invoice taken from its contract and the customer / debitor of the contract
+     *
+     * @return array<string, mixed>
+     */
+    protected function _getContractInvoiceFields(Sales_Model_Contract $contract, Sales_Model_Customer $customer, ?Sales_Model_Debitor $debitor): array
+    {
+        return [
+            Sales_Model_Document_Invoice::FLD_VAT_PROCEDURE => $customer->{Sales_Model_Customer::FLD_VAT_PROCEDURE},
+            Sales_Model_Document_Invoice::FLD_BUYER_REFERENCE => $contract->{Sales_Model_Contract::FLD_BUYER_REFERENCE}
+                ?? $debitor?->{Sales_Model_Debitor::FLD_BUYER_REFERENCE},
+            Sales_Model_Document_Invoice::FLD_PURCHASE_ORDER_REFERENCE => $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE},
+            Sales_Model_Document_Invoice::FLD_PROJECT_REFERENCE => $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE},
+            Sales_Model_Document_Invoice::FLD_PAYMENT_TERMS => $customer->credit_term,
+        ];
+    }
+
+    /**
+     * saves the invoice relevant fields of the contract (and its customer / debitor) in its unbooked invoices
+     */
+    public function updateUnbookedInvoicesOfContract(Sales_Model_Contract $contract): void
+    {
+        $customer = Tinebase_Relations::getInstance()->getRelations(Sales_Model_Contract::class, 'Sql',
+            $contract->getId(), null, ['CUSTOMER'], false, [Sales_Model_Customer::class])
+            ->getFirstRecord()?->related_record;
+        if (! $customer instanceof Sales_Model_Customer) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' contract ' . $contract->getId()
+                    . ' has no customer, not updating its invoices');
+            }
+            return;
+        }
+        Tinebase_Record_Expander::expandRecord($customer);
+        $fields = $this->_getContractInvoiceFields($contract, $customer,
+            $customer->{Sales_Model_Customer::FLD_DEBITORS}?->getFirstRecord());
+
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $invoiceIds = $invoiceController->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, [
+                ['field' => Sales_Model_Document_Invoice::FLD_CONTRACT_ID, 'operator' => 'equals', 'value' => $contract->getId()],
+                ['field' => Sales_Model_Document_Invoice::FLD_INVOICE_STATUS, 'operator' => 'in', 'value' =>
+                    Sales_Config::getInstance()->{Sales_Config::DOCUMENT_INVOICE_STATUS}->records
+                        ->filter(Sales_Model_Document_Status::FLD_BOOKED, false)->getArrayOfIds()],
+            ]),
+            null,
+            false,
+            true
+        );
+
+        foreach ($invoiceIds as $invoiceId) {
+            $invoice = $invoiceController->get($invoiceId);
+            $changed = false;
+            foreach ($fields as $field => $value) {
+                if ($invoice->{$field} != $value) {
+                    $invoice->{$field} = $value;
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' updating invoice ' . $invoiceId
+                        . ' with the fields of contract ' . $contract->getId());
+                }
+                $invoiceController->update($invoice);
+            }
+        }
+    }
+
+    /**
      * checks which invoices would still be generated after their contract changed, deletes the others
      *
      * the invoices are deleted and recreated only to check that, then this is undone (rollback). The invoices that
@@ -1150,15 +1218,12 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                     Sales_Model_Document_Invoice::FLD_CONTRACT_ID => $contract,
                     Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => Sales_Controller_Address::getInstance()->get($this->_currentBillingContract->billing_address_id),
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_LANGUAGE => 'de',
-                    Sales_Model_Document_Invoice::FLD_VAT_PROCEDURE => $this->_currentBillingCustomer->{Sales_Model_Customer::FLD_VAT_PROCEDURE},
-                    Sales_Model_Document_Invoice::FLD_BUYER_REFERENCE =>  $contract->{Sales_Model_Debitor::FLD_BUYER_REFERENCE} ?? $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE},
-                    Sales_Model_Document_Invoice::FLD_PURCHASE_ORDER_REFERENCE => $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE},
-                    Sales_Model_Document_Invoice::FLD_PROJECT_REFERENCE => $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE},
+                    // vat procedure, buyer, purchase order and project reference, payment terms
+                    ...$this->_getContractInvoiceFields($contract, $this->_currentBillingCustomer, $debitor),
                     Sales_Model_Document_Invoice::FLD_POSITIONS => $positions,
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE => $newInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ?: ($prevInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ? preg_replace('/ \(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d\)$/', '', $prevInvoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE}) : ($this->_currentBillingContract->title . ' (' . $this->_currentMonthToBill->toString() . ')')),
                     'invoice_positions' => $invoicePositions,
                     'is_auto' => true,
-                    Sales_Model_Document_Invoice::FLD_PAYMENT_TERMS => $this->_currentBillingCustomer['credit_term'],
                     Sales_Model_Document_Invoice::FLD_EVAL_DIM_COST_CENTER => $this->_currentBillingCostCenter->getId(),
                 ]);
                 

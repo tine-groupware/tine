@@ -562,6 +562,40 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         $checkBeforeBooking->invoke($invoiceController, $invoice);
     }
 
+    /**
+     * the invoice relevant fields of a contract (and its customer) are saved in its unbooked invoices
+     */
+    public function testContractUpdateUpdatesUnbookedInvoices()
+    {
+        $result = $this->_createInvoiceUpdateRecreationFixtures();
+        // invoices of 01-01 and 04-01 of contract 4
+        list($bookedInvoiceId, $invoiceId) = $result['created'];
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $bookedInvoice = $invoiceController->get($bookedInvoiceId);
+        $bookedInvoice->{Sales_Model_Document_Invoice::FLD_INVOICE_STATUS} = Sales_Model_Document_Invoice::STATUS_BOOKED;
+        $bookedInvoice = $invoiceController->update($bookedInvoice);
+
+        $contract = $this->_contractController->get($this->_contractRecords->getByIndex(3)->getId());
+        $customerController = Sales_Controller_Customer::getInstance();
+        $customer = $customerController->get($contract->relations->find('type', 'CUSTOMER')->related_id);
+        $customer->credit_term = 45;
+        $customerController->update($customer);
+
+        $contract->{Sales_Model_Contract::FLD_BUYER_REFERENCE} = 'buyer reference';
+        $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE} = 'purchase order reference';
+        $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE} = 'project reference';
+        $this->_contractController->update($contract);
+
+        $invoice = $invoiceController->get($invoiceId);
+        $this->assertSame('buyer reference', $invoice->{Sales_Model_Document_Invoice::FLD_BUYER_REFERENCE});
+        $this->assertSame('purchase order reference', $invoice->{Sales_Model_Document_Invoice::FLD_PURCHASE_ORDER_REFERENCE});
+        $this->assertSame('project reference', $invoice->{Sales_Model_Document_Invoice::FLD_PROJECT_REFERENCE});
+        $this->assertEquals(45, $invoice->{Sales_Model_Document_Invoice::FLD_PAYMENT_TERMS});
+
+        // booked invoices are never changed
+        $this->assertSame($bookedInvoice->seq, $invoiceController->get($bookedInvoiceId)->seq);
+    }
+
     protected function _checkInvoiceUpdateExistingTimeaccount($invoiceId, $result = 4)
     {
         $ipc = Sales_Controller_InvoicePosition::getInstance();
