@@ -1910,7 +1910,7 @@ msgid "Invoice Discount Sum"
 msgstr "Rechnungsrabatt Summe"
 
 msgid "Net Sum"
-msgstr "Netto"
+msgstr "Summe Netto"
 
 msgid "VAT Exemption"
 msgstr "Umsatzsteuerbefreiung"
