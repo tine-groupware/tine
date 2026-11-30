@@ -15,6 +15,7 @@
     <div class="h-100 d-flex align-items-center justify-content-between">
       <div class="color d-flex align-items-center cursor-pointer">
         <div class="action_menu application-menu-btn"
+             data-testid="app-menu-button"
              @click.stop="toggleAppMenuVisibility($event)"
              :id="menuIconId"/>
         <TApplicationMenu
