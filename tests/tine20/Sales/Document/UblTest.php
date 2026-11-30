@@ -479,7 +479,12 @@ EOSTR;
         Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'https://dsp.test-dsp.se.mwk8s.net/convert/'; //https://documentpreview.tine20.net';
         Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_VERSION} = 2;
         $fsCfgRaii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM} = $oldFsCfg);
-        (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
+        try {
+            (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
+        } catch (Tinebase_Exception_UnexpectedValue $teuv) {
+            // the external (test) preview service is not always available / working
+            $this->markTestSkipped("preview service not available: " . $teuv->getMessage());
+        }
         unset($fsCfgRaii);
 
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
