@@ -458,6 +458,8 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
                         }
                     }
                 })
+                // the dialog is rendered already: without a layout the notice is only rendered by a later layout (if any)
+                this.doLayout();
             })
         }
         // init relations panel if relations are defined
