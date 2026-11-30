@@ -128,7 +128,7 @@ class Felamimail_Model_Account extends Tinebase_EmailUser_Model_Account
         # self::VERSION => 27,
         'recordName' => 'Account',
         'recordsName' => 'Accounts', // ngettext('Account', 'Accounts', n)
-        'containerName' => 'Email Accounts', // ngettext('Email Account', 'Email Accounts', n)
+        'containerName' => 'Email Account', // ngettext('Email Account', 'Email Accounts', n)
         'containersName' => 'Email Accounts',
         'hasRelations' => false,
         'copyRelations' => false,

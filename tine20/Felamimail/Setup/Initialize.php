@@ -42,7 +42,7 @@ class Felamimail_Setup_Initialize extends Setup_Initialize
         );
         
         $allFoldersPFilter = $pfe->createDuringSetup(new Tinebase_Model_PersistentFilter(array_merge($commonValues, array(
-            'name'              => 'All folders',
+            'name'              => 'All folders', // _("All folders")
             'description'       => 'All folders of my email accounts', // _("All folders of my email accounts")
             'filters'           => array(
                 array('field' => 'path'    , 'operator' => 'in', 'value' => Felamimail_Model_MessageFilter::PATH_ALLFOLDERS),

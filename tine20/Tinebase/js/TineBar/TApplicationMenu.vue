@@ -26,6 +26,7 @@
             v-for="(item, idx) in menuItemsInternal"
             :key="item.name"
             class="col application-menu-item"
+            :data-testid="`app-menu-item-${item.name}`"
             role="button"
             @click="emits('itemClicked', item.name)"
             :class="{
