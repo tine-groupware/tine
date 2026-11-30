@@ -112,6 +112,55 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         unlink($tempfile);
     }
 
+    /**
+     * the record row of a template marked as header row ("repeat as header row", e.g. set together with the header
+     * row by mistake) must not make all records header rows: OnlyOffice keeps header rows together, the table of the
+     * positions started on a new page instead of breaking across pages
+     */
+    public function testExportRecordRowIsNoTableHeader()
+    {
+        $document = $this->createExportData();
+
+        $templateDir = Tinebase_TempFile::getTempPath() . '_template';
+        mkdir($templateDir);
+        $template = $templateDir . '/sales_document_offer.docx';
+        copy(dirname(__DIR__, 4) . '/tine20/Sales/Export/templates/sales_document_offer.docx', $template);
+        $zip = new ZipArchive();
+        $zip->open($template);
+        $xml = $zip->getFromName('word/document.xml');
+        // the row after the header row of the positions is the record row
+        $headerPos = strpos($xml, '<w:tblHeader/>');
+        $this->assertNotFalse($headerPos, 'template has no header row');
+        $this->assertSame(1, preg_match('/<w:tr[ >][^>]*>/', $xml, $m, PREG_OFFSET_CAPTURE, $headerPos));
+        $rowStart = $m[0][1] + strlen($m[0][0]);
+        $xml = str_starts_with(substr($xml, $rowStart), '<w:trPr>')
+            ? substr_replace($xml, '<w:trPr><w:tblHeader/>', $rowStart, strlen('<w:trPr>'))
+            : substr_replace($xml, '<w:trPr><w:tblHeader/></w:trPr>', $rowStart, 0);
+        $zip->addFromString('word/document.xml', $xml);
+        $zip->close();
+
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Offer::class, [
+            ['field' => 'id', 'operator' => 'equals', 'value' => $document['id']]
+        ]);
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('document_offer_docx');
+        $doc = new Sales_Export_Document($filter, null, ['definitionId' => $definition->getId()]);
+        (new ReflectionProperty($doc, '_templateFileName'))->setValue($doc, $template);
+        $tempfile = tempnam(Tinebase_Core::getTempDir(), __METHOD__ . '_') . '.docx';
+
+        try {
+            $doc->generate();
+            $doc->save($tempfile);
+            $data = file_get_contents('zip://' . $tempfile . '#word/document.xml');
+            static::assertStringContainsString('desc 1', $data);
+            // the header row only, not the two positions
+            static::assertSame(1, substr_count($data, '<w:tblHeader'));
+        } finally {
+            @unlink($tempfile);
+            @unlink($template);
+            @rmdir($templateDir);
+        }
+    }
+
     public function testExportSimpleDocumentPdf()
     {
         $this->markTestSkipped('needs OOI, also, it doesnt clean up, as it needs to commit for OOI to work...');

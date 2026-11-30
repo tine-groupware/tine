@@ -1931,7 +1931,7 @@ msgid "Invoice Discount Sum"
 msgstr "Rechnungsrabatt Summe"
 
 msgid "Net Sum"
-msgstr "Netto"
+msgstr "Summe Netto"
 
 msgid "VAT Exemption"
 msgstr "Umsatzsteuerbefreiung"
@@ -2747,21 +2747,3 @@ msgstr "Liest die Positionen neu aus dem PDF der vorherigen Rechnung des Vertrag
 
 msgid "The positions are read again from the PDF of the previous invoice and replace the current ones. Your own changes to this invoice are lost."
 msgstr "Die Positionen werden neu aus dem PDF der vorherigen Rechnung eingelesen und ersetzen die aktuellen. Ihre eigenen Änderungen an dieser Rechnung gehen verloren."
-
-#~ msgid "Document lines"
-#~ msgstr "Belegpositionen"
-
-#~ msgid "Update Supplier Data?"
-#~ msgstr "Lieferantendaten Aktualisieren?"
-
-#~ msgid "Reversal (booked, closed)"
-#~ msgstr "Storno (gebucht, geschlossen)"
-
-#~ msgid "Either postal code or postbox is required!"
-#~ msgstr "Entweder die Postleitzahl oder ein Schließfach ist erforderlich!"
-
-#~ msgid "Prefix"
-#~ msgstr "Zusatz"
-
-#~ msgid "Additional Prefix"
-#~ msgstr "Weiterer Zusatz"

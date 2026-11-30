@@ -33,3 +33,6 @@ msgstr "Zahlbar sofort ohne Abzug."
 
 msgid "Sum{sum_text}"
 msgstr "Summe{sum_text}"
+
+msgid "Number of Pages"
+msgstr "Anzahl Seiten"

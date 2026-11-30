@@ -27,6 +27,12 @@ expectations". Reviews: skill `review`.
   `ci/gitlab-ci/merge_jobs.yml`; older branches are out of support. Major branches are merged forward into the
   newer ones (`2025.11` → `2026.11` → `main`), so the change reaches them without cherry-picks. Never target a newer
   branch to "save" the merge.
+* The LTS branch (`TINE_VERSION_LTS`) is the stable branch: it gets **bug fixes and security fixes only**, and only
+  if the risk to break something is low. Target the next major branch (`TINE_VERSION_BE`) instead for everything
+  else - features, tweaks, refactorings, and fixes with a higher risk, e.g. a change in shared code that many apps
+  use (export engine, Tinebase base classes, ExtJS library) or a fix of a misconfiguration / bad template rather
+  than of a bug of tine. In borderline cases ask the user, and say in the merge request why it doesn't target the
+  LTS branch.
 * Work on an own topic branch on top of it (`pu/<you>/<topic>`), never directly on a major branch or on someone
   else's branch. For a fix on top of someone else's merge request: an own branch on top of theirs, merge request
   into their branch.
