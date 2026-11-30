@@ -3,8 +3,8 @@
  * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Setup
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  *
  */
@@ -262,10 +262,6 @@ class Setup_ControllerTest extends \PHPUnit\Framework\TestCase
         }
     }
     
-    /**
-     * test uninstall application
-     *
-     */
     public function testUninstallTinebase()
     {
         $this->_uit->uninstallApplications(array('Tinebase'));
@@ -274,6 +270,11 @@ class Setup_ControllerTest extends \PHPUnit\Framework\TestCase
 
         $tables = Tinebase_Core::getDb()->query('SHOW TABLES LIKE "' . SQL_TABLE_PREFIX . '%"')->fetchAll();
         $this->assertSame(0, count($tables), 'not all tables uninstalled: ' . print_r($tables, true));
+
+        // the client html (with the "setup required" message) needs to be delivered if tine is not installed
+        $response = (new Tinebase_Frontend_Http())->setupRequired();
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertNotEmpty($response->getHeaderLine('Content-Security-Policy'));
     }
     
     /**

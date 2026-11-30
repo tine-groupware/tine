@@ -1,17 +1,18 @@
 <?php
 
 /**
- * Tine 2.0
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Tinebase
- * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @author      Tonia wulff <t.wulff@metaways.de>
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @author      Tonia wulff <t.wulff@metaways.de>
  */
 class Tinebase_Frontend_Http_CspRegistry
 {
     /** @use Tinebase_Controller_SingletonTrait<Tinebase_Frontend_Http_CspRegistry> */
     use Tinebase_Controller_SingletonTrait;
+
     protected static array $_sources = [
         'script-src'  => [],
         'connect-src' => [],
@@ -47,6 +48,11 @@ class Tinebase_Frontend_Http_CspRegistry
 
     public function registerAppSources(): void
     {
+        if (! Tinebase_Application::getInstance()->isInstalled(Tinebase_Config::APP_NAME)) {
+            // not installed yet - no app sources, the client shows the setup required message
+            return;
+        }
+
         $allApps = Tinebase_Application::getInstance()->getApplications();
         foreach ($allApps as $app) {
             if (Tinebase_Application::getInstance()->isInstalled($app->id, true)) {
