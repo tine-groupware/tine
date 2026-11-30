@@ -288,7 +288,7 @@ const getConsentLink = (minor, exclude) => {
 const waitForConsentForm = (page) => page.waitForFunction(() => document.querySelector('.registration-container .alert-info')
     ?.textContent.includes('als sorgeberechtigte Person ab'), {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
 
-describe.skip('registration of a minor with parent consent', () => {
+describe('registration of a minor with parent consent', () => {
     test('the minor requests the consent of the guardian', async () => {
         await requestConsent(kid);
         expect(await getRegistrations()).toEqual([{id: expect.any(String), status: STATUS_AWAITING_PARENT_CONSENT}]);
@@ -329,7 +329,7 @@ describe.skip('registration of a minor with parent consent', () => {
     }, 180000);
 });
 
-describe.skip('expired links', () => {
+describe('expired links', () => {
     // minimum lifetime of the links (EventManager config jwtTtl)
     const TTL = 60;
     let configId = null;
