@@ -1336,6 +1336,10 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 'created_count'  => 0,
             ];
         }
+
+        if (!Tinebase_Core::acquireMultiServerLock(__METHOD__)) {
+            throw new Tinebase_Exception_ConcurrencyConflict('there is already a auto invoice process running');
+        }
         
         if (!$currentDate) {
             $currentDate = Tinebase_DateTime::now();
