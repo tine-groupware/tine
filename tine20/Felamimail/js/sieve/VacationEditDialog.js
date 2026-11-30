@@ -109,7 +109,7 @@ Tine.Felamimail.sieve.VacationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
      */
     getFormItems: function () {
         return this.vacationPanel = new Tine.Felamimail.sieve.VacationPanel({
-                title:  i18n._('Vacation'),
+                title:  this.app.i18n._('Vacation'),
                 account: this.account,
                 asAdminModule: true,
                 editDialog: this,

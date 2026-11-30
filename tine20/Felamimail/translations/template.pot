@@ -1732,6 +1732,9 @@ msgstr ""
 msgid "Setting the default Email display format in the Email app"
 msgstr ""
 
+msgid "All folders"
+msgstr ""
+
 msgid "All folders of my email accounts"
 msgstr ""
 
