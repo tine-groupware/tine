@@ -630,7 +630,7 @@ class Setup_Controller
         // NOTE: this function, this code here will be executed every time somebody does update
 
         // update numberables (we might have numberables in user or addressbook models...)
-        if (! $this->_backend->tableExists(Tinebase_Model_NumberableConfig::TABLE_NAME)) {
+        if ($this->_backend && ! $this->_backend->tableExists(Tinebase_Model_NumberableConfig::TABLE_NAME)) {
             $update17 = new Tinebase_Setup_Update_17($this->_backend);
             $update17->update003();
         }
