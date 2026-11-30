@@ -995,6 +995,20 @@ Tine.Tinebase.tineInit = {
     },
 
     /**
+     * writes the registry into the registryDB - a cache only, tine works without it: a failed write (e.g. the storage
+     * quota of the browser is exceeded) must not break the client
+     *
+     * @param {Object} registryData
+     */
+    saveRegistryDB: async function (registryData) {
+        try {
+            await this.getRegistryDB().setItem('data', registryData);
+        } catch (e) {
+            Tine.log.warn('tineInit::saveRegistryDB - could not write registryDB: ' + e);
+        }
+    },
+
+    /**
      * init registry
      *
      * @param {Boolean} forceReload
@@ -1024,7 +1038,7 @@ Tine.Tinebase.tineInit = {
 
                 if (value instanceof Ext.util.MixedCollection) value = value.getAll();
                 reference[key] = value;
-                await registryDB.setItem('data', registryData);
+                await Tine.Tinebase.tineInit.saveRegistryDB(registryData);
             };
             ['registry', 'preferences'].forEach(((collection) => {
                 Tine[app][collection] = new Ext.util.MixedCollection(false, false, true);
@@ -1062,7 +1076,7 @@ Tine.Tinebase.tineInit = {
                 success: async (response, request) => {
                     const registryData = Ext.util.JSON.decode(response.responseText);
                     if (Tine.Tinebase.tineInit.checkServerUpdateRequired(registryData)) return;
-                    await registryDB.setItem('data', registryData);
+                    await Tine.Tinebase.tineInit.saveRegistryDB(registryData);
                     
                     Object.keys(registryData).forEach((app) => {
                         initAppRegistry(app, registryData);
