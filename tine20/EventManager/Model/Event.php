@@ -363,14 +363,14 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                 self::INPUT_FILTERS         => [Zend_Filter_Empty::class => null],
             ],
             self::FLD_REGISTER_OTHERS     => [
-                self::LABEL                 => 'Participants are allowed to register',
-                // _('Participants are allowed to register')
+                self::LABEL                 => 'Registrants are allowed to register',
+                // _('Registrants are allowed to register')
                 self::TYPE              => self::TYPE_KEY_FIELD,
                 self::DEFAULT_VAL       => 1,
                 self::NAME              => EventManager_Config::EVENT_REGISTER_OTHERS,
                 self::NULLABLE          => true,
-                self::DESCRIPTION       => 'Decide if a person is allowed to register another in this event. Dependants are those register in the Addressbook as parents/kids/partners of the registrant',
-                // _('Decide if a person is allowed to register another in this event. Dependants are those register in the Addressbook as parents/kids/partners of the registrant')
+                self::DESCRIPTION       => 'Decide whom the registrant may register for this event. Dependants: the registrant always registers another person (e.g. a parent their children), who becomes a dependant of the registrant.',
+                // _('Decide whom the registrant may register for this event. Dependants: the registrant always registers another person (e.g. a parent their children), who becomes a dependant of the registrant.')
             ],
             self::FLD_PARTICIPANT_CONTACT_FIELDS       => [
                 self::LABEL                 => 'Participant Contact Fields', //_('Participant Contact Fields')

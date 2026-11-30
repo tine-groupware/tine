@@ -1092,6 +1092,15 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 
         // only the fields the form of the event shows - nothing else of a contact is written by the public
         $event = EventManager_Controller_Event::getInstance()->get($event_id);
+
+        // "Dependants": the registrant registers another person (e.g. a parent the child) - existing registrations
+        // (e.g. from before the setting was changed) can still be updated
+        $registersDependants = $this->_registersDependants($event);
+        if ($registersDependants && !$isOnBehalf && $requestedRegistrationId === '') {
+            throw new Tinebase_Exception_SystemGeneric($translate->_(
+                'For this event, participants can only be registered by another person (e.g. children by their parents).'
+            ));
+        }
         $request['contactDetails'] = EventManager_Model_ContactFields::filterRequestData(
             $request['contactDetails'],
             $event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS}
@@ -1176,6 +1185,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $participantContact = $this->_syncAddressbookContact($request['contactDetails'], false);
             if (!$participantContact && $registrantContact) {
                 $participantContact = $this->_syncDependantContact($request['contactDetails'], $registrantContact);
+            } elseif ($registersDependants && $participantContact && $registrantContact) {
+                // a participant with an own email is a dependant of the registrant as well
+                $this->_addDependantRelation($registrantContact, $participantContact);
             }
         }
 
@@ -1927,6 +1939,45 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $this->_applyContactNames($contact);
             $contact = $cc->create($contact, false);
 
+            $this->_addDependantRelation($registrantContact, $contact);
+
+            return $contact;
+        } finally {
+            $restore();
+        }
+    }
+
+    /**
+     * the event is set to "Dependants" (EVENT_REGISTER_OTHERS)
+     */
+    protected function _registersDependants(EventManager_Model_Event $event): bool
+    {
+        return (string) $event->getIdFromProperty(EventManager_Model_Event::FLD_REGISTER_OTHERS)
+            === EventManager_Config::REGISTER_OTHERS_DEPENDANTS;
+    }
+
+    /**
+     * relates the contact as dependant of the registrant's contact (shown as dependant on the account page) - unless
+     * it is the registrant's own contact or already a dependant
+     *
+     * Runs without ACL/right checks: only call this for a registrant verified via JWT.
+     */
+    private function _addDependantRelation(
+        Addressbook_Model_Contact $registrantContact,
+        Addressbook_Model_Contact $contact
+    ): void {
+        if ($contact->getId() === $registrantContact->getId()) {
+            return;
+        }
+        foreach ($this->getDependantContacts($registrantContact) as $dependant) {
+            if ($dependant->getId() === $contact->getId()) {
+                return;
+            }
+        }
+
+        $cc = Addressbook_Controller_Contact::getInstance();
+        $restore = $cc->assertPublicUsage();
+        try {
             Tinebase_Relations::getInstance()->addRelation(new Tinebase_Model_Relation([
                 'own_model'       => Addressbook_Model_Contact::class,
                 'own_backend'     => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
@@ -1937,8 +1988,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 'related_id'      => $contact->getId(),
                 'type'            => self::RELATION_TYPE_DEPENDANT,
             ], true), $registrantContact);
-
-            return $contact;
         } finally {
             $restore();
         }

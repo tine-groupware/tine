@@ -25,8 +25,12 @@
         <template v-if="canRegisterSomeoneNew">
           {{ formatMessage('If you want to register someone new, please') }}
           <a href="#" @click.prevent="startNewRegistration">{{ formatMessage('click here') }}</a>.
+          {{ formatMessage('Otherwise you can continue to update your registration.') }}
         </template>
-        {{ formatMessage('Otherwise you can continue to update your registration.') }}
+        <!-- "Only themselves": no one new to register, so no "otherwise" -->
+        <template v-else>
+          {{ formatMessage('You can continue to update your registration.') }}
+        </template>
       </div>
 
       <div class="registrant-section">
@@ -36,7 +40,7 @@
         <b-form-checkbox
           v-if="showRegistrantCheckbox"
           v-model="isRegistrant"
-          :disabled="isGuardianConsentFlow"
+          :disabled="isGuardianConsentFlow || registersDependants"
         >
           {{ formatMessage('I am completing the registration form for another person') }}
         </b-form-checkbox>
@@ -409,9 +413,8 @@ const showWelcomeBack = computed(() =>
   isAlreadyRegistered.value && !isPreview.value && !isGuardianConsentFlow.value
 );
 
-const canRegisterSomeoneNew = computed(() =>
-  Number(eventDetails.value.register_others) === 1
-);
+// "Anyone" and "Dependants" (e.g. a parent registers the next child)
+const canRegisterSomeoneNew = computed(() => canRegisterOnBehalf.value);
 
 const canRegisterAnother = computed(() =>
   canRegisterSomeoneNew.value
@@ -433,6 +436,12 @@ const registerOthersSetting = computed(() => {
 
 const canRegisterOnBehalf = computed(() =>
   [REGISTER_OTHERS.ANYONE, REGISTER_OTHERS.DEPENDANTS].includes(registerOthersSetting.value)
+);
+
+// "Dependants": the registrant always registers another person (e.g. a parent the child), who becomes a dependant
+// of the registrant - the server refuses self registrations
+const registersDependants = computed(() =>
+  registerOthersSetting.value === REGISTER_OTHERS.DEPENDANTS
 );
 
 const isOnBehalfAllowed = computed(() =>
@@ -470,6 +479,16 @@ const eventDetails = ref({
   registerOthers: "",
   contactFields: [],
   unlimitedPlaces: false,
+});
+
+// "Dependants": the checkbox "for another person" is ticked and can't be unticked - new registrations only, an
+// existing self registration (e.g. from before the setting was changed) stays as it is
+// (after eventDetails: watch evaluates its sources right away)
+watch([registersDependants, isRegistrant, () => isAlreadyRegistered.value], () => {
+  if (registersDependants.value && !isRegistrant.value && !isAlreadyRegistered.value) {
+    isRegistrant.value = true;
+    shouldShowRegistrantCheckbox.value = true;
+  }
 });
 
 const communicationPreferenceOptions = computed(() =>
@@ -822,8 +841,9 @@ const resetFormState = () => {
 };
 
 const handleUnknownUser = async () => {
-  shouldShowRegistrantCheckbox.value = false;
-  isRegistrant.value = false;
+  // "Dependants": also the first registration of e.g. a parent is for another person
+  shouldShowRegistrantCheckbox.value = registersDependants.value;
+  isRegistrant.value = registersDependants.value;
 };
 
 const handleNewParticipantFromAccount = async () => {
@@ -899,7 +919,8 @@ const checkAndLoadExistingRegistration = async (participantId) => {
     }
 
   } else {
-    if (accountOwner.value.id === participantId || !canRegisterOnBehalf.value) {
+    // "Dependants": the account owner is the registrant, never the participant
+    if (!registersDependants.value && (accountOwner.value.id === participantId || !canRegisterOnBehalf.value)) {
       contactDetails.value = prefillParticipant(accountOwner.value);
       participantPrefilledFromOwner.value = true;
     } else {
@@ -1967,6 +1988,18 @@ onMounted(async () => {
    if (participantIdFromUrl) {
      initialParticipantId = participantIdFromUrl;
    }
+
+  // "Dependants": the account owner is the registrant, never the participant - back on the page, the newest
+  // registration (of a dependant) for this event is shown with "Welcome back!", the next one is started from there
+  if (registersDependants.value && accountOwner.value?.id
+      && !newProfileFromUrl && !participantIdFromUrl && !registrationIdFromUrl) {
+    // newest first (account endpoint), cancelled ones don't count
+    const latest = eventRegistrations.value.find(reg => String(reg.status_id ?? reg.status) !== '3');
+    initialParticipantId = latest?.participant?.id ?? null;
+    if (latest) {
+      registrationId.value = latest.id;
+    }
+  }
 
 
   const scenario = determineRegistrationScenario(initialParticipantId);

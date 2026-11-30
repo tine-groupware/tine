@@ -181,7 +181,7 @@ msgstr ""
 msgid "The EventManager JWT secret string"
 msgstr ""
 
-msgid "Participants are allowed to register"
+msgid "Registrants are allowed to register"
 msgstr ""
 
 msgid "Anyone"
@@ -275,6 +275,9 @@ msgid "Registrations"
 msgstr ""
 
 msgid "Deregistered"
+msgstr ""
+
+msgid "For this event, participants can only be registered by another person (e.g. children by their parents)."
 msgstr ""
 
 msgid "Minors must be registered by a legal guardian!"
@@ -948,7 +951,7 @@ msgstr ""
 msgid "Event Appointments"
 msgstr ""
 
-msgid "Decide if a person is allowed to register another in this event. Dependants are those register in the Addressbook as parents/kids/partners of the registrant"
+msgid "Decide whom the registrant may register for this event. Dependants: the registrant always registers another person (e.g. a parent their children), who becomes a dependant of the registrant."
 msgstr ""
 
 msgid "Registrant Contact Fields"

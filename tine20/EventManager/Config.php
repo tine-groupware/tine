@@ -46,6 +46,19 @@ class EventManager_Config extends Tinebase_Config_Abstract
     public const JWT_TTL = 'jwtTtl';
     public const PARENT_CONSENT_EXPIRY_DAYS = 'parentConsentExpiryDays';
     public const EVENT_REGISTER_OTHERS = 'eventRegisterOthers';
+    /**
+     * EVENT_REGISTER_OTHERS: the registrant may register anyone
+     */
+    public const REGISTER_OTHERS_ANYONE = '1';
+    /**
+     * EVENT_REGISTER_OTHERS: the registrant may register themselves only
+     */
+    public const REGISTER_OTHERS_ONLY_THEMSELVES = '2';
+    /**
+     * EVENT_REGISTER_OTHERS: the registrant registers their dependants (e.g. a parent the children) - the
+     * participant is registered on behalf and becomes a dependant of the registrant
+     */
+    public const REGISTER_OTHERS_DEPENDANTS = '3';
     public const EVENT_PASTORAL_URL = 'eventPastoralUrl';
 
     public const EVENT_SHARED_CALENDAR_NAME = 'eventSharedCalendarName';
@@ -298,8 +311,8 @@ class EventManager_Config extends Tinebase_Config_Abstract
             self::RANDOMIZEIFEMPTY      => true,
         ],
         self::EVENT_REGISTER_OTHERS => [
-            self::LABEL                 => 'Participants are allowed to register',
-            //_('Participants are allowed to register')
+            self::LABEL                 => 'Registrants are allowed to register',
+            //_('Registrants are allowed to register')
             self::DESCRIPTION           => '', //_('')
             self::TYPE                 => Tinebase_Config_Abstract::TYPE_KEYFIELD_CONFIG,
             self::CLIENTREGISTRYINCLUDE => true,
