@@ -484,6 +484,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     public function testInvoiceUpdateAddTimesheet()
     {
         $result = $this->_createInvoiceUpdateRecreationFixtures();
+        $this->_commitFixtures();
 
         sleep(1);
 
@@ -501,6 +502,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     public function testCheckForContractOrInvoiceUpdatesExistingTimeaccount()
     {
         $this->_createInvoiceUpdateRecreationFixtures();
+        $this->_commitFixtures();
 
         sleep(1);
 
@@ -530,6 +532,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     public function testCheckForContractOrInvoiceUpdatesWithUpdatedTimesheet()
     {
         $this->_createInvoiceUpdateRecreationFixtures();
+        $this->_commitFixtures();
 
         sleep(1);
 
@@ -579,6 +582,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     public function testInvoiceUpdateWithNewTimeaccount()
     {
         $result = $this->_createInvoiceUpdateRecreationFixtures(false);
+        $this->_commitFixtures();
 
         $this->_timesheetController->create($this->sharedTimesheet);
 
@@ -594,6 +598,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     public function testCheckForContractOrInvoiceUpdatesWithNewTimeaccount()
     {
         $this->_createInvoiceUpdateRecreationFixtures(false);
+        $this->_commitFixtures();
 
         $this->_timesheetController->create($this->sharedTimesheet);
 

@@ -234,17 +234,15 @@ class Sales_InvoiceJsonTests extends Sales_InvoiceTestCase
         try {
             $timesheets[0]->start_time = '10:00:00';
             $tsController->update($timesheets[0]);
-            self::fail('should throw Tinebase_Exception_Confirmation!');
-        } catch (Tinebase_Exception_Confirmation $tec) {
-            self::assertEquals(Tinebase_Translation::getTranslation(Timetracker_Config::APP_NAME)
-                ->_('The invoice you tried to edit has already been cleared. Changing the date will rebill the invoice. Do you still want to perform this action?'), $tec->getMessage());
+            self::fail('should throw Sales_Exception_InvoiceAlreadyClearedEdit!');
+        } catch (Sales_Exception_InvoiceAlreadyClearedEdit) {
         }
     }
 
     /**
-     * tests if timeaccounts/timesheets get cleared if the invoice get billed
+     * booked invoices are never changed: the billing data of their timesheets can't be changed anymore
      */
-    public function testRecreateInvoicePositionAfterUpdateClearedTimesheet()
+    public function testUpdateClearedTimesheet()
     {
         $this->_createFullFixtures();
 
@@ -297,23 +295,34 @@ class Sales_InvoiceJsonTests extends Sales_InvoiceTestCase
         $this->assertEquals($expectedMonth, $position['month']);
         $this->assertEquals(7.0, $position['quantity']);
 
-        //test update ts date after status set to is_cleared
+        // the billing data can't be changed, also not with confirmation
         Timetracker_Controller_Timesheet::getInstance()->setRequestContext(['confirm' => true]);
-        $timesheets[0]->start_time = '09:00:00';
-        $timesheets[0]->end_time = '12:00:00';
+        $changedTimesheet = clone $timesheets[0];
+        $changedTimesheet->start_time = '09:00:00';
+        $changedTimesheet->end_time = '12:00:00';
+        // keep the test transaction
+        $oldSkip = Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        try {
+            $tsController->update($changedTimesheet);
+            self::fail('should throw Sales_Exception_InvoiceAlreadyClearedEdit!');
+        } catch (Sales_Exception_InvoiceAlreadyClearedEdit) {
+        } finally {
+            Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack($oldSkip);
+        }
+
+        // other data can be changed
+        $timesheets[0]->description = 'changed description';
         $timesheet = $tsController->update($timesheets[0]);
+        $this->assertEquals('changed description', $timesheet->description);
         $this->assertEquals(1, $timesheet['is_cleared']);
         $this->assertEquals($invoiceId, $timesheet['invoice_id']);
 
-        // get the invoice again
-        $invoices = $this->_uit->searchDocument_Invoices($timeaccountFilter, array());
-        $invoice = $this->_uit->getDocument_Invoice($invoices['results'][0]['id']);
-
+        // the invoice is not changed
+        $invoice = $this->_uit->getDocument_Invoice($invoiceId);
         $this->assertEquals(1, count($invoice['invoice_positions']));
         $position = $invoice['invoice_positions'][0];
-
         $this->assertEquals($expectedMonth, $position['month']);
-        $this->assertEquals(10.0, $position['quantity']);
+        $this->assertEquals(7.0, $position['quantity']);
     }
 
     /**

@@ -510,11 +510,28 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
         $this->_calculateTimes($_record);
         $this->_calcAmounts($_record, $_oldRecord);
 
-        if ($this->isTSDateChanged($_record, $_oldRecord) && $_record->is_cleared && !empty($_record->invoice_id)) {
-            //reset invoicing related fields to find the invoice positions
-            $_record->is_cleared = false;
-            $_record->invoice_id = '';
+        // booked invoices are never changed: the billing data of their timesheets can't be changed anymore
+        if ($_oldRecord->is_cleared && !empty($_oldRecord->invoice_id) && $this->_isBillingDataChanged($_record, $_oldRecord)) {
+            throw new Sales_Exception_InvoiceAlreadyClearedEdit();
         }
+    }
+
+    /**
+     * the data the timesheet is billed by
+     */
+    protected function _isBillingDataChanged(Timetracker_Model_Timesheet $record, Timetracker_Model_Timesheet $oldRecord): bool
+    {
+        $date = fn($value) => $value instanceof DateTime ? $value->format('Y-m-d') : substr((string) $value, 0, 10);
+        // H:i, the times are calculated in minutes
+        $time = fn($value) => substr((string) $value, 0, 5);
+
+        return $date($record->start_date) !== $date($oldRecord->start_date)
+            || $time($record->start_time) !== $time($oldRecord->start_time)
+            || $time($record->end_time) !== $time($oldRecord->end_time)
+            || (int) $record->duration !== (int) $oldRecord->duration
+            || (float) $record->accounting_time_factor !== (float) $oldRecord->accounting_time_factor
+            || (bool) $record->is_billable !== (bool) $oldRecord->is_billable
+            || $record->getIdFromProperty('timeaccount_id') !== $oldRecord->getIdFromProperty('timeaccount_id');
     }
 
     protected function _inspectAfterUpdate($updatedRecord, $record, $currentRecord)
@@ -522,17 +539,6 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
         parent::_inspectAfterUpdate($updatedRecord, $record, $currentRecord);
 
         /** @var Timetracker_Model_Timesheet $updatedRecord */
-        if ($this->isTSDateChanged($updatedRecord, $currentRecord)) {
-            //need to clear timesheet after generate invoice position
-            if (!$updatedRecord->is_cleared && empty($updatedRecord->invoice_id) && !empty($currentRecord->invoice_id)) {
-                $result = Sales_Controller_Invoice::getInstance()->checkForUpdate($currentRecord->invoice_id);
-                if (in_array($currentRecord->invoice_id, $result)) {
-                    $updatedRecord->is_cleared = true;
-                    $updatedRecord->invoice_id = $currentRecord->invoice_id;
-                    $this->getBackend()->update($updatedRecord);
-                }
-            }
-        }
         $this->fireEvent($updatedRecord, $currentRecord);
     }
 
@@ -830,12 +836,6 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
         $translation = Tinebase_Translation::getTranslation($this->_applicationName);
 
         $timeaccount = Timetracker_Controller_Timeaccount::getInstance()->get($_record->timeaccount_id);
-
-        if ($_oldRecord && $this->isTSDateChanged($_record, $_oldRecord) && $_record->is_cleared && !empty($_record->invoice_id)) {
-            $exception = new Tinebase_Exception_Confirmation(
-                $translation->_('The invoice you tried to edit has already been cleared. Changing the date will rebill the invoice. Do you still want to perform this action?')
-            );
-        }
 
         if (!$timeaccount->is_open) {
             $exception = new Tinebase_Exception_Confirmation(
