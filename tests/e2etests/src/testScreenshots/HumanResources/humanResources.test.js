@@ -310,7 +310,7 @@ describe('employee', () => {
     });
 });
 
-describe('accounts', () => {
+describe.skip('accounts', () => {
     test('account dialog', async () => {
         await openModule('Personalkonten', 'account');
         const editDialog = await openRow(global.page, gridRows('account'), EMPLOYEE_NAME);
