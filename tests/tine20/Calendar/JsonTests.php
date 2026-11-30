@@ -1,10 +1,10 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Calendar
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2009-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2009-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  */
 
@@ -2757,5 +2757,215 @@ END:VCALENDAR';
 
         $events = $this->_uit->getEventExceptions($savedEvent['id']);
         $this->assertEquals(3, count($events['results']));
+    }
+
+    public function testImportEventsFromFileLocation()
+    {
+        $path = Tinebase_TempFile::getTempPath();
+        copy(__DIR__ . '/Import/files/simple.ics', $path);
+        $sourceTempFile = Tinebase_TempFile::getInstance()->createTempFile($path, 'simple.ics', 'text/calendar');
+        $calendar = $this->_getTestContainer(Calendar_Config::APP_NAME, Calendar_Model_Event::class);
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical');
+
+        $result = $this->_uit->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_TempFile::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Tinebase_Model_FileLocation_TempFile::FLD_TEMP_FILE_ID => $sourceTempFile->getId(),
+            ],
+        ], $definition->getId(), [
+            'container_id' => $calendar->getId(),
+        ]);
+
+        $this->assertEquals(6, $result['totalcount'], print_r($result, true));
+        $this->assertCount(0, $result['exceptions'], print_r($result['exceptions'], true));
+        $events = Calendar_Controller_Event::getInstance()->search(new Calendar_Model_EventFilter([
+            ['field' => 'container_id', 'operator' => 'equals', 'value' => $calendar->getId()],
+            ['field' => 'uid', 'operator' => 'equals', 'value' => '3632597'],
+        ]));
+        $this->assertCount(1, $events, 'imported event not found in calendar');
+        $this->assertFileExists($sourceTempFile->path, 'source of the file location must not be removed');
+    }
+
+    protected function _importImipFileFromTempFileLocation(array $importOptions = []): array
+    {
+        $path = Tinebase_TempFile::getTempPath();
+        // METHOD:REQUEST
+        copy(__DIR__ . '/Import/files/invite_google.ics', $path);
+        $sourceTempFile = Tinebase_TempFile::getInstance()->createTempFile($path, 'invite.ics', 'text/calendar');
+
+        return $this->_uit->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_TempFile::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Tinebase_Model_FileLocation_TempFile::FLD_TEMP_FILE_ID => $sourceTempFile->getId(),
+            ],
+        ], Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical')->getId(), array_merge([
+            'container_id' => $this->_getTestContainer(Calendar_Config::APP_NAME, Calendar_Model_Event::class)
+                ->getId(),
+            'disableExternalOrganizerCalendar' => true,
+        ], $importOptions));
+    }
+
+    public function testImportEventsFromFileLocationImipNeedsConfirmation()
+    {
+        try {
+            $this->_importImipFileFromTempFileLocation();
+            $this->fail('iMIP file must not be imported without ignoreImipMethod');
+        } catch (Calendar_Exception_ImportImipMethod $e) {
+            $this->assertSame('REQUEST', $e->getMethod());
+            $this->assertSame(921, $e->getCode());
+        }
+    }
+
+    public function testImportEventsFromFileLocationImipConfirmed()
+    {
+        $result = $this->_importImipFileFromTempFileLocation(['ignoreImipMethod' => true]);
+
+        $this->assertEquals(1, $result['totalcount'], print_r($result, true));
+        $this->assertCount(0, $result['exceptions'], print_r($result['exceptions'], true));
+    }
+
+    public function testImportEventsFromRecordAttachmentFileLocationNotAllowed()
+    {
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical');
+
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->_uit->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_RecordAttachment::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_MODEL => Calendar_Model_Event::class,
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_RECORD_ID => Tinebase_Record_Abstract::generateUID(),
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_NAME => 'invite.ics',
+            ],
+        ], $definition->getId(), [
+            'container_id' => $this->_getTestCalendar()->getId(),
+        ]);
+    }
+
+    public function testImportEventsFromFileLocationOfOtherUser()
+    {
+        // ics file in the personal filemanager folder of sclever
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        $node = $this->_createPersonalFmFile(__DIR__ . '/Import/files/simple.ics', 'text/calendar');
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical');
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->_uit->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Filemanager_Model_FileLocation::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Filemanager_Model_FileLocation::FLD_FM_PATH => $node->path,
+            ],
+        ], $definition->getId(), [
+            'container_id' => $this->_getTestCalendar()->getId(),
+        ]);
+    }
+
+    /**
+     * creates a copy of the given file in a personal filemanager folder of the current user
+     *
+     * @param string $sourcePath
+     * @param string $contentType
+     * @return Tinebase_Model_Tree_Node (with filemanager path)
+     */
+    protected function _createPersonalFmFile(string $sourcePath, string $contentType): Tinebase_Model_Tree_Node
+    {
+        $path = Tinebase_TempFile::getTempPath();
+        copy($sourcePath, $path);
+        $tempFile = Tinebase_TempFile::getInstance()->createTempFile($path, basename($sourcePath), $contentType);
+        $folder = '/personal/' . Tinebase_Core::getUser()->getId() . '/unittest_icsimport';
+        $fmCtrl = Filemanager_Controller_Node::getInstance();
+        $fmCtrl->createNodes([$folder], [Tinebase_Model_Tree_FileObject::TYPE_FOLDER]);
+        $node = $fmCtrl->createNodes(
+            [$folder . '/' . basename($sourcePath)],
+            [Tinebase_Model_Tree_FileObject::TYPE_FILE],
+            [$tempFile->getId()]
+        )->getFirstRecord();
+        $node->path = $folder . '/' . basename($sourcePath);
+
+        return $node;
+    }
+
+    /**
+     * creates meetup.eml (with ics attachment meetup.ics) in a personal filemanager folder of the current user
+     *
+     * @return array [node, cache id of the ics attachment]
+     */
+    protected function _createEmlNodeWithIcsAttachment(): array
+    {
+        $node = $this->_createPersonalFmFile(dirname(__DIR__) . '/Felamimail/files/meetup.eml', 'message/rfc822');
+
+        $message = Felamimail_Controller_Message::getInstance()->getMessageFromNode($node->getId());
+        $partId = null;
+        foreach ($message->attachments as $attachment) {
+            if ($attachment['filename'] === 'meetup.ics') {
+                $partId = $attachment['partId'];
+            }
+        }
+        $this->assertNotNull($partId, 'ics attachment not found in: '
+            . implode(', ', array_column((array)$message->attachments, 'filename')));
+
+        return [$node, Filemanager_Model_Node::class . ':' . $node->getId() . ':' . $partId];
+    }
+
+    protected function _importEventsFromAttachmentCache(string $cacheId, string $containerId): array
+    {
+        return $this->_uit->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Felamimail_Model_AttachmentCache_FileLocation::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Felamimail_Model_AttachmentCache_FileLocation::FLD_CACHE_ID => $cacheId,
+            ],
+        ], Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical')->getId(), [
+            'container_id' => $containerId,
+            'disableExternalOrganizerCalendar' => true,
+        ]);
+    }
+
+    public function testImportEventsFromEmlAttachment()
+    {
+        [, $cacheId] = $this->_createEmlNodeWithIcsAttachment();
+        $calendar = $this->_getTestContainer(Calendar_Config::APP_NAME, Calendar_Model_Event::class);
+
+        $result = $this->_importEventsFromAttachmentCache($cacheId, $calendar->getId());
+
+        $this->assertEquals(1, $result['totalcount'], print_r($result, true));
+        $events = Calendar_Controller_Event::getInstance()->search(new Calendar_Model_EventFilter([
+            ['field' => 'container_id', 'operator' => 'equals', 'value' => $calendar->getId()],
+            ['field' => 'uid', 'operator' => 'equals', 'value' => 'event_wsftpypqbzb@meetup.com'],
+        ]));
+        $this->assertCount(1, $events, 'imported event not found in calendar');
+    }
+
+    public function testImportEventsFromEmlAttachmentOfOtherUser()
+    {
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        [, $cacheId] = $this->_createEmlNodeWithIcsAttachment();
+        // sclever creates the attachment cache (e.g. by opening the eml file)
+        Felamimail_Controller_AttachmentCache::getInstance()->get($cacheId);
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->_importEventsFromAttachmentCache($cacheId, $this->_getTestCalendar()->getId());
+    }
+
+    public function testImportEventsFromAttachmentWithInvalidSource()
+    {
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $cacheId = Calendar_Model_Event::class . ':' . Tinebase_Record_Abstract::generateUID() . ':2';
+        $this->_importEventsFromAttachmentCache($cacheId, $this->_getTestCalendar()->getId());
+    }
+
+    public function testImportEventsFromUnreadableFileLocation()
+    {
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('cal_import_ical');
+
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        $this->_uit->importEventsFromFileLocation([
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_TempFile::class,
+            Tinebase_Model_FileLocation::FLD_LOCATION => [
+                Tinebase_Model_FileLocation_TempFile::FLD_NAME => 'missing.ics',
+            ],
+        ], $definition->getId(), [
+            'container_id' => $this->_getTestCalendar()->getId(),
+        ]);
     }
 }
