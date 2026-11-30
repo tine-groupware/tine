@@ -54,7 +54,9 @@ class AreaLocks extends Ext.util.Observable {
     this.presenceObservers = {}
     this.timers = {}
     this.maskElCollection = []
-    
+
+    postal.subscribe({ channel: 'areaLocks', topic: '#', callback: _.bind(this.onRemoteLockStateChange, this) })
+
     this.addEvents(
         /**
          * @event locking
@@ -367,11 +369,26 @@ class AreaLocks extends Ext.util.Observable {
         })
         
       } catch (e) {
+        if (!this.isLocked(areaName)) return // dialog closed because unlocked in another window
         this.setLockState(areaName, _.assign(lockState, {isUnlocking: false}))
         this.manageMask(areaName)
         return this.onMFAFail(areaName, e, opts)
       }
     }
+  }
+
+  // lock state changed in another window -> take it over, close our dialog if unlocked
+  onRemoteLockStateChange (data, envelope) {
+    if (!envelope.lastSender || !data?.expires) return // own message
+    const areaName = envelope.topic.replace(/\.[^.]+$/, '')
+    const lockState = this.getLockState(areaName)
+    if (lockState.isUnlocking && envelope.topic.endsWith('.locked')) return
+
+    this.setLockState(areaName, _.assign(lockState, { expires: data.expires, isUnlocking: false }))
+    if (!this.isLocked(areaName)) {
+      _.forEach(this.providerInstances, (provider) => { if (provider.areaName === areaName) provider.abort?.() })
+    }
+    this.manageMask(areaName)
   }
 
   async onMFAFail (areaName, e, opts) {
@@ -460,9 +477,13 @@ class AreaLocks extends Ext.util.Observable {
     // return _.assign(overrides || {}, _.pick(opts, _.keys(overrides)));
   }
 
-  handleAreaLockException (exception) {
+  async handleAreaLockException (exception) {
     const areaName = exception.area
     const mfaDevices = exception.mfaUserConfigs
+    // dialog already open (parallel requests) or request was sent before the unlock -> no second dialog
+    if (this.getLockState(areaName).isUnlocking) return
+    if (!this.isLocked(areaName) && !await this.isLocked(areaName, true).catch(() => true)) return
+
     this.setLockState(areaName,{area: areaName, expires: '1970-01-01 01:00:00'});
     this.manageMask(areaName)
     return this.unlock(areaName, {mfaDevices, USERABORTMethod: 'reject'})
