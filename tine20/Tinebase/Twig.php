@@ -361,7 +361,8 @@ class Tinebase_Twig
                 return Tinebase_Model_Tree_Node::sanitizeName($string);
             }));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction('localizeString', function ($records, $locale = null) {
-            $language = is_string($locale) ? $locale : $locale->getLanguage();
+            $locale = Tinebase_Translation::getLocale($locale ?? Tinebase_Core::getLocale());
+            $language = $locale->getLanguage();
 
             if (is_array($records)) {
                 // Find by language in plain array
