@@ -1247,7 +1247,17 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         if (!Tinebase_Core::acquireMultiServerLock(__METHOD__)) {
             throw new Tinebase_Exception_ConcurrencyConflict('there is already a auto invoice process running');
         }
-        
+
+        try {
+            return $this->_createAutoInvoices($currentDate, $contract, $merge, $checkUpdate);
+        } finally {
+            // the lock lives as long as the db connection, a process (e.g. the tests) may create auto invoices again
+            Tinebase_Core::releaseMultiServerLock(__METHOD__);
+        }
+    }
+
+    protected function _createAutoInvoices(?Tinebase_DateTime $currentDate, ?Sales_Model_Contract $contract, bool $merge, bool $checkUpdate): array
+    {
         if (!$currentDate) {
             $currentDate = Tinebase_DateTime::now();
             $currentDate->setTimezone(Tinebase_Core::getUserTimezone());

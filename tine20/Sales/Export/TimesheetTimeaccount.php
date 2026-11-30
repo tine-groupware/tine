@@ -170,7 +170,7 @@ class Sales_Export_TimesheetTimeaccount extends Tinebase_Export_Xls
 
             if (!empty($record->start_time)) {
                 if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
-                    . 'timesheet has start time : ' . print_r($record, true));
+                    . ' timesheet has start time: ' . $record->getId());
             }
         }
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
