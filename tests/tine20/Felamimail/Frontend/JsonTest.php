@@ -2633,7 +2633,7 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
         $scriptParts = $script->getScriptParts();
 
         static::assertGreaterThan(0, $scriptParts->count(), 'at least 1 script part expected. script: '
-            . $script . ' parts: '
+            . $script->getSieve() . ' parts: '
             . print_r($scriptParts->toArray(), true)
         );
 
@@ -2644,7 +2644,7 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
             
             if ($scriptPart['type'] === Felamimail_Model_Sieve_ScriptPart::TYPE_AUTO_MOVE_NOTIFICATION) {
                 $requires = ['"fileinto"', '"mailbox"'];
-                static::assertStringContainsString($this->_account->email, $script);
+                static::assertStringContainsString($this->_account->email, $script->getSieve());
             }
 
             static::assertTrue(count(array_intersect($requires, $scriptPart->xprops(Felamimail_Model_Sieve_ScriptPart::XPROPS_REQUIRES))) === sizeof($requires),
