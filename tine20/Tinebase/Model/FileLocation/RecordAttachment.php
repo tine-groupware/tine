@@ -133,8 +133,8 @@ class Tinebase_Model_FileLocation_RecordAttachment extends Tinebase_Model_FileLo
         }
 
         if (null === $this->record) {
-            // check existance
-            $this->record = $ctrl->getBackend()->get($this->{self::FLD_RECORD_ID});
+            // check existance and the access of the current user (rights / grants of the record)
+            $this->record = $ctrl->get($this->{self::FLD_RECORD_ID});
         }
 
         $_name = str_replace('/', '', (string)$this->{self::FLD_NAME});

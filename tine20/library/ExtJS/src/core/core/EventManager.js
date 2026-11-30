@@ -26,7 +26,9 @@ Ext.EventManager = function(){
          * This cache is used to hold special js objects, the document and window, that don't have an id. We need to keep
          * a reference to them so we can look them up at a later point.
          */
-        specialElCache = [];
+        specialElCache = [],
+        // tine: number of Ext listeners running (> 1: an event was dispatched inside a listener of another event)
+        dispatchDepth = 0;
 
      function getId(el){
         var id = false,
@@ -199,29 +201,42 @@ Ext.EventManager = function(){
             if(!Ext){// !window[xname]){  ==> can't we do this?
                 return;
             }
-            e = Ext.EventObject.setEvent(e);
-            var t;
-            if (o.delegate) {
-                if(!(t = e.getTarget(o.delegate, el))){
-                    return;
+            // tine: Ext.EventObject is shared by all events. An event dispatched synchronously while a listener of
+            // another event runs (e.g. focusout / blur of focus() in Gecko, el.dispatchEvent()) replaces it, and the
+            // outer listener then reads / stops the nested event (e.g. button -1 of a blur in a mousedown listener).
+            // Restore the outer event after a nested one.
+            var outerEvent = dispatchDepth > 0 ? Ext.EventObject.browserEvent : null;
+            dispatchDepth++;
+            try {
+                e = Ext.EventObject.setEvent(e);
+                var t;
+                if (o.delegate) {
+                    if(!(t = e.getTarget(o.delegate, el))){
+                        return;
+                    }
+                } else {
+                    t = e.target;
                 }
-            } else {
-                t = e.target;
-            }
-            if (o.stopEvent) {
-                e.stopEvent();
-            }
-            if (o.preventDefault) {
-               e.preventDefault();
-            }
-            if (o.stopPropagation) {
-                e.stopPropagation();
-            }
-            if (o.normalized) {
-                e = e.browserEvent;
-            }
+                if (o.stopEvent) {
+                    e.stopEvent();
+                }
+                if (o.preventDefault) {
+                   e.preventDefault();
+                }
+                if (o.stopPropagation) {
+                    e.stopPropagation();
+                }
+                if (o.normalized) {
+                    e = e.browserEvent;
+                }
 
-            fn.call(scope || el, e, t, o);
+                fn.call(scope || el, e, t, o);
+            } finally {
+                dispatchDepth--;
+                if (outerEvent && Ext.EventObject.browserEvent !== outerEvent) {
+                    Ext.EventObject.setEvent(outerEvent);
+                }
+            }
         };
         if(o.target){
             h = createTargeted(h, o);

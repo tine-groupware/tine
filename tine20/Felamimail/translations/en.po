@@ -1831,3 +1831,6 @@ msgstr "Depending on content format"
 
 msgid "Show Details"
 msgstr "Show Details"
+
+msgid "All folders"
+msgstr "All folders"

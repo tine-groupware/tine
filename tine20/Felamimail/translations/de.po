@@ -1855,3 +1855,6 @@ msgstr "Hallo"
 
 msgid "Show Details"
 msgstr "Details anzeigen"
+
+msgid "All folders"
+msgstr "Alle Ordner"

@@ -1831,3 +1831,6 @@ msgstr ""
 
 msgid "Show Details"
 msgstr ""
+
+msgid "All folders"
+msgstr ""

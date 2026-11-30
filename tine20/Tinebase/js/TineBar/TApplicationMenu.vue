@@ -32,6 +32,7 @@
             @focus="appInFocus = idx"
             :aria-label="item.title"
             class="col application-menu-item"
+            :data-testid="`app-menu-item-${item.name}`"
             role="button"
             @click="emits('itemClicked', item.name)"
             @keydown.enter ="emits('itemClicked', item.name)"
