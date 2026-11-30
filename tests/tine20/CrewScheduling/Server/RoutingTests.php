@@ -61,8 +61,14 @@ class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
         $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId() . '/' . $participantId);
         $this->assertEquals(200, $response->getStatusCode());
 
+        unset(Tinebase_Session::getSessionNamespace()->login);
         $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId());
         $this->assertEquals(403, $response->getStatusCode());
+        // the client redirects to the login -> after login the user must get back to the poll
+        $this->assertSame([
+            'method' => 'GET',
+            'url' => Tinebase_Core::getUrl() . '/CrewScheduling/view/Poll/' . $poll->getId(),
+        ], Tinebase_Session::getSessionNamespace()->login['afterLoginRedirect'] ?? null);
     }
 
     public function testPublicPostPoll()
