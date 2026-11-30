@@ -629,6 +629,26 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
         $this->assertEquals('metaways.de', $result['results'][0]['flags'][1], 'Message should have the imported sender flag from url field');
     }
 
+    /**
+     * a DKIM sender flag is added, an old default (Tine20) flag is kept (the client shows only one sender icon)
+     */
+    public function testSenderFlagKeepsDefaultFlag(): void
+    {
+        $message = $this->_emailTestClass->messageTestHelper('test_dkim.eml');
+        $flagsController = Felamimail_Controller_Message_Flags::getInstance();
+        // default flag from an earlier caching, e.g. before the sender domain was trusted
+        $flagsController->addFlags($message->getId(), ['Tine20']);
+        $message = Felamimail_Controller_Message::getInstance()->get($message->getId());
+        $this->assertContains('Tine20', $message->flags);
+
+        $headers = Felamimail_Controller_Message::getInstance()->getMessageHeaders($message);
+        $flagsController->setSenderFlag($message, $headers);
+
+        $cachedFlags = Felamimail_Controller_Message::getInstance()->get($message->getId())->flags;
+        $this->assertContains('Metaways', $cachedFlags);
+        $this->assertContains('Tine20', $cachedFlags, 'Tine20 flag should be kept (e.g. if the DKIM config is removed)');
+    }
+
     public function testAddMessageCacheWithSenderFlagInvalidCTag(): void
     {
         $mailAsString = file_get_contents(dirname(__FILE__) . '/../../files/test_dkim_invalid_c.eml');
