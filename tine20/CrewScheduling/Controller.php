@@ -127,7 +127,12 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
 
         $poll = CrewScheduling_Controller_Poll::getInstance()->get($pollId);
         if (null === $participantId) { // no participantId => user must habe manage_poll
-            if (null === Tinebase_Core::getUser()) {
+            $user = Tinebase_Core::getUser();
+            if (null === $user || Tinebase_User::SYSTEM_USER_ANONYMOUS === $user->accountLoginName) {
+                // the client redirects to the login on 403 -> come back to the poll after login
+                Tinebase_Expressive_Middleware_CheckRouteAuth::loginFor(
+                    Tinebase_Core::getUrl() . '/CrewScheduling/view/Poll/' . $poll->getId()
+                );
                 throw new Tinebase_Exception_AccessDenied('not allowed');
             }
             if (!CrewScheduling_Controller_Poll::getInstance()->checkGrant($poll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false)) {
