@@ -470,6 +470,7 @@ EOSTR;
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
         $this->assertSame(1, $invoice->attachments->count());
 
+        Tinebase_FileSystem_Previews::destroyInstance();
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
         $app->status = Tinebase_Application::DISABLED;
         Tinebase_Application::getInstance()->updateApplication($app);
@@ -484,6 +485,7 @@ EOSTR;
             $this->markTestSkipped("preview service not available: " . $teuv->getMessage());
         }
         unset($fsCfgRaii);
+        Tinebase_FileSystem_Previews::destroyInstance();
 
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
         $this->assertSame(2, $invoice->attachments->count());
