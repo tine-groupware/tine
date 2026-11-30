@@ -1,7 +1,9 @@
 import lib from '../../lib/browser.js';
 
 // the main menu has to be shown above Ext windows
-// NOTE: dialogs open as browser popups by default, so the test switches the preference windowtype to Ext windows
+// NOTE: dialogs open as browser popups by default, so the test switches its own client to Ext windows - not the
+//       preference windowtype of the user: the e2e tests run in parallel with the same user, the dialogs of the other
+//       tests would open as Ext windows instead of popups
 const MENU = '.t-main-menu.show';
 const DIALOG = '.x-window:has(input[name="summary"])';
 
@@ -18,22 +20,12 @@ const pressEscape = async () => {
 
 const waitForMenuHidden = () => global.page.waitForFunction((sel) => !document.querySelector(sel), {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, MENU);
 
-let originalWindowType = null;
-
 beforeAll(async () => {
     await lib.getBrowser('Kalender');
-    originalWindowType = await global.page.evaluate(() => Tine.Tinebase.registry.get('preferences').get('windowtype'));
-    if (originalWindowType !== 'Ext') {
-        // NOTE: like the preferences dialog: save, update the registry, the client reloads itself (and its cached registry)
-        await Promise.all([
-            global.page.waitForNavigation({waitUntil: 'domcontentloaded', timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}),
-            global.page.evaluate(async () => {
-                await Tine.Tinebase.savePreferences({Tinebase: {windowtype: {value: 'Ext'}}});
-                Tine.Tinebase.registry.get('preferences').replace('windowtype', 'Ext');
-            }),
-        ]);
-        await lib.waitForPageHeader(global.page);
-    }
+    // like tineInit (initWindowMgr) with the preference windowtype = Ext, in this browser only
+    await global.page.evaluate(() => {
+        Tine.WindowFactory = new Ext.ux.WindowFactory({windowType: 'Ext'});
+    });
     await global.page.waitForFunction(() => Tine.WindowFactory?.windowType === 'Ext', {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
 });
 
@@ -91,11 +83,6 @@ afterAll(async () => {
     // close dialog without saving
     if (await global.page.$(DIALOG)) {
         await lib.clickOnElementWithLabel(global.page, `${DIALOG} button`, 'Abbrechen');
-    }
-    if (originalWindowType && originalWindowType !== 'Ext') {
-        await global.page.evaluate(async (value) => {
-            await Tine.Tinebase.savePreferences({Tinebase: {windowtype: {value}}});
-        }, originalWindowType);
     }
     await lib.closeBrowser();
 });
