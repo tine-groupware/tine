@@ -1,3 +1,12 @@
+/*
+ * the generic edit dialog would be created by the ApplicationStarter - we only need a wider window:
+ * the toolbar of the html editor hides its buttons by priority when it is too narrow, "edit source" first
+ * (needed to paste html signatures)
+ */
+Tine.Felamimail.SignatureEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
+    windowWidth: 960,
+});
+
 Tine.widgets.form.FieldManager.register('Felamimail', 'Signature', 'signature', {
     xtype: 'htmleditor',
     name: 'signature',
