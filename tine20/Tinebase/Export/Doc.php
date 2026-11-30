@@ -742,7 +742,8 @@ class Tinebase_Export_Doc extends Tinebase_Export_Abstract implements Tinebase_R
 
         if (preg_match('/<w:tbl.*?(\$\{twig:[^}]*record[^}]*})/is', $_templateProcessor->getMainPart(), $matches) ||
             preg_match('/<w:tbl.*?(\{\{[^}]*record[^}]*}})/is', $_templateProcessor->getMainPart(), $matches)) {
-            $result['recordRow'] = $_templateProcessor->replaceRow($matches[1], '${RECORD_ROW}');
+            $recordRow = $_templateProcessor->replaceRow($matches[1], '${RECORD_ROW}');
+            $result['recordRow'] = $this->_removeTableHeaderFlag($recordRow);
             $processor = new Tinebase_Export_Richtext_TemplateProcessor('<?xml' . $result['recordRow'], true,
                 Tinebase_Export_Richtext_TemplateProcessor::TYPE_RECORD, $_templateProcessor);
             $this->_findAndReplaceSubGroup($processor);
@@ -752,22 +753,35 @@ class Tinebase_Export_Doc extends Tinebase_Export_Abstract implements Tinebase_R
             $processor->setMainPart('<?xml');
             $result['recordRowProcessor'] = $processor;
 
-            if (str_contains($_templateProcessor->getMainPart(), '${GROUP_HEADER}')) {
-                $result['groupHeaderRow'] = str_replace('${GROUP_HEADER}', '', $_templateProcessor->replaceRow('${GROUP_HEADER}', ''));
-            }
-
-            if (str_contains($_templateProcessor->getMainPart(), '${GROUP_FOOTER}')) {
-                $result['groupFooterRow'] = str_replace('${GROUP_FOOTER}', '', $_templateProcessor->replaceRow('${GROUP_FOOTER}', ''));
-            }
-
-            if (str_contains($_templateProcessor->getMainPart(), '${GROUP_SEPARATOR}')) {
-                $result['groupSeparatorRow'] = str_replace('${GROUP_SEPARATOR}', '', $_templateProcessor->replaceRow('${GROUP_SEPARATOR}', ''));
+            $groupRows = [
+                'groupHeaderRow' => '${GROUP_HEADER}',
+                'groupFooterRow' => '${GROUP_FOOTER}',
+                'groupSeparatorRow' => '${GROUP_SEPARATOR}',
+            ];
+            foreach ($groupRows as $key => $marker) {
+                if (str_contains($_templateProcessor->getMainPart(), $marker)) {
+                    $row = str_replace($marker, '', $_templateProcessor->replaceRow($marker, ''));
+                    $result[$key] = $this->_removeTableHeaderFlag($row);
+                }
             }
         } else {
             $result = null;
         }
 
         return $result;
+    }
+
+    /**
+     * a row repeated for each record / group is no header row of the table: with "repeat as header row" (e.g. set
+     * by mistake together with the header row) all rows are header rows, and OnlyOffice keeps them together - the
+     * table starts on a new page instead of breaking across pages
+     *
+     * @param string $_rowXml
+     * @return string
+     */
+    protected function _removeTableHeaderFlag(string $_rowXml): string
+    {
+        return preg_replace('/<w:tblHeader\b[^>]*\/>/', '', $_rowXml);
     }
 
     /**
