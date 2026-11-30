@@ -6,6 +6,7 @@
  */
 
 import { escape as escapeHtml } from 'lodash';
+import { openTokenLink } from './publicToken';
 
 /**
  * email address of an (expired) account token - the payload of a JWT is readable without the key
@@ -63,7 +64,7 @@ export function handleExpiredLink ({ token, eventId, showModal, formatMessage })
         const data = await requestNewLink(eventId, email);
         if (Array.isArray(data) && data[0]) {
           // logged in: the server returns the link directly
-          window.location.href = `${window.location.origin}${data[0]}`;
+          openTokenLink(data[0]);
           return;
         }
         showModal({

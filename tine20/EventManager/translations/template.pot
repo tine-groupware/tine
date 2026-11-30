@@ -447,6 +447,9 @@ msgstr ""
 msgid "Contact"
 msgstr ""
 
+msgid "To register or to manage your registrations, please confirm your email address."
+msgstr ""
+
 msgid "Information of the event:"
 msgstr ""
 

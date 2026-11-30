@@ -896,7 +896,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
      * @param string $token
      * @param string|null $event_id event of the registration form (its registrations come first for the prefill)
      */
-    public function publicApiGetAccountDetails($token, $event_id = null)
+    public function publicApiGetAccountDetails($token = null, $event_id = null)
     {
         //$assertAclUsage = $this->assertPublicUsage();
         $restoreFns = [$this->assertPublicUsage()];

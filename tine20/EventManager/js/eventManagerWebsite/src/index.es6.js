@@ -13,6 +13,7 @@ import Contact from "./Contact.vue";
 import EventDetail from "./EventDetail.vue";
 import Events from "./Events.vue";
 import Registration from "./Registration.vue";
+import { hideTokenInAddress } from './publicToken';
 
 const routes = [
   { path: '/', redirect: '/events' },
@@ -22,6 +23,9 @@ const routes = [
   {path: '/events', name: 'events', component: Events, props: true},
   {path: '/event/:id/registration/:token?', name: 'registration', component: Registration, props: true},
 ]
+
+// before the router reads the address: no account token in the address (see publicToken.js)
+hideTokenInAddress();
 
 const { mount } = createTineApp(App, {
   textdomain: 'EventManager',
