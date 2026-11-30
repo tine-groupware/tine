@@ -642,9 +642,10 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
      * NOTE: the rollback rolls back all open transactions, so this does nothing inside a transaction
      *
      * @param string $id
-     * @return array the id of the invoice if it was updated
+     * @param bool $persist false: only check, the invoice is not updated
+     * @return array the id of the invoice if it was updated (or would have been updated)
      */
-    public function checkForUpdate($id)
+    public function checkForUpdate($id, bool $persist = true)
     {
         $invoiceController = Sales_Controller_Document_Invoice::getInstance();
         $invoice = $invoiceController->get($id);
@@ -725,6 +726,14 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' no updates found for: ' . $id);
             }
             return [];
+        }
+
+        if (! $persist) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' invoice positions of invoice ' . $id
+                    . ' changed, not updating them');
+            }
+            return [$invoice->getId()];
         }
 
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {

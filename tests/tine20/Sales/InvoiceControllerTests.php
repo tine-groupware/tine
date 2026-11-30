@@ -16,6 +16,8 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  */
 class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
 {
+    use GetProtectedMethodTrait;
+
     protected $_testUser = NULL;
 
     protected $sharedTimesheet = null;
@@ -515,6 +517,49 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         sleep(1);
 
         $this->assertEmpty($this->_invoiceController->checkForUpdate($result[0]));
+    }
+
+    /**
+     * an auto invoice is checked for updates before it is booked, the booking is refused if its positions changed
+     */
+    public function testCheckForUpdateBeforeBooking()
+    {
+        $result = $this->_createInvoiceUpdateRecreationFixtures();
+        $this->_commitFixtures();
+        // invoices of 01-01 and 04-01, the timesheet of 03-18 is in the second one
+        $invoiceId = $result['created'][1];
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $invoice = $invoiceController->get($invoiceId);
+        $invoice->{Sales_Model_Document_Invoice::FLD_INVOICE_STATUS} = Sales_Model_Document_Invoice::STATUS_BOOKED;
+
+        // nothing changed: the booking is not refused
+        // (not booked here, the committed fixtures are removed in tearDown(), booked invoices can't be deleted)
+        $checkBeforeBooking = $this->getProtectedMethod(Sales_Controller_Document_Invoice::class,
+            '_checkAutoInvoiceForUpdateBeforeBooking');
+        $checkBeforeBooking->invoke($invoiceController, $invoice);
+
+        $this->sharedTimesheet->id = null;
+        $this->_timesheetController->create($this->sharedTimesheet);
+
+        try {
+            $invoiceController->update($invoice);
+            $this->fail('the booking of the invoice with changed accountables should be refused');
+        } catch (Tinebase_Exception_SystemGeneric $e) {
+            $this->assertSame(Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_(
+                'The accountables of the invoice changed, its positions are not up to date anymore. The invoice can only be booked after it has been updated.'
+            ), $e->getMessage());
+        }
+
+        // the check doesn't update the invoice
+        $this->assertFalse($invoiceController->get($invoiceId)->isBooked());
+        $this->_checkInvoiceUpdateExistingTimeaccount($invoiceId, 2);
+
+        // updated, the booking is not refused anymore
+        $this->assertSame([$invoiceId], $this->_invoiceController->checkForUpdate($invoiceId));
+        $this->_checkInvoiceUpdateExistingTimeaccount($invoiceId);
+        $invoice = $invoiceController->get($invoiceId);
+        $invoice->{Sales_Model_Document_Invoice::FLD_INVOICE_STATUS} = Sales_Model_Document_Invoice::STATUS_BOOKED;
+        $checkBeforeBooking->invoke($invoiceController, $invoice);
     }
 
     protected function _checkInvoiceUpdateExistingTimeaccount($invoiceId, $result = 4)

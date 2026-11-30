@@ -380,11 +380,48 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
 
     public function update(Tinebase_Record_Interface $_record, $_duplicateCheck = true, $_updateDeleted = false)
     {
+        // before the transaction of the update is started, see Sales_Controller_Invoice::checkForUpdate()
+        $this->_checkAutoInvoiceForUpdateBeforeBooking($_record);
+
         $this->_setAutoincrementValuesCounter = 0;
         try {
             return parent::update($_record, $_duplicateCheck, $_updateDeleted);
         } finally {
             $this->_setAutoincrementValuesCounter = 0;
+        }
+    }
+
+    /**
+     * the accountables of an auto invoice may change after it was created (e.g. a timesheet was added): the invoice is
+     * checked for updates before it is booked. If its invoice positions changed, the booking is refused, the invoice
+     * is not updated here.
+     *
+     * @param SMD_Invoice $_record
+     * @throws Tinebase_Exception_SystemGeneric if the invoice positions changed
+     */
+    protected function _checkAutoInvoiceForUpdateBeforeBooking(Tinebase_Record_Interface $_record): void
+    {
+        if (!$_record->getId() || !$_record->isBooked()) {
+            return;
+        }
+
+        try {
+            /** @var SMD_Invoice $currentRecord */
+            $currentRecord = $this->getBackend()->get($_record->getId());
+        } catch (Tinebase_Exception_NotFound) {
+            // e.g. deleted, up to the update
+            return;
+        }
+        if ($currentRecord->isBooked() || $currentRecord->{SMD_Invoice::FLD_REVERSAL}
+                || null === $currentRecord->{SMD_Invoice::FLD_CONTRACT_ID}
+                || null === $currentRecord->{SMD_Invoice::FLD_AUTO_INVOICE_BILLING_DATE}) {
+            return;
+        }
+
+        if (!empty(Sales_Controller_Invoice::getInstance()->checkForUpdate($_record->getId(), persist: false))) {
+            throw new Tinebase_Exception_SystemGeneric(Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_(
+                'The accountables of the invoice changed, its positions are not up to date anymore. The invoice can only be booked after it has been updated.'
+            ));
         }
     }
 
