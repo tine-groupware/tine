@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Tine 2.0 - Bookmarks\n"
 "POT-Creation-Date: 2008-05-17 22:12+0100\n"
-"PO-Revision-Date: 2026-11-17 15:57+0100\n"
+"PO-Revision-Date: 2026-11-26 15:42+0100\n"
 "Last-Translator: corneliusweiss <mail@corneliusweiss.de>, 2024\n"
 "Language-Team: German (https://app.transifex.com/tine/teams/16133/de/)\n"
 "Language: de\n"
@@ -185,8 +185,8 @@ msgstr "EventManager-Anmeldungen-Geheimstring"
 msgid "The EventManager JWT secret string"
 msgstr "Veranstaltungsmanager JWT geheim string"
 
-msgid "Participants are allowed to register"
-msgstr "Die Teilnehmende dürfen anmelden"
+msgid "Registrants are allowed to register"
+msgstr "Die Anmeldenden dürfen anmelden"
 
 msgid "Anyone"
 msgstr "Jeder"
@@ -195,7 +195,7 @@ msgid "Only themselves"
 msgstr "Nur sich selbst"
 
 msgid "Dependants"
-msgstr "Berechtigte"
+msgstr "Angehörige (z. B. eigene Kinder)"
 
 msgid "Pastoral Erzbistum Hamburg URL to events"
 msgstr "Pastoral Erzbistum Hamburg URL zu Veranstaltungen"
@@ -280,6 +280,9 @@ msgstr "Anmeldungen"
 
 msgid "Deregistered"
 msgstr "Abgemeldet"
+
+msgid "For this event, participants can only be registered by another person (e.g. children by their parents)."
+msgstr "Für diese Veranstaltung können Teilnehmende nur von einer anderen Person angemeldet werden (z. B. Kinder von ihren Eltern)."
 
 msgid "Minors must be registered by a legal guardian!"
 msgstr "Minderjährige Personen müssen durch eine Sorgeberechtigte Person angemeldet werden!"
@@ -566,13 +569,16 @@ msgid "Welcome back! "
 msgstr "Willkommen zurück! "
 
 msgid "If you want to register someone new, please"
-msgstr "Wenn Sie eine neue Person anmelden möchten"
+msgstr "Wenn Sie eine neue Person anmelden möchten,"
 
 msgid "click here"
 msgstr "klicken Sie hier"
 
 msgid "Otherwise you can continue to update your registration."
 msgstr "Andernfalls können Sie mit der Aktualisierung Ihrer Anmeldung fortfahren."
+
+msgid "You can continue to update your registration."
+msgstr "Sie können mit der Aktualisierung Ihrer Anmeldung fortfahren."
 
 msgid "Please review the participant's details and complete the registration as the legal guardian."
 msgstr "Bitte überprüfen Sie die Angaben zur teilnehmende Person und schließen Sie die Anmeldung als sorgeberechtigte Person ab."
@@ -956,8 +962,8 @@ msgstr "Veranstaltungsanmeldungen"
 msgid "Event Appointments"
 msgstr "Veranstaltungstermine"
 
-msgid "Decide if a person is allowed to register another in this event. Dependants are those register in the Addressbook as parents/kids/partners of the registrant"
-msgstr "„Legen Sie fest, ob eine Person bei dieser Veranstaltung eine andere Person anmelden darf. Als Berechtigte gelten diejenigen, die im Adressbuch als Eltern, Kinder oder Partner des Anmeldenden eingetragen sind.“"
+msgid "Decide whom the registrant may register for this event. Dependants: the registrant always registers another person (e.g. a parent their children), who becomes a dependant of the registrant."
+msgstr "Legen Sie fest, wen die anmeldende Person zu dieser Veranstaltung anmelden darf. Berechtigte: Die anmeldende Person meldet immer eine andere Person an (z. B. ein Elternteil seine Kinder), die dann als berechtigte Person der anmeldenden Person gespeichert wird."
 
 msgid "Registrant Contact Fields"
 msgstr "Anmeldendekontaktfelder"

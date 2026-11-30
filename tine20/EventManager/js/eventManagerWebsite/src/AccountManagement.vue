@@ -193,13 +193,15 @@ const participantsDropdownOptions = computed(() => {
 
   const registerOthersNum = Number(registerOthers);
 
-  if (registerOthersNum === 1) {
+  // "Dependants" (3): a new participant becomes a dependant of the registrant
+  if (registerOthersNum === 1 || registerOthersNum === 3) {
     options.push({ value: null, text: formatMessage('New participant') });
   }
 
   const seen = new Set();
 
-  if (accountOwner.value && accountOwner.value.n_fileas) {
+  // "Dependants" (3): the account owner is the registrant, never the participant
+  if (registerOthersNum !== 3 && accountOwner.value && accountOwner.value.n_fileas) {
     const ownerId = accountOwner.value?.id;
     if (ownerId && !seen.has(ownerId)) {
       options.push({

@@ -240,6 +240,83 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
+     * "Dependants": a registrant can't register themselves
+     */
+    public function testPublicApiPostRegistrationDependantsEventRefusesSelfRegistration()
+    {
+        $this->_commitTestTransaction();
+
+        $event = $this->_createDependantsEvent();
+        $email = $this->_getUniqueEmail('self');
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $email)
+        );
+
+        self::assertSame(422, $status, print_r($data, true));
+        self::assertSame($this->_translate(
+            'For this event, participants can only be registered by another person (e.g. children by their parents).'
+        ), $data['error']);
+        $this->_assertNoRegistrations($event);
+    }
+
+    /**
+     * "Dependants": a participant with an own email becomes a dependant of the registrant as well (without email
+     * this was the case before already), once
+     */
+    public function testPublicApiPostRegistrationDependantsEventParticipantWithEmailBecomesDependant()
+    {
+        $event = $this->_createDependantsEvent();
+        $guardianEmail = $this->_getUniqueEmail('guardian');
+        $kidEmail = $this->_getUniqueEmail('kid');
+        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
+        $body['contactDetails']['email'] = $kidEmail;
+
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+
+        $guardianContact = Addressbook_Controller_Contact::getInstance()->getContactByEmail($guardianEmail);
+        $kid = $this->_assertDependantContact(
+            $guardianContact->getId(),
+            $this->_getRegisterContact($data['id'], 'participant')
+        );
+        self::assertSame($kidEmail, $kid->email);
+
+        // registered again (another event): no second relation
+        $event2 = $this->_createDependantsEvent();
+        $body = $this->_getOnBehalfBody($event2->getId(), $guardianEmail, []);
+        $body['contactDetails']['email'] = $kidEmail;
+        [$status, $data] = $this->_postRegistration($event2->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertCount(1, $this->_getDependantRelations($guardianContact->getId()));
+    }
+
+    /**
+     * "Anyone": a participant with an own email stays an own contact, no dependant
+     */
+    public function testPublicApiPostRegistrationAnyoneEventParticipantWithEmailIsNoDependant()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $guardianEmail = $this->_getUniqueEmail('guardian');
+        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
+        $body['contactDetails']['email'] = $this->_getUniqueEmail('kid');
+
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+
+        $guardianContact = Addressbook_Controller_Contact::getInstance()->getContactByEmail($guardianEmail);
+        self::assertCount(0, $this->_getDependantRelations($guardianContact->getId()));
+    }
+
+    protected function _createDependantsEvent(): EventManager_Model_Event
+    {
+        [$event] = $this->_createEventWithOptions();
+        $event->{EventManager_Model_Event::FLD_REGISTER_OTHERS} = EventManager_Config::REGISTER_OTHERS_DEPENDANTS;
+        return EventManager_Controller_Event::getInstance()->update($event);
+    }
+
+    /**
      * dependants of different guardians with the same name must not be mixed up
      */
     public function testPublicApiPostRegistrationOnBehalfDependantIsPerGuardian()
