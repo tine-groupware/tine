@@ -71,11 +71,13 @@ import {
   onBeforeMount,
   computed,
   ref,
-  reactive
+  reactive,
+  watch
 } from 'vue';
 
 import SinglePage from './../../../../Tinebase/js/SinglePageApplication.vue';
 import { useRoute } from 'vue-router';
+import { openTokenLink } from './publicToken';
 
 // these pages load the account data themselves and offer a new link if it has expired
 const route = useRoute();
@@ -174,7 +176,7 @@ const requestRegistrationLink = (email) =>
 const redirectIfLinkReturned = async (response) => {
   const data = await response.json();
   if (Array.isArray(data) && data[0]) { // logged in to tine
-    window.location.href = `${window.location.origin}${data[0]}`;
+    openTokenLink(data[0]);
     return true;
   }
   return false;
@@ -200,6 +202,14 @@ const openEmailModal = async () => {
     onConfirm: handleEmailSubmit,
   });
 };
+
+// account page without account token in the tab (e.g. a copied address): the double opt-in again - the event page
+// handles its own confirmEmail
+watch(() => [route.name, route.query.confirmEmail], ([name, confirmEmail]) => {
+  if (name === 'events' && confirmEmail) {
+    openEmailModal();
+  }
+}, { immediate: true });
 
 const handleEmailSubmit = async (email) => {
   try {

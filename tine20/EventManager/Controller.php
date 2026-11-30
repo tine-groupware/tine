@@ -72,12 +72,12 @@ class EventManager_Controller extends Tinebase_Controller_Event
                 'publicApiStatic',
                 [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
             ))->toArray());
-            $routeCollector->get('/event/{event_id}[/registration/{token}]', (new Tinebase_Expressive_RouteHandler(
+            $routeCollector->get('/event/{event_id}[/registration[/{token}]]', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiGetEvent',
                 [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
             ))->toArray());
-            $routeCollector->get('/account/{token}[/event/{event_id}]', (new Tinebase_Expressive_RouteHandler(
+            $routeCollector->get('/account[/{token}[/event/{event_id}]]', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiGetAccountDetails',
                 [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]

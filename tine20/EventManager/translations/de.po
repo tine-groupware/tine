@@ -451,6 +451,9 @@ msgstr "Ihre Anmeldung konnte nicht stoniert werden. Bitte versuchen Sie es spä
 msgid "Contact"
 msgstr "Kontakt"
 
+msgid "To register or to manage your registrations, please confirm your email address."
+msgstr "Um sich anzumelden oder Ihre Anmeldungen zu verwalten, bestätigen Sie bitte Ihre E-Mail-Adresse."
+
 msgid "Information of the event:"
 msgstr "Informationen zur Veranstaltung:"
 

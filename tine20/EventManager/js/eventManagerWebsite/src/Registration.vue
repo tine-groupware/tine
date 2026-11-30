@@ -335,6 +335,7 @@
 import {computed, ref, reactive, watch, onMounted} from 'vue';
 import {useFormatMessage} from './index.es6';
 import { handleExpiredLink } from './expiredLink';
+import { getToken, getConsentToken, clearConsentToken } from './publicToken';
 import EventNotFound from './EventNotFound.vue';
 const { formatMessage } = useFormatMessage();
 
@@ -445,7 +446,7 @@ const showRegistrantCheckbox = computed(() =>
 const startNewRegistration = () => {
   const params = new URLSearchParams({ newProfile: 'true', participantId: 'null' });
   window.location.href = `${window.location.origin}/EventManager/view/event/${route.params.id}`
-    + `/registration/${route.params.token}?${params}`;
+    + `/registration${route.params.token ? `/${route.params.token}` : ''}?${params}`;
 };
 
 const eventDetails = ref({
@@ -979,7 +980,7 @@ const loadPreviouslyUploadedFile = async (optionId, nodeId, fileName, regId) => 
   const params = new URLSearchParams({
     registrationId: regId,
     eventId: route.params.id,
-    token: route.params.token,
+    token: getToken(route),
   });
   const response = await fetch(`/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`);
   if (!response.ok) {
@@ -1492,7 +1493,7 @@ const downloadUploadedFile = (optionId) => {
 const uploadFileForOption = async (eventId, registrationId, optionId, files) => {
   const formData = new FormData();
   formData.append('eventId', eventId);
-  formData.append('token', route.params.token);
+  formData.append('token', getToken(route));
 
   Array.from(files).forEach(file => {
     formData.append('files[]', file);
@@ -1602,7 +1603,7 @@ const postRegistration = async () => {
   });
 
   const registration = {
-    token: route.params.token,
+    token: getToken(route),
     eventId,
     contactDetails: pickFields(contactDetails.value, visibleParticipantContactFields.value),
     registrantDetails: pickFields(registrantDetails.value, visibleRegistrantContactFields.value),
@@ -1637,6 +1638,10 @@ const postRegistration = async () => {
       throw err;
     }
     localRegistrationId = data.id;
+    if (isGuardianConsentFlow.value) {
+      // used up: later registrations in this tab are no consent confirmations
+      clearConsentToken();
+    }
 
     if (hasFileChanged.value) {
       await uploadFiles(eventId, localRegistrationId);
@@ -1684,8 +1689,8 @@ const postRegistration = async () => {
 const goToAccountPage = () => {
   clearForm();
   const baseUrl = window.location.origin;
-  const token = route.params.token;
-  window.location.href = `${baseUrl}/EventManager/view/account/${token}`;
+  // the account token stays in the tab (publicToken.js)
+  window.location.href = `${baseUrl}/EventManager/view/account`;
 };
 
 const requestParentConsent = async () => {
@@ -1696,7 +1701,7 @@ const requestParentConsent = async () => {
 
   const body = {
     eventId,
-    token: route.params.token,
+    token: getToken(route),
     parentEmail: parentEmail.value.trim(),
     contactDetails: contactDetails.value,
     replies: buildFilteredReplies(),
@@ -1751,7 +1756,7 @@ const openCancelConfirmation = () => {
 };
 
 const confirmCancel = async () => {
-  const token = route.params.token;
+  const token = getToken(route);
   let eventId = route.params.id;
 
   try {
@@ -1859,7 +1864,7 @@ const handleGuardianFromConsent = (pending) => {
 const fetchEvent = async () => {
   let eventId = route.params.id;
   // the token is needed: draft events are only available in the preview
-  const response = await fetch(`/EventManager/event/${eventId}/registration/${route.params.token}`, {
+  const response = await fetch(`/EventManager/event/${eventId}/registration/${getToken(route)}`, {
     method: 'GET'
   });
   if (!response.ok) {
@@ -1884,7 +1889,7 @@ const fetchEvent = async () => {
 };
 
 const fetchAccountData = async () => {
-  let token = route.params.token;
+  let token = getToken(route);
 
   if (!isJwt(token)) {
     isPreview.value = true;
@@ -1915,6 +1920,12 @@ const fetchAccountData = async () => {
 };
 
 onMounted(async () => {
+  // no account token in this tab (e.g. a copied or shared address): the double opt-in again, on the event page
+  if (!getToken(route)) {
+    router.replace({ name: 'event-detail', params: { id: route.params.id }, query: { confirmEmail: '1' } });
+    return;
+  }
+
   const participantIdFromUrl = route.query.participantId && route.query.participantId !== 'null'
     ? route.query.participantId
     : null;
@@ -1928,7 +1939,7 @@ onMounted(async () => {
      registrationId.value = registrationIdFromUrl;
    }
 
-  consentToken.value = route.query.consent || null;
+  consentToken.value = getConsentToken();
 
   await Promise.all([fetchEvent(), fetchAccountData()]);
   if (eventNotFound.value) {

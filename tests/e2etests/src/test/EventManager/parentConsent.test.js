@@ -235,8 +235,14 @@ afterAll(async () => {
 const CONSENT_TEXT = 'Ich willige in die Verarbeitung und Speicherung meiner eingegebenen Daten zum Zweck der Durchführung der Veranstaltung ein.';
 
 /**
+ * the account token of the tab (see publicToken.js of the website)
+ */
+const getTabToken = (page) => page.evaluate(() => sessionStorage.getItem('EventManager.accountToken'));
+
+/**
  * the minor opens the registration form via the event page and requests the consent of the guardian
- * @return {string} url of the registration form (contains the account token of the email verification)
+ * @return {string} link of the email verification: url of the registration form with the account token (the page
+ *         itself keeps the token out of the address, in the sessionStorage of the tab)
  */
 const requestConsent = async (minor) => {
     await publicPage.goto(`${process.env.TEST_URL}/EventManager/view/event/${eventId}`, {waitUntil: 'networkidle2'});
@@ -246,7 +252,7 @@ const requestConsent = async (minor) => {
         lib.clickOnElementWithLabel(publicPage, '.action-button', 'Anmelden / Meine Anmeldung bearbeiten'),
     ]);
     await publicPage.waitForSelector('.registration-container', {visible: true});
-    const formUrl = publicPage.url();
+    const formUrl = `${publicPage.url().split('?')[0]}/${await getTabToken(publicPage)}`;
 
     await fillByLabel(publicPage, 'Vorname', minor.given);
     await fillByLabel(publicPage, 'Nachname', minor.family);
@@ -366,14 +372,18 @@ describe('expired links', () => {
     }, 180000);
 
     test('an expired link of the email verification offers a new link', async () => {
+        // the link of the email verification with the expired token
         await publicPage.goto(formUrl, {waitUntil: 'networkidle2'});
         await waitForModal(publicPage, 'Link abgelaufen');
+        const expiredToken = await getTabToken(publicPage);
         // logged in: the new link comes directly (otherwise by email) -> registration form with a new token
         await Promise.all([
             publicPage.waitForNavigation({waitUntil: 'networkidle2'}),
             lib.clickOnElementWithLabel(publicPage, '.modal.show button', 'Neuen Link senden'),
         ]);
         await publicPage.waitForSelector('.registration-container', {visible: true});
-        expect(publicPage.url()).not.toEqual(formUrl);
+        // the token is not in the address any more: the tab holds the new one
+        expect(publicPage.url()).not.toContain(expiredToken);
+        expect(await getTabToken(publicPage)).not.toEqual(expiredToken);
     }, 180000);
 });
