@@ -1485,6 +1485,9 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
         // cache is created by the owner of the account
         $this->_json->getAttachmentCache($id);
 
+        // the access denied exception in create() rolls back all transactions - that would remove the message and
+        // cache of this test (created in the test transaction) and the next call would fail with not found
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_Core::setUser($this->_personas['sclever']);
         try {
             Felamimail_Controller_AttachmentCache::getInstance()->get($id);
