@@ -98,8 +98,6 @@ class Setup_Core extends Tinebase_Core
         $request = new \Zend\Http\PhpEnvironment\Request();
         self::set(self::REQUEST, $request);
         
-        $server = NULL;
-
         /**************************** JSON API *****************************/
         if ( (isset($_SERVER['HTTP_X_TINE20_REQUEST_TYPE']) && $_SERVER['HTTP_X_TINE20_REQUEST_TYPE'] == 'JSON')  || 
              (isset($_POST['requestType']) && $_POST['requestType'] == 'JSON')
