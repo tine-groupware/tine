@@ -53,6 +53,7 @@ require('./CalDAVContainerPropertiesHookField');
 require('./AddToEventPanel');
 require('./calendarRenderer');
 require('./ImportDialog');
+require('./importIcsAttachmentAction');
 require('./CalendarPanelSplitPlugin');
 require('./RruleFilter');
 require('./WeekdayFilter');
