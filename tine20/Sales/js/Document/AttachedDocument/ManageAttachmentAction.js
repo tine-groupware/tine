@@ -56,7 +56,13 @@ export const decorateAttachmentsGrid = (editDialog) => {
     }
 
     // attached_documents may change without changes of the attachments (e.g. apply changes)
-    editDialog.on('load', () => grid.rendered && grid.getView().refresh())
+    // NOTE: no return value - a listener returning false stops the event for all further listeners (e.g. the one
+    //       of editDialog.loadRecord(), which then never resolves)
+    editDialog.on('load', () => {
+        if (grid.rendered) {
+            grid.getView().refresh()
+        }
+    })
 }
 
 Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
