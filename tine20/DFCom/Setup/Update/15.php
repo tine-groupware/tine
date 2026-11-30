@@ -74,7 +74,7 @@ class DFCom_Setup_Update_15 extends Setup_Update_Abstract
         ]);
 
         // add DFCom_device_list_absenceReasons to all devices
-        foreach(DFCom_Controller_Device::getInstance()->getAll() as $device) {
+        foreach (DFCom_Controller_Device::getInstance()->getAll() as $device) {
             $exportDefinition = Tinebase_ImportExportDefinition::getInstance()->getByName('DFCom_device_list_timeaccounts');
             $options = Tinebase_ImportExportDefinition::getInstance()->getOptionsAsZendConfigXml($exportDefinition);
             DFCom_Controller_DeviceList::getInstance()->create(new DFCom_Model_DeviceList([
@@ -86,6 +86,6 @@ class DFCom_Setup_Update_15 extends Setup_Update_Abstract
         }
 
         Setup_SchemaTool::updateSchema([DFCom_Model_DeviceList::class]);
-        $this->addApplicationUpdate('DFCom', '15.2', self::RELEASE015_UPDATE001);
+        $this->addApplicationUpdate('DFCom', '15.2', self::RELEASE015_UPDATE002);
     }
 }
