@@ -146,6 +146,40 @@ class Tinebase_FileSystem_PreviewTest extends TestCase
         $this->assertSame($thumbNode->object_id, $newThumbNode->object_id);
     }
 
+    /**
+     * previews are stored per hash: a (stale) node with the same content must not recreate (= delete and
+     * overwrite) previews that were already created for another node
+     */
+    public function testCreatePreviewsForStaleNodeWithSameHash()
+    {
+        $node = $this->testCreatePreviewsFormNodeSuccess();
+        $basePath = Tinebase_FileSystem::getInstance()->getPathOfNode($this->_previews->getBasePathNode(), true)
+            . '/' . substr($node->hash, 0, 3) . '/' . substr($node->hash, 3);
+        $thumbNode = Tinebase_FileSystem::getInstance()->stat($basePath . '/thumbnail_0.jpg');
+
+        $path = $this->_basePath . '/PHPUNIT/sameContent.txt';
+        $handle = $this->_fileSystem->fopen($path, 'w');
+        fwrite($handle, 'phpunit');
+        $this->_fileSystem->fclose($handle);
+        $otherNode = $this->_fileSystem->stat($path);
+        $this->assertSame($node->hash, $otherNode->hash);
+        $this->assertNotSame($node->getId(), $otherNode->getId());
+
+        // node loaded before the previews of the hash were created (e.g. by a concurrent queue job)
+        $otherNode->preview_count = 0;
+        $this->_previewService->setThrowExceptionGetPreviewsForFile(
+            new Tinebase_Exception('previews must not be created again'));
+
+        $this->assertTrue($this->_previews->createPreviewsFromNode($otherNode));
+        $this->assertEquals(3, $otherNode->preview_count);
+
+        Tinebase_FileSystem::getInstance()->clearStatCache();
+        $newThumbNode = Tinebase_FileSystem::getInstance()->stat($basePath . '/thumbnail_0.jpg');
+        $this->assertSame($thumbNode->getId(), $newThumbNode->getId());
+        $this->assertEquals($thumbNode->seq, $newThumbNode->seq, 'previews must not have been recreated');
+        $this->assertEquals(3, $this->_fileSystem->stat($path)->preview_count);
+    }
+
     public function testCreatePreviewsFormNodeFailPreviewCreationFailed()
     {
         $this->_previewService->setReturnValueGetPreviewsForFile(false);
