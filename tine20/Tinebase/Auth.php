@@ -269,16 +269,13 @@ class Tinebase_Auth
      */
     public function isValidPassword($_username, $_password)
     {
-        $this->_backend->setIdentity($_username);
-        $this->_backend->setCredential($_password);
-        
-        $result = $this->_backend->authenticate();
+        // own backend instance: an ldap backend stays bound as the authenticated user and can't search for
+        // accounts any more - every further authentication with the same instance fails
+        $backend = Tinebase_Auth_Factory::factory(self::getConfiguredBackend());
+        $backend->setIdentity($_username);
+        $backend->setCredential($_password);
 
-        if ($result->isValid()) {
-            return true;
-        }
-        
-        return false;
+        return $backend->authenticate()->isValid();
     }
     
     /**
