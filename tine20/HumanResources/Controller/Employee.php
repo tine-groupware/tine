@@ -113,7 +113,12 @@ class HumanResources_Controller_Employee extends Tinebase_Controller_Record_Abst
         $firstYear = (int) $firstDate->format('Y');
         $lastYear  = (int) $lastDate->format('Y');
         $accountController = HumanResources_Controller_Account::getInstance();
-        
+
+        if (empty($accountController->filterEmployeesWithActiveUser([$_createdRecord->getId()]))) {
+            // no accounts for employees with a deactivated user account
+            return;
+        }
+
         while ($firstYear <= $lastYear) {
             $account = new HumanResources_Model_Account(array(
                 'employee_id' => $_createdRecord->getId(),

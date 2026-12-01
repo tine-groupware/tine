@@ -457,4 +457,56 @@ class HumanResources_Controller_ContractTests extends HumanResources_TestCase
             static::assertSame($expected, $findBase->invoke(null, $vacationDays, $weeklyDays));
         }
     }
+
+    /**
+     * accounts are only created for employees with an active user account (or without a user account): neither when
+     * the employee is created nor by createMissingAccounts() (e.g. the scheduler for the year after next)
+     */
+    public function testCreateAccountsOnlyForActiveUsers()
+    {
+        $year = (int) Tinebase_DateTime::now()->format('Y');
+        $employeeController = HumanResources_Controller_Employee::getInstance();
+        $accountController = HumanResources_Controller_Account::getInstance();
+        $contractBackend = new HumanResources_Backend_Contract();
+
+        Tinebase_User::getInstance()->setStatus($this->_personas['pwulf']->getId(), Tinebase_Model_User::ACCOUNT_STATUS_DISABLED);
+        // NOTE: the status is expired from the day after the expiry date on
+        Tinebase_User::getInstance()->setExpiryDate($this->_personas['jsmith']->getId(), Tinebase_DateTime::now()->subDay(2));
+
+        $employees = [];
+        foreach (['sclever', 'pwulf', 'jsmith', 'rwright'] as $loginName) {
+            $employee = $this->_getEmployee($loginName);
+            if ('rwright' === $loginName) {
+                // employee without user account
+                $employee->account_id = null;
+            }
+            $employee = $employeeController->create($employee);
+            $contract = $this->_getContract(new Tinebase_DateTime($year . '-01-01 00:00:00'));
+            $contract->employee_id = $employee->getId();
+            $contractBackend->create($contract);
+            $employees[$loginName] = $employee;
+        }
+
+        $accountYears = function (HumanResources_Model_Employee $employee) use ($accountController): array {
+            $years = $accountController->search(new HumanResources_Model_AccountFilter([
+                ['field' => 'employee_id', 'operator' => 'equals', 'value' => $employee->getId()],
+            ]))->year;
+            sort($years);
+            return array_map('intval', $years);
+        };
+
+        // created with the employee: this year and the next
+        $this->assertSame([$year, $year + 1], $accountYears($employees['sclever']), 'active user');
+        $this->assertSame([$year, $year + 1], $accountYears($employees['rwright']), 'employee without user account');
+        $this->assertSame([], $accountYears($employees['pwulf']), 'disabled user');
+        $this->assertSame([], $accountYears($employees['jsmith']), 'expired user');
+
+        // the scheduler creates the accounts of the year after next
+        $accountController->createMissingAccounts($year + 2);
+
+        $this->assertSame([$year, $year + 1, $year + 2], $accountYears($employees['sclever']), 'active user');
+        $this->assertSame([$year, $year + 1, $year + 2], $accountYears($employees['rwright']), 'employee without user account');
+        $this->assertSame([], $accountYears($employees['pwulf']), 'disabled user');
+        $this->assertSame([], $accountYears($employees['jsmith']), 'expired user');
+    }
 }
