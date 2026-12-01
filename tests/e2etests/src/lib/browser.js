@@ -310,10 +310,11 @@ export default {
      * @param {puppeteer.Page} page
      * @param text
      * @returns {Promise<*>}
+     * @deprecated use a scoped CSS selector with expect-puppeteer (toClick / toMatchElement with {text}) instead
      */
     getElement: async function (type, page, text) {
         helpers.assertNotAborted('getElement');
-        return page.$x("//" + type + "[contains(., '" + text + "')]");
+        return page.$$("xpath///" + type + "[contains(., '" + text + "')]");
     },
 
     /**
