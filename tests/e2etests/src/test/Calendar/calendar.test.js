@@ -120,7 +120,7 @@ async function addTestCalendar(page, root, calName) {
 async function changeColor(page, calName, color, colorPicker = false) {
     await expectPuppeteer(page).toClick('span', {text: calName, button: 'right'});
     await expectPuppeteer(page).toMatchElement('.x-menu.x-menu-floating.x-layer', {visible: true});
-    let picker = await page.$x('//span[contains(@class,"x-menu-item-text") and contains(.,"Kalender Farbe einstellen")]');
+    let picker = await page.$$('xpath///span[contains(@class,"x-menu-item-text") and contains(.,"Kalender Farbe einstellen")]');
     await picker[0].hover();
     await page.waitForSelector('.x-color-palette');
     if(colorPicker) {
