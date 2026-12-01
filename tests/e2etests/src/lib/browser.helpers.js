@@ -134,11 +134,18 @@ export default {
      * Wait until loading indicators have disappeared, no more network traffic is ongoing, and tine header is available.
      *
      * @param {puppeteer.Page} page
-     * @param {number} timeout
+     * @param {Object} [options]
+     * @param {number} [options.masksTimeout=TEST_TIMEOUT_MASK]
+     * @param {number} [options.networkTimeout=TEST_TIMEOUT_NETWORK_TIMEOUT]
+     * @param {number} [options.networkIdle=TEST_TIMEOUT_NETWORK_IDLE]
      * @returns {Promise<void>}
      */
-    waitForAppReady: async function (page, timeout = this.getEnvInt('TEST_TIMEOUT_MASK')) {
+    waitForAppReady: async function (page, options) {
         this.assertNotAborted('waitForAppReady');
+
+        const masksTimeout = options && options.masksTimeout ? options.masksTimeout : this.getEnvInt('TEST_TIMEOUT_MASK');
+        const networkTimeout = options && options.networkTimeout ? options.networkTimeout : this.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT');
+        const networkIdle = options && options.networkIdle ? options.networkIdle : this.getEnvInt('TEST_TIMEOUT_NETWORK_IDLE');
 
         // Define all selectors of possible masks and loading indicators.
         const maskSelectors = ['.tine-viewport-waitcycle', '.ext-el-mask', '.x-mask-loading'];
@@ -155,13 +162,13 @@ export default {
                         };
                         return masks.every((sel) => !isSelectorVisible(sel));
                     },
-                    { timeout },
+                    { masksTimeout },
                     maskSelectors
                 );
 
                 await page.waitForNetworkIdle({
-                    timeout: this.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT'),
-                    idleTime: this.getEnvInt('TEST_TIMEOUT_NETWORK_IDLE')
+                    timeout: networkTimeout,
+                    idleTime: networkIdle
                 });
             })(),
             'waitForAppReady'
