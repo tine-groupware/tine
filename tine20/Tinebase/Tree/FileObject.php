@@ -167,6 +167,19 @@ class Tinebase_Tree_FileObject extends Tinebase_Backend_Sql_Abstract
     }
 
     /**
+     * returns the highest preview_count of all file revisions with the given hash (0 if there are none)
+     *
+     * @param string $_hash
+     * @return int
+     */
+    public function getPreviewCountByHash(string $_hash): int
+    {
+        return (int)$this->_db->fetchOne($this->_db->select()
+            ->from($this->_tablePrefix . $this->_revisionsTableName, [new Zend_Db_Expr('MAX(preview_count)')])
+            ->where($this->_db->quoteIdentifier('hash') . ' = ?', $_hash));
+    }
+
+    /**
      * @param string $_hash
      * @param integer $_status
      */

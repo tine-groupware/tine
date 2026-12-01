@@ -274,13 +274,26 @@ class Tinebase_FileSystem_Previews
             }
         }
 
-        $lockId = __METHOD__ . $node->getId();
+        // previews are stored per hash, not per node: nodes with the same content (e.g. the same mail attachment)
+        // must not create them concurrently, otherwise they delete / overwrite each others preview files
+        $lockId = __METHOD__ . $node->hash;
         $lock = Tinebase_Core::getMultiServerLock($lockId);
         $lockRaii = new Tinebase_RAII(fn() => $lock->isLocked() && $lock->release());
         if (false === Tinebase_Core::acquireMultiServerLock($lockId)) {
             // we wait until the other job is done, then return
             Tinebase_Core::acquireMultiServerLock($lockId, false);
             return true;
+        }
+
+        // the node might be stale: previews might have been created for this hash in the meantime
+        // (or the node is a new revision with a known hash - its preview_count starts with 0)
+        if (($previewCount = $this->_fsController->getPreviewCountByHash($node->hash)) > (int)$node->preview_count) {
+            $node->preview_count = $previewCount;
+            if ($this->hasPreviews($node)) {
+                // persist the count for all revisions of the hash, otherwise this node still reports no previews
+                $this->_fsController->updatePreviewCount($node->hash, $previewCount);
+                return true;
+            }
         }
 
         $ext = pathinfo($node->name, PATHINFO_EXTENSION);
