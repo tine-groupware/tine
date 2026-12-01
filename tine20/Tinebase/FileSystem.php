@@ -4670,6 +4670,15 @@ class Tinebase_FileSystem implements
 
     /**
      * @param string $_hash
+     * @return int
+     */
+    public function getPreviewCountByHash(string $_hash): int
+    {
+        return $this->_fileObjectBackend->getPreviewCountByHash($_hash);
+    }
+
+    /**
+     * @param string $_hash
      * @param integer $_status
      */
     public function updatePreviewStatus($_hash, $_status)
