@@ -746,12 +746,14 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.htmlEditor.on('toggleFormat', this.onToggleFormat, this);
         this.initHtmlEditorDD();
         
+        // the dialog may be closed meanwhile (e.g. sent or saved as draft right away) - its stores are gone then
+        const isGone = () => this.isDestroyed || !this.recipientGrid?.store;
         await waitFor(() => {
-            return this.recipientGrid.store.getCount() > 0
+            return isGone() || this.recipientGrid.store.getCount() > 0
         });
         _.delay(() => {
             // recipientGrid should have 1 empty item by default
-            if (this.recipientGrid.store.getCount() > 1) {
+            if (!isGone() && this.recipientGrid.store.getCount() > 1) {
                 if (!this.subjectField.getValue()) {
                     this.subjectField.focus();
                 } else {

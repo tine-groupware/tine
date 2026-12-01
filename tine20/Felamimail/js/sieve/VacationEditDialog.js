@@ -152,7 +152,7 @@ Tine.Felamimail.sieve.VacationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
                     let response = await Tine.Felamimail.getVacationMessage(this.record.data);
                     this.vacationPanel.reasonEditor.setValue(response.message);
                 } catch (e) {
-                    Tine.Felamimail.handleRequestException(exception);
+                    Tine.Felamimail.handleRequestException(e);
                 }
             }
         }

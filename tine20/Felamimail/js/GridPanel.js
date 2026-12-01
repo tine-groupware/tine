@@ -419,7 +419,8 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             disabled:true,
             iconCls:'action_print',
             scope:this,
-            menu:{
+            // the print preview is the only menu item and hidden where popup windows are supported (an empty menu otherwise)
+            menu: Ext.supportsPopupWindows ? undefined : {
                 items:[
                     this.action_printPreview
                 ]
@@ -1805,9 +1806,11 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
                 })), Tine.Tasks.Model.Task);
     
                 // a quick hack to prevent duplicated popupwindow
-                config.window.manager.unregister(config.window);
+                // NOTE: Ext.WindowGroup.unregister() deletes win.manager (overlay windows) - keep the reference
+                const manager = config.window.manager;
+                manager?.unregister(config.window);
                 config.window.id = config.window.name = Tine.Tasks.TaskEditDialog.prototype.windowNamePrefix + config.record.id;
-                config.window.manager.register(config.window);
+                manager?.register(config.window);
                 
                 const messageFilter = [{
                     field: 'id',
@@ -1827,7 +1830,7 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
                 
                 await Tine.Felamimail.fileMessages(messageFilter, locations)
                     .catch((error) => {
-                        win.Ext.Msg.show({
+                        Ext.Msg.show({
                             title: this.app.formatMessage('Error'),
                             msg: error.message,
                             buttons: Ext.MessageBox.OK,
