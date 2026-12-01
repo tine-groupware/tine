@@ -44,6 +44,11 @@ Tine.Felamimail.TreeLoader = Ext.extend(Tine.widgets.tree.Loader, {
             
             // we need to call doQuery fn from store to transparently do async request
             fstore.asyncQuery('parent_path', path, function(node, callback, scope, data) {
+                // the tree may be gone meanwhile, e.g. the folder selection dialog closed by a double click
+                // (expands the node and selects the folder at the same time)
+                if (!node.childNodes) {
+                    return;
+                }
                 if (data) {
                     node.beginUpdate();
                     data.each(function(folderRecord) {
