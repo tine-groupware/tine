@@ -1621,11 +1621,13 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
             showFullText: !!this.regionConfig?.showFullText,
         };
         if (this.detailsPanel) {
+            // NOTE: the details panel might not be rendered, e.g. if the grid is nested in an edit dialog
+            const rendered = !!this.detailsPanel.rendered;
             state.detailsPanel = {
                 region:    this.detailsPanelRegion,
                 collapsed: this.detailsPanel.isCollapsed?.() ?? false,
-                width:     this.detailsPanel.getWidth(),
-                height:    this.detailsPanel.getHeight()
+                width:     rendered ? this.detailsPanel.getWidth() : undefined,
+                height:    rendered ? this.detailsPanel.getHeight() : undefined
             };
         }
 
