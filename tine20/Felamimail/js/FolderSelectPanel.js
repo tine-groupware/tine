@@ -238,7 +238,7 @@ Tine.Felamimail.FolderSelectPanel = Ext.extend(Ext.Panel, {
  */
 Tine.Felamimail.FolderSelectPanel.openWindow = function (config) {
     var window = Tine.WindowFactory.getWindow({
-        width: 200,
+        width: 380, // room for the buttons "Cancel" and "Ok" - narrower windows move "Ok" into the overflow menu
         height: 300,
         modal: true,
         name: Tine.Felamimail.FolderSelectPanel.prototype.windowNamePrefix + Ext.id(),
