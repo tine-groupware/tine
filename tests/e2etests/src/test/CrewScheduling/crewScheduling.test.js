@@ -250,7 +250,8 @@ const waitForDragFinished = async () => {
  */
 const waitForCrewSchedulingLoaded = async () => {
     await global.page.waitForSelector(`${GRID} .x-grid3-row`, {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
-    await lib.waitForAppReady(global.page);
+    // Give the app some additional time to settle down, because it reloads before every test.
+    await lib.waitForAppReady(global.page, {networkTimeout: lib.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT') * 2});
 };
 
 /**
@@ -330,7 +331,8 @@ beforeAll(async () => {
     await page.reload({waitUntil: 'domcontentloaded'});
     await lib.waitForPageHeader(page);
     await lib.closeModalDialogs(page);
-    await lib.waitForAppReady(page);
+    // Give it some extra time to prevent timeout issues in the CI.
+    await lib.waitForAppReady(page, {networkTimeout: lib.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT') * 2});
 
     await lib.openAppMenu(page);
     await expectPuppeteer(page).toClick('div.application-menu-item__text', {text: 'Dienstplanung'});
