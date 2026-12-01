@@ -1746,6 +1746,10 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
 
     showLoadMask: async function() {
         return this.afterIsRendered().then(() => {
+            // the dialog may be closed meanwhile (e.g. a deferred call after saving and closing)
+            if (this.isDestroyed || !this.getEl()?.dom) {
+                return;
+            }
             if (this.loadMask !== false && this.i18nRecordName) {
                 if (!this.loadMask) {
                     this.loadMask = new Ext.LoadMask(this.getEl(), {msg: String.format(i18n._('Transferring {0}...'), this.i18nRecordName)});
