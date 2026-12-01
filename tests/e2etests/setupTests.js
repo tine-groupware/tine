@@ -45,7 +45,13 @@ global.afterEach(async () => {
     if (global.browser && testFailed) {
         const name = (expect.getState().currentTestName || 'test').replace(/[^a-z0-9]+/gi, '_');
         const pages = await global.browser.pages();
-        for (let i = 1; i < pages.length; i++) {
+        for (let i = 0; i < pages.length; i++) {
+            // skip empty tabs only (with TEST_BROWSER_URL the main page is often pages[0]): a launched browser has
+            // about:blank, a running Chrome has its new tab page (chrome://new-tab-page/)
+            const url = pages[i].url();
+            if (!url || /^(about|chrome|chrome-search):/.test(url)) {
+                continue;
+            }
             await pages[i].screenshot({path: 'screenshots/Error/' + name + i + '.png'});
         }
     }
