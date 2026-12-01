@@ -19,6 +19,11 @@
  */
 class Calendar_Frontend_WebDAV_EventImport extends Calendar_Frontend_WebDAV_Event
 {
+    /**
+     * the calendar data comes from a remote CalDAV server, not from a client of the current user
+     */
+    protected static bool $_fetchAttachmentsOfThisServer = false;
+
     protected bool $doExternalSeqUpdateCheck = false;
 
     protected bool $keepExistingAttendee = false;
