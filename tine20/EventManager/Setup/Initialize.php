@@ -114,52 +114,97 @@ class EventManager_Setup_Initialize extends Setup_Initialize
      */
     public static function initializeDefaultContainer(): Tinebase_Model_Container
     {
+        self::getCalendarEventContainer();
         return self::getContactEventContainer();
     }
 
-    protected static function _createContactEventContainer(): Tinebase_Model_Container
-    {
-        $groupsBackend = Tinebase_Group::getInstance();
-        $grants = new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, [
-            [
-                'account_id' => Tinebase_User::getInstance()
-                    ->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS)->getId(),
-                'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
-                Tinebase_Model_Grants::GRANT_READ => true,
-                Tinebase_Model_Grants::GRANT_EDIT => true,
-                Tinebase_Model_Grants::GRANT_ADD => true,
-            ],
-            [
-                'account_id' => $groupsBackend->getDefaultAdminGroup()->getId(),
-                'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
-                Tinebase_Model_Grants::GRANT_ADD => true,
-                Tinebase_Model_Grants::GRANT_READ => true,
-                Tinebase_Model_Grants::GRANT_EDIT => true,
-                Tinebase_Model_Grants::GRANT_DELETE => true,
-                Tinebase_Model_Grants::GRANT_ADMIN => true
-            ],
-        ]);
-        $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-        $systemContainer = Tinebase_Container::getInstance()->createSystemContainer(
-            Addressbook_Config::APP_NAME,
-            Addressbook_Model_Contact::class,
-            $translate->_('Event Contacts'),
-            grants: $grants
-        );
-        // config must be set after, since it belongs to EventManager and not Addressbook
-        EventManager_Config::getInstance()
-            ->set(EventManager_Config::DEFAULT_CONTACT_EVENT_CONTAINER, $systemContainer->getId());
-
-        return $systemContainer;
-    }
-
     /**
+     * the shared addressbook the contacts of the registrations are created in
+     *
      * @throws Tinebase_Exception_NotFound on replica if the container doesn't exist (yet) on master
      */
     public static function getContactEventContainer(): Tinebase_Model_Container
     {
+        return self::_getOrCreateDefaultContainer(
+            EventManager_Config::DEFAULT_CONTACT_EVENT_CONTAINER,
+            Addressbook_Config::APP_NAME,
+            Addressbook_Model_Contact::class,
+            'Event Contacts', // _('Event Contacts')
+            fn () => new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, [
+                [
+                    'account_id' => Tinebase_User::getInstance()
+                        ->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS)->getId(),
+                    'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+                    Tinebase_Model_Grants::GRANT_READ => true,
+                    Tinebase_Model_Grants::GRANT_EDIT => true,
+                    Tinebase_Model_Grants::GRANT_ADD => true,
+                ],
+                self::_getAdminGroupGrants(),
+            ])
+        );
+    }
+
+    /**
+     * the shared calendar the calendar events of the events / appointments are created in
+     *
+     * @throws Tinebase_Exception_NotFound on replica if the container doesn't exist (yet) on master
+     */
+    public static function getCalendarEventContainer(): Tinebase_Model_Container
+    {
+        return self::_getOrCreateDefaultContainer(
+            EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER,
+            Calendar_Config::APP_NAME,
+            Calendar_Model_Event::class,
+            'EventManager Calendar', // _('EventManager Calendar')
+            fn () => new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, [
+                [
+                    'account_id' => Tinebase_Group::getInstance()->getDefaultGroup()->getId(),
+                    'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                    Tinebase_Model_Grants::GRANT_READ => true,
+                    Tinebase_Model_Grants::GRANT_ADD => true,
+                    Tinebase_Model_Grants::GRANT_EDIT => true,
+                    Tinebase_Model_Grants::GRANT_DELETE => true,
+                    Tinebase_Model_Grants::GRANT_EXPORT => true,
+                ],
+                self::_getAdminGroupGrants() + [Tinebase_Model_Grants::GRANT_EXPORT => true],
+            ])
+        );
+    }
+
+    protected static function _getAdminGroupGrants(): array
+    {
+        return [
+            'account_id' => Tinebase_Group::getInstance()->getDefaultAdminGroup()->getId(),
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+            Tinebase_Model_Grants::GRANT_ADD => true,
+            Tinebase_Model_Grants::GRANT_READ => true,
+            Tinebase_Model_Grants::GRANT_EDIT => true,
+            Tinebase_Model_Grants::GRANT_DELETE => true,
+            Tinebase_Model_Grants::GRANT_ADMIN => true,
+        ];
+    }
+
+    /**
+     * returns the container whose id is in the EventManager config $configKey - if it isn't set or the container
+     * doesn't exist (anymore), the shared container $name (untranslated or translated) of $model is searched or
+     * created, and its id is written to the config
+     *
+     * @param string $configKey EventManager config with the container id
+     * @param string $appName application of the container
+     * @param string $model model of the container
+     * @param string $name untranslated name of the container (translated with the EventManager translation)
+     * @param callable $getGrants returns the grants (Tinebase_Record_RecordSet) of a newly created container
+     * @throws Tinebase_Exception_NotFound on replica if the container doesn't exist (yet) on master
+     */
+    protected static function _getOrCreateDefaultContainer(
+        string $configKey,
+        string $appName,
+        string $model,
+        string $name,
+        callable $getGrants
+    ): Tinebase_Model_Container {
         $configInstance = EventManager_Config::getInstance();
-        $containerId = $configInstance->get(EventManager_Config::DEFAULT_CONTACT_EVENT_CONTAINER);
+        $containerId = $configInstance->get($configKey);
 
         if ($containerId) {
             try {
@@ -172,44 +217,47 @@ class EventManager_Setup_Initialize extends Setup_Initialize
         if (Tinebase_Core::isReplica()) {
             if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
                 Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ .
-                    ' Replica: Syncing modification logs to get Event Contacts container');
+                    ' Replica: Syncing modification logs to get ' . $name . ' container');
             }
             Tinebase_Timemachine_ModificationLog::getInstance()->readModificationLogFromMaster(1000);
         }
 
-        $containerBackend = Tinebase_Container::getInstance();
         $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-        $filters = new Tinebase_Model_ContainerFilter([
-            ['field' => 'application_id', 'operator' => 'equals', 'value' => Tinebase_Application::getInstance()
-                ->getApplicationByName(Addressbook_Config::APP_NAME)->getId()],
-            ['field' => 'model', 'operator' => 'equals', 'value' => Addressbook_Model_Contact::class],
+        $application = Tinebase_Application::getInstance()->getApplicationByName($appName);
+        $containers = Tinebase_Container::getInstance()->search(new Tinebase_Model_ContainerFilter([
+            ['field' => 'application_id', 'operator' => 'equals', 'value' => $application->getId()],
+            ['field' => 'model', 'operator' => 'equals', 'value' => $model],
             ['field' => 'name', 'operator' => 'in', 'value' => array_values(array_unique([
-                'Event Contacts',
-                $translate->_('Event Contacts'),
+                $name,
+                $translate->_($name),
             ]))],
             ['field' => 'type', 'operator' => 'equals', 'value' => Tinebase_Model_Container::TYPE_SHARED],
-        ]);
-
-        $containers = $containerBackend->search($filters);
+        ]));
 
         if ($containers->count() === 0) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) {
-                Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ .
-                    ' Event Contacts container not found');
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ .
+                    ' ' . $name . ' container not found - creating it');
             }
             if (Tinebase_Core::isReplica()) {
-                throw new Tinebase_Exception_NotFound('Event Contacts container not found');
+                throw new Tinebase_Exception_NotFound($name . ' container not found');
             }
-            return self::_createContactEventContainer();
+            $container = Tinebase_Container::getInstance()->createSystemContainer(
+                $application,
+                $model,
+                $translate->_($name),
+                grants: $getGrants()
+            );
+        } else {
+            $container = $containers->getFirstRecord();
         }
 
-        $container = $containers->getFirstRecord();
-
-        $configInstance->set(EventManager_Config::DEFAULT_CONTACT_EVENT_CONTAINER, $container->getId());
+        // config must be set here, since it belongs to EventManager and not to the app of the container
+        $configInstance->set($configKey, $container->getId());
 
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
             Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ .
-                ' Set DEFAULT_CONTACT_EVENT_CONTAINER config to: ' . $container->getId());
+                ' Set ' . $configKey . ' config to: ' . $container->getId());
         }
 
         return $container;
@@ -232,14 +280,6 @@ class EventManager_Setup_Initialize extends Setup_Initialize
                 $eventTemplatesContainer,
                 EventManager_Model_Event::class,
                 EventManager_Config::APP_NAME
-            );
-
-            $eventCalendarContainer = EventManager_Config::getInstance()
-                ->get(EventManager_Config::EVENT_SHARED_CALENDAR_NAME);
-            $this->_getOrCreateSharedEventContainer(
-                $eventCalendarContainer,
-                Calendar_Model_Event::class,
-                Calendar_Config::APP_NAME
             );
         }
     }

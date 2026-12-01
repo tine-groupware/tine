@@ -32,7 +32,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         self::assertNotNull($event->getId());
     }
@@ -43,7 +42,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddOptionToEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getOption($event->getId());
         $created_option = EventManager_Controller_Option::getInstance()->create($option);
@@ -59,7 +57,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddRegistrationToEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $registration = $this->_getRegistration($event->getId());
         $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
@@ -80,7 +77,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddRegistrationToEventWithUpdate()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $registration = $this->_getRegistration($event->getId());
         $event->{EventManager_Model_Event::FLD_REGISTRATIONS} =
@@ -98,7 +94,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddRegistrantToRegistration()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $registration = $this->_getRegistration($event->getId(), null, true);
         $event->{EventManager_Model_Event::FLD_REGISTRATIONS} =
@@ -121,7 +116,6 @@ class EventManager_ControllerTest extends TestCase
     public function testDeleteOptionFromEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getOption($event->getId());
         $created_option = EventManager_Controller_Option::getInstance()->create($option);
@@ -156,7 +150,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddAndDeleteBookedOptionFromRegistration()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getOption($event->getId());
         $created_option = EventManager_Controller_Option::getInstance()->create($option);
@@ -204,7 +197,6 @@ class EventManager_ControllerTest extends TestCase
     public function testUpdateBookedOptionFromRegistration()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getOption($event->getId());
         $created_option = EventManager_Controller_Option::getInstance()->create($option);
@@ -233,7 +225,6 @@ class EventManager_ControllerTest extends TestCase
     public function testFileOptionFileUpload()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getFileOption($event->getId());
         $tempf_id = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
@@ -251,7 +242,6 @@ class EventManager_ControllerTest extends TestCase
     public function testPublicGetFileIsServedAsAttachment()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
         $event = EventManager_Controller_Event::getInstance()->get($event->getId());
@@ -280,7 +270,6 @@ class EventManager_ControllerTest extends TestCase
     public function testPublicGetImageOnlyServesEventImages()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
         $event = EventManager_Controller_Event::getInstance()->get($event->getId());
@@ -298,7 +287,6 @@ class EventManager_ControllerTest extends TestCase
     public function testFileUploadToRegistration()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getFileOption($event->getId());
         $tempf_id = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
@@ -319,7 +307,6 @@ class EventManager_ControllerTest extends TestCase
     public function testFileUploadToRegistrationAnonymousUser()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = $this->_getFileOption($event->getId());
         $tempf_id = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
@@ -344,7 +331,6 @@ class EventManager_ControllerTest extends TestCase
     public function testMoreThanOneBookedOptionTypeToRegistration()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option1 = $this->_getOption($event->getId());
         $created_option1 = EventManager_Controller_Option::getInstance()->create($option1);
@@ -366,7 +352,6 @@ class EventManager_ControllerTest extends TestCase
             $this->_testNeedsTransaction(); //registerOnCommitCallback
 
             $event = $this->_getEvent();
-            $this->_createSharedEventCalendar();
             $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
             $booked_places = $createdEvent->{EventManager_Model_Event::FLD_BOOKED_PLACES};
             $available_places = $createdEvent->{EventManager_Model_Event::FLD_AVAILABLE_PLACES};
@@ -396,7 +381,6 @@ class EventManager_ControllerTest extends TestCase
     public function testUpdateParticipantFromRegistration()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $registration = $this->_getRegistration($event->getId(), null, true);
         $event->{EventManager_Model_Event::FLD_REGISTRATIONS} =
@@ -419,7 +403,6 @@ class EventManager_ControllerTest extends TestCase
     public function testCreateEventCreatesCalendarEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
 
         $relation = $this->_getCalendarEventRelation($createdEvent);
@@ -440,6 +423,59 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * the calendar event is created in the calendar of the config DEFAULT_CALENDAR_EVENT_CONTAINER
+     */
+    public function testCreateEventUsesConfiguredCalendarContainer()
+    {
+        $config = EventManager_Config::getInstance();
+        $oldContainerId = $config->get(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER);
+        $container = $this->_getTestContainer(Calendar_Config::APP_NAME, Calendar_Model_Event::class, true);
+        $config->set(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER, $container->getId());
+
+        try {
+            $createdEvent = EventManager_Controller_Event::getInstance()->create($this->_getEvent());
+            $relation = $this->_getCalendarEventRelation($createdEvent);
+            self::assertNotNull($relation, 'no calendar event relation found');
+            self::assertEquals(
+                $container->getId(),
+                Calendar_Controller_Event::getInstance()->get($relation->related_id)->container_id
+            );
+        } finally {
+            $config->set(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER, $oldContainerId);
+        }
+    }
+
+    /**
+     * if the calendar of DEFAULT_CALENDAR_EVENT_CONTAINER doesn't exist, the event calendar is searched / created
+     * and written to the config instead of failing
+     */
+    public function testCreateEventWithMissingCalendarContainer()
+    {
+        $config = EventManager_Config::getInstance();
+        $oldContainerId = $config->get(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER);
+        $config->set(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER, 'notExistingContainerId');
+
+        try {
+            $createdEvent = EventManager_Controller_Event::getInstance()->create($this->_getEvent());
+
+            $containerId = $config->get(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER);
+            self::assertNotEquals('notExistingContainerId', $containerId);
+            $container = Tinebase_Container::getInstance()->getContainerById($containerId);
+            self::assertEquals(Calendar_Model_Event::class, $container->model);
+            self::assertEquals(Tinebase_Model_Container::TYPE_SHARED, $container->type);
+
+            $relation = $this->_getCalendarEventRelation($createdEvent);
+            self::assertNotNull($relation, 'no calendar event relation found');
+            self::assertEquals(
+                $containerId,
+                Calendar_Controller_Event::getInstance()->get($relation->related_id)->container_id
+            );
+        } finally {
+            $config->set(EventManager_Config::DEFAULT_CALENDAR_EVENT_CONTAINER, $oldContainerId);
+        }
+    }
+
+    /**
      * creating an event with appointments should create one calendar event
      * per appointment (and no general calendar event)
      */
@@ -452,7 +488,6 @@ class EventManager_ControllerTest extends TestCase
             EventManager_Model_Appointment::class,
             [$appointment1, $appointment2]
         );
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
 
         foreach ($createdEvent->{EventManager_Model_Event::FLD_APPOINTMENTS} as $appointment) {
@@ -479,7 +514,6 @@ class EventManager_ControllerTest extends TestCase
     public function testUpdateEventNameUpdatesCalendarEventSummary()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
         $newName = 'updated phpunit event ' . Tinebase_Record_Abstract::generateUID(8);
         $createdEvent->{EventManager_Model_Event::FLD_NAME}[0]['text'] = $newName;
@@ -497,7 +531,6 @@ class EventManager_ControllerTest extends TestCase
     public function testUpdateEventStartEndUpdatesCalendarEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
         $newStart = new Tinebase_DateTime('2026-06-10 08:00:00');
         $newEnd = new Tinebase_DateTime('2026-06-12 18:00:00');
@@ -516,7 +549,6 @@ class EventManager_ControllerTest extends TestCase
     public function testAddAppointmentReplacesGeneralCalendarEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
 
         // general calendar event exists before adding appointments
@@ -553,7 +585,6 @@ class EventManager_ControllerTest extends TestCase
             EventManager_Model_Appointment::class,
             [$appointment]
         );
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
         $createdAppointment = $createdEvent->{EventManager_Model_Event::FLD_APPOINTMENTS}->getFirstRecord();
 
@@ -577,7 +608,6 @@ class EventManager_ControllerTest extends TestCase
             EventManager_Model_Appointment::class,
             [$appointment]
         );
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
         $createdAppointment = $createdEvent->{EventManager_Model_Event::FLD_APPOINTMENTS}->getFirstRecord();
         $relation = $this->_getCalendarEventRelation($createdEvent, $createdAppointment->getId());
@@ -598,7 +628,6 @@ class EventManager_ControllerTest extends TestCase
     public function testDeleteEventDeletesCalendarEvent()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         $createdEvent = EventManager_Controller_Event::getInstance()->create($event);
         $relation = $this->_getCalendarEventRelation($createdEvent);
         self::assertNotNull($relation);
@@ -613,7 +642,6 @@ class EventManager_ControllerTest extends TestCase
 
     public function testCreateEventWithDuplicateNameFails()
     {
-        $this->_createSharedEventCalendar();
         $name = 'phpunit duplicate ' . Tinebase_Record_Abstract::generateUID(8);
         EventManager_Controller_Event::getInstance()->create($this->_getEvent($name));
 
@@ -756,7 +784,6 @@ class EventManager_ControllerTest extends TestCase
     public function testDeregistrationWithoutFilesReleasesCheckboxPlaces()
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $option = EventManager_Controller_Option::getInstance()->create($this->_getOption($event->getId()));
         $registration = EventManager_Controller_Registration::getInstance()
@@ -857,7 +884,6 @@ class EventManager_ControllerTest extends TestCase
     protected function _createEventWithFileOption(): array
     {
         $event = $this->_getEvent();
-        $this->_createSharedEventCalendar();
         EventManager_Controller_Event::getInstance()->create($event);
         $fileOption = EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
         return [$event, $fileOption];
@@ -1231,27 +1257,5 @@ class EventManager_ControllerTest extends TestCase
             }
         }
         return null;
-    }
-
-    protected function _createSharedEventCalendar()
-    {
-        try {
-            $calendarName = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_SHARED_CALENDAR_NAME);
-            Tinebase_Container::getInstance()->getContainerByName(
-                Calendar_Model_Event::class,
-                $calendarName,
-                Tinebase_Model_Container::TYPE_SHARED,
-            );
-        } catch (Tinebase_Exception_NotFound $e) {
-            $container = new Tinebase_Model_Container([
-                'name'              => $calendarName,
-                'type'              => Tinebase_Model_Container::TYPE_SHARED,
-                'owner_id'          => Tinebase_Core::getUser(),
-                'backend'           => 'Sql',
-                'application_id'    => Tinebase_Application::getInstance()->getApplicationByName(Calendar_Config::APP_NAME)->getId(),
-                'model'             => Calendar_Model_Event::class
-            ]);
-            Tinebase_Container::getInstance()->addContainer($container);
-        }
     }
 }

@@ -39,6 +39,7 @@ class EventManager_Config extends Tinebase_Config_Abstract
     public const RULE_TYPE = 'ruleType';
     public const CRITERIA_TYPE = 'criteriaType';
     public const DEFAULT_CONTACT_EVENT_CONTAINER = 'defaultContactEventContainer';
+    public const DEFAULT_CALENDAR_EVENT_CONTAINER = 'defaultCalendarEventContainer';
     public const ALLOWED_FILE_TYPE = 'allowedFileType';
 
     public const EVENT_FOLDER_FILEMANAGER_PATH = 'eventFolderFileManagerPath';
@@ -61,7 +62,6 @@ class EventManager_Config extends Tinebase_Config_Abstract
     public const REGISTER_OTHERS_DEPENDANTS = '3';
     public const EVENT_PASTORAL_URL = 'eventPastoralUrl';
 
-    public const EVENT_SHARED_CALENDAR_NAME = 'eventSharedCalendarName';
     public const EVENT_SHARED_CONTAINER_NAME = 'eventSharedContainerName';
     public const EVENT_NOTIFICATION_EMAIL = 'eventNotificationEmail';
     public const EVENT_NOTIFICATION_NAME = 'eventNotificationName';
@@ -281,6 +281,15 @@ class EventManager_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => true,
         ],
+        self::DEFAULT_CALENDAR_EVENT_CONTAINER => [
+            self::LABEL                 => 'Default Calendar for Events',
+                                        //_('Default Calendar for Events')
+            self::DESCRIPTION           => 'The shared calendar where the calendar events of the events are created.',
+                                        //_('The shared calendar where the calendar events of the events are created.')
+            self::TYPE                  => Tinebase_Config_Abstract::TYPE_STRING,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+        ],
         self::ALLOWED_FILE_TYPE => [
             self::LABEL                 => 'Allowed file type', //_('Allowed file type')
             self::DESCRIPTION           => '', //_('')
@@ -349,15 +358,6 @@ class EventManager_Config extends Tinebase_Config_Abstract
                 ],
                 self::DEFAULT_STR           => 'de',
             ],
-        ],
-        self::EVENT_SHARED_CALENDAR_NAME => [
-            self::LABEL                 => 'EVENT SHARED CALENDAR NAME',
-            //_('EVENT SHARED CALENDAR NAME')
-            self::DESCRIPTION           => '', //_('')
-            self::TYPE                  => Tinebase_Config_Abstract::TYPE_STRING,
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => 'Allg. Pfarreikalender',
         ],
         self::EVENT_SHARED_CONTAINER_NAME => [
             self::LABEL                 => 'EVENT SHARED CONTAINER NAME',

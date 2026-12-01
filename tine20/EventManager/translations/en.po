@@ -169,6 +169,12 @@ msgstr "Default Container for Contacts of an Event"
 msgid "The container where new contacts are created."
 msgstr "The container where new contacts are created."
 
+msgid "Default Calendar for Events"
+msgstr "Default Calendar for Events"
+
+msgid "The shared calendar where the calendar events of the events are created."
+msgstr "The shared calendar where the calendar events of the events are created."
+
 msgid "Allowed file type"
 msgstr "Allowed file type"
 
@@ -201,9 +207,6 @@ msgstr "Available Languages"
 
 msgid "List of the languages in which multilingual texts are available."
 msgstr "List of the languages in which multilingual texts are available."
-
-msgid "EVENT SHARED CALENDAR NAME"
-msgstr "EVENT SHARED CALENDAR NAME"
 
 msgid "EVENT SHARED CONTAINER NAME"
 msgstr "EVENT SHARED CONTAINER NAME"
@@ -249,9 +252,6 @@ msgstr "A folder with this event name already exists."
 
 msgid "An event with this name already exists. Please choose a different name."
 msgstr "An event with this name already exists. Please choose a different name."
-
-msgid "To create the event there must be a shared calendar. Please create it first or contact your administrator."
-msgstr "To create the event there must be a shared calendar. Please create it first or contact your administrator."
 
 msgid "You do not have permission to add an event to the shared calendar. Please contact your administrator to update your permissions."
 msgstr "You do not have permission to add an event to the shared calendar. Please contact your administrator to update your permissions."
@@ -572,6 +572,9 @@ msgstr "click here"
 
 msgid "Otherwise you can continue to update your registration."
 msgstr "Otherwise you can continue to update your registration."
+
+msgid "You can continue to update your registration."
+msgstr "You can continue to update your registration."
 
 msgid "Please review the participant's details and complete the registration as the legal guardian."
 msgstr "Please review the participant's details and complete the registration as the legal guardian."
@@ -1144,6 +1147,9 @@ msgstr "EventManager"
 
 msgid "Event Contacts"
 msgstr "Event Contacts"
+
+msgid "EventManager Calendar"
+msgstr "EventManager Calendar"
 
 msgid "Templates"
 msgstr "Templates"
