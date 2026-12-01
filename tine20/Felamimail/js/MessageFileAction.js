@@ -305,7 +305,8 @@ Ext.extend(Tine.Felamimail.MessageFileAction, Ext.Action, {
                         iconCls: fileTarget.model.getIconCls(),
                         text: Ext.util.Format.htmlEncode(fileTarget.record_title),
                         handler: this.selectionHandler,
-                        hideOnClick: false,
+                        // selectOnly (compose dialog): locations are toggled, the menu stays open; fileInstant: filed, close it
+                        hideOnClick: this.mode === 'fileInstant',
                         //TODO: we need a generic solution to handle async renderer(lie html proxy), otherwise the default height is 0
                         style: 'height: 16px;',
                     });
