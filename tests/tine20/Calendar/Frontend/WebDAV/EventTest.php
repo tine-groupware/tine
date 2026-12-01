@@ -742,6 +742,50 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
         $this->assertTrue(! empty($record->attendee[0]["status_authkey"]));
     }
     
+    public static function putClassChangeProvider(): array
+    {
+        // [client, current class, new class, the property the client changes]
+        return [
+            'CLASS public to private' => ['thunderbird', 'PUBLIC', 'PRIVATE', 'CLASS'],
+            'CLASS private to public' => ['thunderbird', 'PRIVATE', 'PUBLIC', 'CLASS'],
+            'X-CALENDARSERVER-ACCESS public to private' => ['macosx', 'PUBLIC', 'PRIVATE', 'X-CALENDARSERVER-ACCESS'],
+            'X-CALENDARSERVER-ACCESS private to public' => ['macosx', 'PRIVATE', 'PUBLIC', 'X-CALENDARSERVER-ACCESS'],
+        ];
+    }
+
+    /**
+     * tine writes CLASS and X-CALENDARSERVER-ACCESS, clients change one of them and send the other one back unchanged
+     * (e.g. Thunderbird doesn't know X-CALENDARSERVER-ACCESS) - the changed one wins
+     *
+     * @dataProvider putClassChangeProvider
+     */
+    public function testPutClassChange(string $client, string $currentClass, string $newClass, string $changed)
+    {
+        $_SERVER['HTTP_USER_AGENT'] = $client === 'thunderbird'
+            ? 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Thunderbird/140.5.0'
+            : 'CalendarStore/5.0 (1127); iCal/5.0 (1535); Mac OS X/10.7.1 (11B26)';
+        $access = fn(string $class): string => 'X-CALENDARSERVER-ACCESS:'
+            . ($class === Calendar_Model_Event::CLASS_PUBLIC ? 'PUBLIC' : 'CONFIDENTIAL');
+
+        $vcalendar = self::getVCalendar(dirname(__FILE__) . '/../../Import/files/lightning.ics');
+        $vcalendar = str_replace('CLASS:PRIVATE', 'CLASS:' . $currentClass, $vcalendar);
+        $id = Tinebase_Record_Abstract::generateUID();
+        $event = Calendar_Frontend_WebDAV_Event::create($this->objects['initialContainer'], "$id.ics", $vcalendar);
+        $this->assertSame($currentClass, $event->getRecord()->class);
+
+        $vcalendar = stream_get_contents($event->get());
+        $this->assertStringContainsString('CLASS:' . $currentClass, $vcalendar);
+        $this->assertStringContainsString($access($currentClass), $vcalendar);
+
+        $vcalendar = $changed === 'CLASS'
+            ? str_replace('CLASS:' . $currentClass, 'CLASS:' . $newClass, $vcalendar)
+            : str_replace($access($currentClass), $access($newClass), $vcalendar);
+        $event->put($vcalendar);
+
+        $record = Calendar_Controller_Event::getInstance()->get($event->getRecord()->getId());
+        $this->assertSame($newClass, $record->class);
+    }
+
     /**
      * test updating existing event
      */
