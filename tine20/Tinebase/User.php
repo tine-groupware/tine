@@ -672,10 +672,10 @@ class Tinebase_User implements Tinebase_Controller_Interface
             if (null !== $transactionId) {
                 Tinebase_TransactionManager::getInstance()->rollBack();
             }
+            // also restore on early return / exception
+            Addressbook_Controller_Contact::getInstance()->setRequestContext($oldRequestContext ?? array());
+            Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($oldContainerAcl);
         }
-
-        Addressbook_Controller_Contact::getInstance()->setRequestContext($oldRequestContext ?? array());
-        Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($oldContainerAcl);
 
         return $syncedUser;
     }

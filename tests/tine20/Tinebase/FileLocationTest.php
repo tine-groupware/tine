@@ -377,6 +377,9 @@ class Tinebase_FileLocationTest extends TestCase
 
     public function testRecordAttachmentWithoutReadGrant(): void
     {
+        // make sure acl is active in ADB - a previous test might not have reset this
+        Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(true);
+
         // attachment of a contact in the personal addressbook of sclever
         Tinebase_Core::setUser($this->_personas['sclever']);
         $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
@@ -392,7 +395,12 @@ class Tinebase_FileLocationTest extends TestCase
             ],
         ];
         $this->getFileLocationFromJson($location)->writeContent('secret');
-        Tinebase_Core::setUser($this->_originalTestUser);
+
+        // use an explicit user without grants for the personal addressbook of sclever - the current user at setUp
+        // might be a leftover of a previous test (sequential test runs)
+        Tinebase_Core::setUser($this->_personas['pwulf']);
+        $this->assertFalse(Tinebase_Core::getUser()->hasGrant($contact->container_id,
+            Tinebase_Model_Grants::GRANT_READ), 'pwulf must not have the read grant for the personal addressbook of sclever');
 
         $this->expectException(Tinebase_Exception_AccessDenied::class);
         $this->getFileLocationFromJson($location)->canReadData();

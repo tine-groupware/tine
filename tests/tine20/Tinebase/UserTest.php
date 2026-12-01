@@ -287,6 +287,7 @@ class Tinebase_UserTest extends TestCase
     public function testCreateInitialAccountsAddsEmailUserToExistingAdmin()
     {
         $this->_skipWithoutEmailSystemAccountConfig();
+        $this->_testNeedsTransaction();
 
         $user = $this->_createUserWithEmailAccount();
         Tinebase_EmailUser_XpropsFacade::deleteEmailUsers($user);
