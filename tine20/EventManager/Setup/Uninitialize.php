@@ -55,6 +55,10 @@ class EventManager_Setup_Uninitialize extends Setup_Uninitialize
         );
     }
 
+    /**
+     * deletes the contacts container - the calendar of DEFAULT_CALENDAR_EVENT_CONTAINER is NOT deleted on purpose:
+     * it can be an existing shared calendar that contains other events than the ones of the EventManager
+     */
     protected function _uninitializeDeleteEventContacts()
     {
         if (Tinebase_Core::isReplica()) {

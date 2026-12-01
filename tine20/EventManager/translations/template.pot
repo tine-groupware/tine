@@ -169,6 +169,12 @@ msgstr ""
 msgid "The container where new contacts are created."
 msgstr ""
 
+msgid "Default Calendar for Events"
+msgstr ""
+
+msgid "The shared calendar where the calendar events of the events are created."
+msgstr ""
+
 msgid "Allowed file type"
 msgstr ""
 
@@ -200,9 +206,6 @@ msgid "Available Languages"
 msgstr ""
 
 msgid "List of the languages in which multilingual texts are available."
-msgstr ""
-
-msgid "EVENT SHARED CALENDAR NAME"
 msgstr ""
 
 msgid "EVENT SHARED CONTAINER NAME"
@@ -248,9 +251,6 @@ msgid "A folder with this event name already exists."
 msgstr ""
 
 msgid "An event with this name already exists. Please choose a different name."
-msgstr ""
-
-msgid "To create the event there must be a shared calendar. Please create it first or contact your administrator."
 msgstr ""
 
 msgid "You do not have permission to add an event to the shared calendar. Please contact your administrator to update your permissions."
@@ -567,6 +567,9 @@ msgid "click here"
 msgstr ""
 
 msgid "Otherwise you can continue to update your registration."
+msgstr ""
+
+msgid "You can continue to update your registration."
 msgstr ""
 
 msgid "Please review the participant's details and complete the registration as the legal guardian."
@@ -1139,6 +1142,9 @@ msgid "EventManager"
 msgstr ""
 
 msgid "Event Contacts"
+msgstr ""
+
+msgid "EventManager Calendar"
 msgstr ""
 
 msgid "Templates"

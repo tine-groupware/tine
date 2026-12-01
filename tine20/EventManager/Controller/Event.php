@@ -289,18 +289,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
     protected function _createSingleCalendarEvent($updatedRecord, $summary, $dtstart, $dtend, $is_all_day_event = false, $tag = null, $appointmentId = null)
     {
         $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-        try {
-            $calendarName = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_SHARED_CALENDAR_NAME);
-            $container = Tinebase_Container::getInstance()->getContainerByName(
-                Calendar_Model_Event::class,
-                $calendarName,
-                Tinebase_Model_Container::TYPE_SHARED,
-            );
-        } catch (Tinebase_Exception_NotFound $e) {
-            throw new Tinebase_Exception_SystemGeneric(
-                $translate->_('To create the event there must be a shared calendar. Please create it first or contact your administrator.')
-            );
-        }
+        $container = EventManager_Setup_Initialize::getCalendarEventContainer();
 
         if ($container) {
             $newEvent = new Calendar_Model_Event([
