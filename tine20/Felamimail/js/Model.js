@@ -122,13 +122,12 @@ Tine.Felamimail.Model.Message = Tine.Tinebase.data.Record.create([
             icons.push({name: 'encrypted',src: 'images/icon-set/icon_lock.svg', qtip: app.i18n._('Encrypted Message')});
         }
 
-        if (this.hasFlag('Tine20')) {
-            icons.push({name: 'tine20', src: 'images/favicon.svg', qtip: app.i18n._('Tine20')});
-        }
-
+        // only one sender icon: the trusted domain icon wins over the default tine icon
         const mailServerIcon = this.getMailSenderIcon();
         if (mailServerIcon && mailServerIcon.image) {
             icons.push({name: mailServerIcon.id, src: mailServerIcon.image, qtip: mailServerIcon.qtip});
+        } else if (this.hasFlag('Tine20')) {
+            icons.push({name: 'tine20', src: 'images/favicon.svg', qtip: app.i18n._('Tine20')});
         }
         return icons;
     },
