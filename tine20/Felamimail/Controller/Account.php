@@ -1502,12 +1502,9 @@ class Felamimail_Controller_Account extends Tinebase_Controller_Record_Grants
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
             __METHOD__ . '::' . __LINE__ . ' Updating credential cache for system account id ' . $_accountId);
 
-        // check the tine password (not via Tinebase_Auth: a failure would clear the session identity)
+        // check the tine password (not via Tinebase_Auth::authenticate(): a failure would clear the session identity)
         $loginName = Tinebase_Core::getUser()->accountLoginName;
-        $authBackend = Tinebase_Auth::getInstance()->getBackend();
-        $authBackend->setIdentity($loginName);
-        $authBackend->setCredential($_password);
-        if (! $authBackend->authenticate()->isValid()) {
+        if (! Tinebase_Auth::getInstance()->isValidPassword($loginName, $_password)) {
             return false;
         }
 
