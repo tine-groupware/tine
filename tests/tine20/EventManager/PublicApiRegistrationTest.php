@@ -2000,7 +2000,6 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     protected function _createEventWithOptions(): array
     {
-        $this->_createSharedEventCalendar();
         $event = EventManager_Controller_Event::getInstance()->create($this->_getEvent());
         $this->_cleanupEventIds[] = $event->getId();
 
@@ -2096,27 +2095,5 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             'option_rule'         => [],
             'rule_type'           => $config->get(EventManager_Config::RULE_TYPE)->records->getById('1'),
         ], true);
-    }
-
-    protected function _createSharedEventCalendar(): void
-    {
-        $calendarName = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_SHARED_CALENDAR_NAME);
-        try {
-            Tinebase_Container::getInstance()->getContainerByName(
-                Calendar_Model_Event::class,
-                $calendarName,
-                Tinebase_Model_Container::TYPE_SHARED,
-            );
-        } catch (Tinebase_Exception_NotFound $e) {
-            Tinebase_Container::getInstance()->addContainer(new Tinebase_Model_Container([
-                'name'           => $calendarName,
-                'type'           => Tinebase_Model_Container::TYPE_SHARED,
-                'owner_id'       => Tinebase_Core::getUser(),
-                'backend'        => 'Sql',
-                'application_id' => Tinebase_Application::getInstance()
-                    ->getApplicationByName(Calendar_Config::APP_NAME)->getId(),
-                'model'          => Calendar_Model_Event::class,
-            ]));
-        }
     }
 }
