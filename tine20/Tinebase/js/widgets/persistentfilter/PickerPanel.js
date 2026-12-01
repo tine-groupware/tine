@@ -368,6 +368,9 @@ Tine.widgets.persistentfilter.PickerPanel = Ext.extend(Ext.tree.TreePanel, {
     },
     refreshResultCount: async function(node, count=null) {
         node.resultCountTimeout ? clearTimeout(node.resultCountTimeout) : null;
+        // the tree may be gone (e.g. a dialog with favorites closed) - stop refreshing
+        const isGone = () => !node.ui || this.isDestroyed;
+        if (isGone()) return;
         try {
             const time = new Date();
 
@@ -379,11 +382,13 @@ Tine.widgets.persistentfilter.PickerPanel = Ext.extend(Ext.tree.TreePanel, {
                 count = await this.getGrid().store.proxy.promiseCountRecords(node.attributes.filters);
             }
 
+            if (isGone()) return;
             node.setBadge({
                 text: count,
                 qtip: i18n._('Last updated') + ' ' + Tine.Tinebase.common.timeRenderer(time)
             });
         } catch (e) {
+            if (isGone()) return;
             node.setBadge(null)
         }
 

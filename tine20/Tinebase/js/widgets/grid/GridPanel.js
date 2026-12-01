@@ -54,7 +54,12 @@ Tine.widgets.grid.GridPanel = function(config) {
         'remotedelete'
     );
 
-    this.gridConfig = this.gridConfig || {};
+    // own copy: subclasses define gridConfig on the prototype, and initGrid stores cm, store, view and plugins in it -
+    // a second instance (e.g. a picker dialog opened again) would get the destroyed ones of the first
+    this.gridConfig = {...(this.gridConfig || {})};
+    if (Array.isArray(this.gridConfig.plugins)) {
+        this.gridConfig.plugins = [...this.gridConfig.plugins];
+    }
     this.defaultSortInfo = this.defaultSortInfo || {};
     this.defaultPaging = this.defaultPaging || {
         start: 0,
