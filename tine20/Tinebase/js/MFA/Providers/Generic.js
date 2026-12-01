@@ -29,6 +29,7 @@ class Generic extends Abstract {
         locked: !me.isOTP,
         additionalFields: me.additionalFields
       })
+      me.pwDlg = pwDlg
       pwDlg.openWindow()
       pwDlg.on('apply', async (password) => {
         try {
@@ -45,6 +46,11 @@ class Generic extends Abstract {
         reject(new Error('USERABORT'))
       })
     })
+  }
+
+  // close the dialog (area got unlocked in another window)
+  abort () {
+    if (this.pwDlg?.windowProxy) this.pwDlg.vueEventBus.emit('close') // still open
   }
 }
 export default Generic
