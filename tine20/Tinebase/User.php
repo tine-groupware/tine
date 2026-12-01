@@ -1269,13 +1269,21 @@ class Tinebase_User implements Tinebase_Controller_Interface
 
         // update or create user in local sql backend
         try {
-            $existingUser = $userBackend->getUserByProperty('accountLoginName', $adminLoginName);
+            $existingUser = $userBackend->getUserByProperty('accountLoginName', $adminLoginName,
+                Tinebase_Model_FullUser::class);
             $user->setId($existingUser->getId());
             $user->contact_id = $existingUser->contact_id;
+            // keep the xprops of the existing user (e.g. the ids of its email users)
+            $user->xprops = $existingUser->xprops;
             Tinebase_Timemachine_ModificationLog::setRecordMetaData($user, 'update');
             $user = $userBackend->updateUserInSqlBackend($user);
+            $xprops = $user->xprops();
             // Addressbook is registered as plugin and will take care of the update
             $userBackend->updatePluginUser($user, $user);
+            if ($user->xprops() != $xprops) {
+                // the email user plugins put the ids of new email users into the xprops
+                $user = $userBackend->updateUserInSqlBackend($user);
+            }
             // set the password for the account
             // empty password triggers password change dialogue during first login
             if (!empty($adminPassword)) {

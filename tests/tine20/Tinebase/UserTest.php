@@ -262,4 +262,55 @@ class Tinebase_UserTest extends TestCase
         ));
         $this->_assertPolicy('sclever', '', true);
     }
+
+    /**
+     * the admin user already exists (e.g. in the ldap after a reinstall): its email user is kept
+     */
+    public function testCreateInitialAccountsKeepsEmailUserOfExistingAdmin()
+    {
+        $this->_skipWithoutEmailSystemAccountConfig();
+
+        $user = $this->_createUserWithEmailAccount();
+        $emailUserId = $user->xprops()[Tinebase_EmailUser_XpropsFacade::XPROP_EMAIL_USERID_IMAP] ?? null;
+        self::assertNotEmpty($emailUserId, 'test user has no email user');
+
+        $admin = $this->_createInitialAdmin($user);
+
+        self::assertEquals($emailUserId,
+            $admin->xprops()[Tinebase_EmailUser_XpropsFacade::XPROP_EMAIL_USERID_IMAP] ?? null,
+            'email user id changed: ' . print_r($admin->xprops(), true));
+    }
+
+    /**
+     * the admin user already exists without email user: the new email user is saved in its xprops
+     */
+    public function testCreateInitialAccountsAddsEmailUserToExistingAdmin()
+    {
+        $this->_skipWithoutEmailSystemAccountConfig();
+
+        $user = $this->_createUserWithEmailAccount();
+        Tinebase_EmailUser_XpropsFacade::deleteEmailUsers($user);
+        unset($user->xprops()[Tinebase_EmailUser_XpropsFacade::XPROP_EMAIL_USERID_IMAP]);
+        unset($user->xprops()[Tinebase_EmailUser_XpropsFacade::XPROP_EMAIL_USERID_SMTP]);
+        $user = Tinebase_User::getInstance()->updateUserInSqlBackend($user);
+        self::assertEmpty($user->xprops()[Tinebase_EmailUser_XpropsFacade::XPROP_EMAIL_USERID_IMAP] ?? null);
+
+        $admin = $this->_createInitialAdmin($user);
+
+        $emailUserId = $admin->xprops()[Tinebase_EmailUser_XpropsFacade::XPROP_EMAIL_USERID_IMAP] ?? null;
+        self::assertNotEmpty($emailUserId, 'email user id missing: ' . print_r($admin->xprops(), true));
+        self::assertNotEmpty($admin->imapUser?->emailUsername, 'email user not found');
+        self::assertStringStartsWith($emailUserId, $admin->imapUser->emailUsername);
+    }
+
+    protected function _createInitialAdmin(Tinebase_Model_FullUser $user): Tinebase_Model_FullUser
+    {
+        Tinebase_User::createInitialAccounts([
+            'adminLoginName' => $user->accountLoginName,
+            'adminPassword' => Tinebase_User_PasswordPolicy::generatePolicyConformPassword(),
+            'adminEmailAddress' => $user->accountLoginName . '@' . TestServer::getPrimaryMailDomain(),
+        ], true);
+
+        return Tinebase_User::getInstance()->getFullUserById($user->getId());
+    }
 }
