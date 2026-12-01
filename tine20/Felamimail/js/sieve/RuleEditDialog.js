@@ -157,6 +157,25 @@ Tine.Felamimail.sieve.RuleEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog
     },
     
     /**
+     * the action needs an argument (folder, address, text) - without it the sieve script gets invalid
+     * ("the fileinto command requires 1 positional argument") and can't be saved anymore, also not by the
+     * vacation dialog
+     *
+     * @return {Promise}
+     */
+    isValid: function() {
+        const type = this.actionTypeCombo.getValue();
+        const argument = this.record.get('action_argument');
+        const value = type === 'redirect' ? argument?.emails : argument;
+        if (['fileinto', 'redirect', 'reject', 'vacation'].includes(type) && !String(value || '').trim()) {
+            const field = this.getForm().findField('action_argument_' + type);
+            field?.markInvalid(field.blankText);
+            return Promise.reject(this.getValidationErrorMessage());
+        }
+        return Tine.Felamimail.sieve.RuleEditDialog.superclass.isValid.call(this);
+    },
+
+    /**
      * get conditions and do the mapping
      * 
      * @return {Array}
