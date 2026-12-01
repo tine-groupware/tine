@@ -1838,6 +1838,33 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
      * @param $fieldDef
      * @param $fieldKey
      */
+    /**
+     * filters "<field>~<model>" for each available model of a dynamic record reference (refModelField + refId), as
+     * created by the client (equals / in / definedBy for the records of the model)
+     */
+    protected function _setDynamicRecordRefIdFilterModels(array $fieldDef, string $fieldKey): void
+    {
+        $refModelField = $fieldDef[self::CONFIG][self::REF_MODEL_FIELD] ?? null;
+        $isRefId = Tinebase_Model_Converter_DynamicRecord::REFID === ($fieldDef[self::CONFIG][self::PERSISTENT] ?? null);
+        if (!$refModelField || !$isRefId) {
+            return;
+        }
+        foreach ($this->_fields[$refModelField][self::CONFIG][self::AVAILABLE_MODELS] ?? [] as $model) {
+            $key = $fieldKey . '~' . $model;
+            if (isset($this->_filterModel[$key])) {
+                continue;
+            }
+            $this->_filterModel[$key] = [
+                self::FILTER    => Tinebase_Model_Filter_ForeignIdDynamic::class,
+                self::OPTIONS   => [
+                    'field'                                             => $fieldKey,
+                    self::REF_MODEL_FIELD                               => $refModelField,
+                    Tinebase_Model_Filter_ForeignIdDynamic::REF_MODEL_VALUE => $model,
+                ],
+            ];
+        }
+    }
+
     protected function _setFieldFilterModel($fieldDef, $fieldKey)
     {
         if (isset($fieldDef['filterDefinition'])) {
@@ -2351,6 +2378,7 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
                         )];
                     }
                 }
+                $this->_setDynamicRecordRefIdFilterModels($fieldDef, $fieldKey);
                 break;
             case 'custom':
                 try {

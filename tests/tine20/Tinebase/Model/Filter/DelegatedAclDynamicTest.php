@@ -240,6 +240,42 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
         );
     }
 
+    /**
+     * filters "<field>~<model>" as created by the client for dynamic record fields
+     */
+    public function testFilterOfDelegateModel()
+    {
+        $this->_createTestRecords();
+        $contact = Addressbook_Controller_Contact::getInstance()->get(
+            $this->_records['contactRead']->getIdFromProperty(TestRecord::FLD_HOLDER_ID)
+        );
+
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(TestRecord::class, [
+            [
+                'field' => TestRecord::FLD_HOLDER_ID . '~' . Addressbook_Model_Contact::class,
+                'operator' => 'definedBy',
+                'value' => [['field' => 'container_id', 'operator' => 'equals', 'value' => $contact->getIdFromProperty('container_id')]],
+            ],
+        ]);
+        $this->assertSame(['contactRead'], $this->_getNames($this->_ctrl->search($filter, null, false, true)));
+
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(TestRecord::class, [
+            [
+                'field' => TestRecord::FLD_HOLDER_ID . '~' . HumanResources_Model_Employee::class,
+                'operator' => 'in',
+                'value' => [
+                    $this->_records['employeeRead']->getIdFromProperty(TestRecord::FLD_HOLDER_ID),
+                    $contact->getId(),
+                ],
+            ],
+        ]);
+        $this->assertSame(
+            ['employeeRead'],
+            $this->_getNames($this->_ctrl->search($filter, null, false, true)),
+            'the contact id must not match, it is no employee'
+        );
+    }
+
     public function testDelegateModelNotAvailable()
     {
         $record = new TestRecord([
