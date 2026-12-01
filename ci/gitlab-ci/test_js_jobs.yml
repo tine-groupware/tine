@@ -37,7 +37,7 @@
       entrypoint:
         !reference [.lib, entry_points, tine_as_a_service]
   image:
-    name: dockerregistry.metaways.net/tine20/tine20/puppeteer:2.0.0
+    name: dockerregistry.metaways.net/tine20/docker/puppeteer:22-mw2
   before_script:
     - touch ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_mount_ready
     - echo -n 'wait for signal_files_ready ...'; while [ ! -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_files_ready ]; do sleep 1; done; echo ' done'
