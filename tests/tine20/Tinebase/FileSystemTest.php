@@ -355,6 +355,46 @@ class Tinebase_FileSystemTest extends TestCase
         $this->assertSame(0, $this->_controller->clearDeletedFilesFromDatabase());
     }
 
+    public function testDeleteFlySystem()
+    {
+        $basePath = static::setupFlySystemLocal();
+
+        $flySystem = Tinebase_Controller_Tree_FlySystem::getInstance()->create(new Tinebase_Model_Tree_FlySystem([
+            Tinebase_Model_Tree_FlySystem::FLD_NAME => 'unittest',
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG_CLASS => Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::class,
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG => new Tinebase_Model_Tree_FlySystem_AdapterConfig_Local([
+                Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::FLD_BASE_PATH => $basePath . '/flysystem/',
+            ]),
+            Tinebase_Model_Tree_FlySystem::FLD_SYNC_ACCOUNT => $this->_originalTestUser->getId(),
+        ]));
+
+        $node = $this->_controller->mkdir($this->_basePath . '/flysystem');
+        $node->flysystem = $flySystem->getId();
+        $node->flypath = '/';
+        $this->_controller->update($node);
+
+        $this->_controller->mkdir($this->_basePath . '/flysystem/subdir');
+        file_put_contents('tine20://' . $this->_basePath . '/flysystem/test.txt', 'lorem');
+        file_put_contents('tine20://' . $this->_basePath . '/flysystem/subdir/test.txt', 'ipsum');
+        $this->_controller->unlink($this->_basePath . '/flysystem/subdir/test.txt');
+        file_put_contents('tine20://' . $this->_basePath . '/flysystem/subdir/test2.txt', 'dolor');
+
+        Tinebase_Controller_Tree_FlySystem::getInstance()->delete([$flySystem->getId()]);
+
+        $this->assertSame([], Tinebase_Controller_Tree_FlySystem::getInstance()->has([$flySystem->getId()]));
+        $this->assertSame(0, (int)Tinebase_Core::getDb()->select()
+            ->from(SQL_TABLE_PREFIX . 'tree_fileobjects', new Zend_Db_Expr('count(*)'))
+            ->where('flysystem = ?', $flySystem->getId())->query()->fetchColumn(),
+            'file objects of the flysystem should be purged');
+        $this->_controller->clearStatCache();
+        $this->assertFalse($this->_controller->fileExists($this->_basePath . '/flysystem'),
+            'mount point should be purged');
+
+        // only the mount configuration is deleted, not the data in the flysystem
+        $this->assertSame('lorem', file_get_contents($basePath . '/flysystem/test.txt'));
+        $this->assertSame('dolor', file_get_contents($basePath . '/flysystem/subdir/test2.txt'));
+    }
+
     /**
      * mount configurations contain remote urls, user names and credential cache ids: admin only.
      * file access through a mount point (internal usage) must keep working for everybody
