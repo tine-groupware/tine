@@ -169,6 +169,7 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
         $newAttendees = array();
         $attachments = new Tinebase_Record_RecordSet(Tinebase_Model_Tree_Node::class);
         $event->alarms = new Tinebase_Record_RecordSet(Tinebase_Model_Alarm::class);
+        $currentClass = $event->class;
 
         $imipProps = [];
 
@@ -526,11 +527,15 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
             }
         }
 
-        // NOTE: X-CALENDARSERVER-ACCESS overwrites CLASS
+        // NOTE: X-CALENDARSERVER-ACCESS overwrites CLASS - unless it is unchanged: clients that don't know it (e.g.
+        //   Thunderbird) send the value we wrote back as it is and only change CLASS
         if (isset($vevent->{'X-CALENDARSERVER-ACCESS'})) {
-            $event->class = $vevent->{'X-CALENDARSERVER-ACCESS'} == 'PUBLIC' ?
+            $accessClass = $vevent->{'X-CALENDARSERVER-ACCESS'} == 'PUBLIC' ?
                 Calendar_Model_Event::CLASS_PUBLIC :
                 Calendar_Model_Event::CLASS_PRIVATE;
+            if (! isset($vevent->CLASS) || $accessClass !== $currentClass) {
+                $event->class = $accessClass;
+            }
         }
 
         if (isset($lastAck)) {
