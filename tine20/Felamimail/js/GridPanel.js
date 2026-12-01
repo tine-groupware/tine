@@ -419,7 +419,8 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             disabled:true,
             iconCls:'action_print',
             scope:this,
-            menu:{
+            // the print preview is the only menu item and hidden where popup windows are supported (an empty menu otherwise)
+            menu: Ext.supportsPopupWindows ? undefined : {
                 items:[
                     this.action_printPreview
                 ]
