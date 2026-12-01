@@ -1797,6 +1797,12 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
                 const waitingText = isTaskEnabled ? Tine.Tinebase.appMgr.get('Tasks').i18n._('Creating new Task...') : 'Creating new Task...';
                 const mask = await config.setWaitText(waitingText);
                 
+                // the grid record has no body - fetch it like the details panel does
+                if (!msg.bodyIsFetched()) {
+                    await new Promise((resolve) => {
+                        Tine.Felamimail.messageBackend.fetchBody(msg, 'text/html', {success: resolve, failure: resolve});
+                    });
+                }
                 const messageData = msg.data;
                 const body = Tine.Tinebase.common.html2text(messageData?.body || '');
                 const subject = messageData?.subject ? messageData.subject : isTaskEnabled ? Tine.Tinebase.appMgr.get('Tasks').i18n._('New Task') : 'New Task';
