@@ -2,6 +2,8 @@ import pageErrors from './pageErrors.js';
 import puppeteer from 'puppeteer';
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import dotenv from 'dotenv';
+import path from 'path';
+import { mkdirp } from 'mkdirp';
 dotenv.config();
 
 import simpleConsole from 'console';
@@ -488,31 +490,47 @@ export default {
                 {timeout: this.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}
             );
 
-            for (const mode of modes) {
-                const filePath = basePath.replace(
-                    /(\.\w+)$/,
-                    `_${mode}$1`
+            // the mode switch must not leak into the rest of the test (e.g. a debug screenshot mid-test)
+            const originalMode = await page.evaluate(
+                () => document.body.className.match(/(light|dark)-mode/)[1]
+            );
+            const setMode = (m) => page.evaluate((m) => {
+                document.body.className = document.body.className.replace(
+                    /(light|dark)-mode/,
+                    `${m}-mode`
                 );
+            }, m);
 
-                await page.evaluate((m) => {
-                    document.body.className = document.body.className.replace(
-                        /(light|dark)-mode/,
-                        `${m}-mode`
+            try {
+                for (const mode of modes) {
+                    const filePath = basePath.replace(
+                        /(\.\w+)$/,
+                        `_${mode}$1`
                     );
-                }, mode);
 
-                if (!this.isConnectedBrowser()) {
-                    await page.setViewport(this.getEnvJson('TEST_RESOLUTION'));
+                    await setMode(mode);
+
+                    if (!this.isConnectedBrowser()) {
+                        await page.setViewport(this.getEnvJson('TEST_RESOLUTION'));
+                    }
+                    await page.waitForFunction(
+                        (m) => document.body.className.includes(`${m}-mode`),
+                        {timeout: this.getEnvInt('TEST_TIMEOUT_ACTIONABLE')},
+                        mode
+                    );
+
+                    await mkdirp(path.dirname(filePath));
+                    await page.screenshot({ ...options, path: filePath });
                 }
-                await page.waitForFunction(
-                    (m) => document.body.className.includes(`${m}-mode`),
-                    {timeout: this.getEnvInt('TEST_TIMEOUT_ACTIONABLE')},
-                    mode
-                );
-
-                await page.screenshot({ ...options, path: filePath });
+            } finally {
+                if (!page.isClosed()) {
+                    await setMode(originalMode);
+                }
             }
         } else {
+            if (options.path) {
+                await mkdirp(path.dirname(options.path));
+            }
             await page.screenshot(options);
         }
     },
