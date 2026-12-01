@@ -76,7 +76,10 @@ class Tinebase_Model_Filter_DelegatedAcl extends Tinebase_Model_Filter_Abstract 
             'tablename' => $this->_joinAlias,
             'modelName' => $refModel,
         ]);
-        if ($refMC->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}) {
+        if ($refMC->isDelegateAclFieldDynamic()) {
+            throw new Tinebase_Exception_NotImplemented('nested acl delegation to the dynamic delegate acl field of ' .
+                $refModel . ' is not supported');
+        } elseif ($refMC->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}) {
             $this->_subFilter = new Tinebase_Model_Filter_DelegatedAcl(
                 $refMC->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}, null, null, $options);
 

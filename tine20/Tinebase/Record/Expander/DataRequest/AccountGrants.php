@@ -7,7 +7,7 @@
  * @subpackage  Record
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2023-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2023-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  * @property Tinebase_Record_RecordSet $ids;
  */
@@ -60,7 +60,8 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
                     return $record->{Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS};
                 } elseif (!$delegateRecord instanceof Tinebase_Record_Interface) {
                     if (!isset(static::$_funcCache[$delegateRecord])) {
-                        static::$_funcCache[$delegateRecord] = $mc->fields[$mc->delegateAclField][Tinebase_Record_Abstract::CONFIG][Tinebase_Record_Abstract::CONTROLLER_CLASS_NAME]::getInstance()->get($delegateRecord, null, true, true);
+                        static::$_funcCache[$delegateRecord] = $mc->getDelegateAclController($record)
+                            ->get($delegateRecord, null, true, true);
                     }
                     $delegateRecord = static::$_funcCache[$delegateRecord];
                 } elseif (!isset(static::$_funcCache[$delegateRecord->getId()])) {
@@ -71,7 +72,15 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
             } else {
                 // this is important, we allow the record to process the account grants here and then inherit that processed grants down the line
                 // the model down the line do not need to know how to process the grants. HR: Division -> Employee (process grants) -> FreeTime (does not need to know!)
-                $record->setAccountGrants(Tinebase_Container::getInstance()->getGrantsOfAccount(Tinebase_Core::getUser(), $record->{$mc->getContainerProperty()}));
+                $grants = Tinebase_Container::getInstance()->getGrantsOfAccount(
+                    Tinebase_Core::getUser(),
+                    $record->{$mc->getContainerProperty()}
+                );
+                if (!$record->has(Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS)) {
+                    // e.g. the delegate of a dynamic delegate acl field, its model doesn't know about account grants
+                    return $grants;
+                }
+                $record->setAccountGrants($grants);
             }
             return $record->{Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS};
         };

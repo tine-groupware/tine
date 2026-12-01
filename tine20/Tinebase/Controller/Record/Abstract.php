@@ -1598,7 +1598,11 @@ abstract class Tinebase_Controller_Record_Abstract
                     ? ($_currentRecord->{$daf} && (
                         $migration = $_currentRecord->{$daf}->getMigration($_record->{$daf}->getArrayOfIds())
                     ) && (count($migration['toDeleteIds']) > 0 || count($migration['toCreateIds']) > 0))
-                    : ($_currentRecord->getIdFromProperty($daf) !== $_record->getIdFromProperty($daf))))
+                    : ($_currentRecord->getIdFromProperty($daf) !== $_record->getIdFromProperty($daf) || (
+                        $mc->isDelegateAclFieldDynamic() &&
+                        ($refModelField = $mc->getFields()[$daf][TMCC::CONFIG][TMCC::REF_MODEL_FIELD]) &&
+                        $_currentRecord->{$refModelField} !== $_record->{$refModelField}
+                    ))))
         ) {
             $this->_checkGrant($_record, self::ACTION_CREATE);
             $this->_checkRight(self::ACTION_CREATE);
@@ -2871,10 +2875,15 @@ abstract class Tinebase_Controller_Record_Abstract
             throw new Tinebase_Exception_AccessDenied('acl delegation field ' . $mc->delegateAclField .
                 ' must not be empty');
         }
-        /** @var Tinebase_Controller_Record_Abstract $ctrl */
-        $ctrl = $mc->fields[$mc->delegateAclField][Tinebase_ModelConfiguration::CONFIG]
-            [Tinebase_ModelConfiguration::CONTROLLER_CLASS_NAME];
-        $ctrl = $ctrl::getInstance();
+        try {
+            // dynamic delegate acl field: the controller depends on the model of the delegate of this record
+            $ctrl = $mc->getDelegateAclController($_record);
+        } catch (Tinebase_Exception_AccessDenied $tead) {
+            if ($_throw) {
+                throw $tead;
+            }
+            return false;
+        }
         if ($_record->{$mc->delegateAclField} instanceof Tinebase_Record_RecordSet) {
             if (count($_record->{$mc->delegateAclField}) === 0) {
                 return true;
@@ -2992,7 +3001,14 @@ abstract class Tinebase_Controller_Record_Abstract
 
             $containerFilter = null;
             if (($mc = ($this->_modelName)::getConfiguration())) { /** @var Tinebase_ModelConfiguration $mc */
-                if ($containerProp = $mc->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}) {
+                if ($mc->isDelegateAclFieldDynamic()) {
+                    $containerFilter = new Tinebase_Model_Filter_DelegatedAclDynamic(
+                        $mc->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD},
+                        null,
+                        null,
+                        array_merge($_filter->getOptions(), ['modelName' => $this->_modelName])
+                    );
+                } elseif ($containerProp = $mc->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}) {
                     $containerFilter = new Tinebase_Model_Filter_DelegatedAcl($containerProp, null, null,
                         array_merge($_filter->getOptions(),[
                             'modelName' => $this->_modelName
@@ -3024,6 +3040,12 @@ abstract class Tinebase_Controller_Record_Abstract
             'sync' => $_filter->setRequiredGrants($this->_requiredFilterACLsync),
             default => throw new Tinebase_Exception_UnexpectedValue('Unknown action: ' . $_action),
         };
+        foreach ($_filter->getAclFilters() as $aclFilter) {
+            if ($aclFilter instanceof Tinebase_Model_Filter_DelegatedAclDynamic) {
+                // the grants for the action are defined by the controllers of the delegate models
+                $aclFilter->setAclAction($_action);
+            }
+        }
     }
 
     /**
