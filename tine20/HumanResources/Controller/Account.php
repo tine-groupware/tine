@@ -137,10 +137,10 @@ class HumanResources_Controller_Account extends Tinebase_Controller_Record_Abstr
         }
     
         // timezone problem here?
-        $validEmployeeIds = array_unique($this->_contractController->getValidContracts([
+        $validEmployeeIds = $this->filterEmployeesWithActiveUser(array_unique($this->_contractController->getValidContracts([
             'from' => new Tinebase_DateTime($year . '-01-01 00:00:00'),
             'until' => new Tinebase_DateTime($year . '-12-31 23:59:59'),
-        ], $employee)->employee_id);
+        ], $employee)->employee_id));
         
         $existingFilter = new HumanResources_Model_AccountFilter(array(
             array('field' => 'year', 'operator' => 'equals', 'value' => $year)
@@ -165,6 +165,46 @@ class HumanResources_Controller_Account extends Tinebase_Controller_Record_Abstr
         return $createdAccounts;
     }
     
+    /**
+     * accounts are only created for employees with an active user account: employees whose user account is deactivated
+     * (disabled or expired) or deleted are removed. Employees without a user account are kept
+     *
+     * @param array<string> $employeeIds
+     * @return array<string>
+     */
+    public function filterEmployeesWithActiveUser(array $employeeIds): array
+    {
+        if (empty($employeeIds)) {
+            return [];
+        }
+
+        $employees = HumanResources_Controller_Employee::getInstance()->getBackend()->getMultiple($employeeIds);
+        $userIds = array_values(array_unique(array_filter(array_map(
+            fn(HumanResources_Model_Employee $employee) => $employee->getIdFromProperty('account_id'),
+            $employees->asArray()
+        ))));
+        $activeUserIds = empty($userIds) ? [] : Tinebase_User::getInstance()
+            ->getMultiple($userIds, Tinebase_Model_FullUser::class)
+            ->filter(fn(Tinebase_Model_FullUser $user) => !in_array($user->accountStatus,
+                [Tinebase_Model_User::ACCOUNT_STATUS_DISABLED, Tinebase_Model_User::ACCOUNT_STATUS_EXPIRED]))
+            ->getArrayOfIds();
+
+        return array_values(array_filter($employeeIds, function (string $employeeId) use ($employees, $activeUserIds) {
+            if (null === ($employee = $employees->getById($employeeId))) {
+                return false;
+            }
+            $userId = $employee->getIdFromProperty('account_id');
+            if (empty($userId) || in_array($userId, $activeUserIds)) {
+                return true;
+            }
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Not creating account for employee '
+                    . $employeeId . ': user account ' . $userId . ' is not active');
+            }
+            return false;
+        }));
+    }
+
     /**
      * resolves all virtual fields for the account
      * 
