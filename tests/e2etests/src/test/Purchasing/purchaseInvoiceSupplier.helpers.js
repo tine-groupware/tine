@@ -5,6 +5,8 @@ import lib from '../../lib/browser.js';
 // after editing the original its changes are taken into the copy
 // NOTE: for a new invoice the server has no copy yet, for an existing invoice the server updates the copy itself
 // NOTE: dialogs open as browser popups (default of preference windowtype)
+// NOTE: the cases are split into several test files (purchaseInvoiceSupplier*.test.js) - they run in parallel. This
+//       module is loaded once per test file: each file has its own suffix, test data and cleanup.
 const suffix = Math.round(Math.random() * 10000000);
 const ORIGINAL = {description: 'Beschreibung original', vatid: `DE${suffix}`};
 const CHANGED = {description: 'Beschreibung im Original geändert', vatid: `DE${suffix}9`};
@@ -166,10 +168,26 @@ const getOriginal = (supplier) => global.page.evaluate(async (id) => {
     return {description: original.description, vatid: original.vatid};
 }, supplier.id);
 
-beforeAll(async () => {
-    await lib.getBrowser('Einkauf', 'Eingangsrechnungen');
-    await lib.waitForAppReady(global.page);
-});
+/**
+ * browser of the test file and cleanup of its test data
+ */
+export const setupSuite = () => {
+    beforeAll(async () => {
+        await lib.getBrowser('Einkauf', 'Eingangsrechnungen');
+        await lib.waitForAppReady(global.page);
+    });
+
+    afterAll(async () => {
+        await global.page.evaluate(async (supplierIds, number) => {
+            const {results} = await Tine.Sales.searchDocument_PurchaseInvoices([{field: 'external_invoice_number', operator: 'startswith', value: number}], {});
+            if (results.length) {
+                await Tine.Sales.deleteDocument_PurchaseInvoices(results.map((invoice) => invoice.id));
+            }
+            await Tine.Sales.deleteSuppliers(supplierIds);
+        }, suppliers.map((supplier) => supplier.id), `E2E-${suffix}-`);
+        await lib.closeBrowser();
+    });
+};
 
 // creates the supplier and an invoice with this supplier, an existing invoice is saved and reopened
 const openInvoiceWithSupplier = async (supplierName, externalNumber, existing) => {
@@ -194,10 +212,8 @@ const closePopups = async (popups) => {
     }
 };
 
-const invoices = [
-    {invoice: 'new invoice', existing: false},
-    {invoice: 'existing invoice', existing: true},
-];
+export const NEW_INVOICE = {invoice: 'new invoice', existing: false};
+export const EXISTING_INVOICE = {invoice: 'existing invoice', existing: true};
 
 const cases = [
     {name: 'without local changes', answer: null, expected: CHANGED},
@@ -205,7 +221,7 @@ const cases = [
     {name: 'with local changes kept', answer: 'no', expected: {...CHANGED, ...LOCAL}},
 ];
 
-describe('Edit menu of the supplier field', () => {
+export const describeEditMenu = () => describe('Edit menu of the supplier field', () => {
     const externalNumber = `E2E-${suffix}-info`;
     let invoiceDialog = null;
 
@@ -233,7 +249,7 @@ describe('Edit menu of the supplier field', () => {
     });
 });
 
-describe.each(invoices)('Edit original supplier from the supplier copy of a $invoice', ({existing}) => {
+export const describeEditFromCopy = (invoice) => describe.each([invoice])('Edit original supplier from the supplier copy of a $invoice', ({existing}) => {
     describe.each(cases)('$name', ({name, answer, expected}) => {
         const externalNumber = `E2E-${suffix}-copy-${existing ? 'existing' : 'new'}-${answer || 'none'}`;
         let supplier = null;
@@ -288,7 +304,7 @@ describe.each(invoices)('Edit original supplier from the supplier copy of a $inv
     });
 });
 
-describe.each(invoices)('Edit original supplier from the edit menu of the supplier field of a $invoice', ({existing}) => {
+export const describeEditFromMenu = (invoice) => describe.each([invoice])('Edit original supplier from the edit menu of the supplier field of a $invoice', ({existing}) => {
     describe.each(cases)('$name', ({name, answer, expected}) => {
         const externalNumber = `E2E-${suffix}-menu-${existing ? 'existing' : 'new'}-${answer || 'none'}`;
         let supplier = null;
@@ -343,15 +359,4 @@ describe.each(invoices)('Edit original supplier from the edit menu of the suppli
             await closePopups([copyDialog, invoiceDialog]);
         });
     });
-});
-
-afterAll(async () => {
-    await global.page.evaluate(async (supplierIds, number) => {
-        const {results} = await Tine.Sales.searchDocument_PurchaseInvoices([{field: 'external_invoice_number', operator: 'startswith', value: number}], {});
-        if (results.length) {
-            await Tine.Sales.deleteDocument_PurchaseInvoices(results.map((invoice) => invoice.id));
-        }
-        await Tine.Sales.deleteSuppliers(supplierIds);
-    }, suppliers.map((supplier) => supplier.id), `E2E-${suffix}-`);
-    await lib.closeBrowser();
 });
