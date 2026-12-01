@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Container
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  */
 
@@ -220,5 +220,49 @@ class Tinebase_Frontend_Json_ContainerTest extends TestCase
             Tinebase_Model_Container::TYPE_SHARED,
             false);
         self::assertTrue(is_array($containers));
+    }
+    /**
+     * the container tree shows only the shared containers of the model - an application might have containers of
+     * different models (e.g. Sales: contracts and divisions)
+     */
+    public function testGetSharedContainerOfModel()
+    {
+        $salesApp = Tinebase_Application::getInstance()->getApplicationByName('Sales');
+        $created = [];
+        foreach ([Sales_Model_Contract::class, Sales_Model_Division::class] as $model) {
+            $created[$model] = Tinebase_Container::getInstance()->addContainer(new Tinebase_Model_Container([
+                'name' => 'shared ' . $model . ' ' . Tinebase_Record_Abstract::generateUID(8),
+                'type' => Tinebase_Model_Container::TYPE_SHARED,
+                'backend' => 'Sql',
+                'application_id' => $salesApp->getId(),
+                'model' => $model,
+            ]));
+        }
+
+        $contractContainerIds = array_column(
+            $this->_backend->getContainer(Sales_Model_Contract::class, Tinebase_Model_Container::TYPE_SHARED, false),
+            'id'
+        );
+        self::assertContains($created[Sales_Model_Contract::class]->getId(), $contractContainerIds);
+        self::assertNotContains(
+            $created[Sales_Model_Division::class]->getId(),
+            $contractContainerIds,
+            'division container must not be in the contract containers'
+        );
+
+        // the acl (container filter) still gets all shared containers of the application
+        $allSharedIds = Tinebase_Container::getInstance()->getSharedContainer(
+            Tinebase_Core::getUser(),
+            Sales_Model_Contract::class,
+            Tinebase_Model_Grants::GRANT_READ
+        )->getArrayOfIds();
+        self::assertContains($created[Sales_Model_Division::class]->getId(), $allSharedIds);
+
+        // lists use the containers of the contacts
+        $listContainerIds = array_column(
+            $this->_backend->getContainer(Addressbook_Model_List::class, Tinebase_Model_Container::TYPE_SHARED, false),
+            'id'
+        );
+        self::assertContains(Addressbook_Controller::getDefaultInternalAddressbook(), $listContainerIds);
     }
 }
