@@ -66,6 +66,9 @@ class HumanResources_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         HumanResources_Model_AttendanceRecorderDeviceRef::MODEL_NAME_PART,
         HumanResources_Model_BLAttendanceRecorder_Config::MODEL_NAME_PART,
         HumanResources_Model_BLAttendanceRecorder_TimeSheetConfig::MODEL_NAME_PART,
+        HumanResources_Model_Qualification::MODEL_NAME_PART,
+        HumanResources_Model_QualificationResponsible::MODEL_NAME_PART,
+        HumanResources_Model_QualificationAssignment::MODEL_NAME_PART,
     ];
 
     protected $_defaultModel = 'Employee';
@@ -96,6 +99,16 @@ class HumanResources_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 HumanResources_Model_Stream::MODEL_NAME_PART,
                 HumanResources_Model_StreamModality::MODEL_NAME_PART,
                 HumanResources_Model_StreamModalReport::MODEL_NAME_PART,
+            ]);
+        }
+
+        if (!HumanResources_Config::getInstance()->featureEnabled(
+            HumanResources_Config::FEATURE_QUALIFICATIONS)
+        ) {
+            $this->_configuredModels = array_diff($this->_configuredModels, [
+                HumanResources_Model_Qualification::MODEL_NAME_PART,
+                HumanResources_Model_QualificationResponsible::MODEL_NAME_PART,
+                HumanResources_Model_QualificationAssignment::MODEL_NAME_PART,
             ]);
         }
 

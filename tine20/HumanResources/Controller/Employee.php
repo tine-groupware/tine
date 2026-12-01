@@ -287,6 +287,11 @@ class HumanResources_Controller_Employee extends Tinebase_Controller_Record_Abst
         } finally {
             HumanResources_Controller_Account::getInstance()->setRequestContext($oldRequestContext);
         }
+
+        HumanResources_Controller_QualificationAssignment::getInstance()->deleteByHolder(
+            HumanResources_Model_Employee::class,
+            [$_record->getId()]
+        );
         
         parent::_deleteLinkedObjects($_record, $_purgeNow);
     }

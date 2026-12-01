@@ -105,4 +105,18 @@ class HumanResources_Controller extends Tinebase_Controller_Event
 
         return $result;
     }
+
+    /**
+     * @param Tinebase_Event_Abstract $_eventObject
+     */
+    protected function _handleEvent(Tinebase_Event_Abstract $_eventObject)
+    {
+        if ($_eventObject instanceof Addressbook_Event_DeleteContact) {
+            // the qualifications of a contact are deleted with the contact
+            HumanResources_Controller_QualificationAssignment::getInstance()->deleteByHolder(
+                Addressbook_Model_Contact::class,
+                [$_eventObject->record->getId()]
+            );
+        }
+    }
 }

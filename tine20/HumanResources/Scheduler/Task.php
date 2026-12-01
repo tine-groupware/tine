@@ -18,6 +18,25 @@
 class HumanResources_Scheduler_Task extends Tinebase_Scheduler_Task 
 {
     public const HR_AUTO_CREATE_ACCOUNTS = 'Human Resources Auto Create Employee Accounts';
+    public const HR_QUALIFICATION_REMINDERS = 'Human Resources Qualification Reminders';
+
+    public static function addQualificationReminders(Tinebase_Scheduler $_scheduler): void
+    {
+        if ($_scheduler->hasTask(self::HR_QUALIFICATION_REMINDERS)) {
+            return;
+        }
+
+        $task = self::_getPreparedTask(self::HR_QUALIFICATION_REMINDERS, self::TASK_TYPE_DAILY, [[
+            self::CONTROLLER    => HumanResources_Controller_QualificationAssignment::class,
+            self::METHOD_NAME   => 'sendReminders',
+        ]]);
+        $_scheduler->create($task);
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                . ' Saved task ' . self::HR_QUALIFICATION_REMINDERS . ' in scheduler.');
+        }
+    }
 
     public static function addAutoCreateAccounts(Tinebase_Scheduler $_scheduler): void
     {

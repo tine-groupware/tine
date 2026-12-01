@@ -400,6 +400,67 @@ class HumanResources_Setup_Initialize extends Setup_Initialize
     
 
     /**
+     * init the qualification catalog
+     */
+    protected function _initializeQualificationCatalog()
+    {
+        self::createQualificationCatalog();
+        self::addQualificationPersistentFilters();
+    }
+
+    /**
+     * favorites of the qualifications of persons: expiring / expired
+     */
+    public static function addQualificationPersistentFilters(): void
+    {
+        $pfe = Tinebase_PersistentFilter::getInstance();
+        $commonValues = [
+            'account_id'        => null,
+            'application_id'    => Tinebase_Application::getInstance()->getApplicationByName(
+                HumanResources_Config::APP_NAME
+            )->getId(),
+            'model'             => HumanResources_Model_QualificationAssignment::class,
+        ];
+
+        foreach ([
+            // _('Qualifications expiring soon')
+            'Qualifications expiring soon' => HumanResources_Config::QUALIFICATION_VALIDITY_EXPIRING,
+            // _('Expired qualifications')
+            'Expired qualifications' => HumanResources_Config::QUALIFICATION_VALIDITY_EXPIRED,
+        ] as $name => $validity) {
+            $pfe->createDuringSetup(new Tinebase_Model_PersistentFilter(array_merge($commonValues, [
+                'name'          => $name,
+                'description'   => $name,
+                'filters'       => [
+                    ['field' => 'validity', 'operator' => 'in', 'value' => [$validity]],
+                ],
+            ])));
+        }
+    }
+
+    /**
+     * creates the shared default qualification catalog (container), if there is no catalog yet
+     */
+    public static function createQualificationCatalog(): void
+    {
+        $application = Tinebase_Application::getInstance()->getApplicationByName(HumanResources_Config::APP_NAME);
+        $catalogs = Tinebase_Container::getInstance()->search(new Tinebase_Model_ContainerFilter([
+            ['field' => 'application_id', 'operator' => 'equals', 'value' => $application->getId()],
+            ['field' => 'model', 'operator' => 'equals', 'value' => HumanResources_Model_Qualification::class],
+        ]));
+        if ($catalogs->count() > 0) {
+            return;
+        }
+
+        $translation = Tinebase_Translation::getTranslation(HumanResources_Config::APP_NAME);
+        Tinebase_Container::getInstance()->createSystemContainer(
+            $application,
+            HumanResources_Model_Qualification::class,
+            $translation->_('Qualifications')
+        );
+    }
+
+    /**
      * init application folders
      */
     protected function _initializeFolders()
@@ -416,6 +477,7 @@ class HumanResources_Setup_Initialize extends Setup_Initialize
         HumanResources_Scheduler_Task::addCalculateDailyWorkingTimeReportsTask($scheduler);
         HumanResources_Scheduler_Task::addAttendanceRecorderRunBLTask($scheduler);
         HumanResources_Scheduler_Task::addAutoCreateAccounts($scheduler);
+        HumanResources_Scheduler_Task::addQualificationReminders($scheduler);
     }
 
     protected function _initializeCORSystemCustomField()

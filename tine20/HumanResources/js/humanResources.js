@@ -39,6 +39,9 @@ import './Timetracker/hooks'
 import './AttendanceRecorder'
 import './freeTimeType'
 import './RevenueAnalysisPanel'
+import './QualificationHolderField'
+import './QualificationResponsiblesField'
+import './QualificationHolderGridPanel'
 
 /**
  * register special renderer for contract workingtime_json
