@@ -560,7 +560,7 @@ export default {
         }
         proxiedPages.add(page);
 
-        const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['DEB']});
+        const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
         const printStacktraces = this.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');
         page
             .on('console', message => {
@@ -742,7 +742,8 @@ export default {
     },
 
     /**
-     * Switches the browser language to German if not already set and if not running in headless mode.
+     * Switches the browser language to German if not already set and if running in debug mode
+     * (TEST_MODE=debug or connected to a running Chrome via TEST_BROWSER_URL).
      *
      * @param {puppeteer.Page} page - The page object to perform the language switch on.
      * @returns {Promise<void>} A promise that resolves when the language switch is complete.
@@ -750,7 +751,9 @@ export default {
     switchToGermanIfNeeded: async function (page) {
         this.assertNotAborted('switchToGermanIfNeeded');
 
-        if (this.getEnvStr('TEST_MODE') === 'debug' && this.getEnvStr('TEST_BROWSER_LANGUAGE') !== 'de') {
+        // TEST_BROWSER_URL implies debug mode: the running Chrome may have any UI language
+        const debugMode = this.getEnvStr('TEST_MODE') === 'debug' || this.isConnectedBrowser();
+        if (debugMode && this.getEnvStr('TEST_BROWSER_LANGUAGE') !== 'de') {
             console.log('switching to German');
             const langSelector = '#langChooser input[type=text]';
             await page.waitForSelector(langSelector, {visible: true});

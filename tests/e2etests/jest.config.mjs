@@ -1,6 +1,13 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+// jest silently falls back to wrong values (no tests found, CPU-based worker count) if these are missing
+for (const name of ['TEST_DIR', 'TEST_WORKER']) {
+    if (!process.env[name]) {
+        throw new Error(`${name} is not set - define it in .env or the environment (see README "Configuration")`);
+    }
+}
+
 export default {
     testEnvironment: 'node',
     globals: {
