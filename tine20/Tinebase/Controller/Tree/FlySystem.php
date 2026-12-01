@@ -161,6 +161,22 @@ class Tinebase_Controller_Tree_FlySystem extends Tinebase_Controller_Record_Abst
         $this->inspectMountPoint($updatedRecord);
     }
 
+    /**
+     * the file objects of the mount point and of everything below it reference the flysystem (foreign key): purge the
+     * mount point folder in the tine filesystem first. The data in the flysystem itself is kept.
+     *
+     * @param Tinebase_Model_Tree_FlySystem $_record
+     */
+    protected function _deleteLinkedObjects(Tinebase_Record_Interface $_record, bool $_purgeNow = false)
+    {
+        parent::_deleteLinkedObjects($_record, $_purgeNow);
+
+        if ($mountPoint = $this->getFlySystemMountPoint($_record)) {
+            $fs = Tinebase_FileSystem::getInstance();
+            $fs->rmdir($fs->getPathOfNode($mountPoint, true), recursive: true, deleteFlySys: false);
+        }
+    }
+
     protected function inspectMountPoint(Tinebase_Model_Tree_FlySystem $flySystem): void
     {
         if (empty($nodeId = $flySystem->getIdFromProperty(Tinebase_Model_Tree_FlySystem::FLD_MOUNT_POINT)) ||

@@ -501,9 +501,18 @@ class Admin_Controller_Group extends Tinebase_Controller_Abstract
             __METHOD__ . '::' . __LINE__ . " Synchronizing group and list memberships");
 
         // deactivate acl
-        Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(false);
-        Addressbook_Controller_List::getInstance()->doContainerACLChecks(false);
+        $oldContactAcl = Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(false);
+        $oldListAcl = Addressbook_Controller_List::getInstance()->doContainerACLChecks(false);
+        try {
+            return $this->doSynchronizeGroupAndListMembers((bool)$dryRun);
+        } finally {
+            Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($oldContactAcl);
+            Addressbook_Controller_List::getInstance()->doContainerACLChecks($oldListAcl);
+        }
+    }
 
+    protected function doSynchronizeGroupAndListMembers(bool $dryRun): int
+    {
         $groupUpdateCount = 0;
         $groups = Admin_Controller_Group::getInstance()->search();
         foreach ($groups as $group) {
