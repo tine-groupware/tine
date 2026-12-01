@@ -281,7 +281,9 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
                 id: 'timezone',
                 root: 'results',
                 totalProperty: 'totalcount',
-                fields: ['id', 'name', 'type'], // TODO use Tine.Filemanager.Model.Node or generic File model?
+                // TODO use Tine.Filemanager.Model.Node or generic File model?
+                // templates are files (*.tpl) - show their name without the extension
+                fields: ['id', {name: 'name', convert: (v) => String(v || '').replace(/\.tpl$/i, '')}, 'type'],
                 data: templates
             }),
             checkState: () => {
