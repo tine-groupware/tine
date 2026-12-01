@@ -1,15 +1,17 @@
 ########################
 # Tine 2.0
-# @package     ChewScheduling
+# @package     CrewScheduling
 # @subpackage  DemoData
 # @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
 # @author      Jan Evers <j.evers@metaways.de>
 # @copyright   Copyright (c) 2025 Metaways Infosystems GmbH (http://www.metaways.de)
 #
-# demodata for CrewScheduling module
+# demodata of the ecclesias edition for the CrewScheduling module (polls), needs the base data of the ecclesias
+# set (Tinebase/crewscheduling.yml). The CrewScheduling demo data of the default demodata run is in ../DemoData.php
 ########################
 ---
 name: polls
+importDir: ecclesias/import
 
 files:
     #$app,$model,$definition,$file
