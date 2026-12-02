@@ -533,6 +533,73 @@ EOSTR;
         $this->assertSame([], $validationResult['errors'], $validationResult['html']);
     }
 
+    public function testZugpferdEDocument(): void
+    {
+        $customer = $this->_createCustomer();
+        $debitor = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
+        $debitor->{Sales_Model_Debitor::FLD_EINVOICE_TYPE} = Sales_Model_Einvoice_ZUGFeRD::class;
+        $debitor->{Sales_Model_Debitor::FLD_EINVOICE_CONFIG} = new Sales_Model_Einvoice_ZUGFeRD([], true);
+        $customer = Sales_Controller_Customer::getInstance()->update($customer);
+
+        $invoice = $this->_createUblInvoice([
+            new SMDPI([
+                SMDPI::FLD_TITLE => 'pos 1',
+                SMDPI::FLD_PRODUCT_ID => $this->_createProduct()->getId(),
+                SMDPI::FLD_QUANTITY => 1,
+                SMDPI::FLD_UNIT_PRICE => 10,
+                SMDPI::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                SMDPI::FLD_SALES_TAX_RATE => Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX},
+            ], true),
+        ], customer: $customer);
+        $this->assertSame(Sales_Model_Einvoice_ZUGFeRD::class,
+            $invoice->{SMDI::FLD_DEBITOR_ID}->{Sales_Model_Debitor::FLD_EINVOICE_TYPE});
+        $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+
+        // ZUGFeRD embeds the CII into the paperslip pdf: there is no paperslip yet, it gets created
+        $returnedInvoice = $this->_withPaperSlipExport(
+            fn() => Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId())
+        );
+        $this->assertEqualsCanonicalizing([
+            Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP,
+            Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT,
+        ], $returnedInvoice->getCurrentAttachedDocuments()->{Sales_Model_Document_AttachedDocument::FLD_TYPE});
+
+        Tinebase_Record_Expander_DataRequest::clearCache();
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $this->assertSame(2, $invoice->attachments->count());
+        $this->assertCount(2, $invoice->getCurrentAttachedDocuments());
+        $getPaperSlipNodeIds = function (SMDI $invoice): array {
+            $paperSlips = $invoice->getCurrentAttachedDocuments()->filter(
+                Sales_Model_Document_AttachedDocument::FLD_TYPE,
+                Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP
+            );
+            return array_values($paperSlips->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID});
+        };
+        $this->assertCount(1, $paperSlipNodeIds = $getPaperSlipNodeIds($invoice));
+
+        $eDocAttachedDoc = $invoice->{SMDI::FLD_ATTACHED_DOCUMENTS}->find(Sales_Model_Document_AttachedDocument::FLD_TYPE,
+            Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+        $this->assertStringEndsWith('-zugferd.pdf', $invoice->attachments->getById(
+            $eDocAttachedDoc->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID})->name);
+
+        $pdf = $this->_getAttachedDocumentContent($invoice, Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+        $this->assertNotNull($zugPferd = Sales_EDocument_ZUGFeRD::isStringZugFeRD($pdf), 'result is not a ZUGFeRD pdf');
+        $this->assertStringContainsString('CrossIndustryInvoice', $zugPferd->getXml());
+
+        $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnungContent($pdf);
+        $this->assertSame([], $validationResult['errors'], $validationResult['html']);
+
+        // a current paperslip is used, not created again
+        Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId());
+        Tinebase_Record_Expander_DataRequest::clearCache();
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $this->assertSame($paperSlipNodeIds, $getPaperSlipNodeIds($invoice));
+    }
+
     protected function _getSupportingDocumentPath(): string
     {
         return dirname(__DIR__, 2) . '/Tinebase/files/multipage-text.pdf';
@@ -585,7 +652,10 @@ EOSTR;
         return $invoice;
     }
 
-    protected function _createPaperSlip(SMDI $invoice): void
+    /**
+     * runs $fn with the paperslip pdf export configured: it needs the preview service (and no OnlyOffice)
+     */
+    protected function _withPaperSlipExport(callable $fn): mixed
     {
         Tinebase_FileSystem_Previews::destroyInstance();
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
@@ -602,12 +672,20 @@ EOSTR;
         $fsConfig->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_VERSION} = 2;
 
         try {
-            (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
+            return $fn();
         } catch (Tinebase_Exception_UnexpectedValue $teuv) {
             // the external (test) preview service is not always available / working
             $this->markTestSkipped("preview service not available: " . $teuv->getMessage());
+        } finally {
+            unset($fsCfgRaii);
         }
-        unset($fsCfgRaii);
+    }
+
+    protected function _createPaperSlip(SMDI $invoice): void
+    {
+        $this->_withPaperSlipExport(
+            fn() => (new Sales_Frontend_Json())->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId())
+        );
     }
 
     protected function _getAttachedDocumentContent(SMDI $invoice, string $type): string

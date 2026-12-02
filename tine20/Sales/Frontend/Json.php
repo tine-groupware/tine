@@ -84,6 +84,7 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         Sales_Model_Einvoice_XRechnung::MODEL_NAME_PART,
         Sales_Model_EDocument_XRechnungElement::MODEL_NAME_PART,
         Sales_Model_Einvoice_XRechnungOverwrite::MODEL_NAME_PART,
+        Sales_Model_Einvoice_ZUGFeRD::MODEL_NAME_PART,
         Sales_Model_PaymentMeans::MODEL_NAME_PART,
         Sales_Model_Product::MODEL_NAME_PART,
         Sales_Model_ProductLocalization::MODEL_NAME_PART,

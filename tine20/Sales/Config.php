@@ -73,6 +73,7 @@ class Sales_Config extends Tinebase_Config_Abstract
     public const PAYMENT_MEANS_ID_TMPL = 'paymentMeansIdTmpl';
 
     public const INVOICE_EDOCUMENT_NAME_TMPL = 'invoiceEDocumentNameTmpl';
+    public const INVOICE_ZUGFERD_NAME_TMPL = 'invoiceZugferdNameTmpl';
     public const INVOICE_PAPERSLIP_NAME_TMPL = 'invoicePaperslipNameTmpl';
     public const INVOICE_EDOCUMENT_RENAME_TMPL = 'invoiceEDocumentRenameTmpl';
     public const INVOICE_PAPERSLIP_RENAME_TMPL = 'invoicePaperslipRenameTmpl';
@@ -1232,6 +1233,16 @@ class Sales_Config extends Tinebase_Config_Abstract
             self::DESCRIPTION           => 'Invoice eDocument Attachment Name Template',
             self::TYPE                  => self::TYPE_STRING,
             self::DEFAULT_STR           => '{{ sanitizeFileName(document.document_number|replace({"/": "-"})) }}-xrechnung.xml',
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+        ],
+        self::INVOICE_ZUGFERD_NAME_TMPL => [
+            //_('Invoice ZUGFeRD Attachment Name Template')
+            self::LABEL                 => 'Invoice ZUGFeRD Attachment Name Template',
+            self::DESCRIPTION           => 'Invoice ZUGFeRD Attachment Name Template',
+            self::TYPE                  => self::TYPE_STRING,
+            self::DEFAULT_STR           => '{{ sanitizeFileName(document.document_number|replace({"/": "-"})) }}-zugferd.pdf',
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => true,
             self::SETBYSETUPMODULE      => true,

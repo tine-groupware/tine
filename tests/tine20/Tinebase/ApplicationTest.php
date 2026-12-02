@@ -456,6 +456,7 @@ class Tinebase_ApplicationTest extends TestCase
                 Sales_Model_EDocument_XRechnungElement::class,
                 Sales_Model_Einvoice_XRechnung::class,
                 Sales_Model_Einvoice_XRechnungOverwrite::class,
+                Sales_Model_Einvoice_ZUGFeRD::class,
                 Sales_Model_Invoice::class,
                 Sales_Model_InvoiceCleared::class,
                 Sales_Model_InvoicePosition::class,

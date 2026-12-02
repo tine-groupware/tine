@@ -252,6 +252,7 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                 self::CONFIG                    => [
                     self::AVAILABLE_MODELS          => [
                         Sales_Model_Einvoice_XRechnung::class,
+                        Sales_Model_Einvoice_ZUGFeRD::class,
                     ],
                 ],
                 self::VALIDATORS => [
@@ -260,6 +261,7 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                     Zend_Filter_Input::DEFAULT_VALUE => Sales_Model_Einvoice_XRechnung::class,
                     [Zend_Validate_InArray::class, [
                         Sales_Model_Einvoice_XRechnung::class,
+                        Sales_Model_Einvoice_ZUGFeRD::class,
                     ]],
                 ],
             ],
