@@ -1,5 +1,5 @@
 <template>
-  <div :class="[currentRouteClass]">
+  <div :class="[currentRouteClass, {'spa-static-header-footer': staticHeaderFooter}]">
     <!-- Show normal content if no error -->
       <div class="header-section" v-html="initialData.header"></div>
         <div class="route-view">
@@ -14,12 +14,16 @@
 
 <script setup>
 /* eslint-disable */
-import { computed, ref, onBeforeMount, shallowRef, defineProps, defineExpose } from 'vue';
+import { computed, ref, onBeforeMount, onMounted, onBeforeUnmount, shallowRef, defineProps, defineExpose } from 'vue';
 
 const props = defineProps({
   autoFetch: {type: Boolean, default: true},
   // false: the route components load their data themselves and handle errors (e.g. an expired link)
-  showFetchErrors: {type: Boolean, default: true}
+  showFetchErrors: {type: Boolean, default: true},
+  // true: header and footer scroll with the page instead of being fixed, wide content (e.g. a poll table) makes the
+  // document scroll horizontally. Nothing around the content is a scroll container, so position: sticky in the
+  // content sticks to the viewport (e.g. the event header of a poll, Poll stickyHeader)
+  staticHeaderFooter: {type: Boolean, default: false}
 })
 
 const initialData = shallowRef({});
@@ -64,6 +68,32 @@ const fetchData = async () => {
 }
 
 onBeforeMount(fetchData)
+
+// staticHeaderFooter
+// - class for the modals, they are teleported to the body, outside of this component
+// - the document scrolls horizontally: without minimum-scale, mobile browsers zoom out to the width of the page and
+//   stretch the layout viewport to it - nothing would stick to the visible part anymore
+const STATIC_HEADER_FOOTER_ROOT_CLASS = 'spa-static-header-footer-root'
+let viewportMeta = null
+let viewportMetaContent = null
+onMounted(() => {
+  if (!props.staticHeaderFooter) {
+    return
+  }
+  document.documentElement.classList.add(STATIC_HEADER_FOOTER_ROOT_CLASS)
+  viewportMeta = document.querySelector('meta[name="viewport"]')
+  if (viewportMeta) {
+    viewportMetaContent = viewportMeta.getAttribute('content')
+    viewportMeta.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1')
+  }
+})
+onBeforeUnmount(() => {
+  if (!props.staticHeaderFooter) {
+    return
+  }
+  document.documentElement.classList.remove(STATIC_HEADER_FOOTER_ROOT_CLASS)
+  viewportMeta?.setAttribute('content', viewportMetaContent)
+})
 
 </script>
 
@@ -146,5 +176,51 @@ html, body {
   overflow-y: auto;
   flex: 1;
   min-height: 0;
+}
+
+/*
+ * staticHeaderFooter: header and footer scroll with the page
+ * - the page is as wide as its content: wide content makes the document scroll horizontally. The route view must not
+ *   scroll itself - position: sticky in the content would stick inside of it instead of to the viewport
+ * - header and footer stay as wide as the viewport and stick to its left edge, they always cover the visible width
+ * - the footer is at the end of the page, at the bottom of the viewport if the content is short
+ */
+.spa-static-header-footer {
+  width: -moz-fit-content;
+  width: fit-content;
+  min-width: 100%;
+
+  .header-section,
+  .footer-section {
+    position: sticky;
+    top: auto;
+    bottom: auto;
+    left: 0;
+    max-width: 100vw;
+    /* below the modals (z-index 1055) */
+    z-index: auto;
+  }
+
+  .route-view {
+    /* svh: without the area behind the dynamic toolbars of mobile browsers */
+    min-height: calc(100vh - var(--header-height) - var(--footer-height));
+    min-height: calc(100svh - var(--header-height) - var(--footer-height));
+    padding-top: 0;
+    padding-bottom: var(--spacing);
+    overflow-x: visible;
+  }
+}
+
+/* the modals don't need to leave space for header and footer */
+html.spa-static-header-footer-root {
+  .modal {
+    top: 0;
+    bottom: 0;
+  }
+
+  .modal-content {
+    max-height: calc(100vh - var(--bs-modal-margin) * 2);
+    max-height: calc(100svh - var(--bs-modal-margin) * 2);
+  }
 }
 </style>

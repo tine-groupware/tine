@@ -1,5 +1,5 @@
 <template>
-  <thead v-if="dates.length > 0">
+  <thead v-if="dates.length > 0" ref="thead" :class="{sticky}">
     <tr ref="summaryRow" v-if="showEventTitles">
       <th :rowspan="hasTypes ? 3 : 2" class="top-left"><slot name="top-left"></slot></th>
       <th v-for="date in dates" :key="date.dtstart" class="title name">
@@ -31,13 +31,53 @@ import { format_date, format_time } from 'Tinebase/js/util/datetimeformat';
 
 export default defineComponent({
   name: 'PollHeader',
-  methods: {format_date, format_time},
   props: {
     dates: Array,
-    show_site: {type: Boolean, default: false}
+    show_site: {type: Boolean, default: false},
+    // see Poll stickyHeader
+    sticky: {type: Boolean, default: false}
   },
   components: {
     TTag
+  },
+  mounted () {
+    this.observeStickyHeader()
+  },
+  updated () {
+    this.observeStickyHeader()
+  },
+  beforeUnmount () {
+    this.stickyResizeObserver?.disconnect()
+  },
+  methods: {
+    format_date,
+    format_time,
+    // the cells stick, not the thead (sticky thead isn't supported by older browsers) - each row needs the offset
+    // of the rows above it, which depends on the wrapped event titles
+    observeStickyHeader () {
+      const thead = this.sticky ? this.$refs.thead ?? null : null
+      if (thead !== this.stickyThead) {
+        this.stickyResizeObserver?.disconnect()
+        this.stickyThead = thead
+        if (thead && window.ResizeObserver) {
+          if (!this.stickyResizeObserver) {
+            this.stickyResizeObserver = new ResizeObserver(() => this.updateStickyOffsets())
+          }
+          this.stickyResizeObserver.observe(thead)
+        }
+      }
+      this.updateStickyOffsets()
+    },
+    updateStickyOffsets () {
+      const rows = this.stickyThead?.rows ?? []
+      if (!rows.length) {
+        return
+      }
+      const firstRowTop = rows[0].offsetTop
+      for (const row of rows) {
+        row.style.setProperty('--poll-header-top', `${row.offsetTop - firstRowTop}px`)
+      }
+    }
   },
   computed: {
     showEventTitles () {
@@ -90,6 +130,20 @@ thead th:first-child {
 thead th.top-left {
   background: #fff;
   z-index: 3;
+}
+
+/* sticky: each row at the offset of the rows above it (--poll-header-top, see updateStickyOffsets) */
+thead.sticky th {
+  position: sticky;
+  top: var(--poll-header-top, 0px);
+  /* covers the border spacing around the cells (6px, table.poll), the rows scrolled below would shine through */
+  box-shadow: 0 0 0 6px #fff;
+}
+
+/* above the first cells of the other header rows (th:first-child), they scroll below it horizontally */
+thead.sticky th.top-left {
+  left: 0;
+  z-index: 4;
 }
 
 div.title {
