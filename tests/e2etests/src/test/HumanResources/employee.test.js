@@ -187,8 +187,17 @@ describe('employee', () => {
 
                 test('status can be set', async () => {
                     await expectPuppeteer(freetimeEditDialog).toClick('input[name=type_status]');
-                    await freetimeEditDialog.waitForSelector('.x-combo-list-item')
-                    await expectPuppeteer(freetimeEditDialog).toClick('.x-combo-list-item', {text: 'Unentschuldigt'});
+                    // the list stays in the DOM while it is collapsed (hidden and moved out of the window), a click on
+                    // its item then selects nothing - click the item only when the list is shown
+                    await expectPuppeteer(freetimeEditDialog).toClick('.x-combo-list-item', {text: 'Unentschuldigt', visible: true});
+                    // a click that didn't select the item fails here and not only when saving
+                    await freetimeEditDialog.waitForFunction(
+                        () => document.querySelector('input[name=type_status]').value === 'Unentschuldigt',
+                        {timeout: lib.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}
+                    ).catch(async () => {
+                        const value = await freetimeEditDialog.$eval('input[name=type_status]', el => el.value);
+                        throw new Error(`status not set, the field shows "${value}"`);
+                    });
                 });
                 
                 test('dates can be selected', async () => {
