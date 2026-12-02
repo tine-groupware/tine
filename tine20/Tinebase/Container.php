@@ -985,11 +985,20 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
      * @param   array|string                        $_grant
      * @param   bool                                $_ignoreACL
      * @param   bool                                $_andGrants
+     * @param   bool                                $_onlyModel only containers of the model of $recordClass - an
+     *                                                  application might have containers of different models (e.g.
+     *                                                  HumanResources: divisions and qualification catalogs)
      * @return  Tinebase_Record_RecordSet<Tinebase_Model_Container>
      * @throws  Tinebase_Exception_NotFound
      */
-    public function getSharedContainer($_accountId, $recordClass, $_grant, $_ignoreACL = FALSE, $_andGrants = FALSE)
-    {
+    public function getSharedContainer(
+        $_accountId,
+        $recordClass,
+        $_grant,
+        $_ignoreACL = false,
+        $_andGrants = false,
+        bool $_onlyModel = false
+    ) {
         // legacy handling
         $meta = $this->_resolveRecordClassArgument($recordClass);
         $application = Tinebase_Application::getInstance()->getApplicationByName($meta['appName']);
@@ -1001,7 +1010,8 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
             $application->getId() .
             implode('', (array)$grant) .
             (int)$_ignoreACL .
-            (int)$_andGrants
+            (int)$_andGrants .
+            ($_onlyModel ? $meta['recordClass'] : '')
         );
 
         try {
@@ -1020,6 +1030,12 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
             
             ->where("{$this->_db->quoteIdentifier('container.application_id')} = ?", $application->getId())
             ->where("{$this->_db->quoteIdentifier('container.type')} = ?", Tinebase_Model_Container::TYPE_SHARED);
+        // lists + contacts and events + polls share the containers, see getPersonalContainer
+        $filterModel = $_onlyModel && $meta['recordClass'] && str_contains($meta['recordClass'], '_Model_') &&
+            !in_array($meta['recordClass'], ['Addressbook_Model_List', 'Calendar_Model_Poll']);
+        if ($filterModel) {
+            $select->where("{$this->_db->quoteIdentifier('container.model')} = ?", $meta['recordClass']);
+        }
         
         $select->order(['order', 'hierachyName']);
 
