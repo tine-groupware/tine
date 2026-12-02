@@ -11,6 +11,7 @@ import './filePanel';
 import EvaluationDimensionForm from "../../Tinebase/js/widgets/form/EvaluationDimensionForm";
 import ContactFieldsFieldset from "../../Tinebase/js/widgets/form/ContactFieldsFieldset";
 import formatAddress from "util/postalAddressFormater";
+import MarkdownToolbarPlugin from 'widgets/form/markdownEditor/MarkdownToolbarPlugin';
 
 Ext.namespace('Tine.EventManager');
 
@@ -331,7 +332,9 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                         recordClass: this.recordClass
                                     })],
                                     [
-                                      fieldManager('description')
+                                        fieldManager('description', {
+                                            plugins: [new MarkdownToolbarPlugin()]
+                                        })
                                     ],
                                 ]
                             }]

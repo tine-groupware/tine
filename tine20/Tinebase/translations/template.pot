@@ -4876,3 +4876,63 @@ msgstr ""
 
 msgid "Really delete all client states?"
 msgstr ""
+
+msgid "LDAP Network Timeout"
+msgstr ""
+
+msgid "LDAP network timeout in seconds (0 = no timeout)"
+msgstr ""
+
+msgid "bold text"
+msgstr ""
+
+msgid "italic text"
+msgstr ""
+
+msgid "strikethrough text"
+msgstr ""
+
+msgid "Heading"
+msgstr ""
+
+msgid "Subheading"
+msgstr ""
+
+msgid "List item"
+msgstr ""
+
+msgid "First item"
+msgstr ""
+
+msgid "Second item"
+msgstr ""
+
+msgid "link text"
+msgstr ""
+
+msgid "Quote"
+msgstr ""
+
+msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+msgstr ""
+
+msgid "You type"
+msgstr ""
+
+msgid "You get"
+msgstr ""
+
+msgid "Markdown help"
+msgstr ""
+
+msgid "Bold"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Bulleted list"
+msgstr ""
+
+msgid "Link"
+msgstr ""

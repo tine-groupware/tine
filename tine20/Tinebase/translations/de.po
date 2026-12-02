@@ -4896,80 +4896,62 @@ msgstr "Nur Nachbarn"
 msgid "Preview"
 msgstr "Vorschau"
 
-#~ msgid "Sync contact photo from sync backend"
-#~ msgstr "Kontaktphoto vom Sync-Backend Synchronisieren"
+msgid "LDAP Network Timeout"
+msgstr ""
 
-#~ msgid "Sync user contact photo from sync backend"
-#~ msgstr "Das Benutzer*innenkontaktphoto vom Sync-Backend Synchronisieren"
+msgid "LDAP network timeout in seconds (0 = no timeout)"
+msgstr ""
 
-#~ msgid "currency symbol"
-#~ msgstr "Währungssymbol"
+msgid "bold text"
+msgstr "fetter Text"
 
-#~ msgid "Path to custom favicon."
-#~ msgstr "Pfad zu einem benutzer*innendefinierten Favicon."
+msgid "italic text"
+msgstr "kursiver Text"
 
-#~ msgid "Usage:&#160;"
-#~ msgstr "Verwendung:&#160;"
+msgid "strikethrough text"
+msgstr "durchgestrichener Text"
 
-#~ msgid "Password has expired in accordance with the password policy and needs to be changed"
-#~ msgstr "Das Passwort ist gemäß der Passwortrichtlinie abgelaufen und muss geändert werden."
+msgid "Heading"
+msgstr "Überschrift"
 
-#~ msgid "Edit copy"
-#~ msgstr "Kopie bearbeiten"
+msgid "Subheading"
+msgstr "Zwischenüberschrift"
 
-#~ msgid "show details"
-#~ msgstr "Details anzeigen"
+msgid "List item"
+msgstr "Listeneintrag"
 
-#~ msgid "hide details"
-#~ msgstr "Details verbergen"
+msgid "First item"
+msgstr "Erster Eintrag"
 
-#~ msgid "show"
-#~ msgstr "Zeigen"
+msgid "Second item"
+msgstr "Zweiter Eintrag"
 
-#~ msgid "Flag Icon File"
-#~ msgstr "Flag Icon Datei"
+msgid "link text"
+msgstr "Linktext"
 
-#~ msgid "Turn on Dark or Light Mode."
-#~ msgstr "Schalten Sie Dunkler Modus oder Heller Modus ein."
+msgid "Quote"
+msgstr "Zitat"
 
-#~ msgid "User settings"
-#~ msgstr "Benutzereinstellungen"
+msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+msgstr "Dieses Feld unterstützt Markdown. Zeilenumbrüche bleiben erhalten, eine Leerzeile beginnt einen neuen Absatz."
 
-#~ msgid "Search for applications."
-#~ msgstr "Suche nach Applikationen."
+msgid "You type"
+msgstr "Eingabe"
 
-#~ msgid "Left sidebar. All chosen applications"
-#~ msgstr "Linke Seitenleiste. Auswahl aller Applikationen"
+msgid "You get"
+msgstr "Ergebnis"
 
-#~ msgid "Choose from all applications."
-#~ msgstr "Wählen Sie aus allen Applikationen die Benötigten aus."
+msgid "Markdown help"
+msgstr "Markdown-Hilfe"
 
-#~ msgid "show markdown"
-#~ msgstr "Markdown anzeigen"
+msgid "Bold"
+msgstr "Fett"
 
-#~ msgid "Setting new timezone..."
-#~ msgstr "Neue Zeitzone setzen..."
+msgid "Italic"
+msgstr "Kursiv"
 
-#~ msgid "Confirm Logout"
-#~ msgstr "Ausloggen bestätigen"
+msgid "Bulleted list"
+msgstr "Aufzählung"
 
-#~ msgid "Show confirmation dialog on logout."
-#~ msgstr "Bestätigungsdialog beim Ausloggen anzeigen."
-
-#~ msgid "Attendance recorder"
-#~ msgstr "Stempeluhr"
-
-#~ msgid "Column Headers"
-#~ msgstr "Spalten-Überschriften"
-
-#~ msgid "no entry"
-#~ msgstr "kein Eintrag"
-
-#~ msgid "global functions"
-#~ msgstr "Globale Funktionen"
-
-#~ msgid "banner"
-#~ msgstr "Kopfzeile"
-
-#~ msgid "row"
-#~ msgstr "Zeile"
+msgid "Link"
+msgstr "Link"
