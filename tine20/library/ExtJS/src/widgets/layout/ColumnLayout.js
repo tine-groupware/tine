@@ -84,6 +84,18 @@ Ext.layout.ColumnLayout = Ext.extend(Ext.layout.ContainerLayout, {
      */
     responsiveStackLevel: 1,
 
+    /**
+     * position (px from the start of the row) where an item with the given columnWidth ends when it is the first item
+     * of the row - with the same rounding as the items, so parts of items (e.g. the date of a datetimefield, see its
+     * splitColumnWidth) can be aligned with the items of other rows
+     *
+     * @param {Number} columnWidth
+     * @return {Number|null} null if not laid out or the items are stacked (responsive)
+     */
+    getColumnBoundary : function(columnWidth){
+        return Ext.isNumber(this.proportionalWidth) ? Math.floor(columnWidth * this.proportionalWidth) : null;
+    },
+
     isValidParent : function(c, target){
         return this.innerCt && c.getPositionEl().dom.parentNode == this.innerCt.dom;
     },
@@ -160,6 +172,8 @@ Ext.layout.ColumnLayout = Ext.extend(Ext.layout.ContainerLayout, {
         }
 
         pw = pw < 0 ? 0 : pw;
+        // width the columnWidths refer to (null if the items are stacked), see getColumnBoundary
+        this.proportionalWidth = respFlag ? null : pw;
 
         for(i = 0; i < len; i++){
             c = cs[i];

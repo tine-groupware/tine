@@ -26,6 +26,21 @@ Ext.ux.form.DateTimeField = Ext.extend(Ext.form.Field, {
     timeEditable: true,
     markedInvalid: false,
     minWidth: 160,
+
+    /**
+     * @cfg {Number} fieldGap
+     * gap between the date and the time field (px) - the gap between fields side by side in column forms
+     * (cellBodyStyle of Ext.ux.form.ColumnFormPanel: 2px padding left and right)
+     */
+    fieldGap: 4,
+
+    /**
+     * @cfg {Number} splitColumnWidth
+     * in a column layout (e.g. Ext.ux.form.ColumnFormPanel): the date field ends where an item with this columnWidth
+     * ends that starts the row, so the gap is in line with the gap of the fields of other rows starting with an item
+     * of this columnWidth. Default: the date field gets a fixed share of the width.
+     */
+    splitColumnWidth: null,
     allowBlank: true,
     
     /**
@@ -294,17 +309,41 @@ Ext.ux.form.DateTimeField = Ext.extend(Ext.form.Field, {
         this.el.setHeight(Math.max(this.dateField.wrap.getHeight(), this.timeField.wrap.getHeight()) || 20);
 
         this.el.setStyle({'position': 'relative'});
-        
+
+        if (! Ext.isNumber(w)) {
+            return;
+        }
+
+        // NOTE: whole px - fractional widths put the edges between device pixels, the gap then is rendered one device
+        //       pixel wider or narrower depending on the width of the field and the scaling of the display
+        const width = Math.floor(w);
+        const dateFieldWidth = Math.max(this.getSplitDateFieldWidth() ?? Math.floor((width - this.fieldGap) * korrel[0]), 0);
+        const timeFieldWidth = Math.max(width - this.fieldGap - dateFieldWidth, 0);
+
         this.dateField.wrap.setStyle({'position': 'absolute'});
-        var dateFieldWidth = Math.abs(w * korrel[0] - 5);
         this.dateField.setWidth(dateFieldWidth);
         this.dateField.wrap.setWidth(dateFieldWidth);
-        
+
         this.timeField.wrap.setStyle({'position': 'absolute'});
-        var timeFieldWidth = Math.abs(w * korrel[1]);
         this.timeField.setWidth(timeFieldWidth);
         this.timeField.wrap.setWidth(timeFieldWidth);
-        this.timeField.wrap.setLeft(dateFieldWidth + 5);
+        this.timeField.wrap.setLeft(dateFieldWidth + this.fieldGap);
+    },
+
+    /**
+     * width of the date field for splitColumnWidth (see there)
+     *
+     * @return {Number|null} null if not configured or not in a (not stacked) column layout
+     */
+    getSplitDateFieldWidth: function () {
+        // field -> cell (e.g. of a column form) -> row with column layout
+        const layout = this.splitColumnWidth && this.ownerCt?.ownerCt?.layout;
+        const boundary = layout?.getColumnBoundary?.(this.splitColumnWidth);
+        if (! Ext.isNumber(boundary) || ! layout.innerCt) {
+            return null;
+        }
+        // the gap is around the boundary like the padding of the cells of the column form
+        return boundary - this.fieldGap / 2 - (this.el.getX() - layout.innerCt.getX());
     },
     
     onTimeChange: function () {

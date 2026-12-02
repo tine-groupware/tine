@@ -69,6 +69,8 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      * @return {Object} components this.itmes definition
      */
     getFormItems: function() {
+        // the location fields are split where the date and time fields are split (see splitColumnWidth)
+        const locationColumnWidth = .47;
         var timeIncrement = parseInt(this.app.getRegistry().peek('preferences').get('timeIncrement'));
 
         return {
@@ -214,12 +216,8 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                     columnWidth: .7
                                 },
                                 items: [[{
-                                        xtype:'label',
-                                        width: 105,
-                                        text: this.app.i18n._('Event Location'),
-                                    }, {
-                                        columnWidth: 1/3,
-                                        hideLabel: true,
+                                        columnWidth: locationColumnWidth,
+                                        fieldLabel: this.app.i18n._('Event Location'),
                                         name: 'location_record',
                                         requiredGrant: 'editGrant',
                                         allowBlank: true,
@@ -241,7 +239,7 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                             }
                                         }
                                     }, {
-                                        columnWidth: 2/3,
+                                        columnWidth: 1 - locationColumnWidth,
                                         hideLabel: true,
                                         name: 'location',
                                         xtype: 'textarea',
@@ -255,6 +253,7 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                     fieldLabel: this.app.i18n._('Start Time'),
                                     listeners: {scope: this, change: this.onDtStartChange},
                                     name: 'dtstart',
+                                    splitColumnWidth: locationColumnWidth,
                                     allowBlank: false,
                                     increment: timeIncrement,
                                     requiredGrant: 'editGrant'
@@ -271,6 +270,7 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                     fieldLabel: this.app.i18n._('End Time'),
                                     listeners: {scope: this, change: this.onDtEndChange},
                                     name: 'dtend',
+                                    splitColumnWidth: locationColumnWidth,
                                     allowBlank: false,
                                     increment: timeIncrement,
                                     requiredGrant: 'editGrant'
