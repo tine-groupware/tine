@@ -88,8 +88,7 @@ class EventManager_Controller_Option extends Tinebase_Controller_Record_Abstract
 
         $eventId = $_option->{EventManager_Model_Option::FLD_EVENT_ID};
 
-        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-        $folderPath = ['/' . $translation->_('Options')];
+        $folderPath = static::getOptionsFolderPath();
 
         $updateCallback = function ($node) use ($_option) {
             $_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
@@ -98,5 +97,16 @@ class EventManager_Controller_Option extends Tinebase_Controller_Record_Abstract
         };
 
         EventManager_Controller::processFileUpload($nodeId, $fileName, $eventId, $folderPath, $updateCallback);
+    }
+
+    /**
+     * sub folder of the event folder for the files of the file options
+     *
+     * @return array for EventManager_Controller::processFileUpload() / copyFileToEventFolder()
+     */
+    public static function getOptionsFolderPath(): array
+    {
+        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        return ['/' . $translation->_('Options')];
     }
 }
