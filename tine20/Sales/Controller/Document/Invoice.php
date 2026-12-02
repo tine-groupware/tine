@@ -475,13 +475,9 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
 
         $paperSlip = null;
         if ($isZugferd) {
-            $findPaperSlip = fn() => $record->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS}
-                instanceof Tinebase_Record_RecordSet
-                ? $record->getCurrentAttachedDocuments()->find(
-                    Sales_Model_Document_AttachedDocument::FLD_TYPE,
-                    Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP
-                )
-                : null;
+            $findPaperSlip = fn() => $record->getCurrentAttachedDocument(
+                Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP
+            );
             if (null === ($paperSlip = $findPaperSlip())) {
                 // the CII gets embedded into the paperslip pdf: create the paperslip if there is no current one
                 (new Sales_Frontend_Json())->createPaperSlip(Sales_Model_Document_Invoice::class, $record->getId());
