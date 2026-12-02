@@ -1809,4 +1809,41 @@ class Calendar_Controller_EventNotificationsTests extends Calendar_TestCase
 //        $this->_eventController->delete($persistentEvent);
 //        $this->_assertMail('sclever', null);
     }
+
+    /**
+     * the organizer gets a cancel notification if another user deletes the event of a shared calendar
+     */
+    public function testOrganizerNotificationOnDeleteByOtherUserOrganizerIsAttendee()
+    {
+        $this->_testOrganizerNotificationOnDeleteByOtherUser(true);
+    }
+
+    public function testOrganizerNotificationOnDeleteByOtherUserOrganizerIsNoAttendee()
+    {
+        $this->_testOrganizerNotificationOnDeleteByOtherUser(false);
+    }
+
+    protected function _testOrganizerNotificationOnDeleteByOtherUser(bool $organizerIsAttendee)
+    {
+        $sharedCalendar = $this->_getTestContainer('Calendar', Calendar_Model_Event::class, true);
+        $pwulf = $this->_getPersonasContacts('pwulf');
+
+        $event = $this->_getEvent(/* now = */ true);
+        $event->summary = 'Shared calendar event ' . Tinebase_Record_Abstract::generateUID(8);
+        $event->container_id = $sharedCalendar->getId();
+        $event->organizer = $pwulf->getId();
+        $event->attendee = new Tinebase_Record_RecordSet(Calendar_Model_Attender::class, array_merge(
+            $organizerIsAttendee ? [$this->_createAttender($pwulf->getId())] : [],
+            [$this->_createAttender($this->_getPersonasContacts('sclever')->getId())]
+        ));
+
+        $persistentEvent = $this->_eventController->create($event);
+
+        // the current user (not the organizer) deletes the event
+        self::flushMailer();
+        $this->_eventController->delete($persistentEvent->getId());
+
+        $this->_assertMail('pwulf', $event->summary);
+        $this->_assertMail('sclever', $event->summary);
+    }
 }
