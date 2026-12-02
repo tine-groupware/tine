@@ -333,12 +333,6 @@ msgstr ""
 msgid "Sync user contact data from sync backend"
 msgstr ""
 
-msgid "Sync contact photo from sync backend"
-msgstr ""
-
-msgid "Sync user contact photo from sync backend"
-msgstr ""
-
 msgid "Sync deleted users from sync backend"
 msgstr ""
 
@@ -492,6 +486,12 @@ msgid "Disable LDAP TLS Certificate Check"
 msgstr ""
 
 msgid "LDAP TLS Certificate should not be checked"
+msgstr ""
+
+msgid "LDAP Network Timeout"
+msgstr ""
+
+msgid "LDAP network timeout in seconds (0 = no timeout)"
 msgstr ""
 
 msgid "Contact fields overwritten by LDAP"
@@ -1013,6 +1013,18 @@ msgstr ""
 msgid "Quota Monitoring"
 msgstr ""
 
+msgid "Monitoring Emails"
+msgstr ""
+
+msgid "Email addresses to send monitoring notifications to"
+msgstr ""
+
+msgid "Monitoring Emails Threshold"
+msgstr ""
+
+msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
+msgstr ""
+
 msgid "Tine20 URL"
 msgstr ""
 
@@ -1158,6 +1170,9 @@ msgid "Maximum number of users reached."
 msgstr ""
 
 msgid "The new password must be different from the old one."
+msgstr ""
+
+msgid "WebDAV issues notification"
 msgstr ""
 
 msgid "Bank Holiday Calendar"
@@ -2210,6 +2225,12 @@ msgstr ""
 msgid "A problem with the translations was detected. Trying to reload the client..."
 msgstr ""
 
+msgid "Uploads"
+msgstr ""
+
+msgid ". Clicking this button will open the content in a new window."
+msgstr ""
+
 msgid "Total    Uploads"
 msgstr ""
 
@@ -2295,6 +2316,9 @@ msgstr ""
 msgid "Not a valid time"
 msgstr ""
 
+msgid "Clear Value"
+msgstr ""
+
 msgid "Copied to clipboard"
 msgstr ""
 
@@ -2344,6 +2368,9 @@ msgstr ""
 msgid "Show Original Image"
 msgstr ""
 
+msgid "Lock/Unlock"
+msgstr ""
+
 msgid "When a preference is locked, a normal user cannot edit the preference anymore."
 msgstr ""
 
@@ -2384,6 +2411,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "To use manual sorting, you need to sort by column \"{0}\""
+msgstr ""
+
+msgid "Choose more column categories."
 msgstr ""
 
 msgid "Export Records from these Positions"
@@ -2731,6 +2761,12 @@ msgstr ""
 msgid "Please enter your credentials"
 msgstr ""
 
+msgid "Discard changes?"
+msgstr ""
+
+msgid "Do you want to overwrite the local changes with the data from the original record?"
+msgstr ""
+
 msgid "OK"
 msgstr ""
 
@@ -2914,9 +2950,6 @@ msgstr ""
 msgid "Below you find a list of all supported import formats."
 msgstr ""
 
-msgid "Choose File and Format"
-msgstr ""
-
 msgid "Choose Import File"
 msgstr ""
 
@@ -3078,12 +3111,6 @@ msgstr ""
 msgid "{0} {1} has invalid data after updating. This {1} has not been changed."
 msgstr ""
 
-msgid "Set password"
-msgstr ""
-
-msgid "Generate password"
-msgstr ""
-
 msgid "Admin Mode"
 msgstr ""
 
@@ -3129,9 +3156,6 @@ msgstr ""
 msgid "Send SMS with new password"
 msgstr ""
 
-msgid "Password has expired in accordance with the password policy and needs to be changed"
-msgstr ""
-
 msgid "The character string {{ password }} is automatically replaced by the password when the message is sent and must be included in the message."
 msgstr ""
 
@@ -3159,19 +3183,22 @@ msgstr ""
 msgid "Invalid second factor password given"
 msgstr ""
 
+msgid "Choose File and Format"
+msgstr ""
+
 msgid "Tine 2.0 does not understand all kind of files you might want to upload. You will have to manually adjust your file so Tine 2.0 can handle it."
 msgstr ""
 
 msgid "Client states"
 msgstr ""
 
-msgid "{numSavedStates, plural, one {# saved state} other {# saved states}}"
-msgstr ""
-
 msgid "Edit states"
 msgstr ""
 
 msgid "Delete All States"
+msgstr ""
+
+msgid "{numSavedStates, plural, one {# saved state} other {# saved states}}"
 msgstr ""
 
 msgid "Delete All States?"
@@ -3196,6 +3223,12 @@ msgid "Invalid State"
 msgstr ""
 
 msgid "State data for \"{ key }\" is not valid. You need to fix the errors first."
+msgstr ""
+
+msgid "Set password"
+msgstr ""
+
+msgid "Generate password"
 msgstr ""
 
 msgid "Back"
@@ -3300,6 +3333,63 @@ msgstr ""
 msgid "Some fields are multilingual. Click here to select the language to display."
 msgstr ""
 
+msgid "bold text"
+msgstr ""
+
+msgid "italic text"
+msgstr ""
+
+msgid "strikethrough text"
+msgstr ""
+
+msgid "Heading"
+msgstr ""
+
+msgid "Subheading"
+msgstr ""
+
+msgid "List item"
+msgstr ""
+
+msgid "First item"
+msgstr ""
+
+msgid "Second item"
+msgstr ""
+
+msgid "link text"
+msgstr ""
+
+msgid "Quote"
+msgstr ""
+
+msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+msgstr ""
+
+msgid "You type"
+msgstr ""
+
+msgid "You get"
+msgstr ""
+
+msgid "Markdown help"
+msgstr ""
+
+msgid "Bold"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Bulleted list"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Preview"
+msgstr ""
+
 msgid "Search for Model..."
 msgstr ""
 
@@ -3311,6 +3401,9 @@ msgid_plural "Models"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Value needs to start with { prefix }"
+msgstr ""
+
 msgid "Cleartext/Hidden"
 msgstr ""
 
@@ -3321,7 +3414,16 @@ msgstr ""
 msgid "{recordName} is not valid."
 msgstr ""
 
-msgid "Edit copy"
+msgid "Edit this copy"
+msgstr ""
+
+msgid "Edit original"
+msgstr ""
+
+msgid "{contextRecordGender, select, male {The associated} female {The associated} other {The associated}} {contextRecordName} keeps its own copy. Changes to this copy apply only to {contextRecordGender, select, male {this} female {this} other {this}} {contextRecordName}, {recordGender, select, male {the} female {the} other {the}} original {recordName} remains unchanged."
+msgstr ""
+
+msgid "Edit copy or original"
 msgstr ""
 
 #, python-brace-format
@@ -3345,6 +3447,9 @@ msgstr ""
 
 #, python-brace-format
 msgid "No {0} could be found. Please try changing your filter criteria or view options."
+msgstr ""
+
+msgid "Checker"
 msgstr ""
 
 msgid "Image"
@@ -3536,16 +3641,13 @@ msgstr ""
 msgid "Delete this filter"
 msgstr ""
 
-msgid "show details"
+msgid "Filters"
 msgstr ""
 
-msgid "Always show advanced filters"
+msgid "Show advanced filters"
 msgstr ""
 
-msgid "hide details"
-msgstr ""
-
-msgid "show"
+msgid "Hide Filters"
 msgstr ""
 
 #, python-brace-format
@@ -3734,7 +3836,22 @@ msgstr ""
 msgid "Setting new language..."
 msgstr ""
 
+msgid "action bar"
+msgstr ""
+
+msgid "modules and filters"
+msgstr ""
+
+msgid "has been opened"
+msgstr ""
+
+msgid "is empty. There is no data to be shown."
+msgstr ""
+
 msgid "Save current view as favorite"
+msgstr ""
+
+msgid "Main content"
 msgstr ""
 
 msgid "containers"
@@ -3750,6 +3867,12 @@ msgid "Title"
 msgstr ""
 
 msgid "Shared Favorite (visible by other users)"
+msgstr ""
+
+msgid "Show total count of found records"
+msgstr ""
+
+msgid "fetch result count in background"
 msgstr ""
 
 msgid "The grant to see and use this filter"
@@ -3771,6 +3894,9 @@ msgid "Edit Favorite"
 msgstr ""
 
 msgid "Overwrite Favorite"
+msgstr ""
+
+msgid "Last updated"
 msgstr ""
 
 #, python-brace-format
@@ -4339,7 +4465,7 @@ msgid_plural "Instances"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "Flag Icon File"
+msgid "Flag Icon URL/File"
 msgstr ""
 
 msgid "LogEntry"
@@ -4763,6 +4889,9 @@ msgstr ""
 msgid "Tine 2.0 URL"
 msgstr ""
 
+msgid "Privacy Policy"
+msgstr ""
+
 msgid "Hello"
 msgstr ""
 
@@ -4773,9 +4902,6 @@ msgid "Your %1$s Team"
 msgstr ""
 
 msgid "Terms of Service"
-msgstr ""
-
-msgid "Privacy Policy"
 msgstr ""
 
 msgid "Contact Us"
@@ -4794,7 +4920,4 @@ msgid "Right side columns fractional"
 msgstr ""
 
 msgid "Neighbours only"
-msgstr ""
-
-msgid "Preview"
 msgstr ""
