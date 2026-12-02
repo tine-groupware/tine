@@ -58,12 +58,8 @@ describe('Create and delete time sheet', () => {
     });
 
     test('Delete and confirm', async() => {
-        // Click on entry and press Delete key.
-        await lib.clickOnElementWithLabel(global.page, '.t-app-timetracker div.x-grid3-col-description', testDescription);
-        await global.page.waitForSelector('.t-app-timetracker .x-grid3-row-selected', { visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE') });
-        // The delete action is disabled while the grid (re)loads (GridPanel.onStoreBeforeload), the row still looks
-        // selected then and the Delete key does nothing. Like a user, press it when the delete button is enabled.
-        await waitForDeleteButtonEnabled();
+        // Select the entry and press Delete key.
+        await selectOnlyRowForDelete(testDescription);
         await global.page.keyboard.press('Delete');
 
         await verifyGridPanelDeleteRecordsWorks();
@@ -84,24 +80,66 @@ describe('Create and delete time sheet', () => {
 });
 
 const deleteButtonSelector = '.t-app-timetracker .tine-mainscreen-centerpanel-north .x-btn-image.action_delete';
+const descriptionSelector = '.t-app-timetracker div.x-grid3-col-description';
+
+/**
+ * descriptions of the selected rows
+ */
+function getSelectedDescriptions() {
+    return global.page.evaluate(() => Array.from(document.querySelectorAll('.t-app-timetracker .x-grid3-row-selected'))
+        .map((row) => (row.querySelector('.x-grid3-col-description')?.textContent || '').replace(/\s+/g, ' ').trim()));
+}
+
+/**
+ * selects the row with the given description (only this row) and waits until it can be deleted
+ *
+ * NOTE: the rows of a day have no fixed order (sorted by date only) and the grid can be reloaded between looking up
+ *       the row and the click (e.g. by the notification of the own change). The click then hits the coordinates of
+ *       the row before - another row or nothing gets selected. Selecting and deleting another row deletes a time
+ *       sheet of someone else (e.g. demo data), so the selection is checked and the row clicked again otherwise.
+ * NOTE: the delete action is disabled while the grid (re)loads (GridPanel.onStoreBeforeload), the row still looks
+ *       selected then and the Delete key does nothing. Like a user, press it when the delete button is enabled.
+ *
+ * @param {String} description
+ */
+async function selectOnlyRowForDelete(description) {
+    const timeout = lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+    const deadline = Date.now() + timeout;
+    for (;;) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) {
+            throw new Error(`row "${description}" not selected after ${timeout}ms - grid state: ${JSON.stringify(await getDeleteState())}`);
+        }
+        await lib.clickOnElementWithLabel(global.page, descriptionSelector, description, {timeout: remaining});
+        try {
+            await waitForDeleteButtonEnabled(Math.min(2000, Math.max(deadline - Date.now(), 1)));
+            if (JSON.stringify(await getSelectedDescriptions()) === JSON.stringify([description])) {
+                return;
+            }
+        } catch (err) {
+            // grid (re)loads - click again
+        }
+    }
+}
 
 function getDeleteState() {
     return global.page.evaluate((selector) => {
         const button = document.querySelector(selector);
         return {
             deleteButton: button ? !button.closest('.x-item-disabled') : 'not found',
-            selectedRows: document.querySelectorAll('.t-app-timetracker .x-grid3-row-selected').length,
+            selectedRows: Array.from(document.querySelectorAll('.t-app-timetracker .x-grid3-row-selected'))
+                .map((row) => (row.querySelector('.x-grid3-col-description')?.textContent || '').trim()),
             focus: document.activeElement ? `${document.activeElement.tagName}.${document.activeElement.className}` : null,
         };
     }, deleteButtonSelector);
 }
 
-async function waitForDeleteButtonEnabled() {
+async function waitForDeleteButtonEnabled(timeout = lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')) {
     try {
         await global.page.waitForFunction((selector) => {
             const button = document.querySelector(selector);
             return button && !button.closest('.x-item-disabled');
-        }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, deleteButtonSelector);
+        }, {timeout}, deleteButtonSelector);
     } catch (err) {
         err.message = `delete button not enabled - grid state: ${JSON.stringify(await getDeleteState())}`;
         throw err;
