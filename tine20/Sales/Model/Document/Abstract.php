@@ -1374,8 +1374,79 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
         $this->isValid();
     }
 
+    /**
+     * attached document types that are created for a state (document_seq) of the document, they get outdated when the
+     * document changes
+     */
+    public const SEQ_BOUND_ATTACHED_DOCUMENT_TYPES = [
+        Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP,
+        Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT,
+    ];
+
+    /**
+     * the current attached document of a type, e.g. the paperslip: all access to paperslips / edocuments goes through
+     * this method (client: Tine.Sales.Model.Document.AbstractMixin.getAttachedDocument)
+     *
+     * @param string $type Sales_Model_Document_AttachedDocument::TYPE_*
+     * @return Sales_Model_Document_AttachedDocument|null the latest one of the type, null if there is none or the
+     *  document changed after it was created (document_seq higher than its created_for_seq)
+     */
+    public function getCurrentAttachedDocument(string $type): ?Sales_Model_Document_AttachedDocument
+    {
+        $latest = null;
+        /** @var Sales_Model_Document_AttachedDocument $attachedDoc */
+        foreach ($this->{self::FLD_ATTACHED_DOCUMENTS} ?? [] as $attachedDoc) {
+            if ($type !== $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE}) {
+                continue;
+            }
+            if (null === $latest || $this->_compareAttachedDocuments($attachedDoc, $latest) > 0) {
+                $latest = $attachedDoc;
+            }
+        }
+
+        $createdForSeq = (int)$latest?->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ};
+        if (null === $latest || (int)$this->{self::FLD_DOCUMENT_SEQ} > $createdForSeq) {
+            return null;
+        }
+        return $latest;
+    }
+
+    /**
+     * created_for_seq first, then the time it was (last) written - like the client does
+     */
+    protected function _compareAttachedDocuments(
+        Sales_Model_Document_AttachedDocument $a,
+        Sales_Model_Document_AttachedDocument $b
+    ): int {
+        $seqA = (int)$a->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ};
+        $seqB = (int)$b->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ};
+        if ($seqA !== $seqB) {
+            return $seqA <=> $seqB;
+        }
+        $timeA = $a->last_modified_time ?: $a->creation_time;
+        $timeB = $b->last_modified_time ?: $b->creation_time;
+        return ($timeA ? $timeA->getTimestamp() : 0) <=> ($timeB ? $timeB->getTimestamp() : 0);
+    }
+
+    /**
+     * the current paperslip / edocument (see getCurrentAttachedDocument()) and the other attached documents created
+     * for the current document_seq
+     */
     public function getCurrentAttachedDocuments(): Tinebase_Record_RecordSet
     {
-        return $this->{self::FLD_ATTACHED_DOCUMENTS}->filter(Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ, $this->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ});
+        $documentSeq = (int)$this->{self::FLD_DOCUMENT_SEQ};
+        $result = $this->{self::FLD_ATTACHED_DOCUMENTS}->filter(
+            fn(Sales_Model_Document_AttachedDocument $attachedDoc) => !in_array(
+                $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE},
+                self::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES,
+                true
+            ) && (int)$attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} === $documentSeq
+        );
+        foreach (self::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES as $type) {
+            if (null !== ($attachedDoc = $this->getCurrentAttachedDocument($type))) {
+                $result->addRecord($attachedDoc);
+            }
+        }
+        return $result;
     }
 }
