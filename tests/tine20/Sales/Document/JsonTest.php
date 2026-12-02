@@ -152,6 +152,27 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
             $newDocument = $this->_instance->getDocument_Offer($document['id']);
             $this->assertSame($newDocument[Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ], $newDocument[Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS][0][Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ]);
 
+            // the paperslip is current until the document changes
+            $getPaperslip = function (string $id): ?Sales_Model_Document_AttachedDocument {
+                $offer = Sales_Controller_Document_Offer::getInstance()->get($id);
+                Tinebase_Record_Expander::expandRecord($offer);
+                return $offer->getCurrentAttachedDocument(Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP);
+            };
+            $attachedDocData = $newDocument[Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS][0];
+            $paperslipNodeId = $attachedDocData[Sales_Model_Document_AttachedDocument::FLD_NODE_ID];
+            $paperslipNodeId = is_array($paperslipNodeId) ? $paperslipNodeId['id'] : $paperslipNodeId;
+            $this->assertSame(
+                $paperslipNodeId,
+                $getPaperslip($document['id'])?->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID)
+            );
+
+            $newDocument[SMDOffer::FLD_DOCUMENT_TITLE] = 'changed title';
+            $newDocument = $this->_instance->saveDocument_Offer($newDocument);
+            $this->assertGreaterThan(
+                $attachedDocData[Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ],
+                $newDocument[Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ]
+            );
+            $this->assertNull($getPaperslip($document['id']), 'paperslip of an older document_seq must not be current');
         } finally {
             Sales_Export_DocumentPdf::$previewService = null;
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc;

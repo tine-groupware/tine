@@ -654,6 +654,67 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         throw new Tinebase_Exception();
     }
 
+    public function testGetCurrentAttachedDocument(): void
+    {
+        $paperslip = Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP;
+        $eDocument = Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT;
+        $supportingDoc = Sales_Model_Document_AttachedDocument::TYPE_SUPPORTING_DOCUMENT;
+        $attachedDoc = fn(string $type, int $seq, string $nodeId, ?string $modified = null) =>
+            new Sales_Model_Document_AttachedDocument([
+                'id' => Tinebase_Record_Abstract::generateUID(),
+                Sales_Model_Document_AttachedDocument::FLD_TYPE => $type,
+                Sales_Model_Document_AttachedDocument::FLD_NODE_ID => $nodeId,
+                Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ => $seq,
+                'last_modified_time' => $modified ? new Tinebase_DateTime($modified) : null,
+            ], true);
+        $invoice = new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_DOCUMENT_SEQ => 3,
+            Sales_Model_Document_Invoice::FLD_ATTACHED_DOCUMENTS => new Tinebase_Record_RecordSet(
+                Sales_Model_Document_AttachedDocument::class,
+                [
+                    $attachedDoc($paperslip, 2, 'paperslip2'),
+                    $attachedDoc($paperslip, 3, 'paperslip3new', '2026-01-01 11:00:00'),
+                    $attachedDoc($paperslip, 3, 'paperslip3old', '2026-01-01 10:00:00'),
+                    $attachedDoc($eDocument, 2, 'edocument2'),
+                    $attachedDoc($supportingDoc, 3, 'supporting3'),
+                    $attachedDoc($supportingDoc, 2, 'supporting2'),
+                ]
+            ),
+        ], true);
+        $nodeId = fn(?Sales_Model_Document_AttachedDocument $attachedDoc) =>
+            $attachedDoc?->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID};
+        // paperslips / edocuments of getCurrentAttachedDocuments() (the rule for other types differs per branch)
+        $currentSeqBound = function () use ($invoice): array {
+            $isSeqBound = fn(Sales_Model_Document_AttachedDocument $attachedDoc) => in_array(
+                $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE},
+                Sales_Model_Document_Abstract::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES,
+                true
+            );
+            $nodeIds = $invoice->getCurrentAttachedDocuments()->filter($isSeqBound)
+                ->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID};
+            return array_values($nodeIds);
+        };
+
+        // the latest one of the type, of several for the same seq the one written last
+        $this->assertSame('paperslip3new', $nodeId($invoice->getCurrentAttachedDocument($paperslip)));
+        // the document changed after the edocument was created
+        $this->assertNull($invoice->getCurrentAttachedDocument($eDocument));
+        $this->assertSame(['paperslip3new'], $currentSeqBound());
+
+        // created_for_seq higher than document_seq is current
+        $invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_SEQ} = 2;
+        $this->assertSame('paperslip3new', $nodeId($invoice->getCurrentAttachedDocument($paperslip)));
+        $this->assertSame('edocument2', $nodeId($invoice->getCurrentAttachedDocument($eDocument)));
+
+        // document_seq higher than created_for_seq is not
+        $invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_SEQ} = 4;
+        $this->assertNull($invoice->getCurrentAttachedDocument($paperslip));
+        $this->assertSame([], $currentSeqBound());
+
+        $invoice->{Sales_Model_Document_Invoice::FLD_ATTACHED_DOCUMENTS} = null;
+        $this->assertNull($invoice->getCurrentAttachedDocument($paperslip));
+    }
+
     public function testDispatchDocument()
     {
         if (null === ($smtpConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::SMTP))
