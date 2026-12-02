@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=ASCII\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Poedit-Language: en\n"
 "X-Poedit-Country: GB\n"
@@ -79,6 +79,51 @@ msgstr "Declined"
 msgid "Working Time Correction Status"
 msgstr "Working Time Correction Status"
 
+msgid "Qualification Status"
+msgstr "Qualification Status"
+
+msgid "Possible status of the qualifications of a person"
+msgstr "Possible status of the qualifications of a person"
+
+msgid "Stated"
+msgstr "Stated"
+
+msgid "Planned"
+msgstr "Planned"
+
+msgid "In progress"
+msgstr "In progress"
+
+msgid "Acquired"
+msgstr "Acquired"
+
+msgid "Superseded"
+msgstr "Superseded"
+
+msgid "Revoked"
+msgstr "Revoked"
+
+msgid "Qualification Validity"
+msgstr "Qualification Validity"
+
+msgid "Validity of the qualifications of persons"
+msgstr "Validity of the qualifications of persons"
+
+msgid "Valid"
+msgstr "Valid"
+
+msgid "Expires soon"
+msgstr "Expires soon"
+
+msgid "Expired"
+msgstr "Expired"
+
+msgid "Qualification Reminder Group"
+msgstr "Qualification Reminder Group"
+
+msgid "Group reminded of expiring qualifications of contacts, if the qualification has no responsibles"
+msgstr "Group reminded of expiring qualifications of contacts, if the qualification has no responsibles"
+
 msgid "Default Holiday Calendar"
 msgstr "Default Holiday Calendar"
 
@@ -130,6 +175,18 @@ msgstr "Enable Revenue Analytics"
 msgid "Activate to enable revenue analytics"
 msgstr "Activate to enable revenue analytics"
 
+msgid "Enable Qualifications"
+msgstr "Enable Qualifications"
+
+msgid "Activate to manage qualifications and certificates of employees"
+msgstr "Activate to manage qualifications and certificates of employees"
+
+msgid "Enable Qualifications of Contacts"
+msgstr "Enable Qualifications of Contacts"
+
+msgid "Activate to assign qualifications also to contacts, e.g. freelancers or volunteers"
+msgstr "Activate to assign qualifications also to contacts, e.g. freelancers or volunteers"
+
 msgid "Vacation expires"
 msgstr "Vacation expires"
 
@@ -168,6 +225,19 @@ msgstr "Working Stream"
 
 msgid "Daily Business"
 msgstr "Daily Business"
+
+msgid "The holiday calendar can not be changed and the working time scheme can not be replaced by another one, as there are cleared working time reports in the period of the contract."
+msgstr "The holiday calendar can not be changed and the working time scheme can not be replaced by another one, as there are cleared working time reports in the period of the contract."
+
+#, php-format
+msgid "The vacation days can not be reduced to %1$d: In %2$d %3$d vacation days are requested or accepted already, but only %4$d vacation days would be available."
+msgstr "The vacation days can not be reduced to %1$d: In %2$d %3$d vacation days are requested or accepted already, but only %4$d vacation days would be available."
+
+msgid "Contract not editable"
+msgstr "Contract not editable"
+
+msgid "The period of the contract can not be reduced such that cleared working time reports are outside of it."
+msgstr "The period of the contract can not be reduced such that cleared working time reports are outside of it."
 
 msgid "Contracts must not overlap"
 msgstr "Contracts must not overlap"
@@ -216,22 +286,54 @@ msgstr "Wage types"
 msgid "Absence types"
 msgstr "Absence types"
 
-msgid "Working time scheme"
-msgid_plural "Working time schemes"
-msgstr[0] "Working time scheme"
-msgstr[1] "Working time schemes"
+msgid "Working time schemes"
+msgstr "Working time schemes"
+
+#, php-format
+msgid "The qualification \"%1$s\" of %2$s expires on %3$s"
+msgstr "The qualification \"%1$s\" of %2$s expires on %3$s"
+
+msgid "Qualifications can not be assigned to contacts."
+msgstr "Qualifications can not be assigned to contacts."
+
+#, python-format, php-format
+msgid "The qualification \"%s\" can not be assigned to contacts."
+msgstr "The qualification \"%s\" can not be assigned to contacts."
+
+msgid "The contact is an employee, please assign the qualification to the employee."
+msgstr "The contact is an employee, please assign the qualification to the employee."
+
+msgid "The qualification is assigned to persons and can not be deleted."
+msgstr "The qualification is assigned to persons and can not be deleted."
 
 msgid "HR Employee Working Time"
 msgstr "HR Employee Working Time"
+
+msgid "A version of a working time scheme has to be valid from the first day of a month."
+msgstr "A version of a working time scheme has to be valid from the first day of a month."
+
+msgid "There are two versions of the working time scheme valid from the same date."
+msgstr "There are two versions of the working time scheme valid from the same date."
+
+#, python-format, php-format
+msgid "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from %s on only."
+msgstr "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from %s on only."
+
+#, python-format, php-format
+msgid "There are cleared working time reports with this working time scheme. Changes need a new contract valid from %s on."
+msgstr "There are cleared working time reports with this working time scheme. Changes need a new contract valid from %s on."
+
+msgid "Only shared working time schemes can have versions."
+msgstr "Only shared working time schemes can have versions."
+
+msgid "Working time scheme not editable"
+msgstr "Working time scheme not editable"
 
 msgid "Negative Timespace"
 msgstr "Negative Timespace"
 
 msgid "The start date of the contract must be before the end date!"
 msgstr "The start date of the contract must be before the end date!"
-
-msgid "Contract not editable"
-msgstr "Contract not editable"
 
 msgid "You are not allowed to change the record if a vacation has been booked already!"
 msgstr "You are not allowed to change the record if a vacation has been booked already!"
@@ -372,6 +474,9 @@ msgid_plural "Human Resources"
 msgstr[0] "Human Resources"
 msgstr[1] "Human Resources"
 
+msgid "Attendance recorder"
+msgstr "Attendance recorder"
+
 msgid "Clock in"
 msgstr "Clock in"
 
@@ -429,6 +534,14 @@ msgstr "Clocked-out"
 msgid "Edit {0}"
 msgstr "Edit {0}"
 
+#, python-brace-format
+msgid "There are cleared working time reports until {0}, the contract can not end before."
+msgstr "There are cleared working time reports until {0}, the contract can not end before."
+
+#, python-brace-format
+msgid "There are cleared working time reports in the period of the contract. A change of the working time is a new contract from {0} on."
+msgstr "There are cleared working time reports in the period of the contract. A change of the working time is a new contract from {0} on."
+
 msgid "Working Time Rules"
 msgstr "Working Time Rules"
 
@@ -443,8 +556,20 @@ msgstr "Start Date"
 msgid "End Date"
 msgstr "End Date"
 
+msgid "Vacation days of a 5-day week"
+msgstr "Vacation days of a 5-day week"
+
+msgid "Weekly working days for vacation"
+msgstr "Weekly working days for vacation"
+
 msgid "Vacation days of one calendar year"
 msgstr "Vacation days of one calendar year"
+
+msgid "New contract from ..."
+msgstr "New contract from ..."
+
+msgid "A change of the working time is a new contract: the current contract ends, the new one starts with its data."
+msgstr "A change of the working time is a new contract: the current contract ends, the new one starts with its data."
 
 msgid "Working Time Schema"
 msgstr "Working Time Schema"
@@ -478,6 +603,18 @@ msgstr "Additional Parameters"
 
 msgid "Failed"
 msgstr "Failed"
+
+msgid "New contract"
+msgstr "New contract"
+
+msgid "The selected contract ends the day before. The new contract starts with its data (e.g. the working time and the vacation days), which can be changed then."
+msgstr "The selected contract ends the day before. The new contract starts with its data (e.g. the working time and the vacation days), which can be changed then."
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Ok"
+msgstr "Ok"
 
 msgid "Vacation in the same period"
 msgstr "Vacation in the same period"
@@ -561,6 +698,9 @@ msgstr "Evaluation Dimensions"
 
 msgid "Enter description"
 msgstr "Enter description"
+
+msgid "Inventory"
+msgstr "Inventory"
 
 #, python-brace-format
 msgid "Edit {0} for {1}"
@@ -653,6 +793,27 @@ msgstr "Shared"
 msgid "Recalculate"
 msgstr "Recalculate"
 
+msgid "Holder"
+msgstr "Holder"
+
+msgid "Holder type"
+msgstr "Holder type"
+
+msgid "Qualifications"
+msgstr "Qualifications"
+
+msgid "unlimited"
+msgstr "unlimited"
+
+msgid "expired"
+msgstr "expired"
+
+msgid "expires soon"
+msgstr "expires soon"
+
+msgid "Responsibles"
+msgstr "Responsibles"
+
 msgid "Totals of the selected lines"
 msgstr "Totals of the selected lines"
 
@@ -718,10 +879,47 @@ msgstr "Template (individual working time schemas are created for each contract)
 msgid "Shared (this working time schemas can be shared among contracts)"
 msgstr "Shared (this working time schemas can be shared among contracts)"
 
+msgid "Valid from"
+msgstr "Valid from"
+
+msgid "Previous version"
+msgstr "Previous version"
+
+msgid "Next version"
+msgstr "Next version"
+
+msgid "Remove version"
+msgstr "Remove version"
+
+#, python-brace-format
+msgid "until {0}"
+msgstr "until {0}"
+
+msgid "Basic version"
+msgstr "Basic version"
+
+#, python-brace-format
+msgid "from {0}"
+msgstr "from {0}"
+
+msgid "current"
+msgstr "current"
+
+msgid "New version ..."
+msgstr "New version ..."
+
+msgid "New version"
+msgstr "New version"
+
+msgid "The new version starts with the shown working hours and rules. It is valid from the first day of the month."
+msgstr "The new version starts with the shown working hours and rules. It is valid from the first day of the month."
+
+#, python-brace-format
+msgid "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from {0} on only."
+msgstr "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from {0} on only."
+
 msgid "Working time corrections"
-msgid_plural "Working time corrections"
-msgstr[0] "Working time corrections"
-msgstr[1] "Working time corrections"
+msgstr "Working time corrections"
 
 msgid "GENDER_Personal account"
 msgstr "GENDER_Personal account"
@@ -855,14 +1053,13 @@ msgstr "Working times"
 msgid "GENDER_Contract"
 msgstr "GENDER_Contract"
 
-msgid "Base Vacation Days"
-msgstr "Base Vacation Days"
-
-msgid "Weekly working days for vacation"
-msgstr "Weekly working days for vacation"
-
 msgid "Holiday Calendar"
 msgstr "Holiday Calendar"
+
+msgid "Working time scheme"
+msgid_plural "Working time schemes"
+msgstr[0] "Working time scheme"
+msgstr[1] "Working time schemes"
 
 msgid "Yearly turnover goal"
 msgstr "Yearly turnover goal"
@@ -1113,6 +1310,9 @@ msgstr "GENDER_Free Day"
 msgid "GENDER_Absence"
 msgstr "GENDER_Absence"
 
+msgid "Employee account"
+msgstr "Employee account"
+
 msgid "Absence reason"
 msgid_plural "Absence reasons"
 msgstr[0] "Absence reason"
@@ -1188,6 +1388,98 @@ msgstr "Total Working Time Balance"
 msgid "System Remark"
 msgstr "System Remark"
 
+msgid "GENDER_Qualification of a person"
+msgstr "GENDER_Qualification of a person"
+
+msgid "Qualification of a person"
+msgid_plural "Qualifications of persons"
+msgstr[0] "Qualification of a person"
+msgstr[1] "Qualifications of persons"
+
+msgid "Proofs"
+msgstr "Proofs"
+
+msgid "Validity"
+msgstr "Validity"
+
+msgid "Qualification"
+msgid_plural "Qualifications"
+msgstr[0] "Qualification"
+msgstr[1] "Qualifications"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Acquired on"
+msgstr "Acquired on"
+
+msgid "Valid until"
+msgstr "Valid until"
+
+msgid "Empty: unlimited"
+msgstr "Empty: unlimited"
+
+msgid "Certificate number"
+msgstr "Certificate number"
+
+msgid "Issuer"
+msgstr "Issuer"
+
+msgid "Cost"
+msgstr "Cost"
+
+msgid "Hours"
+msgstr "Hours"
+
+msgid "Predecessor"
+msgstr "Predecessor"
+
+msgid "Reminder sent"
+msgstr "Reminder sent"
+
+msgid "GENDER_Qualification"
+msgstr "GENDER_Qualification"
+
+msgid "Qualification Catalog"
+msgid_plural "Qualification Catalogs"
+msgstr[0] "Qualification Catalog"
+msgstr[1] "Qualification Catalogs"
+
+msgid "Catalog"
+msgstr "Catalog"
+
+msgid "URL"
+msgstr "URL"
+
+msgid "Validity (months)"
+msgstr "Validity (months)"
+
+msgid "Reminder (days before expiry)"
+msgstr "Reminder (days before expiry)"
+
+msgid "Assignable to contacts"
+msgstr "Assignable to contacts"
+
+msgid "Remind holder"
+msgstr "Remind holder"
+
+msgid "The holder of the qualification is reminded of the expiry too"
+msgstr "The holder of the qualification is reminded of the expiry too"
+
+msgid "Users and groups reminded of expiring qualifications"
+msgstr "Users and groups reminded of expiring qualifications"
+
+msgid "GENDER_Responsible"
+msgstr "GENDER_Responsible"
+
+msgid "Responsible"
+msgid_plural "Responsibles"
+msgstr[0] "Responsible"
+msgstr[1] "Responsibles"
+
+msgid "User or group"
+msgstr "User or group"
+
 msgid "GENDER_Modality"
 msgstr "GENDER_Modality"
 
@@ -1260,9 +1552,6 @@ msgstr "Time Accounts"
 msgid "GENDER_Vacation correction"
 msgstr "GENDER_Vacation correction"
 
-msgid "Status"
-msgstr "Status"
-
 msgid "GENDER_Wage type"
 msgstr "GENDER_Wage type"
 
@@ -1274,6 +1563,17 @@ msgstr "Additional Wage"
 
 msgid "GENDER_Working time scheme"
 msgstr "GENDER_Working time scheme"
+
+msgid "Versions"
+msgstr "Versions"
+
+msgid "GENDER_Working time scheme version"
+msgstr "GENDER_Working time scheme version"
+
+msgid "Working time scheme version"
+msgid_plural "Working time scheme versions"
+msgstr[0] "Working time scheme version"
+msgstr[1] "Working time scheme versions"
 
 msgid "GENDER_Working Time Calculation Strategy"
 msgstr "GENDER_Working Time Calculation Strategy"
@@ -1288,6 +1588,11 @@ msgstr "Fill up to daily target time"
 
 msgid "GENDER_Working time correction"
 msgstr "GENDER_Working time correction"
+
+msgid "Working time correction"
+msgid_plural "Working time corrections"
+msgstr[0] "Working time correction"
+msgstr[1] "Working time corrections"
 
 msgid "[S] Sickness"
 msgstr "[S] Sickness"
@@ -1307,8 +1612,8 @@ msgstr "[P] Special Vacation"
 msgid "[U] Unpaid Vacation"
 msgstr "[U] Unpaid Vacation"
 
-msgid "[S] Short Business trip"
-msgstr "[S] Short Business trip"
+msgid "[H] Short Business trip"
+msgstr "[H] Short Business trip"
 
 msgid "[B] Business trip"
 msgstr "[B] Business trip"
@@ -1427,8 +1732,11 @@ msgstr "Stand by"
 msgid "Special Payment"
 msgstr "Special Payment"
 
+msgid "Qualifications expiring soon"
+msgstr "Qualifications expiring soon"
+
+msgid "Expired qualifications"
+msgstr "Expired qualifications"
+
 msgid "[C] Sickness of Child"
 msgstr "[C] Sickness of Child"
-
-msgid "[H] Short Business trip"
-msgstr "[H] Short Business trip"
