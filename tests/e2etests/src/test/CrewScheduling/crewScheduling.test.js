@@ -22,6 +22,11 @@ const PANEL = `${APP} .cs-member-selection-panel`;
 const FILTER_FIELD = `${APP} input.cs-member-filter`;
 const BUTTON = `${APP} .x-btn-text`;
 
+// NOTE: the grid stores the visible roles (keys) when a role column is toggled - roles not in there are hidden, so
+//       the roles of the next run (other keys) would be hidden if the state stayed
+const GRID_STATE_ID = 'CrewScheduling-EventMembersGrid';
+const clearGridState = () => global.page.evaluate((stateId) => Ext.state.Manager.clear(stateId), GRID_STATE_ID);
+
 let data = null;
 
 /**
@@ -206,6 +211,10 @@ const cellTokenHandle = async (event, role) => {
  * drags the element onto the target element like a user does (Ext.dd needs some mouse moves)
  * NOTE: the elements are looked up again until both are shown - member tokens get rerendered (e.g. after the
  *       selection changed), a handle looked up before can be detached already (no bounding box)
+ * NOTE: the elements are scrolled into view and the points are hit tested - the grid shows all crew scheduling events
+ *       of the month (e.g. the demo data of the customer branches) and scrolls back to the top when it is rerendered
+ *       (e.g. after saving). A token in the hidden part of the grid has a bounding box too, but the mouse would press
+ *       on the element above it and select text instead of dragging.
  *
  * @param {Function} getSource - async, returns the element handle to drag
  * @param {Function} getTarget - async, returns the element handle to drop onto
@@ -214,19 +223,31 @@ const dragAndDrop = async (getSource, getTarget) => {
     const page = global.page;
     const timeout = lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
     const deadline = Date.now() + timeout;
-    let source = null;
-    let target = null;
+    // center of the element if it is shown there (not covered or scrolled away), null otherwise
+    const getHitPoint = async (handle) => {
+        if (!handle) return null;
+        await handle.evaluate((el) => el.isConnected && el.scrollIntoView({block: 'nearest', inline: 'nearest'}));
+        const box = await handle.boundingBox();
+        if (!box) return null;
+        const point = {x: box.x + box.width / 2, y: box.y + box.height / 2};
+        const isHit = await handle.evaluate((el, x, y) => el.contains(document.elementFromPoint(x, y)), point.x, point.y);
+        return isHit ? point : null;
+    };
+    let from = null;
+    let to = null;
     for (;;) {
-        source = await (await getSource())?.boundingBox();
-        target = await (await getTarget())?.boundingBox();
-        if (source && target) break;
+        const sourceHandle = await getSource();
+        const targetHandle = await getTarget();
+        // NOTE: scroll both into view first, scrolling one could move the other
+        await getHitPoint(sourceHandle);
+        to = await getHitPoint(targetHandle);
+        from = await getHitPoint(sourceHandle);
+        if (from && to) break;
         if (Date.now() > deadline) {
-            throw new Error(`dragAndDrop: ${source ? 'target' : 'source'} not shown after ${timeout}ms`);
+            throw new Error(`dragAndDrop: ${from ? 'target' : 'source'} not shown (or covered) after ${timeout}ms`);
         }
         await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    const from = {x: source.x + source.width / 2, y: source.y + source.height / 2};
-    const to = {x: target.x + target.width / 2, y: target.y + target.height / 2};
 
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -326,6 +347,7 @@ beforeAll(async () => {
 
     await page.evaluate(deleteDemoData, PREFIX);
     data = await page.evaluate(createDemoData, sfx);
+    await clearGridState();
 
     // reload client, so crew scheduling caches (roles, event types, lists) contain demo data
     await page.reload({waitUntil: 'domcontentloaded'});
@@ -344,6 +366,7 @@ afterAll(async () => {
     try {
         if (global.page) {
             await global.page.evaluate(deleteDemoData, PREFIX);
+            await clearGridState();
         }
     } finally {
         await lib.closeBrowser();
