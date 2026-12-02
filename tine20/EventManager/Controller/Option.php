@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @subpackage  Controller
  * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Paul Mehrer <p.mehrer@metaways.de> Tonia Wulff <t.leuschel@metaways.de>
- * @copyright   Copyright (c) 2020-2025 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @copyright   Copyright (c) 2020-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  *
  */
 
@@ -72,7 +72,7 @@ class EventManager_Controller_Option extends Tinebase_Controller_Record_Abstract
 
     protected function _handleOptionFileUpload(EventManager_Model_Option $_option)
     {
-        if (!$_option->{EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS} === EventManager_Model_FileOption::class) {
+        if ($_option->{EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS} !== EventManager_Model_FileOption::class) {
             return;
         }
 
@@ -88,8 +88,7 @@ class EventManager_Controller_Option extends Tinebase_Controller_Record_Abstract
 
         $eventId = $_option->{EventManager_Model_Option::FLD_EVENT_ID};
 
-        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-        $folderPath = ['/' . $translation->_('Options')];
+        $folderPath = static::getOptionsFolderPath();
 
         $updateCallback = function ($node) use ($_option) {
             $_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
@@ -98,5 +97,16 @@ class EventManager_Controller_Option extends Tinebase_Controller_Record_Abstract
         };
 
         EventManager_Controller::processFileUpload($nodeId, $fileName, $eventId, $folderPath, $updateCallback);
+    }
+
+    /**
+     * sub folder of the event folder for the files of the file options
+     *
+     * @return array for EventManager_Controller::processFileUpload() / copyFileToEventFolder()
+     */
+    public static function getOptionsFolderPath(): array
+    {
+        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        return ['/' . $translation->_('Options')];
     }
 }
