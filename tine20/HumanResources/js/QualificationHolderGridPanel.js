@@ -31,6 +31,8 @@ Tine.HumanResources.QualificationHolderGridPanel = Ext.extend(Tine.widgets.grid.
     usePagingToolbar: false,
     hasQuickSearchFilterToolbarPlugin: false,
     stateIdSuffix: '-qualificationholder',
+    // context of the user manual, e.g. /HumanResources/EditDialog/Employee/QualificationsGrid
+    canonicalName: 'QualificationsGrid',
 
     initComponent() {
         this.app = Tine.Tinebase.appMgr.get('HumanResources');

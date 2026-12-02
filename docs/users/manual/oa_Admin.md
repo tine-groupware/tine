@@ -581,8 +581,9 @@ In den Einstellungen von HumanResources legen Sie fest:
 * Standard-Erfassungsgerät für die Arbeitszeit bzw. für die Projektzeit: die Erfassungsgeräte, die neue Mitarbeitende erhalten, z. B. die Stempeluhr der Oberfläche.
 * Beschreibung der Stundenzettel der Stempeluhr: der Text, den die von der Stempeluhr erzeugten Stundenzettel als Beschreibung erhalten.
 * Verfügbare Stream-Typen: nur mit der Funktion Streams.
+* Erinnerungsgruppe für Qualifikationen (wirkt nur mit der Funktion Qualifikationen von Kontakten): Diese Gruppe wird an ablaufende Qualifikationen von Kontakten erinnert, wenn die Qualifikation keine Verantwortlichen hat (siehe [HumanResources – Erinnerungen](ka_HumanResources.md/#erinnerungen)).
 
-Die Funktionen der Anwendung – Tägliche Berichte berechnen, Arbeitszeiterfassung, Umsatzanalyse und Streams – werden in der Konfiguration der Installation geschaltet, nicht in diesen Einstellungen. Wenden Sie sich dafür an den Betrieb Ihrer {{ branding.title }}-Installation.
+Die Funktionen der Anwendung – Tägliche Berichte berechnen, Arbeitszeiterfassung, Umsatzanalyse, Streams, Qualifikationen und Qualifikationen von Kontakten – werden in der Konfiguration der Installation geschaltet, nicht in diesen Einstellungen. Wenden Sie sich dafür an den Betrieb Ihrer {{ branding.title }}-Installation.
 
 ### Sales
 
