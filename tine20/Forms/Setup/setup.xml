@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<application>
+    <name>Forms</name>
+    <!-- gettext('Forms') -->
+    <version>20.0</version>
+    <order>85</order>
+    <status>enabled</status>
+    <depends>
+    </depends>
+    <tables/>
+</application>

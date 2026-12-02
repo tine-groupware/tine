@@ -23,6 +23,7 @@ $list = [
     'EventManager',
     'Felamimail',
     'Filemanager',
+    'Forms',
     'GDPR',
     'HumanResources',
     'Inventory',
