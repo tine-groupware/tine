@@ -178,7 +178,17 @@ Ext.layout.ColumnLayout = Ext.extend(Ext.layout.ContainerLayout, {
             }
         }
 
-        if (ctHeights !== ct.getHeight() && this.enableResponsive) ct.ownerCt?.ownerCt?.doLayout()
+        // NOTE: the height change can change the available width again (e.g. a scrollbar of an outer container),
+        //       the item then switches between stacked and not stacked again. Relayout the grandparent only once,
+        //       otherwise the layouts call each other until the call stack is exceeded.
+        if (ctHeights !== ct.getHeight() && this.enableResponsive && !this._responsiveRelayout) {
+            this._responsiveRelayout = true;
+            try {
+                ct.ownerCt?.ownerCt?.doLayout();
+            } finally {
+                delete this._responsiveRelayout;
+            }
+        }
 
         // Browsers differ as to when they account for scrollbars.  We need to re-measure to see if the scrollbar
         // spaces were accounted for properly.  If not, re-layout.
