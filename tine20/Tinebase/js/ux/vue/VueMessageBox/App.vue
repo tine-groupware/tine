@@ -13,6 +13,7 @@
           :noCloseOnBackdrop="true"
           :noCloseOnEsc="true"
           :no-trap="true"
+          :teleport-disabled="true"
           @shown="onShown"
           @hidden="onHidden"
           @close="closeBox" :style="{'--bs-modal-zindex': otherConfigs.zIndex}"

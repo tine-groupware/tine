@@ -22,6 +22,7 @@
           v-bind:data-bs-theme="darkmode"
           :noCloseOnEsc="true"
           :no-trap="true"
+          :teleport-disabled="true"
           @shown="onShown"
           @hidden="onHidden"
           class="dark-reverse"
