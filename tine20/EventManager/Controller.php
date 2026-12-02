@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @subpackage   Controller
  * @license      https://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author       Philipp Schüle <p.schuele@metaways.de> Tonia Wulff <t.leuschel@metaways.de>
- * @copyright    Copyright (c) 2020-2025 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @copyright    Copyright (c) 2020-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  *
  */
 
@@ -157,36 +157,9 @@ class EventManager_Controller extends Tinebase_Controller_Event
                     return false;
                 }
 
-                $event = EventManager_Controller_Event::getInstance()->get($eventId);
-                $eventName = EventManager_Controller_Event::getInstance()->getEventName($event);
-                $basePath = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_FOLDER_FILEMANAGER_PATH);
                 $nodeController = Filemanager_Controller_Node::getInstance();
                 $prefix = Tinebase_FileSystem::getInstance()->getApplicationBasePath('Filemanager') . '/folders/';
-
-                // Ensure base event folder exists
-                if (!Tinebase_FileSystem::getInstance()->isDir($prefix . $basePath)) {
-                    EventManager_Setup_Initialize::createEventFolder();
-                }
-
-                // ensure anonymous user has addGrant and readGrant
-                $node = Tinebase_FileSystem::getInstance()->stat($prefix . $basePath);
-                EventManager_Setup_Initialize::ensureEventFolderGrants($node);
-
-                $completePath = '';
-                $allFolders = array_merge(
-                    [EventManager_Controller_Event::getInstance()->getEventFolderPath($eventName)],
-                    $folderPath
-                );
-
-                foreach ($allFolders as $folder) {
-                    $completePath = $completePath . $folder;
-                    if (!Tinebase_FileSystem::getInstance()->isDir($prefix . $completePath)) {
-                        $nodeController->createNodes(
-                            [$completePath],
-                            [Tinebase_Model_Tree_FileObject::TYPE_FOLDER]
-                        );
-                    }
-                }
+                $completePath = self::ensureEventSubFolder($eventId, $folderPath);
 
                 $fullFileName = $completePath . "/" . $fileName;
 
@@ -217,5 +190,109 @@ class EventManager_Controller extends Tinebase_Controller_Event
             return false;
         }
         return false;
+    }
+
+    /**
+     * Filemanager path of a (sub) folder of the event, e.g. "shared/Events/<event name>/Options"
+     *
+     * @param string $eventId
+     * @param array $folderPath sub folders, each with a leading slash, e.g. ['/Options']
+     * @return string
+     */
+    public static function getEventSubFolderPath($eventId, array $folderPath): string
+    {
+        $eventController = EventManager_Controller_Event::getInstance();
+        $eventName = $eventController->getEventName($eventController->get($eventId));
+
+        return $eventController->getEventFolderPath($eventName) . implode('', $folderPath);
+    }
+
+    /**
+     * creates the folder of the event and the given sub folders, if they don't exist
+     *
+     * @param string $eventId
+     * @param array $folderPath sub folders, each with a leading slash, e.g. ['/Options']
+     * @return string Filemanager path of the (last) sub folder
+     */
+    public static function ensureEventSubFolder($eventId, array $folderPath): string
+    {
+        $fs = Tinebase_FileSystem::getInstance();
+        $eventController = EventManager_Controller_Event::getInstance();
+        $eventName = $eventController->getEventName($eventController->get($eventId));
+        $basePath = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_FOLDER_FILEMANAGER_PATH);
+        $nodeController = Filemanager_Controller_Node::getInstance();
+        $prefix = $fs->getApplicationBasePath('Filemanager') . '/folders/';
+
+        // Ensure base event folder exists
+        if (!$fs->isDir($prefix . $basePath)) {
+            EventManager_Setup_Initialize::createEventFolder();
+        }
+
+        // ensure anonymous user has addGrant and readGrant
+        $node = $fs->stat($prefix . $basePath);
+        EventManager_Setup_Initialize::ensureEventFolderGrants($node);
+
+        $completePath = '';
+        $allFolders = array_merge([$eventController->getEventFolderPath($eventName)], $folderPath);
+
+        foreach ($allFolders as $folder) {
+            $completePath = $completePath . $folder;
+            if (!$fs->isDir($prefix . $completePath)) {
+                $nodeController->createNodes(
+                    [$completePath],
+                    [Tinebase_Model_Tree_FileObject::TYPE_FOLDER]
+                );
+            }
+        }
+
+        return $completePath;
+    }
+
+    /**
+     * copies a file of the filesystem into a (sub) folder of the event, if it is not in this folder yet
+     *
+     * e.g. the file options of a copied event (or options created from a template) still reference the file of the
+     * original event - the event gets an own copy of it. An existing file with the same name is replaced, like
+     * processFileUpload() does.
+     *
+     * @param string $nodeId tree node of the file
+     * @param string $eventId
+     * @param array $folderPath sub folders, each with a leading slash, e.g. ['/Options']
+     * @param callable|null $updateCallback gets the node of the copy
+     * @return Tinebase_Model_Tree_Node|false the copy, false if nothing was copied (no node / already in the folder)
+     */
+    public static function copyFileToEventFolder(
+        string $nodeId,
+        $eventId,
+        array $folderPath,
+        ?callable $updateCallback = null
+    ) {
+        $fs = Tinebase_FileSystem::getInstance();
+        $prefix = $fs->getApplicationBasePath('Filemanager') . '/folders/';
+
+        try {
+            $sourcePath = $fs->getPathOfNode($nodeId, true);
+            if (dirname($sourcePath) === $prefix . self::getEventSubFolderPath($eventId, $folderPath)) {
+                return false;
+            }
+
+            $targetPath = $prefix . self::ensureEventSubFolder($eventId, $folderPath) . '/' . basename($sourcePath);
+            if ($fs->fileExists($targetPath)) {
+                $fs->unlink($targetPath);
+            }
+            $node = $fs->copy($sourcePath, $targetPath);
+        } catch (Tinebase_Exception_NotFound $e) {
+            // e.g. a temp file id (not uploaded yet) or a deleted file
+            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
+                    . ' Nothing to copy for node ' . $nodeId . ': ' . $e->getMessage());
+            }
+            return false;
+        }
+
+        if ($updateCallback) {
+            $updateCallback($node);
+        }
+        return $node;
     }
 }

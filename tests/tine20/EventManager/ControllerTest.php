@@ -239,6 +239,70 @@ class EventManager_ControllerTest extends TestCase
         self::assertNotEquals($tempf_id, $node_id);
     }
 
+    /**
+     * a copied event (e.g. "create event from template") gets an own copy of the file of its file option in its
+     * event folder - the option of the copy must not reference the file of the original event
+     */
+    public function testCopiedEventGetsOwnCopyOfOptionFile()
+    {
+        [$event] = $this->_createEventWithFileOption();
+        $eventController = EventManager_Controller_Event::getInstance();
+        $originalNodeId = $this->_getOptionNodeId($eventController->get($event->getId()));
+        $originalPath = $this->_getNodePath($originalNodeId);
+
+        // like the edit dialog: copy without persisting, rename, save
+        $copy = $eventController->copy($event->getId(), false);
+        $copyName = 'phpunit event copy ' . Tinebase_Record_Abstract::generateUID(8);
+        $copy->{EventManager_Model_Event::FLD_NAME}->getFirstRecord()
+            ->{EventManager_Model_EventLocalization::FLD_TEXT} = $copyName;
+        $copy = $eventController->get($eventController->create($copy)->getId());
+
+        $copiedNodeId = $this->_getOptionNodeId($copy);
+        self::assertNotEquals($originalNodeId, $copiedNodeId, 'the copy references the file of the original event');
+
+        $fs = Tinebase_FileSystem::getInstance();
+        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        $expectedPath = $fs->getApplicationBasePath('Filemanager') . '/folders/'
+            . $eventController->getEventFolderPath($copyName) . '/' . $translation->_('Options') . '/'
+            . basename($originalPath);
+        self::assertEquals($expectedPath, $this->_getNodePath($copiedNodeId));
+        self::assertEquals($fs->stat($originalPath)->hash, $fs->stat($expectedPath)->hash, 'content of the copied file');
+
+        // the original is untouched
+        self::assertEquals($originalPath, $this->_getNodePath($originalNodeId));
+
+        // saving the option of the copy again keeps its file (no further copy)
+        $option = $copy->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord();
+        $option->{EventManager_Model_Option::FLD_NAME_OPTION} = 'phpunit file option renamed';
+        EventManager_Controller_Option::getInstance()->update($option);
+        self::assertEquals($copiedNodeId, $this->_getOptionNodeId($eventController->get($copy->getId())));
+    }
+
+    /**
+     * renaming an event moves its folder - the file of its file option stays the same (no copy)
+     */
+    public function testRenameEventKeepsOptionFile()
+    {
+        [$event] = $this->_createEventWithFileOption();
+        $eventController = EventManager_Controller_Event::getInstance();
+        $event = $eventController->get($event->getId());
+        $nodeId = $this->_getOptionNodeId($event);
+        $fileName = basename($this->_getNodePath($nodeId));
+
+        $newName = 'phpunit event renamed ' . Tinebase_Record_Abstract::generateUID(8);
+        $event->{EventManager_Model_Event::FLD_NAME}->getFirstRecord()
+            ->{EventManager_Model_EventLocalization::FLD_TEXT} = $newName;
+        $event = $eventController->get($eventController->update($event)->getId());
+
+        self::assertEquals($nodeId, $this->_getOptionNodeId($event));
+        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        self::assertEquals(
+            Tinebase_FileSystem::getInstance()->getApplicationBasePath('Filemanager') . '/folders/'
+                . $eventController->getEventFolderPath($newName) . '/' . $translation->_('Options') . '/' . $fileName,
+            $this->_getNodePath($nodeId)
+        );
+    }
+
     public function testPublicGetFileIsServedAsAttachment()
     {
         $event = $this->_getEvent();
@@ -966,6 +1030,13 @@ class EventManager_ControllerTest extends TestCase
             }
         }
         self::fail('registration ' . $registrationId . ' has no uploaded file');
+    }
+
+    protected function _getOptionNodeId(EventManager_Model_Event $event): string
+    {
+        return (string) $event->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord()
+            ->{EventManager_Model_Option::FLD_OPTION_CONFIG}
+            ->{EventManager_Model_FileOption::FLD_NODE_ID};
     }
 
     protected function _getNodePath(string $nodeId): string
