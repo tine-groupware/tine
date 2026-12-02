@@ -285,9 +285,12 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                     Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ => $record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1,
                 ], true));
             }
-            $record->getCurrentAttachedDocuments()
-                ->filter(fn ($rec) => $rec->{Sales_Model_Document_AttachedDocument::FLD_TYPE} === Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP)
-                ->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} = $record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1;
+            // the current paperslip stays current
+            $paperslip = $record->getCurrentAttachedDocument(Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP);
+            if (null !== $paperslip) {
+                $paperslip->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} =
+                    $record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1;
+            }
 
             $updatedRecord = $this->update($record);
             $record->attachments = $updatedRecord->attachments;
