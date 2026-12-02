@@ -93,7 +93,12 @@ class Tinebase_Frontend_Json_Container extends  Tinebase_Frontend_Json_Abstract
                 break;
                 
             case Tinebase_Model_Container::TYPE_SHARED:
-                $containers = Tinebase_Container::getInstance()->getSharedContainer(Tinebase_Core::getUser(), $model, $requiredGrants);
+                $containers = Tinebase_Container::getInstance()->getSharedContainer(
+                    Tinebase_Core::getUser(),
+                    $model,
+                    $requiredGrants,
+                    _onlyModel: true
+                );
                 break;
                 
             case Tinebase_Model_Container::TYPE_OTHERUSERS:
