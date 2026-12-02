@@ -47,6 +47,9 @@ Tine.widgets.dialog.ModalDialog = Ext.extend(Ext.Component, {
 
     setZIndex: function(val){
         if(this.modalProps) this.modalProps.zIndex = val
+        // bootstrap-vue-next reads --bs-modal-zindex only once when the modal renders and each vue app has its own
+        // modal stack -> the mount point (stacking context of modal + backdrop) carries the WindowMgr order
+        if(this.vueMountPoint) this.vueMountPoint.style.zIndex = val
     },
 
     registerEventListener: function(eventName, cb){
@@ -141,6 +144,7 @@ Tine.widgets.dialog.ModalDialog = Ext.extend(Ext.Component, {
         this.initModalProps()
         this.vueMountPoint = document.createElement('div')
         this.vueMountPoint.id = this.id
+        Object.assign(this.vueMountPoint.style, { position: 'relative', zIndex: this.zIndex })
 
         document.body.append(this.vueMountPoint)
     },

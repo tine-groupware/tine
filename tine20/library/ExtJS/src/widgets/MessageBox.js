@@ -92,6 +92,10 @@ Ext.MessageBox = function(){
 
     const setZIndex = function(zIndex){
         vueProps.otherConfigs.zIndex = zIndex
+        // bootstrap-vue-next reads --bs-modal-zindex only once when the modal renders and each vue app has its own
+        // modal stack -> the mount point (stacking context of modal + backdrop) carries the WindowMgr order
+        const mp = document.getElementById(MSG_BOX_MOUNT_ID)
+        if (mp) mp.style.zIndex = zIndex
     }
     // end vue properties
 
@@ -307,6 +311,7 @@ Ext.MessageBox = function(){
 
                 const mp = document.createElement("div");
                 mp.id = MSG_BOX_MOUNT_ID;
+                Object.assign(mp.style, { position: 'relative', zIndex: otherConfigs.zIndex });
                 document.body.appendChild(mp);
                 vueHandle.mount(mp);
             }
