@@ -241,7 +241,13 @@ class HumanResources_Config extends Tinebase_Config_Abstract
             self::LABEL                 => 'Qualification Reminder Group',
             //_('Group reminded of expiring qualifications of contacts, if the qualification has no responsibles')
             self::DESCRIPTION           => 'Group reminded of expiring qualifications of contacts, if the qualification has no responsibles',
-            self::TYPE                  => self::TYPE_STRING,
+            // the value is the id of the group, the admin module shows a group picker
+            self::TYPE                  => self::TYPE_RECORD,
+            self::OPTIONS               => [
+                self::APPLICATION_NAME      => Tinebase_Config::APP_NAME,
+                self::MODEL_NAME            => 'Group',
+            ],
+            self::TYPE_RECORD_CONTROLLER => Tinebase_Controller_Group::class,
             self::CLIENTREGISTRYINCLUDE => false,
             self::SETBYADMINMODULE      => true,
             self::DEFAULT_STR           => null,

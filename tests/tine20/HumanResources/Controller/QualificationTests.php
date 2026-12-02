@@ -204,7 +204,8 @@ class HumanResources_Controller_QualificationTests extends HumanResources_TestCa
         $qualification = $this->_createQualification(null, [Qualification::FLD_ALLOW_CONTACTS => true]);
 
         $this->expectException(Tinebase_Exception_SystemGeneric::class);
-        $this->expectExceptionMessage('Qualifications can not be assigned to contacts.');
+        $this->expectExceptionMessage(Tinebase_Translation::getTranslation(HumanResources_Config::APP_NAME)
+            ->_('Qualifications can not be assigned to contacts.'));
         $this->_createAssignment($qualification, $contact);
     }
 
@@ -447,6 +448,47 @@ class HumanResources_Controller_QualificationTests extends HumanResources_TestCa
             HumanResources_Config::getInstance()->set(HumanResources_Config::QUALIFICATION_REMINDER_GROUP, $oldGroup);
         }
         $this->assertContains(Tinebase_Core::getUser()->getId(), $ids, 'admin is member of the admin group');
+    }
+
+    /**
+     * the reminder group is a record config: the admin module shows / saves the group, the config is its id
+     */
+    public function testReminderGroupConfigInAdminModule()
+    {
+        $group = Tinebase_Group::getInstance()->getDefaultAdminGroup();
+        $adminJson = new Admin_Frontend_Json();
+        $findConfig = function () use ($adminJson): array {
+            $result = $adminJson->searchConfigs([
+                'application_id' => Tinebase_Application::getInstance()
+                    ->getApplicationByName(HumanResources_Config::APP_NAME)->getId(),
+            ], []);
+            foreach ($result['results'] as $config) {
+                if ($config['name'] === HumanResources_Config::QUALIFICATION_REMINDER_GROUP) {
+                    return $config;
+                }
+            }
+            $this->fail('config ' . HumanResources_Config::QUALIFICATION_REMINDER_GROUP . ' not found');
+        };
+
+        $oldGroup = HumanResources_Config::getInstance()->get(HumanResources_Config::QUALIFICATION_REMINDER_GROUP);
+        try {
+            $config = $findConfig();
+            $this->assertSame(Tinebase_Config::TYPE_RECORD, $config['type']);
+            $this->assertSame('Group', $config['options']['modelName'] ?? null);
+
+            // the client sends the group record
+            $config['value'] = json_encode($group->toArray());
+            $adminJson->saveConfig($config);
+            $this->assertSame($group->getId(), HumanResources_Config::getInstance()
+                ->get(HumanResources_Config::QUALIFICATION_REMINDER_GROUP));
+
+            // and gets it resolved
+            $value = json_decode($findConfig()['value'], true);
+            $this->assertSame($group->getId(), $value['id'] ?? null);
+            $this->assertSame($group->name, $value['name'] ?? null);
+        } finally {
+            HumanResources_Config::getInstance()->set(HumanResources_Config::QUALIFICATION_REMINDER_GROUP, $oldGroup);
+        }
     }
 
     public function testSendRemindersOncePerExpiry()

@@ -101,7 +101,10 @@ Tine.Admin.config.FieldManager = function() {
                             recordClass = Tine.Tinebase.data.RecordMgr.get(recordOptions.appName, recordOptions.modelName);
 
                         options = Ext.apply({
-                            recordClass: recordClass
+                            recordClass: recordClass,
+                            // models without modelconfig (e.g. Tinebase.Group) need their backend
+                            recordProxy: _.get(Tine, [recordOptions.appName,
+                                `${recordOptions.modelName.toLowerCase()}Backend`]) || null
                         }, options);
 
                         constr = Tine.Tinebase.widgets.form.RecordPickerComboBox;
