@@ -59,7 +59,9 @@ const mixin = {
             this.value.push(this.localized)
         }
 
-        const text = Ext.util.Format.htmlEncode(_.get(this.localized, 'text', ''))
+        // NOTE: no htmlEncode - setRawValue sets the value of the input, not html. getValue() reads the input back,
+        //       an encoded text would be saved encoded (e.g. "A & B" -> "A &amp; B" on every save)
+        const text = _.get(this.localized, 'text', '')
         const langCode = _.get(this.localized, 'language', '').toUpperCase()
 
         this.setRawValue(text)
