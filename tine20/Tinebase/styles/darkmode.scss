@@ -148,6 +148,18 @@ body.dark-mode {
     @include button(#e2e2e2);
   }
 
+  // NOTE: colors get inverted - darker here means lighter on screen.
+  //       light mode colors (#fafafa alt, #efefef over) would end up darker than the grid background (#ddd)
+  //       and alt rows nearly the same as hovered rows
+  .x-grid3-row-alt {
+    background-color: #d3d3d3;
+  }
+
+  .x-grid3-row-over {
+    background-color: #c4c4c4;
+    background-image: none;
+  }
+
   .x-grid3-row {
     border-bottom: 0.5px solid white;
   }
