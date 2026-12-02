@@ -40,6 +40,15 @@ class Calendar_Convert_Event_VCalendar_Abstract extends Tinebase_Convert_VCalend
 
     const OPTION_USE_EXTERNAL_ID_UID = 'useExternalIdUid';
 
+    /**
+     * Closure(string $url): ?resource that downloads attachments which are only referenced by url (we are client)
+     *
+     * SECURITY: the urls are taken from the calendar data (e.g. an iMIP mail): only pass a closure that fetches from a
+     *  trusted source and checks the url itself, see Calendar_Frontend_WebDAV_Event::fetchAttachmentOfThisServer()
+     * @const
+     */
+    const OPTION_FETCH_REMOTE_ATTACHMENT = 'fetchRemoteAttachment';
+
     public static $cutypeMap = array(
         Calendar_Model_Attender::USERTYPE_EMAIL         => 'INDIVIDUAL',
         Calendar_Model_Attender::USERTYPE_USER          => 'INDIVIDUAL',
