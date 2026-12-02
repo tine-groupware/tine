@@ -425,48 +425,28 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
                     }
 
                     if ($readFromURL) {
-                        // FIXME SECURITY: never fetch attachment URLs taken from calendar data. This code added
-                        //       the user's login name and password to an URL chosen by the sender of the data (e.g. an
-                        //       iMIP mail). Remote attachments are skipped until a safe import for the CalDAV client exists.
-                        if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
-                            Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
-                                . ' Skipping remote attachment (fetching is disabled): ' . $name . ' ' . $managedId);
-                        }
-                        $readFromURL = false;
-                    }
-
-                    if ($readFromURL) {
-                        if (preg_match('#^(https?://)(.*)$#', str_replace(array("\n","\r"), '', $url), $matches)) {
-                            // we are client and found an external hosted attachment that we need to import
-                            $userCredentialCache = Tinebase_Core::getUserCredentialCache();
-                            $url = $matches[1] . $userCredentialCache->username . ':' . $userCredentialCache->password . '@' . $matches[2];
-                            $attachmentInfo = $matches[1] . $matches[2]. ' ' . $name . ' ' . $managedId;
-                            if (Tinebase_Helper::urlExists($url)) {
-                                if (Tinebase_Core::isLogLevel(Zend_Log::INFO))
-                                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
-                                        . ' Downloading attachment: ' . $attachmentInfo);
-
-                                $stream = @fopen($url, 'r');
-                                if ($stream) {
-                                    $attachment = new Tinebase_Model_Tree_Node(array(
-                                        'name' => rawurldecode($name),
-                                        'type' => Tinebase_Model_Tree_FileObject::TYPE_FILE,
-                                        'contenttype' => (string)$property['FMTTYPE'],
-                                        'tempFile' => $stream,
-                                    ), true);
-                                    $attachments->addRecord($attachment);
-                                } else {
-                                    if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                                        . ' Could not open url (maybe no permissions?): ' . $attachmentInfo . ' - Skipping attachment');
-                                }
-                            } else {
-                                if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                                    . ' Url not found (got 404): ' . $attachmentInfo . ' - Skipping attachment');
+                        // we are client and found an external hosted attachment that we need to import
+                        // SECURITY: the url is taken from the calendar data (e.g. an iMIP mail): never add credentials
+                        //  to it here. It is only fetched by the closure of the caller, which only fetches from a
+                        //  trusted server (e.g. the CalDAV server we sync from, with its own credentials)
+                        $url = str_replace(["\n", "\r"], '', $url);
+                        $fetchFn = $this->_options[Calendar_Convert_Event_VCalendar_Abstract::OPTION_FETCH_REMOTE_ATTACHMENT] ?? null;
+                        $stream = $fetchFn instanceof Closure ? $fetchFn($url) : null;
+                        if (is_resource($stream)) {
+                            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                                    . ' Downloaded attachment: ' . $url . ' ' . $name . ' ' . $managedId);
                             }
-                        } else {
-                            if (Tinebase_Core::isLogLevel(Zend_Log::WARN))
-                                Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                                    . ' Attachment found with malformed url: ' . $url);
+                            $attachments->addRecord(new Tinebase_Model_Tree_Node([
+                                'name' => rawurldecode($name),
+                                'type' => Tinebase_Model_Tree_FileObject::TYPE_FILE,
+                                'contenttype' => (string)$property['FMTTYPE'],
+                                'tempFile' => $stream,
+                            ], true));
+                        } elseif (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                            Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                                . ' Skipping remote attachment (' . ($fetchFn ? 'could not be fetched' : 'fetching is disabled')
+                                . '): ' . $url . ' ' . $name . ' ' . $managedId);
                         }
                     }
                     break;

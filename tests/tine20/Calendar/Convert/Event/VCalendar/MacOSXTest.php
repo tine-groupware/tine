@@ -138,4 +138,53 @@ class Calendar_Convert_Event_VCalendar_MacOSXTest extends Calendar_TestCase
 
         $this->assertEquals('FREQ=YEARLY;INTERVAL=1;UNTIL=2016-09-17 22:00:00', $event->rrule);
     }
+
+    protected function _getVCalendarWithRemoteAttachments(): string
+    {
+        return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//tine//unittest//EN\r\nBEGIN:VEVENT\r\n"
+            . "UID:remote-attachments-unittest\r\nDTSTAMP:20261201T100000Z\r\n"
+            . "DTSTART:20261202T100000Z\r\nDTEND:20261202T110000Z\r\nSUMMARY:remote attachments\r\n"
+            . "ATTACH;MANAGED-ID=1a2b3c;FILENAME=agenda.txt;FMTTYPE=text/plain:https://caldav.example.org/attachments/agenda.txt\r\n"
+            . "ATTACH;VALUE=URI:https://other.example.org/image.png\r\n"
+            . "END:VEVENT\r\nEND:VCALENDAR\r\n";
+    }
+
+    /**
+     * attachment urls are taken from the calendar data (e.g. an iMIP mail): the converter never fetches them itself
+     */
+    public function testRemoteAttachmentsNotFetchedWithoutFetchClosure()
+    {
+        $converter = Calendar_Convert_Event_VCalendar_Factory::factory(Calendar_Convert_Event_VCalendar_Factory::CLIENT_MACOSX, '10.10.2');
+        $event = $converter->toTine20Model($this->_getVCalendarWithRemoteAttachments());
+
+        $this->assertSame(0, $event->attachments->count());
+    }
+
+    public function testRemoteAttachmentsFetchedByFetchClosure()
+    {
+        $converter = Calendar_Convert_Event_VCalendar_Factory::factory(Calendar_Convert_Event_VCalendar_Factory::CLIENT_MACOSX, '10.10.2');
+        $urls = [];
+        $converter->setOptionsValue(Calendar_Convert_Event_VCalendar_Abstract::OPTION_FETCH_REMOTE_ATTACHMENT,
+            function (string $url) use (&$urls) {
+                $urls[] = $url;
+                if ('https://caldav.example.org/attachments/agenda.txt' !== $url) {
+                    return null;
+                }
+                $stream = fopen('php://memory', 'w+');
+                fwrite($stream, 'the agenda');
+                rewind($stream);
+                return $stream;
+            });
+        $event = $converter->toTine20Model($this->_getVCalendarWithRemoteAttachments());
+
+        $this->assertSame([
+            'https://caldav.example.org/attachments/agenda.txt',
+            'https://other.example.org/image.png',
+        ], $urls);
+        $this->assertSame(1, $event->attachments->count());
+        $attachment = $event->attachments->getFirstRecord();
+        $this->assertSame('agenda.txt', $attachment->name);
+        $this->assertSame('text/plain', $attachment->contenttype);
+        $this->assertSame('the agenda', stream_get_contents($attachment->tempFile));
+    }
 }

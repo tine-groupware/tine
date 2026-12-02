@@ -44,6 +44,59 @@ class Calendar_Frontend_WebDAV_Event extends Sabre\DAV\File implements Sabre\Cal
     protected static array $_eventDeserializedHooks = [];
 
     /**
+     * the calendar data comes from the CalDAV client of the current user: attachments it only references by url
+     * (e.g. iCal copies an event with its attachments to another calendar) are fetched if they are attachments of
+     * events of this server, see fetchAttachmentOfThisServer()
+     */
+    protected static bool $_fetchAttachmentsOfThisServer = true;
+
+    /**
+     * fetches an attachment of an event of this server referenced by its url (as exported by the VCalendar converter)
+     *
+     * SECURITY: the url is taken from the calendar data. It is never requested: only attachments of this server are
+     *  read, through the WebDAV tree with the grants of the current user - like a GET of that user would do
+     *
+     * @return resource|null
+     */
+    public static function fetchAttachmentOfThisServer(string $url)
+    {
+        // NOTE: exactly as the converter builds the url - without a configured hostname it is 'http://' (cli)
+        $prefix = Tinebase_Core::getHostname() . '/webdav/';
+        $path = strncasecmp($url, $prefix, strlen($prefix)) === 0 ? substr($url, strlen($prefix)) : '';
+        $name = preg_match('#^Calendar/records/Calendar_Model_Event/([^/?\#]+)/([^/?\#]+)$#', $path, $matches)
+            ? rawurldecode($matches[2])
+            : '';
+        if (in_array($name, ['', '.', '..'], true) || str_contains($name, '/')) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                    . ' Not fetching attachment, it is no attachment of an event of this server: ' . $url);
+            }
+            return null;
+        }
+
+        try {
+            $stream = (new Tinebase_Frontend_WebDAV_Record('Calendar/records/Calendar_Model_Event/' . $matches[1]))
+                ->getChild($name)->get();
+        } catch (Sabre\DAV\Exception\NotFound | Tinebase_Exception_NotFound | Tinebase_Exception_AccessDenied $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                    . ' Could not fetch attachment ' . $url . ': ' . $e->getMessage());
+            }
+            return null;
+        }
+
+        return is_resource($stream) ? $stream : null;
+    }
+
+    protected static function _setFetchAttachmentOption(Calendar_Convert_Event_VCalendar_Abstract $converter): void
+    {
+        $option = Calendar_Convert_Event_VCalendar_Abstract::OPTION_FETCH_REMOTE_ATTACHMENT;
+        if (static::$_fetchAttachmentsOfThisServer && null === $converter->getOptionsValue($option)) {
+            $converter->setOptionsValue($option, self::fetchAttachmentOfThisServer(...));
+        }
+    }
+
+    /**
      * Constructor 
      * 
      * @param Tinebase_Model_Container $_container
@@ -130,6 +183,7 @@ class Calendar_Frontend_WebDAV_Event extends Sabre\DAV\File implements Sabre\Cal
         list($backend, $version) = Calendar_Convert_Event_VCalendar_Factory::parseUserAgent($_SERVER['HTTP_USER_AGENT']);
         $converter = Calendar_Convert_Event_VCalendar_Factory::factory($backend, $version);
         $converter->setOptions($converterOptions);
+        static::_setFetchAttachmentOption($converter);
 
         try {
             /** @var Calendar_Model_Event $event */
@@ -290,6 +344,7 @@ class Calendar_Frontend_WebDAV_Event extends Sabre\DAV\File implements Sabre\Cal
             /** @phpstan-ignore-next-line */
             $vevent = new static($container, $existingEvent);
             $vevent->_getConverter()->setOptions($converterOptions);
+            static::_setFetchAttachmentOption($vevent->_getConverter());
             $event = static::_allowOnlyAttendeeProperties($existingEvent, $event, $container);
 
             $calCtrl = Calendar_Controller_Event::getInstance();
@@ -773,8 +828,9 @@ class Calendar_Frontend_WebDAV_Event extends Sabre\DAV\File implements Sabre\Cal
         if (!$this->_converter) {
             list($backend, $version) = Calendar_Convert_Event_VCalendar_Factory::parseUserAgent($_SERVER['HTTP_USER_AGENT']);
             $this->_converter = Calendar_Convert_Event_VCalendar_Factory::factory($backend, $version);
+            static::_setFetchAttachmentOption($this->_converter);
         }
-        
+
         return $this->_converter;
     }
     

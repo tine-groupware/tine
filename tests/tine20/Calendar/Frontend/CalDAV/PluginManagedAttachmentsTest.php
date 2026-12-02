@@ -29,7 +29,8 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
     protected $response;
     protected $originalHostname;
     protected $plugin;
-    
+    protected ?Tinebase_RAII $_hostnameRaii = null;
+
     /**
      * Sets up the fixture.
      * This method is called before a test is executed.
@@ -60,6 +61,8 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
         if ($this->originalHostname) {
             $_SERVER['HTTP_HOST'] = $this->originalHostname;
         }
+        // restores the hostname
+        $this->_hostnameRaii = null;
         $this->calDAVTests->tearDown();
     }
     
@@ -274,6 +277,85 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
         
         $attachment = $createdException->attachments->getFirstRecord();
         $this->assertEquals('agenda.html', $attachment->name);
+    }
+
+    public static function hostnameProvider(): array
+    {
+        return [
+            'configured hostname' => [null],
+            // e.g. cli without tine20URL config and without HTTP_HOST
+            'no hostname' => ['http://'],
+        ];
+    }
+
+    protected function _setHostname(?string $hostname): void
+    {
+        if (null !== $hostname) {
+            $oldHostname = Tinebase_Core::set('HOSTNAME', $hostname, true);
+            $this->_hostnameRaii = new Tinebase_RAII(fn() => Tinebase_Core::set('HOSTNAME', $oldHostname));
+        }
+    }
+
+    /**
+     * iCal copies an event with its managed attachments: the copy references the attachments by their urls on this
+     * server. They are read with the grants of the current user, urls of other servers are never fetched
+     *
+     * @dataProvider hostnameProvider
+     */
+    public function testCopyEventWithManagedAttachments(?string $hostname)
+    {
+        $this->_setHostname($hostname);
+        $_SERVER['HTTP_USER_AGENT'] = 'CalendarStore/5.0 (1127); iCal/5.0 (1535); Mac OS X/10.7.1 (11B26)';
+        $event = $this->calDAVTests->createEventWithAttachment();
+        $vcalendar = stream_get_contents($event->get());
+        $this->assertStringContainsString('ATTACH;MANAGED-ID=', $vcalendar);
+
+        $copyUid = Tinebase_Record_Abstract::generateUID();
+        $copy = preg_replace('/^UID:.*$/m', 'UID:' . $copyUid, $vcalendar);
+        $foreignAttachments = "ATTACH;MANAGED-ID=4d5e6f;FILENAME=evil.txt:https://evil.example.org/steal\r\n"
+            . "ATTACH;VALUE=URI:https://evil.example.org/image.png\r\n";
+        $copy = preg_replace('/END:VEVENT/', $foreignAttachments . 'END:VEVENT', $copy, 1);
+
+        $copiedEvent = Calendar_Frontend_WebDAV_Event::create($event->getContainer(), $copyUid . '.ics', $copy);
+
+        $this->assertNotSame($event->getRecord()->getId(), $copiedEvent->getRecord()->getId());
+        $attachments = Tinebase_FileSystem_RecordAttachments::getInstance()
+            ->getRecordAttachments($copiedEvent->getRecord());
+        $this->assertSame(['agenda.html'], array_values($attachments->name));
+        $contents = Tinebase_FileSystem::getInstance()->getNodeContents($attachments->getFirstRecord());
+        $this->assertSame('HELLO WORLD', $contents);
+    }
+
+    /**
+     * @dataProvider hostnameProvider
+     */
+    public function testFetchAttachmentOfThisServer(?string $hostname)
+    {
+        $this->_setHostname($hostname);
+        $event = $this->calDAVTests->createEventWithAttachment();
+        $eventId = $event->getRecord()->getId();
+        $baseUrl = Tinebase_Core::getHostname() . '/webdav/Calendar/records/Calendar_Model_Event/';
+        $url = $baseUrl . $eventId . '/agenda.html';
+
+        $stream = Calendar_Frontend_WebDAV_Event::fetchAttachmentOfThisServer($url);
+        $this->assertSame('HELLO WORLD', stream_get_contents($stream));
+
+        $otherUrls = [
+            'https://evil.example.org/webdav/Calendar/records/Calendar_Model_Event/' . $eventId . '/agenda.html',
+            $baseUrl . $eventId . '/notexisting.html',
+            $baseUrl . 'notexisting/agenda.html',
+            $baseUrl . $eventId . '/..',
+            $baseUrl . $eventId . '/..%2F..%2Fagenda.html',
+            $baseUrl . $eventId . '/agenda.html?x=1',
+            Tinebase_Core::getHostname() . '/webdav/Filemanager/folders/shared/agenda.html',
+        ];
+        foreach ($otherUrls as $otherUrl) {
+            $this->assertNull(Calendar_Frontend_WebDAV_Event::fetchAttachmentOfThisServer($otherUrl), $otherUrl);
+        }
+
+        // attachments of events the current user may not read are not fetched
+        $this->_setUser($this->_personas['sclever']);
+        $this->assertNull(Calendar_Frontend_WebDAV_Event::fetchAttachmentOfThisServer($url));
     }
 
     public function testDropBoxMKCol()
