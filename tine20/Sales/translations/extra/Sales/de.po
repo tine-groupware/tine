@@ -36,3 +36,6 @@ msgstr "Summe{sum_text}"
 
 msgid "Number of Pages"
 msgstr "Anzahl Seiten"
+
+msgid "This PDF is a human-readable rendering of the electronic invoice. Only the structured XML data set (e-invoice according to EN 16931) is legally binding."
+msgstr "Dieses PDF ist eine Sichtdarstellung der elektronischen Rechnung. Rechtlich maßgeblich ist ausschließlich der strukturierte XML-Datensatz (E-Rechnung nach EN 16931)."
