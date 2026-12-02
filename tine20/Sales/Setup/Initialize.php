@@ -478,7 +478,39 @@ class Sales_Setup_Initialize extends Setup_Initialize
         self::initializeEDocumentUnitOfMeasure();
     }
 
+    /**
+     * the code list UN/ECE Recommendation N°20: ~1750 units of measure with ~3500 localizations - in one transaction,
+     * without system notes and modlog (master data, no history needed): one by one with notes, modlog and a commit
+     * each they took most of the install time of Sales
+     */
     public static function initializeEDocumentUnitOfMeasure(): void
+    {
+        $controllers = [
+            Sales_Controller_EDocument_UnitOfMeasure::getInstance(),
+            Sales_Controller_EDocument_UnitOfMeasureLocalization::getInstance(),
+        ];
+        $useNotes = [];
+        $modlogActive = [];
+        foreach ($controllers as $i => $controller) {
+            $useNotes[$i] = $controller->useNotes(false);
+            $modlogActive[$i] = $controller->modlogActive(false);
+        }
+        $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        try {
+            static::_createEDocumentUnitsOfMeasure();
+            Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
+        } catch (Throwable $t) {
+            Tinebase_TransactionManager::getInstance()->rollBack();
+            throw $t;
+        } finally {
+            foreach ($controllers as $i => $controller) {
+                $controller->useNotes($useNotes[$i]);
+                $controller->modlogActive($modlogActive[$i]);
+            }
+        }
+    }
+
+    protected static function _createEDocumentUnitsOfMeasure(): void
     {
         $active = ['piece', 'hour', 'week', 'month', 'year', 'gigabyte', 'gibibyte'];
         $uomData = json_decode(file_get_contents(__DIR__ . '/UN_ECE_Recommendation_N_20_3.json'), true);

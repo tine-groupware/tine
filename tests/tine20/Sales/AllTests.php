@@ -42,6 +42,7 @@ class Sales_AllTests
         $suite->addTestSuite(Sales_OfferControllerTests::class);
         $suite->addTestSuite(Sales_OrderConfirmationControllerTests::class);
         $suite->addTestSuite(Sales_PurchaseInvoiceTest::class);
+        $suite->addTestSuite(Sales_Setup_InitializeTest::class);
         $suite->addTestSuite(Sales_SuppliersTest::class);
 
         return $suite;
