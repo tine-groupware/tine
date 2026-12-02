@@ -1376,6 +1376,15 @@ Tine.Admin.UserEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                     const addressbookContainerCombo = scope.getForm().findField('container_id');
                     const selectedContainer = addressbookContainerCombo.selectedRecord;
 
+                    // the contact was edited via the edit plugin -> save the changes with the user
+                    const editPending = combo.contactEditPending;
+                    delete combo.contactEditPending;
+                    if (editPending === true || (editPending && editPending === status.id)) {
+                        combo.contactEditedLocally = status.id;
+                        scope.forceUpdateContact = true;
+                        return true;
+                    }
+
                     if (status.get('creation_time')) {
                         let msg = scope.app.i18n._('The selected contact will be updated') + ` : <br><br><b>${status.data.n_fileas}</b><br>`
                             + '<br>' + this.app.i18n.gettext('Saved in Addressbook') + ` : <b>${selectedContainer.data.name}</b><br>`;
@@ -1399,6 +1408,17 @@ Tine.Admin.UserEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             },
             recordEditPluginConfig: {
                 editDialogMode: 'local',
+                editRecord: async function () {
+                    const contact = this.field.selectedRecord;
+                    // the contact of the user is not resolved like in the addressbook (no groups, relations,
+                    // image url, ...) -> load an existing contact completely, the changes are saved with the user.
+                    // once edited here, the local copy has to be kept (it contains the changes)
+                    this.editDialogMode = contact && !contact.phantom && contact.id && contact.id !== this.field.contactEditedLocally
+                        ? 'load(remote):save(local)'
+                        : 'local';
+                    this.field.contactEditPending = contact?.id || true;
+                    return Object.getPrototypeOf(this).editRecord.call(this);
+                },
                 editDialogConfig: {
                     fixedFields: {
                         n_family: "###CURRENT###",
