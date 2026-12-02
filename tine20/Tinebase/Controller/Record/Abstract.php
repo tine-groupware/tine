@@ -998,7 +998,13 @@ abstract class Tinebase_Controller_Record_Abstract
         foreach ($autoincrementFields as $fieldDef) {
             $numberable = Tinebase_Numberable::getNumberable($record, $className, $fieldDef['fieldName'], $fieldDef);
             if ($numberable && !empty($record->{$fieldDef['fieldName']})) {
-                $numberable->free($record->{$fieldDef['fieldName']});
+                try {
+                    $numberable->free($record->{$fieldDef['fieldName']});
+                } catch (Tinebase_Exception_UnexpectedValue $teuv) {
+                    // the value doesn't belong to the current numberable (e.g. the prefix changed since: "2025-1"
+                    // vs. "2026-") -> there is nothing to free, the record can be deleted anyway
+                    Tinebase_Exception::log($teuv);
+                }
             }
         }
     }
