@@ -225,10 +225,14 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             }, Tine.Tinebase.tineInit.requestUrl + '?');
 
             this._thumbCache[key] = fetch(previewUrl, {headers: {'X-TINE20-PREVIEWSERVICE-SYNC': true}})
-                .then((response) => response.ok ? response.blob() : null)
-                .then((blob) => {
-                    if (!blob?.size || !blob.type.startsWith('image/')) throw new Error('no preview');
-                    return URL.createObjectURL(blob);
+                .then((response) => {
+                    // no preview for this file (e.g. type not supported): keep null, don't request it again
+                    if (response.status === 404) return null;
+                    if (!response.ok) throw new Error(`preview request failed: ${response.status}`);
+                    return response.blob().then((blob) => {
+                        if (!blob?.size || !blob.type.startsWith('image/')) return null;
+                        return URL.createObjectURL(blob);
+                    });
                 })
                 .catch(() => {
                     delete this._thumbCache[key]; // allow a retry later
