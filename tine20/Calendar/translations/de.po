@@ -2723,3 +2723,13 @@ msgstr "Ermöglicht alle CalDAV-Clients. Hinweis: Nutzung auf eigene Gefahr. Nic
 
 msgid "Allow generic CalDAV clients"
 msgstr "Ermöglicht alle CalDAV-Clients"
+
+#, php-format
+msgid "A scheduled import with the name \"%s\" already exists. Please choose another name."
+msgstr "Ein geplanter Import mit dem Namen \"%s\" existiert bereits. Bitte wählen Sie einen anderen Namen."
+
+msgid "Name of the scheduled import"
+msgstr "Name des geplanten Imports"
+
+msgid "Optional - shown in Admin / Scheduler"
+msgstr "Optional - wird in Admin / Zeitplaner angezeigt"
