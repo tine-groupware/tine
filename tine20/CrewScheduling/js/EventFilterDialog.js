@@ -3,8 +3,10 @@
  *
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2025-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
+
+import {getLayoutClass} from "../../Tinebase/js/util/responsiveLayout";
 
 const EventFilterDialog = Ext.extend(Tine.Tinebase.dialog.Dialog, {
     /**
@@ -68,6 +70,16 @@ const EventFilterDialog = Ext.extend(Tine.Tinebase.dialog.Dialog, {
                     align: 'stretch',
                 },
                 border: false,
+                listeners: {
+                    // NOTE: on narrow screens (e.g. a phone) the favorites leave no room for the filter
+                    resize: (ct, width) => {
+                        const isNarrow = getLayoutClass(width).level <= getLayoutClass('small');
+                        if (this.favoritesPanel.hidden !== isNarrow) {
+                            this.favoritesPanel.setVisible(!isNarrow);
+                            ct.doLayout();
+                        }
+                    }
+                },
                 items: [Object.assign(this.favoritesPanel, {
                         width: 200,
                     }), {
