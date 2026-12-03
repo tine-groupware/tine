@@ -36,8 +36,9 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         
         this.getForm().findField('product_id').allowBlank = !isProductType;
         this.getForm().items.items.forEach((field) => {
-            const isGenericField = ['type', 'title', 'grouping'].concat(type === 'TEXT' ? 'description' : []).indexOf(field.name) >= 0;
-            
+            // NOTE: the position (number, sorting) is needed for all types - clearing it moves the position
+            const isGenericField = ['type', 'pos_number', 'title', 'grouping', 'sorting'].concat(type === 'TEXT' ? 'description' : []).indexOf(field.name) >= 0;
+
             // manage type relevant fields
             const isTypeField = isProductType || isGenericField;
             field[!isTypeField ? 'hide' : 'show']();
