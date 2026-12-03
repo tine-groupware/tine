@@ -318,6 +318,7 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract
             }
 
             $config[Forms_ItemType_FileAck::CONFIG_NODE_ID] = $newNode->getId();
+            $config[Forms_ItemType_FileAck::CONFIG_FILE_NAME] = $newNode->name;
             $item->{Forms_Model_FormItem::FLD_CONFIG} = $config;
         }
     }

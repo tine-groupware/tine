@@ -1,0 +1,61 @@
+/*
+ * tine Groupware
+ *
+ * @package     Forms
+ * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @author      Tonia Wulff <t.wulff@metaways.de>
+ * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ */
+
+.forms-flag-required {
+  color: #c00;
+  font-weight: bold;
+}
+
+.forms-flag-rules {
+  color: #666;
+  font-size: 0.85em;
+  font-style: italic;
+}
+
+.forms-item-empty,
+.forms-response-empty {
+  color: #888;
+  padding: 20px 0;
+}
+
+.forms-text-fallback {
+  color: #999;
+}
+
+.forms-response-panel {
+  .forms-section-title {
+    font-size: 1.2em;
+    font-weight: bold;
+    margin: 6px 0 4px;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .forms-item-label {
+    font-weight: bold;
+    margin-bottom: 3px;
+  }
+
+  .forms-item-description {
+    color: #555;
+    margin-bottom: 4px;
+  }
+
+  .forms-choice-info {
+    color: #777;
+  }
+
+  .forms-item-error {
+    color: #c00;
+    margin-top: 3px;
+  }
+
+  .forms-response-item-invalid .x-form-field {
+    border-color: #c00;
+  }
+}

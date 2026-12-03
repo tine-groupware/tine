@@ -406,6 +406,8 @@ class Forms_Controller_FormResponseTest extends TestCase
         $fs = Tinebase_FileSystem::getInstance();
         self::assertSame($owner->folder . '/terms.pdf', $fs->getPathOfNode($nodeId, true));
         self::assertTrue($formController->referencesNode($form->getId(), $nodeId));
+        self::assertSame('terms.pdf', $form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['ack'])
+            ->{Forms_Model_FormItem::FLD_CONFIG}[Forms_ItemType_FileAck::CONFIG_FILE_NAME]);
 
         // saved again: the file is in the folder already
         $form = $formController->update($formController->getExpandedForm($form->getId()));

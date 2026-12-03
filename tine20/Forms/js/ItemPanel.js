@@ -1,0 +1,679 @@
+/*
+ * tine Groupware
+ *
+ * @package     Forms
+ * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @author      Tonia Wulff <t.wulff@metaways.de>
+ * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ */
+
+import {
+  t, getItemTypes, getTypeName, renderKeyfield, getKeyfieldText, getText, setText, getAllowedFileTypes
+} from './common'
+import { getOperators } from './rules'
+import DDSortPlugin from 'ux/grid/DDSortPlugin'
+
+const MAX_LEVEL = 5
+
+const getConfigLabels = () => ({
+  max_length: t('Maximum length'),
+  min: t('Minimum'),
+  max: t('Maximum'),
+  integer: t('Whole numbers only'),
+  min_choices: t('Minimum number of answers'),
+  max_choices: t('Maximum number of answers'),
+  node_id: t('File')
+})
+
+const localCombo = (config, data) => new Ext.form.ComboBox({
+  mode: 'local',
+  triggerAction: 'all',
+  editable: false,
+  forceSelection: true,
+  valueField: 'value',
+  displayField: 'text',
+  // the texts are entered by users (questions, options): encoded - the default template of Ext doesn't
+  tpl: '<tpl for="."><div class="x-combo-list-item">{text:htmlEncode}</div></tpl>',
+  store: new Ext.data.ArrayStore({ fields: ['value', 'text'], data }),
+  ...config
+})
+
+/**
+ * shows / hides a component with its label (own inline style - hide() / show() of fields in a form layout don't
+ * reliably reverse each other here)
+ */
+const setShown = (cmp, shown) => {
+  const changed = cmp.formsShown !== shown || !cmp.formsShownApplied
+  cmp.formsShown = shown
+  if (!cmp.rendered) {
+    if (!cmp.formsShownListener) {
+      cmp.formsShownListener = true
+      cmp.on('afterrender', () => setShown(cmp, cmp.formsShown))
+    }
+    return false
+  }
+  if (!changed) {
+    return false
+  }
+  cmp.formsShownApplied = true
+  const el = cmp.getItemCt?.() || cmp.getEl()
+  el.setStyle('display', shown ? '' : 'none')
+  if (shown && cmp.findByType) {
+    // laid out while hidden: the toolbars of the grids have no size yet
+    cmp.doLayout(false, true)
+    cmp.findByType('grid').forEach((grid) => grid.getTopToolbar()?.doLayout())
+  }
+  return true
+}
+
+/**
+ * the settings of the selected question of Tine.Forms.FormEditPanel
+ *
+ * Changes are written into the record of the question at once (commit()), the panel has no own state.
+ */
+const ItemPanel = Ext.extend(Ext.Panel, {
+  layout: 'form',
+  autoScroll: true,
+  border: false,
+  bodyStyle: 'padding: 10px;',
+  labelWidth: 130,
+  defaults: { anchor: '100%' },
+
+  /**
+   * @cfg {Tine.Forms.FormEditPanel} formEditPanel
+   */
+  formEditPanel: null,
+
+  initComponent () {
+    this.itemTypes = getItemTypes()
+    this.addEvents('itemchange')
+    const onChange = () => this.onFieldChange()
+    // texts: the question is written while typing (buffered), the layout doesn't change
+    const onTextChange = () => this.onTextChange()
+    const textListeners = { keyup: { fn: onTextChange, buffer: 300 }, change: onTextChange }
+
+    this.emptyInfo = new Ext.BoxComponent({
+      html: '<div class="forms-item-empty">' + Ext.util.Format.htmlEncode(t('Select a question on the left or add a new one.')) + '</div>'
+    })
+
+    // the fields of the question: the record form fields of the model FormItem (Tine.widgets.form.RecordForm, in the
+    // order and with the labels of the model) - keyfields, localized texts in the language of the language picker,
+    // indentation. They belong to the question (loadItem() / commit()), not to the record of the dialog: the form of
+    // the dialog collects all fields (Ext.FormPanel.isField()), so they get own names (a field "description" of the
+    // event dialog must not get the description of the question) and ignore the checkState() of the dialog
+    const fieldConfigs = {
+      type: { listeners: { select: () => this.onTypeChange() } },
+      label: {
+        xtype: 'tw-localized-string-text-field',
+        enableKeyEvents: true,
+        listeners: textListeners
+      },
+      description: { height: 70, enableKeyEvents: true, listeners: textListeners },
+      required: { listeners: { select: onChange } },
+      visibility: { listeners: { select: onChange } },
+      rule_match: { listeners: { select: onChange } },
+      level: { minValue: 1, maxValue: MAX_LEVEL, anchor: '', width: 60, listeners: { change: onChange } }
+    }
+    const recordClass = Tine.Tinebase.data.RecordMgr.get('Forms', 'FormItem')
+    const interceptor = (fieldName, config) => Object.assign(config, {
+      name: 'forms_item_' + fieldName,
+      checkState: Ext.emptyFn
+    }, fieldConfigs[fieldName] || {})
+    this.recordFields = Tine.widgets.form.RecordForm.getFormFields(recordClass, interceptor)
+    // the record form leaves out the description (the default dialog has it in its east panel)
+    const descriptionConfig = {}
+    interceptor('description', descriptionConfig)
+    this.recordFields.description = Ext.ComponentMgr.create(Tine.widgets.form.FieldManager.get(
+      'Forms', 'FormItem', 'description', Tine.widgets.form.FieldManager.CATEGORY_EDITDIALOG, descriptionConfig))
+    this.typeCombo = this.recordFields.type
+    this.labelField = this.recordFields.label
+    this.descriptionField = this.recordFields.description
+    this.requiredCombo = this.recordFields.required
+    this.visibilityCombo = this.recordFields.visibility
+    this.levelField = this.recordFields.level
+    this.ruleMatchCombo = this.recordFields.rule_match
+    this.rulesGrid = this.createRulesGrid()
+    this.rulesContainer = new Ext.Container({
+      layout: 'form',
+      labelWidth: this.labelWidth,
+      items: [this.ruleMatchCombo, this.rulesGrid]
+    })
+
+    this.configContainer = new Ext.Container({ layout: 'form', labelWidth: this.labelWidth, defaults: { anchor: '100%' } })
+
+    this.choicesGrid = this.createChoicesGrid()
+    this.choicesContainer = new Ext.Container({
+      layout: 'form',
+      labelWidth: this.labelWidth,
+      items: [this.choicesGrid]
+    })
+
+    this.items = [this.emptyInfo, this.typeCombo, this.labelField, this.descriptionField, this.requiredCombo,
+      this.visibilityCombo, this.levelField, this.rulesContainer, this.configContainer, this.choicesContainer]
+
+    ItemPanel.superclass.initComponent.call(this)
+    this.on('afterrender', () => this.loadItem(null), this, { single: true })
+  },
+
+  getLang () {
+    return this.formEditPanel.getLang()
+  },
+
+  focusLabel () {
+    _.defer(() => this.labelField.focus(true))
+  },
+
+  // --- rules ---
+
+  createRulesGrid () {
+    const store = new Ext.data.JsonStore({ fields: ['item_id', 'choice_id', 'operator', 'value', 'answer'] })
+    const itemEditor = localCombo({ lazyInit: false }, [])
+    const operatorEditor = localCombo({ lazyInit: false }, [])
+    const choiceEditor = localCombo({ lazyInit: false }, [])
+    const valueEditor = new Ext.form.TextField()
+
+    const columns = [{
+      id: 'item_id',
+      dataIndex: 'item_id',
+      header: t('Question'),
+      width: 200,
+      editor: itemEditor,
+      renderer: (value) => Ext.util.Format.htmlEncode(
+        getText(this.formEditPanel.getItemData(value)?.label, this.getLang()) || t('(unknown question)'))
+    }, {
+      id: 'operator',
+      dataIndex: 'operator',
+      header: t('Condition'),
+      width: 120,
+      editor: operatorEditor,
+      // keyfield ruleOperator of Forms (html encoded)
+      renderer: (value) => renderKeyfield('ruleOperator', value)
+    }, {
+      id: 'answer',
+      dataIndex: 'answer',
+      header: t('Answer'),
+      renderer: (value, meta, record) => {
+        const refItem = this.formEditPanel.getItemData(record.get('item_id'))
+        if (this.itemTypes[refItem?.type]?.hasChoices) {
+          const choice = _.find(refItem.choices, { id: record.get('choice_id') })
+          return Ext.util.Format.htmlEncode(choice ? getText(choice.label, this.getLang()) : '')
+        }
+        return Ext.util.Format.htmlEncode(record.get('value') ?? '')
+      }
+    }]
+
+    const cm = new Ext.grid.ColumnModel({ columns, defaults: { sortable: false, menuDisabled: true } })
+    // the answer is a choice of the question or a value
+    cm.getCellEditor = (colIndex, rowIndex) => {
+      if (columns[colIndex].id !== 'answer') {
+        return Ext.grid.ColumnModel.prototype.getCellEditor.call(cm, colIndex, rowIndex)
+      }
+      const record = store.getAt(rowIndex)
+      const refItem = this.formEditPanel.getItemData(record.get('item_id'))
+      const refType = this.itemTypes[refItem?.type]
+      if (!refType || ['answered', 'not_answered'].includes(record.get('operator'))) {
+        return null
+      }
+      if (refType.hasChoices) {
+        return (this.choiceGridEditor = this.choiceGridEditor || new Ext.grid.GridEditor(choiceEditor))
+      }
+      if (refType.valueField === 'value_bool') {
+        return null
+      }
+      return (this.valueGridEditor = this.valueGridEditor || new Ext.grid.GridEditor(valueEditor))
+    }
+
+    const grid = new Ext.grid.EditorGridPanel({
+      fieldLabel: t('Conditions'),
+      anchor: '100%',
+      store,
+      cm,
+      height: 130,
+      clicksToEdit: 1,
+      autoExpandColumn: 'answer',
+      disableOneColumnLayout: true,
+      enableHdMenu: false,
+      viewConfig: { markDirty: false, emptyText: t('No rules yet.'), deferEmptyText: false },
+      sm: new Ext.grid.RowSelectionModel({ singleSelect: true }),
+      tbar: [{
+        text: t('Add rule'),
+        iconCls: 'action_add',
+        handler: () => {
+          const items = this.formEditPanel.getRuleItems(this.record?.get('id'))
+          if (!items.length) {
+            Ext.Msg.alert(t('Rules'), t('There is no other question with an answer yet.'))
+            return
+          }
+          const refItem = items[0]
+          const RuleRecord = store.recordType
+          store.add([new RuleRecord({
+            item_id: refItem.id,
+            operator: getOperators(refItem, this.itemTypes)[0],
+            choice_id: null,
+            value: null,
+            answer: null
+          })])
+          this.commit()
+        }
+      }, {
+        text: t('Delete rule'),
+        iconCls: 'action_delete',
+        handler: () => {
+          const selected = grid.getSelectionModel().getSelected()
+          if (selected) {
+            store.remove(selected)
+            this.commit()
+          }
+        }
+      }]
+    })
+
+    grid.on('beforeedit', (e) => {
+      const refItem = this.formEditPanel.getItemData(e.record.get('item_id'))
+      if (e.field === 'item_id') {
+        itemEditor.store.loadData(this.formEditPanel.getRuleItems(this.record?.get('id'))
+          .map((item) => [item.id, getText(item.label, this.getLang()) || getTypeName(item.type)]))
+      } else if (e.field === 'operator') {
+        operatorEditor.store.loadData(getOperators(refItem, this.itemTypes)
+          .map((operator) => [operator, getKeyfieldText('ruleOperator', operator)]))
+      } else if (e.field === 'answer') {
+        if (this.itemTypes[refItem?.type]?.hasChoices) {
+          choiceEditor.store.loadData((refItem.choices || [])
+            .map((choice) => [choice.id, getText(choice.label, this.getLang())]))
+          e.record.data.answer = e.record.get('choice_id')
+        } else {
+          e.record.data.answer = e.record.get('value')
+        }
+      }
+    })
+    grid.on('afteredit', (e) => {
+      const refItem = this.formEditPanel.getItemData(e.record.get('item_id'))
+      if (e.field === 'item_id') {
+        // another question: the condition / answer of the old one don't fit
+        const operators = getOperators(refItem, this.itemTypes)
+        e.record.set('operator', operators.includes(e.record.get('operator')) ? e.record.get('operator') : operators[0])
+        e.record.set('choice_id', null)
+        e.record.set('value', null)
+      } else if (e.field === 'answer') {
+        if (this.itemTypes[refItem?.type]?.hasChoices) {
+          e.record.set('choice_id', e.value || null)
+          e.record.set('value', null)
+        } else {
+          e.record.set('value', e.value === '' ? null : e.value)
+          e.record.set('choice_id', null)
+        }
+      }
+      this.commit()
+      grid.getView().refresh()
+    })
+    return grid
+  },
+
+  // --- choices ---
+
+  /**
+   * the answers of a choice question: the quick-add grid of Tinebase with the columns and editors of the model Choice
+   * (localized label, money, places), sorted by drag & drop. The label is shown / edited in the language of the form
+   * editor (no language picker of its own).
+   */
+  createChoicesGrid () {
+    const appName = 'Forms'
+    const modelName = 'Choice'
+    const recordClass = Tine.Tinebase.data.RecordMgr.get(appName, modelName)
+    const column = (name, config) => {
+      const col = Tine.widgets.grid.ColumnManager.get(appName, modelName, name, 'editDialog')
+      // label: the empty text of the quick-add field ("Enter {label}...") - translated like the header
+      return { ...col, id: name, dataIndex: name, label: col.header, ...config }
+    }
+    const field = (name, config) => Ext.ComponentMgr.create(Tine.widgets.form.FieldManager.getByModelConfig(
+      appName, modelName, name, Tine.widgets.form.FieldManager.CATEGORY_PROPERTYGRID, config))
+
+    // edits the text of one language: its language is set in beforeedit
+    this.choiceLabelEditor = field('label', { isConfigured: true })
+
+    const grid = new Tine.widgets.grid.QuickaddGridPanel({
+      fieldLabel: t('Answers'),
+      anchor: '100%',
+      height: 200,
+      frame: false,
+      recordClass,
+      store: new Ext.data.Store({
+        reader: new Ext.data.JsonReader({ id: 'id' }, recordClass),
+        sortInfo: { field: 'sorting', direction: 'ASC' }
+      }),
+      quickaddMandatory: 'label',
+      autoExpandColumn: 'label',
+      clicksToEdit: 1,
+      // the label is an array of localizations: Ext compares String(value), the label is set in validateedit
+      forceValidation: true,
+      enableDragDrop: true,
+      ddGroup: 'forms-choices-' + Ext.id(),
+      plugins: [new DDSortPlugin({ ddSortCol: 'sorting', onAfterSort: () => this.commit() })],
+      viewConfig: { markDirty: false, emptyText: t('No answers yet.'), deferEmptyText: false },
+      // own toolbar with the remove action only (no search combo of the picker grid)
+      enableTbar: false,
+      tbar: [],
+      columns: [
+        { id: 'sorting', dataIndex: 'sorting', hidden: true, hideable: false },
+        column('label', {
+          editor: new Ext.grid.GridEditor(this.choiceLabelEditor),
+          quickaddField: new Ext.form.TextField()
+        }),
+        column('price', { width: 90, editor: field('price'), quickaddField: field('price') }),
+        column('total_places', {
+          width: 90,
+          tooltip: t('Leave empty for an unlimited number of places.'),
+          editor: field('total_places'),
+          quickaddField: field('total_places')
+        }),
+        // counted by the server
+        column('booked_places', { width: 90 })
+      ],
+      // the answers are edited in the grid (no edit dialog)
+      onRowDblClick: Ext.emptyFn,
+      preEditValue (record, dataIndex) {
+        const value = Tine.widgets.grid.QuickaddGridPanel.prototype.preEditValue.call(this, record, dataIndex)
+        // the editor of the label changes the array it gets: the record keeps its label until validateedit
+        return dataIndex === 'label' ? _.cloneDeep(value || []) : value
+      }
+    })
+    grid.actionEdit.setHidden(true)
+    grid.getTopToolbar().add(grid.actionRemove)
+
+    grid.on('beforeedit', (e) => {
+      if (e.field === 'label') {
+        this.choiceLabelEditor.lang = this.getLang()
+      }
+    })
+    grid.on('validateedit', (e) => {
+      if (e.field !== 'label') {
+        return
+      }
+      e.cancel = true
+      const lang = this.getLang()
+      const label = setText(e.record.get('label'), lang, _.find(e.value, { language: lang })?.text ?? '')
+      if (!_.isEqual(label, e.record.get('label') || [])) {
+        e.record.set('label', label)
+        this.commit()
+      }
+    })
+    grid.on('afteredit', () => this.commit())
+    grid.on('beforeaddrecord', (record) => {
+      // the quick-add field of the label is a text of the language of the editor; the new answer comes last
+      record.set('label', setText([], this.getLang(), String(record.get('label') ?? '')))
+      record.set('sorting', (_.max(grid.store.collect('sorting')) || 0) + 1)
+      record.set('booked_places', 0)
+      grid.store.addSorted(record)
+      this.commit()
+      return false
+    })
+    grid.on('beforeremoverecord', (record) => this.beforeRemoveChoice(record))
+    grid.store.on('remove', () => this.commit())
+    return grid
+  },
+
+  /**
+   * an answer that has been chosen can't be deleted; rules of other questions to it are removed with it
+   */
+  beforeRemoveChoice (record) {
+    if (record.get('booked_places') > 0) {
+      Ext.Msg.alert(t('Delete answer'), t('This answer has been chosen and cannot be deleted.'))
+      return false
+    }
+    const choiceId = record.get('id')
+    this.formEditPanel.store.each((r) => {
+      if (_.some(r.get('rules') || [], { choice_id: choiceId })) {
+        r.set('rules', _.reject(r.get('rules'), { choice_id: choiceId }))
+      }
+    })
+    return true
+  },
+
+  // --- type settings ---
+
+  buildConfigFields (type, config) {
+    this.configContainer.removeAll(true)
+    this.configFields = {}
+    const labels = getConfigLabels()
+    const onChange = () => this.onFieldChange()
+
+    _.forEach(this.itemTypes[type]?.config || {}, (def, key) => {
+      let field
+      if (def.type === 'bool') {
+        field = new Ext.form.Checkbox({
+          fieldLabel: '',
+          labelSeparator: '',
+          boxLabel: labels[key] || key,
+          listeners: { check: onChange }
+        })
+      } else if (def.type === 'integer' || def.type === 'float') {
+        field = new Ext.form.NumberField({
+          fieldLabel: labels[key] || key,
+          allowDecimals: def.type === 'float',
+          anchor: '',
+          width: 100,
+          listeners: { change: onChange }
+        })
+      } else if (def.type === 'file') {
+        field = this.createFileField(labels[key] || key)
+      } else {
+        field = new Ext.form.TextField({ fieldLabel: labels[key] || key, listeners: { change: onChange } })
+      }
+      field.configKey = key
+      this.configFields[key] = field
+      this.configContainer.add(field)
+    })
+    this.setConfigValues(config)
+    setShown(this.configContainer, _.size(this.configFields) > 0)
+    this.doLayout()
+  },
+
+  /**
+   * the file to acknowledge: uploaded as temp file, the server stores it in the folder of the owner on save
+   */
+  createFileField (label) {
+    // no Ext.form.CompositeField in this ExtJS build: a labelled container (not a field of the form)
+    const nameField = new Ext.form.DisplayField({})
+    const field = new Ext.Container({
+      fieldLabel: label,
+      layout: 'hbox',
+      height: 26,
+      items: [nameField, { xtype: 'spacer', width: 10 }, new Tine.widgets.form.FileUploadButton({
+        text: t('Upload file'),
+        iconCls: 'action_attach',
+        scale: 'small',
+        iconAlign: 'left',
+        // the name of the file is shown in the name field
+        showFileName: false,
+        allowedTypes: getAllowedFileTypes(),
+        handler: (upload, fileRecord) => {
+          const tempFile = fileRecord.get('tempFile')
+          field.fileValue = { node_id: tempFile.id, file_name: tempFile.name }
+          nameField.setValue(Ext.util.Format.htmlEncode(tempFile.name))
+          this.onFieldChange()
+        }
+      })]
+    })
+    field.isFileField = true
+    field.setFileValue = (config) => {
+      field.fileValue = { node_id: config?.node_id || null, file_name: config?.file_name || null }
+      nameField.setValue(Ext.util.Format.htmlEncode(field.fileValue.file_name ||
+        (field.fileValue.node_id ? t('(file)') : t('No file yet'))))
+    }
+    return field
+  },
+
+  setConfigValues (config) {
+    _.forEach(this.configFields, (field, key) => {
+      if (field.isFileField) {
+        field.setFileValue(config)
+      } else {
+        field.setValue(config?.[key] ?? '')
+      }
+    })
+  },
+
+  getConfigValues () {
+    const config = { ...(this.record?.get('config') || {}) }
+    _.forEach(this.configFields, (field, key) => {
+      if (field.isFileField) {
+        Object.assign(config, field.fileValue)
+      } else if (field instanceof Ext.form.Checkbox) {
+        config[key] = field.getValue()
+      } else {
+        const value = field.getValue()
+        config[key] = value === '' || value === undefined ? null : value
+      }
+    })
+    return config
+  },
+
+  // --- load / commit ---
+
+  loadItem (record) {
+    this.record = record || null
+    if (!this.rendered) {
+      return
+    }
+    this.loading = true
+    const data = record?.data || {}
+    const type = this.itemTypes[data.type] || {}
+    const lang = this.getLang()
+
+    setShown(this.emptyInfo, !record)
+    _.forEach([this.typeCombo, this.labelField, this.descriptionField, this.levelField], (f) => setShown(f, !!record))
+
+    if (record) {
+      this.typeCombo.setValue(data.type)
+      this.typeCombo.setDisabled(!this.formEditPanel.isNewItem(data.id))
+
+      const labelName = type.expectsAnswer ? t('Question') : (data.type === 'section' ? t('Section title') : t('Title'))
+      this.setFieldLabel(this.labelField, labelName)
+      this.setFieldLabel(this.descriptionField, data.type === 'text' ? t('Text') : t('Description'))
+      const recordClass = Tine.Tinebase.data.RecordMgr.get('Forms', 'FormItem')
+      for (const field of [this.labelField, this.descriptionField]) {
+        field.configure(recordClass)
+      }
+      this.labelField.setValue(_.cloneDeep(data.label || []))
+      this.descriptionField.setValue(_.cloneDeep(data.description || []))
+
+      this.requiredCombo.setValue(data.required || 'no')
+      this.visibilityCombo.setValue(data.visibility || 'always')
+      this.levelField.setValue(data.level || 1)
+      this.ruleMatchCombo.setValue(data.rule_match || 'any')
+      this.rulesGrid.store.loadData((data.rules || []).map((rule) => ({ ...rule })))
+
+      this.buildConfigFields(data.type, data.config)
+      this.choicesGrid.store.localizedLang = lang
+      this.choicesGrid.setStoreFromArray(_.cloneDeep(data.choices || []))
+    } else {
+      this.configContainer.removeAll(true)
+      this.configFields = {}
+    }
+    this.updateVisibility()
+    this.loading = false
+  },
+
+  setFieldLabel (field, label) {
+    field.fieldLabel = label
+    const labelEl = field.rendered ? field.getEl().up('.x-form-item')?.child('label') : null
+    if (labelEl) {
+      labelEl.update(Ext.util.Format.htmlEncode(label) + ':')
+    }
+  },
+
+  updateVisibility () {
+    const record = this.record
+    const type = this.itemTypes[record?.get('type')] || {}
+    const required = this.requiredCombo.getValue()
+    const visibility = this.visibilityCombo.getValue()
+
+    const changed = [
+      setShown(this.requiredCombo, !!record && !!type.expectsAnswer),
+      setShown(this.visibilityCombo, !!record),
+      setShown(this.rulesContainer, !!record && (visibility === 'if' || (type.expectsAnswer && required === 'if'))),
+      setShown(this.choicesContainer, !!record && !!type.hasChoices),
+      setShown(this.configContainer, !!record && _.size(this.configFields) > 0)
+    ]
+    if (changed.some(Boolean)) {
+      this.doLayout()
+    }
+  },
+
+  onTypeChange () {
+    if (!this.record) {
+      return
+    }
+    const type = this.typeCombo.getValue()
+    const typeDef = this.itemTypes[type] || {}
+    this.commit()
+    this.record.set('type', type)
+    this.record.set('config', _.mapValues(typeDef.config || {}, (def) => def.default))
+    if (!typeDef.hasChoices) {
+      this.record.set('choices', [])
+    }
+    if (!typeDef.expectsAnswer) {
+      this.record.set('required', 'no')
+    }
+    this.loadItem(this.record)
+    this.fireEvent('itemchange', this.record)
+  },
+
+  onFieldChange () {
+    if (this.loading) {
+      return
+    }
+    this.commit()
+    this.updateVisibility()
+  },
+
+  onTextChange () {
+    if (this.loading) {
+      return
+    }
+    this.commit()
+  },
+
+  /**
+   * writes the fields into the record of the question
+   */
+  /**
+   * the localizations of a localized field, without empty texts
+   */
+  getLocalizations (field) {
+    return _.filter(_.cloneDeep(field.getValue() || []), (l) => l.text !== '' && l.text !== null && l.text !== undefined)
+  },
+
+  commit () {
+    const record = this.record
+    if (!record || !this.rendered || this.loading) {
+      return
+    }
+    const type = this.itemTypes[record.get('type')] || {}
+    const level = Math.min(Math.max(parseInt(this.levelField.getValue(), 10) || 1, 1), MAX_LEVEL)
+
+    const values = {
+      label: this.getLocalizations(this.labelField),
+      description: this.getLocalizations(this.descriptionField),
+      required: type.expectsAnswer ? (this.requiredCombo.getValue() || 'no') : 'no',
+      visibility: this.visibilityCombo.getValue() || 'always',
+      rule_match: this.ruleMatchCombo.getValue() || 'any',
+      rules: this.rulesGrid.store.getRange().map((r) => _.pick(r.data, ['item_id', 'choice_id', 'operator', 'value'])),
+      level,
+      config: this.getConfigValues(),
+      choices: type.hasChoices
+        ? this.choicesGrid.getFromStoreAsArray().map((choice, idx) => ({ ...choice, sorting: idx + 1 }))
+        : []
+    }
+    const changed = _.pickBy(values, (value, key) => !_.isEqual(record.get(key), value))
+    if (_.isEmpty(changed)) {
+      return
+    }
+    record.beginEdit()
+    _.forEach(changed, (value, key) => record.set(key, value))
+    record.endEdit()
+    this.fireEvent('itemchange', record)
+  }
+})
+
+export default ItemPanel

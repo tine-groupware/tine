@@ -22,6 +22,11 @@ class Forms_ItemType_FileAck extends Forms_ItemType_Consent
 {
     public const CONFIG_NODE_ID = 'node_id';
 
+    /**
+     * the name of the file, set by the server when it stores the file (and by the client after an upload)
+     */
+    public const CONFIG_FILE_NAME = 'file_name';
+
     public function getConfigDefinition(): array
     {
         return [

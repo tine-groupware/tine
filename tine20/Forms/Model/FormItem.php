@@ -131,6 +131,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
 
         self::FIELDS                    => [
             self::FLD_FORM_ID               => [
+                // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
+                self::UI_CONFIG                 => [self::DISABLED => true],
                 self::TYPE                      => self::TYPE_RECORD,
                 self::LENGTH                    => 40,
                 self::DISABLED                  => true,
@@ -199,7 +201,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_RULE_MATCH            => [
-                self::LABEL                     => 'Rule Match', // _('Rule Match')
+                self::LABEL                     => 'Rules apply if', // _('Rules apply if')
                 self::TYPE                      => self::TYPE_KEY_FIELD,
                 self::NAME                      => Forms_Config::RULE_MATCH,
                 // values and default of the keyfield
@@ -209,6 +211,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_RULES                 => [
+                // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
+                self::UI_CONFIG                 => [self::DISABLED => true],
                 self::LABEL                     => 'Rules', // _('Rules')
                 self::TYPE                      => self::TYPE_RECORDS,
                 self::CONFIG                    => [
@@ -220,7 +224,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_LEVEL                 => [
-                self::LABEL                     => 'Level', // _('Level')
+                self::LABEL                     => 'Indentation', // _('Indentation')
                 self::TYPE                      => self::TYPE_INTEGER,
                 self::DEFAULT_VAL               => 1,
                 self::UNSIGNED                  => true,
@@ -230,6 +234,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_SORTING               => [
+                // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
+                self::UI_CONFIG                 => [self::DISABLED => true],
                 self::LABEL                     => 'Sorting', // _('Sorting')
                 self::TYPE                      => self::TYPE_INTEGER,
                 self::DEFAULT_VAL               => 0,
@@ -239,6 +245,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_CONFIG                => [
+                // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
+                self::UI_CONFIG                 => [self::DISABLED => true],
                 self::LABEL                     => 'Config', // _('Config')
                 self::TYPE                      => self::TYPE_JSON,
                 self::NULLABLE                  => true,
@@ -246,6 +254,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_CHOICES               => [
+                // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
+                self::UI_CONFIG                 => [self::DISABLED => true],
                 self::LABEL                     => 'Choices', // _('Choices')
                 self::TYPE                      => self::TYPE_RECORDS,
                 self::CONFIG                    => [

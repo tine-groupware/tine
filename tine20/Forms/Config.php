@@ -89,7 +89,8 @@ class Forms_Config extends Tinebase_Config_Abstract
                 self::RECORDS               => [
                     ['id' => Forms_Model_FormItem::REQUIRED_YES, 'value' => 'Yes'], //_('Yes')
                     ['id' => Forms_Model_FormItem::REQUIRED_NO,  'value' => 'No'], //_('No')
-                    ['id' => Forms_Model_FormItem::REQUIRED_IF,  'value' => 'If'], //_('If')
+                    ['id' => Forms_Model_FormItem::REQUIRED_IF,  'value' => 'If the rules match'],
+                    //_('If the rules match')
                 ],
                 self::DEFAULT_STR           => Forms_Model_FormItem::REQUIRED_NO,
             ],
@@ -103,7 +104,8 @@ class Forms_Config extends Tinebase_Config_Abstract
             self::DEFAULT_STR           => [
                 self::RECORDS               => [
                     ['id' => Forms_Model_FormItem::VISIBILITY_ALWAYS, 'value' => 'Always'], //_('Always')
-                    ['id' => Forms_Model_FormItem::VISIBILITY_IF,     'value' => 'If'], //_('If')
+                    ['id' => Forms_Model_FormItem::VISIBILITY_IF,     'value' => 'If the rules match'],
+                    //_('If the rules match')
                 ],
                 self::DEFAULT_STR           => Forms_Model_FormItem::VISIBILITY_ALWAYS,
             ],
