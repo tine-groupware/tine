@@ -295,7 +295,8 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 self::LABEL                         => 'Grouping', // _('Grouping')
                 self::TYPE                          => self::TYPE_STRING,
                 self::LENGTH                        => 255,
-                self::NULLABLE                      => true,
+                self::NULLABLE                      => false,
+                self::DEFAULT_VAL                   => "",
                 self::SHY                           => true,
             ],
             self::FLD_SORTING                   => [

@@ -27,7 +27,7 @@ class Sales_Model_DocumentPosition_Invoice extends Sales_Model_DocumentPosition_
     {
         parent::inheritModelConfigHook($_definition);
 
-        $_definition[self::VERSION] = 4;
+        $_definition[self::VERSION] = 5;
         $_definition[self::MODEL_NAME] = self::MODEL_NAME_PART;
         $_definition[self::TABLE][self::NAME] = self::TABLE_NAME;
         $_definition[self::RECORD_NAME] = 'Invoice Position'; // ngettext('Invoice Position', 'Invoice Positions', n)
