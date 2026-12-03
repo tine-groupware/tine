@@ -41,4 +41,17 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $this->_applicationName = Forms_Config::APP_NAME;
     }
+
+    /**
+     * the item types with their answer field and config (the client gets them from the server only)
+     */
+    public function getRegistryData()
+    {
+        $registryData = parent::getRegistryData();
+        $registryData['itemTypes'] = array_map(
+            fn(Forms_ItemType_Abstract $type) => $type->toArray(),
+            Forms_ItemType_Abstract::getAll()
+        );
+        return $registryData;
+    }
 }

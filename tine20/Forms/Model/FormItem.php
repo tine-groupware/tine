@@ -252,6 +252,9 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                     self::APP_NAME                  => Forms_Config::APP_NAME,
                     self::MODEL_NAME                => Forms_Model_Choice::MODEL_NAME_PART,
                     self::DEPENDENT_RECORDS         => true,
+                    // read / written with the record - its owner checks the access
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                     self::REF_ID_FIELD              => Forms_Model_Choice::FLD_ITEM_ID,
                     self::PAGING                    => ['sort' => Forms_Model_Choice::FLD_SORTING, 'dir' => 'ASC'],
                 ],
@@ -268,13 +271,18 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
      */
     protected static $_configurationObject = null;
 
+    public function getItemType(): Forms_ItemType_Abstract
+    {
+        return Forms_ItemType_Abstract::getInstance((string)$this->{self::FLD_TYPE});
+    }
+
     public function hasChoices(): bool
     {
-        return in_array($this->{self::FLD_TYPE}, self::CHOICE_TYPES, true);
+        return $this->getItemType()->hasChoices();
     }
 
     public function expectsAnswer(): bool
     {
-        return !in_array($this->{self::FLD_TYPE}, self::DISPLAY_TYPES, true);
+        return $this->getItemType()->expectsAnswer();
     }
 }

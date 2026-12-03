@@ -23,6 +23,7 @@ class Forms_AllTests
         $suite = new \PHPUnit\Framework\TestSuite('Forms All Tests');
         if (Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {
             $suite->addTestSuite(Forms_Controller_FormTest::class);
+            $suite->addTestSuite(Forms_Controller_FormResponseTest::class);
         }
         return $suite;
     }

@@ -20,12 +20,25 @@ declare(strict_types=1);
  */
 class Forms_Controller_FormTest extends TestCase
 {
+    /** restores the access check of Forms (the tests use the services without an owner) */
+    protected ?Closure $_restoreAcl = null;
+
     protected function setUp(): void
     {
         if (!Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {
             self::markTestSkipped('App is not installed');
         }
         parent::setUp();
+        $this->_restoreAcl = Forms_Controller::setAclChecks(false);
+    }
+
+    protected function tearDown(): void
+    {
+        if ($this->_restoreAcl) {
+            ($this->_restoreAcl)();
+            $this->_restoreAcl = null;
+        }
+        parent::tearDown();
     }
 
     public function testCreateFormWithLocalizedItemsAndChoices(): void
@@ -149,8 +162,7 @@ class Forms_Controller_FormTest extends TestCase
         $response->{Forms_Model_FormResponse::FLD_ANSWERS}->removeRecord($choiceAnswer);
         $response->{Forms_Model_FormResponse::FLD_ANSWERS}->addRecord(new Forms_Model_Answer([
             Forms_Model_Answer::FLD_ITEM_ID       => $choiceItem->getId(),
-            Forms_Model_Answer::FLD_VALUE_CHOICES => [],
-            Forms_Model_Answer::FLD_VALUE_LABEL   => '',
+            Forms_Model_Answer::FLD_VALUE_CHOICES => [$yesId],
         ], true));
         $textAnswer = $this->_getAnswer($response, $textItem->getId());
         $response->{Forms_Model_FormResponse::FLD_ANSWERS}->removeRecord($textAnswer);
@@ -164,8 +176,8 @@ class Forms_Controller_FormTest extends TestCase
         self::assertCount(2, $response->{Forms_Model_FormResponse::FLD_ANSWERS});
         self::assertSame('vegan', $this->_getAnswer($response, $textItem->getId())
             ->{Forms_Model_Answer::FLD_VALUE_TEXT});
-        self::assertSame([], $this->_getAnswer($response, $choiceItem->getId())
-            ->{Forms_Model_Answer::FLD_VALUE_CHOICES});
+        $choiceAnswer = $this->_getAnswer($response, $choiceItem->getId());
+        self::assertSame([$yesId], $choiceAnswer->{Forms_Model_Answer::FLD_VALUE_CHOICES});
 
         // answers go with their response
         Forms_Controller_FormResponse::getInstance()->delete([$response->getId()]);

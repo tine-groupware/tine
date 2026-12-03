@@ -25,8 +25,113 @@ class Forms_Controller extends Tinebase_Controller_Event
 
     protected static $_defaultModel = Forms_Model_Form::class;
 
+    /**
+     * owners set explicitly (see setFileOwner())
+     *
+     * @var array<string, Forms_Controller_FileOwnerInterface>
+     */
+    protected static array $_fileOwners = [];
+
     protected function __construct()
     {
         $this->_applicationName = Forms_Config::APP_NAME;
+    }
+
+    /**
+     * the owner that stores the files of forms / responses with this owner model: the controller of the owner model
+     * (e.g. EventManager_Controller_Event for forms of events), if it implements Forms_Controller_FileOwnerInterface
+     */
+    public static function getFileOwner(?string $ownerModel): ?Forms_Controller_FileOwnerInterface
+    {
+        if (null === $ownerModel || '' === $ownerModel) {
+            return null;
+        }
+        if (isset(self::$_fileOwners[$ownerModel])) {
+            return self::$_fileOwners[$ownerModel];
+        }
+        if (!class_exists($ownerModel) || !is_subclass_of($ownerModel, Tinebase_Record_Interface::class)) {
+            return null;
+        }
+
+        try {
+            $controller = Tinebase_Core::getApplicationInstance($ownerModel, '', true);
+        } catch (Exception $e) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                . ' No controller for owner model ' . $ownerModel . ': ' . $e->getMessage());
+            return null;
+        }
+        return $controller instanceof Forms_Controller_FileOwnerInterface ? $controller : null;
+    }
+
+    /**
+     * sets the owner of the files for an owner model whose controller is not the owner (e.g. tests), null removes it
+     */
+    public static function setFileOwner(string $ownerModel, ?Forms_Controller_FileOwnerInterface $owner): void
+    {
+        if (null === $owner) {
+            unset(self::$_fileOwners[$ownerModel]);
+        } else {
+            self::$_fileOwners[$ownerModel] = $owner;
+        }
+    }
+
+    /**
+     * switches the access check of the record controllers of Forms (see Forms_Controller_OwnedRecordTrait), e.g. off
+     * for a migration that creates the forms of the owners
+     *
+     * @return Closure restores the old values
+     */
+    public static function setAclChecks(bool $value): Closure
+    {
+        $controllers = [
+            Forms_Controller_Form::getInstance(),
+            Forms_Controller_FormItem::getInstance(),
+            Forms_Controller_Choice::getInstance(),
+            Forms_Controller_FormResponse::getInstance(),
+            Forms_Controller_Answer::getInstance(),
+        ];
+        $oldValues = [];
+        foreach ($controllers as $controller) {
+            $oldValues[] = [$controller, $controller->doContainerACLChecks($value)];
+        }
+        return function () use ($oldValues) {
+            foreach ($oldValues as [$controller, $oldValue]) {
+                $controller->doContainerACLChecks($oldValue);
+            }
+        };
+    }
+
+    /**
+     * the default language of the texts of forms (config languagesAvailable)
+     */
+    public static function getDefaultLanguage(): string
+    {
+        $languages = Forms_Config::getInstance()->get(Forms_Config::LANGUAGES_AVAILABLE);
+        return (string)($languages->default ?: 'de');
+    }
+
+    /**
+     * the language if it is one of the config languagesAvailable, otherwise the default language - for a language of a
+     * client (e.g. of the browser of an anonymous visitor), the language of a response is a validated keyfield
+     */
+    public static function getAvailableLanguage(?string $language): string
+    {
+        $languages = Forms_Config::getInstance()->get(Forms_Config::LANGUAGES_AVAILABLE);
+        return $language && $languages->records->getById($language) ? $language : self::getDefaultLanguage();
+    }
+
+    /**
+     * the text of a localized property in the given language, falls back to the default language and then to the
+     * first not empty text
+     *
+     * @param Tinebase_Record_RecordSet|array|null $localizations of Tinebase_Record_PropertyLocalization
+     */
+    public static function getLocalizedText($localizations, ?string $language = null): string
+    {
+        return Tinebase_Record_PropertyLocalization::getLocalizedText(
+            $localizations,
+            [$language, self::getDefaultLanguage()],
+            true
+        ) ?? '';
     }
 }

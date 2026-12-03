@@ -34,6 +34,18 @@ class Forms_Model_Answer extends Tinebase_Record_NewAbstract
     public const FLD_VALUE_LABEL = 'value_label';
 
     /**
+     * the fields of the value of an answer - an answer has only the one of the type of its question
+     * (Forms_ItemType_Abstract::getValueField())
+     */
+    public const VALUE_FIELDS = [
+        self::FLD_VALUE_CHOICES,
+        self::FLD_VALUE_TEXT,
+        self::FLD_VALUE_NUMBER,
+        self::FLD_VALUE_BOOL,
+        self::FLD_VALUE_NODE_ID,
+    ];
+
+    /**
      * Holds the model configuration (must be assigned in the concrete class)
      *
      * @var array

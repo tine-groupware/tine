@@ -120,6 +120,9 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
                     self::APP_NAME                  => Forms_Config::APP_NAME,
                     self::MODEL_NAME                => Forms_Model_FormItem::MODEL_NAME_PART,
                     self::DEPENDENT_RECORDS         => true,
+                    // read / written with the record - its owner checks the access
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                     self::REF_ID_FIELD              => Forms_Model_FormItem::FLD_FORM_ID,
                     self::PAGING                    => ['sort' => Forms_Model_FormItem::FLD_SORTING, 'dir' => 'ASC'],
                 ],
@@ -135,4 +138,51 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
      * @var Tinebase_ModelConfiguration
      */
     protected static $_configurationObject = null;
+
+    /**
+     * Tinebase copy (Tinebase_Controller_Record_Abstract::copy()): the items and choices get their new ids here, so the
+     * rules of the copied items point to the copied items / choices (rules to anything else are dropped)
+     */
+    public function prepareForCopy(): void
+    {
+        $items = $this->{self::FLD_ITEMS} instanceof Tinebase_Record_RecordSet
+            ? $this->{self::FLD_ITEMS}->asArray()
+            : [];
+        $oldIds = [];
+        foreach ($items as $item) {
+            $choices = $item->{Forms_Model_FormItem::FLD_CHOICES} instanceof Tinebase_Record_RecordSet
+                ? $item->{Forms_Model_FormItem::FLD_CHOICES}->asArray()
+                : [];
+            $oldIds[] = [$item, $item->getId(), array_map(fn($choice) => [$choice, $choice->getId()], $choices)];
+        }
+
+        parent::prepareForCopy();
+
+        $idMap = [];
+        foreach ($oldIds as [$item, $oldItemId, $choices]) {
+            $item->setId($idMap[$oldItemId] = Tinebase_Record_Abstract::generateUID());
+            foreach ($choices as [$choice, $oldChoiceId]) {
+                $choice->setId($idMap[$oldChoiceId] = Tinebase_Record_Abstract::generateUID());
+                $choice->{Forms_Model_Choice::FLD_BOOKED_PLACES} = 0;
+            }
+        }
+        foreach ($items as $item) {
+            $rules = $item->{Forms_Model_FormItem::FLD_RULES};
+            if (!$rules instanceof Tinebase_Record_RecordSet) {
+                continue;
+            }
+            foreach ($rules->asArray() as $rule) {
+                $itemId = $rule->{Forms_Model_Rule::FLD_ITEM_ID};
+                $choiceId = $rule->{Forms_Model_Rule::FLD_CHOICE_ID};
+                if (!isset($idMap[$itemId]) || ($choiceId && !isset($idMap[$choiceId]))) {
+                    $rules->removeRecord($rule);
+                    continue;
+                }
+                $rule->{Forms_Model_Rule::FLD_ITEM_ID} = $idMap[$itemId];
+                if ($choiceId) {
+                    $rule->{Forms_Model_Rule::FLD_CHOICE_ID} = $idMap[$choiceId];
+                }
+            }
+        }
+    }
 }
