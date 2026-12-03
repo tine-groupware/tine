@@ -594,54 +594,17 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 __METHOD__ . '::' . __LINE__ . ' events filter: ' . print_r($filter->toArray(), true));
         }
 
-        // get weekday filter here and remove it from filters so it's not evaluated in the sql...
+        // NOTE: weekday filters don't restrict the sql search, they are evaluated for the computed events (recurrences)
         $weekdayFilters = $filter->getFilter('weekday', true, true);
-
-        if (count($weekdayFilters) > 0) {
-            $clientFilter = clone $filter;
-            /** @var Tinebase_Model_Filter_Abstract $f */
-            foreach ($weekdayFilters as $f) {
-                $filter->removeFilter($f, true);
-            }
-        }
+        // NOTE: the search adds the acl filters to the filter
+        $unsearchedFilter = count($weekdayFilters) > 0 ? clone $filter : null;
 
         $records = $controller->search($filter, $pagination);
 
         $result = $this->_multipleRecordsToJson($records, $clientFilter, $pagination);
 
-        // if we have a weekday filter remove all non-matching events here
-        if (count($weekdayFilters) > 0) {
-            $startsOnDays = [];
-            $endsOnDays = [];
-            $filteredResults = [];
-
-            foreach ($weekdayFilters as $weekdayFilter) {
-                $value = $weekdayFilter->getValue();
-                if (is_array($value)) {
-                    $wkdayIds = array_values(array_map('strval', array_filter($value)));
-                    if ($weekdayFilter->getOperator() === 'startson') {
-                        $startsOnDays = array_merge($startsOnDays, $wkdayIds);
-                    } elseif ($weekdayFilter->getOperator() === 'endson') {
-                        $endsOnDays = array_merge($endsOnDays, $wkdayIds);
-                    }
-                }
-            }
-
-            foreach ($result as $recordData) {
-                $dtstart = new Tinebase_DateTime($recordData['dtstart']);
-                $dtend = new Tinebase_DateTime($recordData['dtend']);
-                $recordStartDay = $dtstart->format('w');
-                $recordEndDay = $dtend->format('w');
-
-                $shouldKeep = (!empty($startsOnDays) && in_array($recordStartDay, $startsOnDays)) ||
-                    (!empty($endsOnDays) && in_array($recordEndDay, $endsOnDays));
-
-                if ($shouldKeep) {
-                    $filteredResults[] = $recordData;
-                }
-            }
-            // Update the result with the filtered results
-            $result = $filteredResults;
+        if ($unsearchedFilter) {
+            $result = $this->_removeEventsNotMatchingWeekdayFilters($result, $unsearchedFilter);
         }
 
         return array(
@@ -652,8 +615,72 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
+     * removes the events (and computed recurrences) not matching the weekday filters
+     *
+     * the events got searched without restriction by the weekday filters. For each combination of start / end weekday
+     * the events are searched again (ids only) with the weekday filters set to their result for this combination, so
+     * the weekday filters work in all filter groups (e.g. in alternative filters, OR) like the other filters
+     *
+     * @param array<int, array<string, mixed>> $events json data, dtstart / dtend in timezone of the user
+     * @param Calendar_Model_EventFilter $filter with weekday filters, not used for a search yet
+     * @return array<int, array<string, mixed>>
+     */
+    protected function _removeEventsNotMatchingWeekdayFilters(array $events, Calendar_Model_EventFilter $filter): array
+    {
+        $matchingIdsByWeekdays = [];
+        $result = [];
+        foreach ($events as $eventData) {
+            $dtstart = new Tinebase_DateTime($eventData['dtstart']);
+            $dtend = new Tinebase_DateTime($eventData['dtend']);
+            $weekdays = $dtstart->format('w') . '-' . $dtend->format('w');
+
+            if (! array_key_exists($weekdays, $matchingIdsByWeekdays)) {
+                $matchingIdsByWeekdays[$weekdays] = $this->_getIdsMatchingWeekdayFilters($filter, $dtstart, $dtend);
+            }
+            $matchingIds = $matchingIdsByWeekdays[$weekdays];
+
+            // computed recurrences match if their base event matches
+            $id = str_starts_with((string) $eventData['id'], 'fakeid') ? $eventData['base_event_id'] : $eventData['id'];
+            if (true === $matchingIds || isset($matchingIds[$id])) {
+                $result[] = $eventData;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * returns the ids of the events matching the filter if they start / end on the weekdays of given dates
+     *
+     * @param Calendar_Model_EventFilter $filter with weekday filters, not used for a search yet
+     * @param Tinebase_DateTime $dtstart in timezone of the user
+     * @param Tinebase_DateTime $dtend in timezone of the user
+     * @return true|array<string, true> true: all weekday filters match - all events of the unrestricted search match
+     */
+    protected function _getIdsMatchingWeekdayFilters(
+        Calendar_Model_EventFilter $filter,
+        Tinebase_DateTime $dtstart,
+        Tinebase_DateTime $dtend
+    ): bool|array {
+        $filter = clone $filter;
+        $allMatching = true;
+        /** @var Calendar_Model_WeekdayFilter $weekdayFilter */
+        foreach ($filter->getFilter('weekday', true, true) as $weekdayFilter) {
+            $isMatching = $weekdayFilter->isMatching($dtstart, $dtend);
+            $weekdayFilter->setIsMatching($isMatching);
+            $allMatching = $allMatching && $isMatching;
+        }
+        if ($allMatching) {
+            return true;
+        }
+
+        $ids = Calendar_Controller_Event::getInstance()->search($filter, null, false, true);
+        return array_fill_keys($ids, true);
+    }
+
+    /**
      * get default period filter
-     * 
+     *
      * @return Calendar_Model_PeriodFilter
      */
     protected function _getDefaultPeriodFilter()
