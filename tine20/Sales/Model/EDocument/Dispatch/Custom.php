@@ -37,6 +37,8 @@ class Sales_Model_EDocument_Dispatch_Custom extends Tinebase_Record_NewAbstract 
                 ],
                 self::UI_CONFIG                 => [
                     'allowDuplicatePicks'           => true,
+                    // room for the picker, the (two line) column headers, the toolbar and three configs
+                    'height'                        => 150,
                     'columns'                       => [
                         Sales_Model_EDocument_Dispatch_DynamicConfig::FLD_DISPATCH_TYPE,
                         Sales_Model_EDocument_Dispatch_DynamicConfig::FLD_DISPATCH_CONFIG,
