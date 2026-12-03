@@ -47,12 +47,6 @@ class Sales_Acl_Rights extends Tinebase_Acl_Rights_Abstract
     const MANAGE_DIVISIONS = 'manage_divisions';
     
     /**
-     * the right to manage cost centers
-     * @staticvar string
-     */
-    const MANAGE_COSTCENTERS = 'manage_costcenters';
-    
-    /**
      * the right to manage customers
      * 
      * @staticvar string
@@ -159,7 +153,6 @@ class Sales_Acl_Rights extends Tinebase_Acl_Rights_Abstract
             Tinebase_Acl_Rights::USE_PERSONAL_TAGS,
             self::MANAGE_PRODUCTS,
             self::MANAGE_CONTRACTS,
-            self::MANAGE_COSTCENTERS,
             self::MANAGE_CUSTOMERS,
             self::MANAGE_DIVISIONS,
         );
@@ -208,10 +201,6 @@ class Sales_Acl_Rights extends Tinebase_Acl_Rights_Abstract
             self::MANAGE_CONTRACTS => array(
                 'text'          => $translate->_('Manage Contracts'),
                 'description'   => $translate->_('Add, edit and delete contracts.'),
-            ),
-            self::MANAGE_COSTCENTERS => array(
-                'text'          => $translate->_('Manage Cost Centers'),
-                'description'   => $translate->_('Add, edit and delete cost centers.'),
             ),
             self::MANAGE_CUSTOMERS => array(
                 'text'          => $translate->_('Manage Customers'),
