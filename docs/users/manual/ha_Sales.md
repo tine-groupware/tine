@@ -38,9 +38,19 @@ Auch daran erkennen Sie, dass es sich hier eigentlich um ein Tool zur Ressourcen
 
 Die Einträge unter Favoriten wechseln je nach Modul. In Produkte und Verträge gibt es in der Standardvariante nur eine Ansicht, nämlich Meine Produkte (also jene, die Sie selbst angelegt haben) bzw. Meine Verträge (analog). Kunden, Kostenstellen und Abteilung haben gar keine Favoriten-Ansichten, da sie der Eingabe zentral verwalteter Daten (Kunden) bzw. Parameter für die Aufwandserfassung dienen.
 
-<!--Produkt-->
-## Produkte
+## Berechtigungen { #berechtigungen }
 
+Was ein Benutzer in Sales sieht und bearbeiten darf, legen zwei Dinge fest:
+
+* **Rollenrechte** (Admin → Rollen → Reiter Rechte → Sales, siehe [Rollen – Sales](oa_Admin.md/#rollen-rechte-sales)): Produkte, Kund*innen und Lieferanten sehen alle Benutzer mit Zugriff auf Sales. Die Rechte "... anlegen, bearbeiten und löschen" erlauben zusätzlich, sie zu ändern. Die Rechte "Modul ... anzeigen" blenden die Module der Belege und Verträge ein - mehr nicht.
+* **Berechtigungen der Geschäftsbereiche**: Für jeden Geschäftsbereich ist festgelegt, wer dessen Belege und Debitoren lesen bzw. administrieren (anlegen, bearbeiten, löschen) darf - getrennt nach Angeboten, Aufträgen, Lieferungen, Rechnungen, Gutschriften, Eingangsrechnungen (zusätzlich bearbeiten und freigeben) und Debitoren. Ohne diese Berechtigung bleibt ein eingeblendetes Modul leer.
+
+Wer Verträge sehen und bearbeiten darf, legen die Berechtigungen des Vertragsordners fest.
+
+<!--Produkt-->
+## Produkte { data-ctx="/Sales/MainScreen/Product" }
+
+<a id="ctx:Sales.EditDialog.Product"></a>
 ### Produkt hinzufügen
 
 Wählen Sie links unter Module den Menüpunkt Produkte. Das Bearbeitungsmenü enthält die Einträge Produkt hinzufügen, Produkt bearbeiten, Produkt löschen und Drucke Seite. Dass Produkt bearbeiten und Produkt löschen ausgegraut sind, wenn in der Tabelle kein Produkt angewählt ist, wird Ihnen schon geläufig sein.
@@ -87,12 +97,13 @@ Der Menüpunkt löscht ein in der Tabelle angewähltes Produkt, immer mit Sicher
 Der Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmäßig eine Liste aller in der Tabellenansicht dargestellten Produkte im DIN-A4-Hochformat. Dabei werden exakt die Felder ausgedruckt, die auch in der Tabellenansicht ausgewählt wurden. Die Zeichengröße im Druckbild passt sich entsprechend dynamisch an.
 
 <!--Kunden-->
-## Kunden
+## Kunden { data-ctx="/Sales/MainScreen/Customer" }
 
 In der Menü-Reihenfolge der Module wäre der nächste Punkt unter Produkte eigentlich das Modul Verträge; dass wir hier davon abweichen und zunächst das Kunden-Modul behandeln, hat seinen Grund: Die Verknüpfung der drei Objekte "Produkt", "Kunde" und "Vertrag" hat im "Vertrag" seinen Ausgangspunkt. Um das Procedere nachzuvollziehen, müssen also bereits Produkte und Kunden vorhanden sein.
 
 Unter Kunden finden Sie im Bearbeitungsmenü analog zu Produkte die Einträge Kunde hinzufügen, Kunde bearbeiten, Kunde löschen und Drucke Seite, dazu noch den Menüpunkt Export. Die Tabellenansicht enthält bereits in der Standardvariante eine Vielzahl von Datenfeldern, zu denen (klicken Sie zur Probe einmal rechts außen das Tabellenkopfsymbol an) noch, analog zu Produkte, vier weitere kommen, die vom System gemäß dem Bearbeitungsverlauf automatisch vergebene Werte enthalten. Schauen wir uns die anderen Felder und ihre Bedeutung nun über die Bearbeitungsmaske näher an.
 
+<a id="ctx:Sales.EditDialog.Customer"></a>
 ### Kunde hinzufügen
 
 Klicken Sie im Bearbeitungsmenü Kunde hinzufügen an. Unter dem Reiter Kunde finden Sie eine Maske mit den Feldern, die auch in der Tabellenansicht zu sehen waren. Beachten Sie, dass jetzt die Felder Währung, Zahlungsziel in Tagen, Wechselkurs und Rabatt in Prozent bereits mit Standardwerten gefüllt sind.
@@ -165,10 +176,11 @@ Der Menüpunkt löscht eine in der Tabelle angewählte Kostenstelle, immer mit S
 Der Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmäßig eine Liste aller in der Tabellenansicht dargestellten Kunden im DIN-A4-Hochformat. Es werden exakt die Felder ausgedruckt, die auch in der Tabellenansicht ausgewählt wurden – in diesem Fall sind es standardmäßig nur zwei. Sie können jedoch auch die vier Felder zur Dokumentation der Bearbeitung mit anwählen und ausdrucken.
 
 <!--Verträge-->
-## Verträge
+## Verträge { data-ctx="/Sales/MainScreen/Contract" }
 
 Unter Verträge finden Sie im Bearbeitungsmenü analog zu Produkte die Einträge Vertrag hinzufügen, Vertrag bearbeiten, Vertrag löschen und Drucke Seite. Auch diese Tabellenansicht umfasst eine Vielzahl von Feldern, zu denen (analog zu den eben besprochenen Kunden) vier weitere kommen, die den Bearbeitungsverlauf automatisch dokumentieren.
 
+<a id="ctx:Sales.EditDialog.Contract"></a>
 ### Vertrag hinzufügen
 
 Klicken Sie Vertrag hinzufügen, finden Sie unter dem Reiter Vertrag eine Maske mit den Feldern, die auch in der Tabellenansicht zu sehen waren. Die vier ausgeblendeten Felder sind hier auch nicht in der Maske zu finden, denn sie enthalten vom System automatisch ausgefüllte Daten.

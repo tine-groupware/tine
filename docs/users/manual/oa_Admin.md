@@ -224,6 +224,7 @@ Kommen wir nun zu einem der wichtigsten Teile des Administrierens einer Groupwar
 
 Wählen Sie in der Admin-Oberfläche links per Mausklick den Menüpunkt Rollen aus. In der Tabelle gibt es nur zwei Spalten, Name und Beschreibung. Wie Sie das bereits von den Gruppen kennen, gibt es auch hier einen einfachen Suchfilter, der über das Feld Name wirkt.
 
+<a id="ctx:Admin.EditDialog.Role"></a>
 Markieren Sie jetzt eine beliebige angezeigte Rolle und klicken Sie (entweder im Bearbeitungsmenü links über der Tabelle oder per Rechtsklick und Kontextmenü) Rolle bearbeiten:
 
 <!-- SCREENSHOT -->
@@ -240,6 +241,7 @@ Das Bearbeitungsfenster für Rollen hat zwei Reiter: Mitglieder und Rechte. Unte
 
 Übrigens können Sie sich die Rollen eines Benutzers auch in der Benutzerverwaltung anzeigen lassen, wie wir weiter oben unter [Benutzer](oa_Admin.md/#benutzer) gesehen haben.
 
+<a id="ctx:Admin.EditDialog.Role.Rights"></a>
 Klicken Sie nun den Reiter Rechte an:
 
 <!-- SCREENSHOT -->
@@ -335,22 +337,26 @@ Gehen wir ins Detail - klappen Sie dazu mit Klick auf das kleine +-Zeichen vor d
     * Gemeinsame Kalender-Favoriten verwalten - Darf der Benutzer Filter-Favoriten für gemeinsame Kalender anlegen und ändern sowie diese mit anderen Anwendern teilen?
     * Persönliche Tags - Darf der Benutzer persönliche Tags sehen und verwalten?
     * Ressourcen verwalten - Darf der Benutzer Ressourcen (Besprechungsräume, Beamer, Video...) verwalten?
-11. Sales
-    * Abteilungen verwalten – Darf der Benutzer Abteilungen hinzufügen, bearbeiten und löschen?
+11. Sales <a id="rollen-rechte-sales"></a>
     * Admin – Darf der Benutzer sämtliche Einstellungen in der Sales-Anwendung bearbeiten?
-    * Angebote verwalten – Darf der Benutzer Angebote hinzufügen, bearbeiten und löschen?
-    * Auftragsbestätigungen verwalten – Darf der Benutzer Auftragsbestätigungen hinzufügen, bearbeiten und löschen?
     * Ausführen – Sieht der Benutzer die Anwendung und darf er sie demzufolge auch bedienen?
-    * Eingangsrechnungen verwalten – Darf der Benutzer Eingangsrechnungen hinzufügen, bearbeiten und löschen?
-    * Kostenstellen verwalten – Darf der Benutzer Kostenstellen hinzufügen, bearbeiten und löschen?
-    * Kunden verwalten – Darf der Benutzer Kunden hinzufügen, bearbeiten und löschen?
-    * Lieferanten verwalten – Darf der Benutzer Lieferanten hinzufügen, bearbeiten und löschen?
-    * Nummer einer Auftragsbestätigung ändern –
+    * Geschäftsbereiche anlegen – Darf der Benutzer neue Geschäftsbereiche anlegen? Sehen können alle Benutzer die Geschäftsbereiche; zum Bearbeiten und Löschen eines Geschäftsbereichs braucht der Benutzer dessen Admin-Berechtigung.
+    * Hauptfenster benutzen – Ist die Anwendung im Hauptfenster verfügbar?
+    * Kund*innen anlegen, bearbeiten und löschen – Darf der Benutzer Kund*innen anlegen, bearbeiten und löschen? Sehen können alle Benutzer mit Zugriff auf Sales die Kund*innen. Das Recht zeigt außerdem die Module Kund*innen und Debitoren; welche Debitoren der Benutzer sieht, legen die Berechtigungen der Geschäftsbereiche fest.
+    * Lieferanten anlegen, bearbeiten und löschen – Darf der Benutzer Lieferanten anlegen, bearbeiten und löschen? Sehen können alle Benutzer mit Zugriff auf Sales die Lieferanten. Das Recht zeigt außerdem das Modul Lieferanten.
+    * Modul Angebote anzeigen – Sieht der Benutzer das Modul Angebote?
+    * Modul Eingangsrechnungen anzeigen – Sieht der Benutzer das Modul Eingangsrechnungen?
+    * Modul Gutschriften anzeigen – Sieht der Benutzer das Modul Gutschriften?
+    * Modul Rechnungen anzeigen – Sieht der Benutzer das Modul Rechnungen?
+    * Modul Verträge anzeigen – Sieht der Benutzer das Modul Verträge? Welche Verträge er sehen und bearbeiten darf, legen die Berechtigungen der Vertragsordner fest.
+    * Module Aufträge und Lieferungen anzeigen – Sieht der Benutzer die Module Aufträge und Lieferungen?
+    * Nummer alter Angebote und Auftragsbestätigungen ändern – Darf der Benutzer die Nummer eines Angebots oder einer Auftragsbestätigung der alten Module ändern? Keine Wirkung auf die neuen Belege.
+    * Nummer alter Rechnungen manuell vergeben – Darf der Benutzer die Nummer einer Rechnung im alten Rechnungsmodul manuell vergeben? Keine Wirkung auf die neuen Belege.
     * Persönliche Tags – Darf der Benutzer persönliche Tags sehen und verwalten?
-    * Produkte verwalten - Darf der Benutzer neue Produkte anlegen?
-    * Rechnungsnummer manuell vergeben – Darf der Benutzer Rechnungsnummern manuell vergeben?
-    * Rechnungen verwalten – Darf der Benutzer Rechnungen hinzufügen, bearbeiten und löschen?
-    * Verträge verwalten – Darf der Benutzer Verträge hinzufügen, bearbeiten und löschen?
+    * Produkte anlegen, bearbeiten und löschen – Darf der Benutzer Produkte anlegen, bearbeiten und löschen? Sehen können alle Benutzer mit Zugriff auf Sales die Produkte.
+    * Templates verwalten – Darf der Benutzer die Twig-Vorlagen der Anwendung verwalten?
+
+    Die Rechte "Modul ... anzeigen" blenden nur das Modul ein. Welche Belege (Angebote, Aufträge, Lieferungen, Rechnungen, Gutschriften, Eingangsrechnungen) und Debitoren ein Benutzer sehen und bearbeiten darf, legen die Berechtigungen der Geschäftsbereiche fest (siehe [Sales – Berechtigungen](ha_Sales.md/#berechtigungen)).
 12. Stammdaten
     * Admin – Darf der Benutzer sämtliche Einstellungen in der Stammdaten bearbeiten?
     * Ausführen - Sieht der Benutzer die Anwendung und darf er sie demzufolge auch bedienen?
