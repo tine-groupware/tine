@@ -47,8 +47,7 @@ describe('MainScreen', () => {
 describe('editDialog', () => {
     let newPage;
     test('open editDialog', async () => {
-        await expectPuppeteer(page).toClick('button', {text: 'Konto hinzufügen'});
-        newPage = await lib.getNewWindow();
+        newPage = await lib.getEditDialog('Konto hinzufügen', page, {selector: '.t-app-felamimail .x-btn-text'});
         await new Promise(r => setTimeout(r, 2000));
         await expectPuppeteer(newPage).toFill('input[name=from]', 'Rauch, Tim');
         await lib.makeScreenshot(newPage, {path: 'screenshots/EMail/4_email_neues_konto.png'});

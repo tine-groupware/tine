@@ -35,6 +35,7 @@ export default {
         await expectPuppeteer(page).toMatchElement('title', { text: this.getEnvStr('TEST_BRANDING_TITLE') });
 
         await helpers.switchToGermanIfNeeded(page);
+        await helpers.quietClientLogInFirefox(page);
 
         await helpers.login(page, {
             user: this.getEnvStr('TEST_USERNAME'),
@@ -91,6 +92,7 @@ export default {
         await expectPuppeteer(page).toMatchElement('title', {text: this.getEnvStr('TEST_BRANDING_TITLE')});
 
         await helpers.switchToGermanIfNeeded(page);
+        await helpers.quietClientLogInFirefox(page);
 
         await helpers.login(page, {
             user: this.getEnvStr('SETUP_USERNAME'),
@@ -205,6 +207,9 @@ export default {
      * Waits for a new window to be opened and returns the corresponding page object.
      * Rejects if no new window is opened within TEST_TIMEOUT_POPUP_OPEN ms or if the target is not a page.
      *
+     * Call it before the action that opens the window and await the promise afterwards (or use getEditDialog()):
+     * Firefox reports the new window before the click returns, a getNewWindow() started after the click misses it.
+     *
      * @param {number} [timeout=TEST_TIMEOUT_POPUP_OPEN] - Timeout in milliseconds, defaults to TEST_TIMEOUT_POPUP_OPEN.
      * @returns {Promise<puppeteer.Page>} A promise that resolves to the new page object.
      */
@@ -235,6 +240,9 @@ export default {
                     // Attach the console/pageerror proxy as early as possible so that
                     // errors during the initial load are not missed (idempotent).
                     await this.proxyConsole(newPage);
+                    if (this.isFirefox()) {
+                        await this.waitForLoadedDocumentInFirefox(newPage);
+                    }
                     // Simulate slow network and CPU throttling.
                     await this.applyThrottling(newPage, {mode: 'popup', displayInfo: 'New Window'});
                     resolve(newPage);
@@ -250,6 +258,38 @@ export default {
             }
             global.browser.on('targetcreated', onTarget);
         });
+    },
+
+    /**
+     * Firefox (WebDriver BiDi) reports a new window while it is still about:blank, and the request of its document
+     * starts before the request tracking of proxyConsole() - waitForAppReady() would return before the window loaded.
+     * So wait until the document of the window is loaded.
+     *
+     * The document itself is polled with evaluate() instead of page.url() + waitForFunction(): a waitForFunction()
+     * started in about:blank doesn't survive the navigation with BiDi. Seen once in a full run: the contact edit
+     * dialog was "ready" after one second (page.url() was the url of the window already, the document probably still
+     * about:blank), then no field of the loaded dialog was found for 30 seconds and none of its console messages
+     * arrived.
+     *
+     * @param {puppeteer.Page} newPage
+     * @returns {Promise<void>}
+     */
+    waitForLoadedDocumentInFirefox: async function (newPage) {
+        const timeout = this.getEnvInt('TEST_TIMEOUT_CONTENT_READY');
+        const start = Date.now();
+        let state = null;
+        while (Date.now() - start < timeout) {
+            try {
+                state = await newPage.evaluate(() => ({url: location.href, readyState: document.readyState}));
+                if (state.url !== 'about:blank' && state.readyState === 'complete') {
+                    return;
+                }
+            } catch (e) {
+                // the document is replaced right now
+            }
+            await new Promise(r => setTimeout(r, 50));
+        }
+        throw new Error(`getNewWindow: the document of the new window is not loaded after ${timeout}ms: ${JSON.stringify(state)}`);
     },
 
     /**
@@ -501,6 +541,8 @@ export default {
     answerMessageBox: helpers.answerMessageBox.bind(helpers),
     makeScreenshot: helpers.makeScreenshot.bind(helpers),
     proxyConsole: helpers.proxyConsole.bind(helpers),
+    isFirefox: helpers.isFirefox.bind(helpers),
+    waitForNetworkIdle: helpers.waitForNetworkIdle.bind(helpers),
     initExpect: helpers.initExpect.bind(helpers),
     launchBrowser: helpers.launchBrowser.bind(helpers),
     createConfiguredPage: helpers.createConfiguredPage.bind(helpers),

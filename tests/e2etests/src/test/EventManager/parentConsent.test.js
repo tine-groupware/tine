@@ -303,9 +303,18 @@ describe('registration of a minor with parent consent', () => {
         await publicPage.goto(consentLink, {waitUntil: 'networkidle2'});
         await waitForConsentForm(publicPage);
 
-        // the participant's data of the request is prefilled
-        const kidGiven = await getInputSelectorByLabel(publicPage, 'Vorname', PARTICIPANT_SECTION);
-        expect(await publicPage.$eval(kidGiven, (el) => el.value)).toEqual(kid.given);
+        // the participant's data of the request is prefilled (rendered after the data of the consent link is loaded)
+        await publicPage.waitForFunction((labels, given) => {
+            const label = Array.from(document.querySelectorAll(labels))
+                .find((el) => el.textContent.replace(/\s+/g, ' ').replace(/\s*\*$/, '').trim() === 'Vorname');
+            return label?.closest('.mb-3')?.querySelector('input')?.value === given;
+        }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, labelsSelector(PARTICIPANT_SECTION), kid.given)
+            .catch(async (err) => {
+                const selector = await getInputSelectorByLabel(publicPage, 'Vorname', PARTICIPANT_SECTION);
+                const value = selector ? await publicPage.$eval(selector, (el) => el.value) : '(no field "Vorname")';
+                throw new Error(`participant not prefilled: "Vorname" is ${JSON.stringify(value)}, expected "${kid.given}"`,
+                    {cause: err});
+            });
 
         // the guardian's data: never prefilled from the addressbook, only from previous registrations of the
         // guardian (the test user may have some, or not)

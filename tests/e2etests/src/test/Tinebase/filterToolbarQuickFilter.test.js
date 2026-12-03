@@ -90,7 +90,8 @@ const waitForGridItems = async (expected) => {
  */
 const search = async (action, expected) => {
     const response = global.page.waitForResponse(
-        (res) => (res.request().postData() || '').includes('"Inventory.searchInventoryItems"'),
+        // fetchPostData(): postData() is not available in Firefox (WebDriver BiDi)
+        async (res) => ((await res.request().fetchPostData()) || '').includes('"Inventory.searchInventoryItems"'),
         {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}
     );
     await action();

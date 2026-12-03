@@ -71,9 +71,14 @@ Tine.onAllAppsLoaded = () => {
 
 /**
  * quiet logging in release mode
+ * in development mode the priority can be lowered in the localStorage, e.g. by the e2e tests: Firefox serializes all
+ * log arguments for the test runner (WebDriver BiDi), logging large objects (e.g. the app) takes seconds there
  */
 Tine.log = require("./ux/Log.js").default;
-Tine.log.setPrio(Tine.clientVersion.buildType === 'RELEASE' ? 0 : 7);
+Tine.log.setPrio(Tine.clientVersion.buildType === 'RELEASE' ? 0 : (() => {
+    const prio = parseInt(window.localStorage?.getItem('Tine.log.prio'), 10);
+    return Number.isInteger(prio) && prio >= 0 && prio <= 7 ? prio : 7;
+})());
 
 /**
  * in memory per window msg bus for sync events

@@ -1,5 +1,6 @@
 import pageErrors from './pageErrors.js';
 import puppeteer from 'puppeteer';
+import fs from 'fs';
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -30,6 +31,10 @@ const priorities = {
 };
 const defaultTypingDelay = 50;
 const proxiedPages = new WeakSet();
+// Firefox: pending requests per page, see waitForNetworkIdle()
+const pendingRequests = new WeakMap();
+// static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
+const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
 
 // TODO: Verify that all waitFor.. and clickOn... functions display proper and useful error messages.
 // TODO: Add regression tests for the above functions.
@@ -166,13 +171,51 @@ export default {
                     maskSelectors
                 );
 
-                await page.waitForNetworkIdle({
+                await this.waitForNetworkIdle(page, {
                     timeout: networkTimeout,
                     idleTime: networkIdle
                 });
             })(),
             'waitForAppReady'
         );
+    },
+
+    /**
+     * Waits until the network of the page is idle: no request for idleTime ms.
+     *
+     * Firefox (WebDriver BiDi) reports no end for some requests of static files (e.g. images from its cache), so
+     * page.waitForNetworkIdle() never resolves there. In Firefox only the requests of other resources count (e.g. the
+     * json api), tracked since proxyConsole().
+     *
+     * @param {puppeteer.Page} page
+     * @param {Object} opts
+     * @param {number} opts.timeout
+     * @param {number} [opts.idleTime=500]
+     * @returns {Promise<void>}
+     */
+    waitForNetworkIdle: async function (page, {timeout, idleTime = 500}) {
+        const pending = this.isFirefox() ? pendingRequests.get(page) : null;
+        if (!pending) {
+            return page.waitForNetworkIdle({timeout, idleTime});
+        }
+
+        const start = Date.now();
+        let idleSince = pending.size === 0 ? start : null;
+        while (true) {
+            const now = Date.now();
+            if (pending.size > 0) {
+                idleSince = null;
+            } else if (idleSince === null) {
+                idleSince = now;
+            } else if (now - idleSince >= idleTime) {
+                return;
+            }
+            if (now - start >= timeout) {
+                const urls = Array.from(pending, request => request.url()).join(', ');
+                throw new Error(`waitForNetworkIdle: timed out after ${timeout}ms, pending requests: ${urls}`);
+            }
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
     },
 
     /**
@@ -559,6 +602,25 @@ export default {
             return;
         }
         proxiedPages.add(page);
+        if (this.isFirefox()) {
+            const pending = new Set();
+            pendingRequests.set(page, pending);
+            page
+                .on('request', request => {
+                    if (!STATIC_FILE_REGEXP.test(request.url())) {
+                        pending.add(request);
+                    }
+                })
+                // the request answered by an authentication challenge (e.g. HTTP basic auth of setup.php) is repeated
+                // with the credentials as a new request and gets no end of its own
+                .on('response', response => {
+                    if ([401, 407].includes(response.status())) {
+                        pending.delete(response.request());
+                    }
+                })
+                .on('requestfinished', request => pending.delete(request))
+                .on('requestfailed', request => pending.delete(request));
+        }
 
         const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
         const printStacktraces = this.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');
@@ -575,6 +637,11 @@ export default {
             .on('pageerror', err => {
                 const message = err instanceof Error ? err.message : String(err);
                 if (message.match('sockjs-node')) {
+                    return;
+                }
+                // Firefox (WebDriver BiDi) reports failed connections as page errors, Chrome only logs them to the
+                // console - e.g. the websocket of the broadcasthub if it doesn't run
+                if (/^Firefox can.t establish a connection to the server at /.test(message)) {
                     return;
                 }
                 pageErrors.add(message);
@@ -621,6 +688,25 @@ export default {
             return await this.connectBrowser();
         }
 
+        if (this.isFirefox()) {
+            const browser = await puppeteer.launch({
+                browser: 'firefox',
+                // PUPPETEER_EXECUTABLE_PATH of the e2e image points to chromium, so firefox needs its own path
+                executablePath: this.getEnvStr('TEST_FIREFOX_EXECUTABLE_PATH', {skipValidation: true})
+                    || (fs.existsSync('/usr/bin/firefox-esr') ? '/usr/bin/firefox-esr' : undefined),
+                headless: this.getEnvStr('TEST_MODE') !== 'debug',
+                defaultViewport: this.getEnvJson('TEST_RESOLUTION'),
+                acceptInsecureCerts: true,
+                extraPrefsFirefox: {
+                    'intl.accept_languages': 'de-DE,de',
+                    // edit dialogs open as popups
+                    'dom.disable_open_during_load': false,
+                },
+            });
+            await this.aliasBidiClassesForExpectPuppeteer(browser);
+            return browser;
+        }
+
         const args = [
             '--lang=de-DE,de',
             '--no-sandbox',
@@ -644,6 +730,59 @@ export default {
         }
 
         return await puppeteer.launch(opts);
+    },
+
+    /**
+     * expect-puppeteer (11.0.0, the latest) recognizes pages, frames and element handles by their CDP class names
+     * only ("BidiPage is not supported"). Its matchers use the generic puppeteer API, which works with Firefox (WebDriver
+     * BiDi) as well - so the BiDi classes get the names it expects. Only class names (e.g. in error messages) change.
+     *
+     * @param {puppeteer.Browser} browser
+     * @returns {Promise<void>}
+     */
+    aliasBidiClassesForExpectPuppeteer: async function (browser) {
+        const page = (await browser.pages())[0] || await browser.newPage();
+        const handle = await page.$('html');
+        const aliases = [
+            [page.constructor, 'CdpPage'],
+            [page.mainFrame().constructor, 'CdpFrame'],
+            [handle?.constructor, 'CdpElementHandle'],
+        ];
+        await handle?.dispose();
+        for (const [cls, name] of aliases) {
+            if (cls && cls.name.startsWith('Bidi')) {
+                Object.defineProperty(cls, 'name', {value: name});
+            }
+        }
+    },
+
+    /**
+     * Firefox (WebDriver BiDi) serializes every argument of console messages for the test runner - debug logs of large
+     * objects (e.g. 'initComponent: app: ' of every edit dialog) take seconds there: an edit dialog needed ~17 s instead
+     * of ~3 s. In Firefox the log priority of the client is lowered to INFO, for this window and (via the localStorage,
+     * see tineInit.js) for the popups opened later - unless LOGLEVEL asks for debug output.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<void>}
+     */
+    quietClientLogInFirefox: async function (page) {
+        // same default as proxyConsole()
+        if (!this.isFirefox() || this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']}) >= priorities['DEB']) {
+            return;
+        }
+        await page.evaluate((prio) => {
+            window.localStorage.setItem('Tine.log.prio', String(prio));
+            window.Tine?.log?.setPrio?.(prio);
+        }, priorities['INF']);
+    },
+
+    /**
+     * Returns true if the tests run in Firefox (TEST_BROWSER=firefox) instead of Chrome.
+     *
+     * @returns {boolean}
+     */
+    isFirefox: function () {
+        return this.getEnvStr('TEST_BROWSER', {skipValidation: true}) === 'firefox';
     },
 
     /**
