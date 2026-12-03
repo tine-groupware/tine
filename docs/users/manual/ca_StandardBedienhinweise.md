@@ -356,7 +356,6 @@ Dabei können Sie, der Praktikabilität geschuldet, Verknüpfungen zwischen den 
 * Aufgabe (Aufgaben)
 * Produkt (Sales)
 * Vertrag (Sales)
-* Kostenstelle (Sales)
 * Termin (Kalender)
 * Mitarbeiter (HumanResources)
 * Personalkonto (HumanResources)

@@ -6,11 +6,6 @@ Zu Beginn dieses Buches haben wir die Aufgabe einer Groupware in Abgrenzung vom 
 <!--Rechnungswesen-->
 Das Rechnungswesen selbst ist (noch) nicht Bestandteil von {{ branding.title }}. Aber es lassen sich, da wir es ja mit einer quelloffenen Software zu tun haben, bei Bedarf entsprechende Schnittstellen einrichten, welche die hier gespeicherten Daten an ein Fakturierungsprogramm übergeben.
 
-Im Folgenden werden Sie feststellen, dass Sales unter den o.g. Programmteilen mit ERP-Funktion eine Sonderstellung einnimmt, da es auch die Untermodule Kostenstellen und Abteilung enthält, die nicht unmittelbar dem Verkaufsprozess zuzuordnen sind.[^1]
-
-[^1]:
-    Die Anordnung hier hat historische Gründe und wird in einer der nächsten Versionen von {{ branding.title }} korrigiert werden.
-
 Rufen Sie über den Reiter {{ branding.title }}net oder {{ branding.title }}com die Anwendung Sales auf (wenn sie nicht schon als Reiter angezeigt wird – in diesem Falle klicken Sie den Reiter an).
 
 ## Untermodule und Favoriten
@@ -36,7 +31,7 @@ Auch daran erkennen Sie, dass es sich hier eigentlich um ein Tool zur Ressourcen
 ![Abbildung: Module der Sales-Anwendung]({{ img_url_mobile }}Sales/2_sales_module_light.png#only-light){.mobile-img}
 ![Abbildung: Module der Sales-Anwendung]({{ img_url_mobile }}Sales/2_sales_module_dark.png#only-dark){.mobile-img}
 
-Die Einträge unter Favoriten wechseln je nach Modul. In Produkte und Verträge gibt es in der Standardvariante nur eine Ansicht, nämlich Meine Produkte (also jene, die Sie selbst angelegt haben) bzw. Meine Verträge (analog). Kunden, Kostenstellen und Abteilung haben gar keine Favoriten-Ansichten, da sie der Eingabe zentral verwalteter Daten (Kunden) bzw. Parameter für die Aufwandserfassung dienen.
+Die Einträge unter Favoriten wechseln je nach Modul. In Produkte und Verträge gibt es in der Standardvariante nur eine Ansicht, nämlich Meine Produkte (also jene, die Sie selbst angelegt haben) bzw. Meine Verträge (analog). Kunden haben gar keine Favoriten-Ansichten, da sie der Eingabe zentral verwalteter Daten dienen.
 
 ## Berechtigungen { #berechtigungen }
 
@@ -44,6 +39,8 @@ Was ein Benutzer in Sales sieht und bearbeiten darf, legen zwei Dinge fest:
 
 * **Rollenrechte** (Admin → Rollen → Reiter Rechte → Sales, siehe [Rollen – Sales](oa_Admin.md/#rollen-rechte-sales)): Produkte, Kund*innen und Lieferanten sehen alle Benutzer mit Zugriff auf Sales. Die Rechte "... anlegen, bearbeiten und löschen" erlauben zusätzlich, sie zu ändern. Die Rechte "Modul ... anzeigen" blenden die Module der Belege und Verträge ein - mehr nicht.
 * **Berechtigungen der Geschäftsbereiche**: Für jeden Geschäftsbereich ist festgelegt, wer dessen Belege und Debitoren lesen bzw. administrieren (anlegen, bearbeiten, löschen) darf - getrennt nach Angeboten, Aufträgen, Lieferungen, Rechnungen, Gutschriften, Eingangsrechnungen (zusätzlich bearbeiten und freigeben) und Debitoren. Ohne diese Berechtigung bleibt ein eingeblendetes Modul leer.
+
+Die Geschäftsbereiche und ihre Berechtigungen pflegen Sie in der Anwendung Stammdaten unter Applikationsdaten → Sales → Geschäftsbereiche.
 
 Wer Verträge sehen und bearbeiten darf, legen die Berechtigungen des Vertragsordners fest.
 
@@ -151,30 +148,6 @@ Der Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmä
 
 Über die Export-Funktion können Sie eine Tabellenkalkulationsdatei im ODS-Format (Open/LibreOffice) erstellen, die alle Felder der Kundendatenbank enthält, nicht nur die in der Tabellenansicht eingeblendeten. Nur die letzten vier Felder zum Bearbeitungsstatus werden nicht mit übertragen.
 
-<!--Kostenstellen-->
-## Kostenstellen
-
-Wir gehen weiter in den Menüpunkten unterhalb von Kunden, denn auch Kostenstellen sollten wir vor Verträgen angelegt haben, damit wir dort dann die Verknüpfung vornehmen können.
-
-!!! info "Wichtig"
-    Die Nomenklatur von Kostenstellen wird branchen- und/oder unternehmensspezifisch nach verschiedenen Kriterien definiert und gilt i.d.R. für das ganze Unternehmen verbindlich. Das entsprechende Verzeichnis sollte Ihnen also bei der Anlage in {{ branding.title }} vorliegen.
-
-### Kostenstelle hinzufügen
-
-Klicken Sie im Bearbeitungsmenü ganz links Kostenstelle hinzufügen. Die Bearbeitungsmaske enthält nur zwei Werte: Nummer und Anmerkung. Beide Felder sind alphanumerische Pflichteingaben. Tragen Sie hier einfach die Werte Ihres Kostenstellenverzeichnisses ein.
-
-### Kostenstelle bearbeiten
-
-Beim Klick auf Kostenstelle bearbeiten öffnet sich die gleiche Maske, nur dass hier natürlich bereits Daten in den Feldern stehen. Der Punkt des Bearbeitungsmenüs ist nur aktiv, wenn Sie in der Tabelle eine Kostenstelle markiert haben. Sie erreichen das Menü auch über einen Doppelklick auf den Tabelleneintrag oder über einen Rechtsklick und das Kontextmenü.
-
-### Kostenstelle löschen
-
-Der Menüpunkt löscht eine in der Tabelle angewählte Kostenstelle, immer mit Sicherheitsabfrage – und ebenfalls ohne Prüfung von Verknüpfungen.
-
-### Drucke Seite
-
-Der Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmäßig eine Liste aller in der Tabellenansicht dargestellten Kunden im DIN-A4-Hochformat. Es werden exakt die Felder ausgedruckt, die auch in der Tabellenansicht ausgewählt wurden – in diesem Fall sind es standardmäßig nur zwei. Sie können jedoch auch die vier Felder zur Dokumentation der Bearbeitung mit anwählen und ausdrucken.
-
 <!--Verträge-->
 ## Verträge { data-ctx="/Sales/MainScreen/Contract" }
 
@@ -206,7 +179,7 @@ Anfang und Ende sind Datumsfelder, die für Vertragsanfang und -ende stehen.
 
 Über Kontaktperson (extern) und Kontaktperson (intern) weisen Sie per Pulldown einen beliebigen in {{ branding.title }} gespeicherten Kontakt zu. In beiden Fällen ist es möglich, sowohl einen Kontakt aus einem beliebigen Adressbuch als auch einen Benutzer von {{ branding.title }} auszuwählen.
 
-Über Hauptkostenstelle weisen Sie dem Vertrag eine Kostenstelle zu. Das funktioniert natürlich ebenfalls nur, wenn im System bereits Kostenstellen angelegt wurden (vgl. [Kostenstellen](ha_Sales.md/#kostenstellen)).
+Über Kostenstelle weisen Sie dem Vertrag eine Kostenstelle zu. Kostenstellen pflegen Sie in der Anwendung Stammdaten unter Allgemeine Daten → Auswertungsdimensionen.
 
 Im Feld Beschreibung speichern Sie beliebige Informationen über den Vertrag.
 
@@ -233,23 +206,3 @@ Der Menüpunkt löscht einen in der Tabelle angewählten Vertrag, immer mit Sich
 ### Drucke Seite
 
 Dieser Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmäßig eine Liste aller in der Tabellenansicht dargestellten Verträge im DIN-A4-Hochformat. Es werden exakt die Felder ausgedruckt, die auch in der Tabellenansicht ausgewählt wurden.
-
-## Abteilungen
-
-Mit Abteilungen ist eine Einheit in der Unternehmensstruktur gemeint.
-
-### Abteilung hinzufügen
-
-Das Anlegen einer Abteilung funktioniert über den Button Abteilung hinzufügen. Die Bearbeitungsmaske enthält unter dem Reiter Division nur den Wert Titel. Tragen Sie dort die Bezeichnung Ihrer Abteilung ein. Die Abteilung wird in der Sales-Anwendung nicht mit anderen Objekten verknüpft, stattdessen in HumanResources mit dem Mitarbeiter.
-
-### Abteilung bearbeiten
-
-Beim Klick auf Abteilung bearbeiten öffnet sich die gleiche Maske, wie Sie sie schon vom Anlegen einer Abteilung her kennen. Der Punkt des Bearbeitungsmenüs ist nur aktiv, wenn Sie in der Tabelle eine Abteilung markiert haben. Sie erreichen das Menü auch über einen Doppelklick auf den Tabelleneintrag oder über einen Rechtsklick und das Kontextmenü.
-
-### Abteilung löschen
-
-Der Menüpunkt löscht eine in der Tabelle angewählte Abteilung, immer mit Sicherheitsabfrage.
-
-### Drucke Seite
-
-Dieser Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmäßig eine Liste aller in der Tabellenansicht dargestellten Abteilungen im DIN-A4-Hochformat. Es werden exakt die Felder ausgedruckt, die auch in der Tabellenansicht ausgewählt wurden – in diesem Falle ist es standardmäßig nur eines. Sie können jedoch auch die vier Felder zur Dokumentation der Bearbeitung mit anwählen und ausdrucken.
