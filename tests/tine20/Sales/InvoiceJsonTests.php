@@ -100,6 +100,9 @@ class Sales_InvoiceJsonTests extends Sales_InvoiceTestCase
         $c4Invoice = $c1Invoice = NULL;
         
         foreach($invoices['results'] as $invoice) {
+            // the search doesn't return the relations (memory: invoices can have lots of them), get does
+            $this->assertNull($invoice['relations'] ?? null, 'search must not return the relations');
+            $invoice = $this->_uit->getDocument_Invoice($invoice['id']);
             foreach($invoice['relations'] as $relation) {
                 if ($relation['type'] == 'CUSTOMER') {
                     if ($relation['related_record']['name'] == 'Customer4') {

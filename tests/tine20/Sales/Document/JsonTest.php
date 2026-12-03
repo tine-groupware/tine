@@ -1660,4 +1660,36 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->assertEquals(626.32, $taxRate5['net_amount']);
         $this->assertEquals(657.63, $taxRate5['gross_amount']);
     }
+
+    /**
+     * the search doesn't return the relations of the invoices (they can be lots: memory), get does
+     */
+    public function testSearchInvoicesWithoutRelations(): void
+    {
+        $invoice = $this->_createInvoice();
+        Tinebase_Relations::getInstance()->setRelations(Sales_Model_Document_Invoice::class, 'Sql', $invoice->getId(),
+            [[
+                'related_degree' => Tinebase_Model_Relation::DEGREE_SIBLING,
+                'related_model' => Addressbook_Model_Contact::class,
+                'related_backend' => 'Sql',
+                'related_id' => Tinebase_Core::getUser()->contact_id,
+                'type' => 'CONTACT',
+            ]]
+        );
+
+        $result = $this->_instance->searchDocument_Invoices([
+            ['field' => 'id', 'operator' => 'equals', 'value' => $invoice->getId()],
+        ], []);
+        $this->assertSame(1, (int) $result['totalcount']);
+        // null, not []: the client sends it back on save, and [] would remove all relations
+        $this->assertNull($result['results'][0]['relations'] ?? null, 'search must not return the relations');
+
+        $this->assertCount(1, $this->_instance->getDocument_Invoice($invoice->getId())['relations'],
+            'get must return the relations');
+
+        // saving the record of the search (e.g. a grid action) keeps the relations
+        $this->_instance->saveDocument_Invoice($result['results'][0]);
+        $this->assertCount(1, $this->_instance->getDocument_Invoice($invoice->getId())['relations'],
+            'save without relations must keep them');
+    }
 }

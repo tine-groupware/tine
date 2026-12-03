@@ -897,6 +897,22 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             ])->toArray();
     }
 
+    /**
+     * search invoices without their relations: an invoice can have a huge amount of relations (e.g. timesheets), and
+     * resolving them for a whole result page exhausts the memory of the server. getDocument_Invoice still returns them.
+     *
+     * @param array|string $filter
+     * @param array|string $paging
+     * @return array
+     */
+    public function searchDocument_Invoices($filter, $paging = '')
+    {
+        $controller = Sales_Controller_Document_Invoice::getInstance();
+        // like the generic search (__call)
+        $controller->resolveCustomfields(true);
+        return $this->_search($filter, $paging, $controller, Sales_Model_Document_Invoice::class . 'Filter');
+    }
+
     public function getApplicableBoilerplates(string $type, ?string $date = null, ?string $customerId = null, ?string $category = null, ?string $language = null, ?bool $isDefault = null)
     {
         if ($date) {
