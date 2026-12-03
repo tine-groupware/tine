@@ -497,6 +497,45 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->assertEquals(0, $positions->getFirstRecord()->{$sdpi::FLD_SALES_TAX_RATE});
     }
 
+    /**
+     * positions of an invoice read from a pdf ("Rechnung aus PDF erstellen"): the pdf names no sales tax rate - the
+     * products get the configured one (standard vat procedure), the service periods stay as read
+     */
+    public function testPreparePositionsFromFile(): void
+    {
+        $sdpi = Sales_Model_DocumentPosition_Invoice::class;
+        $createPositions = fn() => new Tinebase_Record_RecordSet($sdpi, [
+            new $sdpi([
+                $sdpi::FLD_TITLE => 'consulting',
+                $sdpi::FLD_QUANTITY => 2,
+                $sdpi::FLD_UNIT_PRICE => 100,
+                $sdpi::FLD_POSITION_PRICE => 200,
+                $sdpi::FLD_SERVICE_PERIOD_START => new Tinebase_DateTime('2026-01-01'),
+                $sdpi::FLD_SERVICE_PERIOD_END => new Tinebase_DateTime('2026-01-31'),
+            ], true),
+            new $sdpi([
+                $sdpi::FLD_TITLE => 'note',
+                $sdpi::FLD_DESCRIPTION => 'some text',
+            ], true),
+        ]);
+        $salesTax = Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX};
+        $this->assertGreaterThan(0, $salesTax);
+
+        $positions = $createPositions();
+        Sales_Model_Document_Invoice::preparePositionsFromFile($positions);
+        [$product, $text] = $positions->asArray();
+        $this->assertSame(Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT, $product->{$sdpi::FLD_TYPE});
+        $this->assertEquals($salesTax, $product->{$sdpi::FLD_SALES_TAX_RATE});
+        $this->assertSame('2026-01-01', $product->{$sdpi::FLD_SERVICE_PERIOD_START}->format('Y-m-d'));
+        $this->assertSame('2026-01-31', $product->{$sdpi::FLD_SERVICE_PERIOD_END}->format('Y-m-d'));
+        $this->assertSame(Sales_Model_DocumentPosition_Abstract::POS_TYPE_TEXT, $text->{$sdpi::FLD_TYPE});
+        $this->assertNull($text->{$sdpi::FLD_SALES_TAX_RATE});
+
+        $positions = $createPositions();
+        Sales_Model_Document_Invoice::preparePositionsFromFile($positions, Sales_Config::VAT_PROCEDURE_REVERSE_CHARGE);
+        $this->assertEquals(0, $positions->getFirstRecord()->{$sdpi::FLD_SALES_TAX_RATE});
+    }
+
     public function testImportFromPreviousInvoicePdfNeedsXprop(): void
     {
         $customer = $this->_createCustomer();
