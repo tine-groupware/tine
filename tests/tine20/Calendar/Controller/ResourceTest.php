@@ -34,7 +34,7 @@ class Calendar_Controller_ResourceTest extends Calendar_TestCase
         $response->getBody()->rewind();
         $body = $response->getBody()->getContents();
 
-        $this->assertStringContainsString('ORGANIZER:' . $resource->email, $body);
+        $this->assertStringContainsString('ORGANIZER:mailto:' . $resource->email, $body);
         $this->assertStringContainsString('FREEBUSY;FBTYPE=BUSY:' . $event->dtstart->format('Ymd\THis\Z') . '/'
             . $event->dtend->format('Ymd\THis\Z'), $body);
     }

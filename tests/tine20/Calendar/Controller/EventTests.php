@@ -1187,9 +1187,22 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $response->getBody()->rewind();
         $body = $response->getBody()->getContents();
 
-        $this->assertStringContainsString('ORGANIZER:' . Tinebase_Core::getUser()->accountEmailAddress, $body);
+        $this->assertStringContainsString('ORGANIZER:mailto:' . Tinebase_Core::getUser()->accountEmailAddress, $body);
         $this->assertStringContainsString('FREEBUSY;FBTYPE=BUSY:' . $event->dtstart->format('Ymd\THis\Z') . '/'
             . $event->dtend->format('Ymd\THis\Z'), $body);
+
+        // tine reads its own free/busy (the organizer must be a cal-address, otherwise the VFREEBUSY is skipped)
+        $testDataRaii = new Tinebase_RAII(fn() => Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = null);
+        Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = $body;
+        $result = (new Calendar_Frontend_Json())->getExternalFreeBusyInfo([
+            Addressbook_Model_ExternalFreeBusyUrl::FLD_URL => 'https://',
+        ]);
+        unset($testDataRaii);
+        $dtstart = $event->dtstart->getClone()->setTimezone(Tinebase_Core::getUserTimezone())->toString();
+        $eventFb = array_values(array_filter($result, fn($fb) => $fb['dtstart'] === $dtstart));
+        $this->assertCount(1, $eventFb, 'busy time of the event not found in ' . print_r($result, true));
+        $this->assertSame(Tinebase_Core::getUser()->accountEmailAddress, $eventFb[0]['user_id']);
+        $this->assertSame(Calendar_Model_FreeBusy::FREEBUSY_BUSY, $eventFb[0]['type']);
     }
 
     public function testAttendeeStatusFilter()

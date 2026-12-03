@@ -1119,6 +1119,36 @@ END:VCALENDAR';
 
         unset($testDataRaii);
     }
+
+    /**
+     * the url comes from the client - the server must not fetch hosts of its internal network (SSRF)
+     */
+    public function testGetExternalFreeBusyInfoNoInternalHosts()
+    {
+        foreach ([
+            'https://127.0.0.1/fb.ifb',
+            'https://localhost/fb.ifb',
+            'https://10.1.2.3/fb.ifb',
+            'https://192.168.1.1/fb.ifb',
+            'https://169.254.169.254/latest/meta-data/',
+            'https://100.64.0.1/fb.ifb',
+            'https://[::1]/fb.ifb',
+            'https://[::ffff:127.0.0.1]/fb.ifb',
+            'https://[fd00::1]/fb.ifb',
+            'https://example.org:8443/fb.ifb',
+            'https://user:pass@example.org/fb.ifb',
+        ] as $url) {
+            $start = microtime(true);
+            try {
+                $this->_uit->getExternalFreeBusyInfo([Addressbook_Model_ExternalFreeBusyUrl::FLD_URL => $url]);
+                $this->fail('url should not be fetched: ' . $url);
+            } catch (Tinebase_Exception_SystemGeneric $tesg) {
+                $this->assertStringContainsString('could not fetch data', $tesg->getMessage(), $url);
+            }
+            // refused before connecting (a connect to 10.1.2.3 would wait for the connect timeout)
+            $this->assertLessThan(2, microtime(true) - $start, 'took too long, connected? ' . $url);
+        }
+    }
     /**
      * testUpdateRecurSeriesRruleMonthly2
      *

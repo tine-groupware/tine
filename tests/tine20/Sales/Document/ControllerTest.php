@@ -2125,6 +2125,75 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $this->assertStringStartsWith($inTranslated, $updatedInvoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_NUMBER});
     }
 
+    /**
+     * dispatching an offer creates its missing paper slip with the offer model (was: the invoice model, not found)
+     */
+    public function testDispatchOfferCreatesPaperSlip(): void
+    {
+        $customer = $this->_createCustomer();
+        $customer->debitors->getFirstRecord()->{Sales_Model_Debitor::FLD_EDOCUMENT_DISPATCH_TYPE} = Sales_Model_EDocument_Dispatch_Manual::class;
+        $customer->debitors->getFirstRecord()->{Sales_Model_Debitor::FLD_EDOCUMENT_DISPATCH_CONFIG} = new Sales_Model_EDocument_Dispatch_Manual([
+            Sales_Model_EDocument_Dispatch_Manual::FLD_INSTRUCTIONS => 'print and send',
+            Sales_Model_EDocument_Dispatch_Manual::FLD_DOCUMENT_TYPES => new Tinebase_Record_RecordSet(Sales_Model_EDocument_Dispatch_DocumentType::class, [
+                new Sales_Model_EDocument_Dispatch_DocumentType([
+                    Sales_Model_EDocument_Dispatch_DocumentType::FLD_DOCUMENT_TYPE => Sales_Config::ATTACHED_DOCUMENT_TYPES_PAPERSLIP,
+                ]),
+            ]),
+        ], true);
+        $customer = Sales_Controller_Customer::getInstance()->update($customer);
+        $product = $this->_createProduct();
+
+        $offer = Sales_Controller_Document_Offer::getInstance()->create(new Sales_Model_Document_Offer([
+            Sales_Model_Document_Abstract::FLD_CUSTOMER_ID => $customer,
+            Sales_Model_Document_Abstract::FLD_RECIPIENT_ID => $customer->postal,
+            Sales_Model_Document_Abstract::FLD_POSITIONS => new Tinebase_Record_RecordSet(Sales_Model_DocumentPosition_Offer::class, [
+                new Sales_Model_DocumentPosition_Offer([
+                    Sales_Model_DocumentPosition_Offer::FLD_TITLE => 'pos 1',
+                    Sales_Model_DocumentPosition_Offer::FLD_PRODUCT_ID => $product->getId(),
+                    Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 1,
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 1,
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                    Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE => 19,
+                ], true),
+            ]),
+        ]));
+        $offer->{Sales_Model_Document_Offer::FLD_OFFER_STATUS} = Sales_Model_Document_Offer::STATUS_DISPATCHED;
+        $offer = Sales_Controller_Document_Offer::getInstance()->update($offer);
+        $this->assertSame(0, $offer->{Sales_Model_Document_Offer::FLD_ATTACHED_DOCUMENTS}->count());
+
+        $fsConfig = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM};
+        $oldSvc = $fsConfig->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL};
+        if (!$oldSvc) {
+            $fsConfig->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
+        }
+        Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
+        $ooiApp = Tinebase_Application::getInstance()->isInstalled(OnlyOfficeIntegrator_Config::APP_NAME, true)
+            ? Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME) : null;
+        if ($ooiApp) {
+            $ooiApp->status = Tinebase_Application::DISABLED;
+            Tinebase_Application::getInstance()->updateApplication($ooiApp);
+        }
+        try {
+            $this->assertTrue((new Sales_Frontend_Json)->dispatchDocument(Sales_Model_Document_Offer::class, $offer->getId()));
+        } finally {
+            if ($ooiApp) {
+                $ooiApp->status = Tinebase_Application::ENABLED;
+                Tinebase_Application::getInstance()->updateApplication($ooiApp);
+            }
+            Sales_Export_DocumentPdf::$previewService = null;
+            if (!$oldSvc) {
+                $fsConfig->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc;
+            }
+        }
+
+        Tinebase_Record_Expander_DataRequest::clearCache();
+        $offer = Sales_Controller_Document_Offer::getInstance()->get($offer->getId());
+        $this->assertSame(1, $offer->{Sales_Model_Document_Offer::FLD_ATTACHED_DOCUMENTS}->count());
+        $this->assertSame(Sales_Config::ATTACHED_DOCUMENT_TYPES_PAPERSLIP, $offer->{Sales_Model_Document_Offer::FLD_ATTACHED_DOCUMENTS}
+            ->getFirstRecord()->{Sales_Model_Document_AttachedDocument::FLD_TYPE});
+        $this->assertGreaterThan(0, $offer->{Sales_Model_Document_Offer::FLD_DISPATCH_HISTORY}->count());
+    }
+
     public function testCreditNumbers(): void
     {
         $customer = $this->_createCustomer();

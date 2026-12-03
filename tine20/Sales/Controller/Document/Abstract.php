@@ -845,7 +845,7 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
         // order matters, edocument may embed any of the other documents
         $reloadDocument = false;
         if (in_array(Sales_Config::ATTACHED_DOCUMENT_TYPES_PAPERSLIP, $missingDocTypes)) {
-            (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $documentId);
+            (new Sales_Frontend_Json)->createPaperSlip(static::getInstance()->getModel(), $documentId);
             $reloadDocument = true;
         }
         if (in_array(Sales_Config::ATTACHED_DOCUMENT_TYPES_EDOCUMENT, $missingDocTypes) && static::class === Sales_Controller_Document_Invoice::class) {
