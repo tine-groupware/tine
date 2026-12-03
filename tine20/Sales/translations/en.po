@@ -5,7 +5,6 @@ msgstr ""
 "PO-Revision-Date: 2008-07-29 21:14+0100\n"
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
-"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -14,83 +13,95 @@ msgstr ""
 "X-Poedit-SourceCharset: utf-8\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
-msgid "Manage Products"
-msgstr "Manage Products"
+msgid "Create, edit and delete products"
+msgstr "Create, edit and delete products"
 
-msgid "Add, edit and delete products."
-msgstr "Add, edit and delete products."
+msgid "All users with access to Sales can see the products. This right additionally allows to create, edit and delete them."
+msgstr "All users with access to Sales can see the products. This right additionally allows to create, edit and delete them."
 
-msgid "Manage Contracts"
-msgstr "Manage Contracts"
+msgid "Create, edit and delete customers"
+msgstr "Create, edit and delete customers"
 
-msgid "Add, edit and delete contracts."
-msgstr "Add, edit and delete contracts."
+msgid "All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions."
+msgstr "All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions."
 
-msgid "Manage Cost Centers"
-msgstr "Manage Cost Centers"
+msgid "Create, edit and delete suppliers"
+msgstr "Create, edit and delete suppliers"
 
-msgid "Add, edit and delete cost centers."
-msgstr "Add, edit and delete cost centers."
+msgid "All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers."
+msgstr "All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers."
 
-msgid "Manage Customers"
-msgstr "Manage Customers"
+msgid "Show module contracts"
+msgstr "Show module contracts"
 
-msgid "Add, edit and delete customers."
-msgstr "Add, edit and delete customers."
+msgid "Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders."
+msgstr "Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders."
 
-msgid "Manage Suppliers"
-msgstr "Manage Suppliers"
+msgid "Show module offers"
+msgstr "Show module offers"
 
-msgid "Add, edit and delete suppliers."
-msgstr "Add, edit and delete suppliers."
+msgid "Shows the module offers. Who can see and edit offers is defined by the grants of the divisions."
+msgstr "Shows the module offers. Who can see and edit offers is defined by the grants of the divisions."
 
-msgid "manage invoices"
-msgstr "manage invoices"
+msgid "Show modules orders and deliveries"
+msgstr "Show modules orders and deliveries"
 
-msgid "Add, edit and delete invoices."
-msgstr "Add, edit and delete invoices."
+msgid "Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions."
+msgstr "Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions."
 
-msgid "Manage Order Confirmations"
-msgstr "Manage Order Confirmations"
+msgid "Show module invoices"
+msgstr "Show module invoices"
 
-msgid "Add, edit and delete order confirmations."
-msgstr "Add, edit and delete order confirmations."
+msgid "Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions."
+msgstr "Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions."
 
-msgid "Manage Offers"
-msgstr "Manage Offers"
+msgid "Show module credits"
+msgstr "Show module credits"
 
-msgid "Add, edit and delete offers."
-msgstr "Add, edit and delete offers."
+msgid "Shows the module credits. Who can see and edit credits is defined by the grants of the divisions."
+msgstr "Shows the module credits. Who can see and edit credits is defined by the grants of the divisions."
 
-msgid "Manage Purchase Invoices"
-msgstr "Manage Purchase Invoices"
+msgid "Show module purchase invoices"
+msgstr "Show module purchase invoices"
 
-msgid "Add, edit and delete purchase invoices."
-msgstr "Add, edit and delete purchase invoices."
+msgid "Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions."
+msgstr "Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions."
 
-msgid "Change number of an order confirmation"
-msgstr "Change number of an order confirmation"
+msgid "Create divisions"
+msgstr "Create divisions"
 
-msgid "Allow changing the number of an order confirmation during the update."
-msgstr "Allow changing the number of an order confirmation during the update."
+msgid "All users can see the divisions. Editing and deleting a division needs its admin grant."
+msgstr "All users can see the divisions. Editing and deleting a division needs its admin grant."
 
-msgid "Set number of invoices"
-msgstr "Set number of invoices"
+msgid "Change number of legacy offers and order confirmations"
+msgstr "Change number of legacy offers and order confirmations"
 
-msgid "Allow to set the number of an invoice."
-msgstr "Allow to set the number of an invoice."
+msgid "Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents."
+msgstr "Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents."
 
-msgid "Manage Divisions"
-msgstr "Manage Divisions"
+msgid "Set number of legacy invoices"
+msgstr "Set number of legacy invoices"
 
-msgid "Add, edit and delete divisions"
-msgstr "Add, edit and delete divisions"
+msgid "Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents."
+msgstr "Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents."
 
 msgid "Auto Invoice Contract Interval"
 msgstr "Auto Invoice Contract Interval"
 
 msgid "Sets the maximum interval at which contracts will be billed."
 msgstr "Sets the maximum interval at which contracts will be billed."
+
+msgid "XRechnung Overwrite Actions"
+msgstr "XRechnung Overwrite Actions"
+
+msgid "Delete property"
+msgstr "Delete property"
+
+msgid "Replace with result of evaluated template"
+msgstr "Replace with result of evaluated template"
+
+msgid "Replace with static value"
+msgstr "Replace with static value"
 
 msgid "Attached Document Types"
 msgstr "Attached Document Types"
@@ -242,6 +253,12 @@ msgstr "EDocument Service Base"
 msgid "Validation Service URL"
 msgstr "Validation Service URL"
 
+msgid "View Service URL"
+msgstr "View Service URL"
+
+msgid "CII View Service URL"
+msgstr "CII View Service URL"
+
 msgid "Delivery Status Transitions"
 msgstr "Delivery Status Transitions"
 
@@ -391,12 +408,6 @@ msgstr "Shared"
 
 msgid "Own"
 msgstr "Own"
-
-msgid "Product Unit"
-msgstr "Product Unit"
-
-msgid "Piece"
-msgstr "Piece"
 
 msgid "Sub-Product Variable Position Flag"
 msgstr "Sub-Product Variable Position Flag"
@@ -578,6 +589,15 @@ msgstr "For selected VAT procedure an exemption reason needs to be provided"
 msgid "Selected VAT procedure and selected VAT exemption reason are not compatible"
 msgstr "Selected VAT procedure and selected VAT exemption reason are not compatible"
 
+msgid "Customer and debitor need to denormalized records"
+msgstr "Customer and debitor need to denormalized records"
+
+msgid "Customer and debitor need to denormalized records with original id"
+msgstr "Customer and debitor need to denormalized records with original id"
+
+msgid "Selected debitor is not of selected customer or customer not found"
+msgstr "Selected debitor is not of selected customer or customer not found"
+
 msgid "Document date is required."
 msgstr "Document date is required."
 
@@ -595,6 +615,16 @@ msgid_plural "Electronic Address Schemas"
 msgstr[0] "Electronic Address Schema"
 msgstr[1] "Electronic Address Schemas"
 
+msgid "Payment Means"
+msgid_plural "Payment Means"
+msgstr[0] "Payment Means"
+msgstr[1] "Payment Means"
+
+msgid "Unit of measure"
+msgid_plural "Units of measure"
+msgstr[0] "Unit of measure"
+msgstr[1] "Units of measure"
+
 msgid "Divisions"
 msgstr "Divisions"
 
@@ -603,6 +633,11 @@ msgstr "Categories"
 
 msgid "Boilerplates"
 msgstr "Boilerplates"
+
+msgid "XRechnung Element"
+msgid_plural "XRechnung Elements"
+msgstr[0] "XRechnung Element"
+msgstr[1] "XRechnung Elements"
 
 msgid "No Right to alter the Number"
 msgstr "No Right to alter the Number"
@@ -899,6 +934,12 @@ msgstr "Change document date from { date } to today?"
 msgid "Document is booked. Accounting data is write-protected."
 msgstr "Document is booked. Accounting data is write-protected."
 
+msgid "{reversed_status, select, partiallyReversed {This document is partially reversed.} other {This document is reversed.}} See trac document for details."
+msgstr "{reversed_status, select, partiallyReversed {This document is partially reversed.} other {This document is reversed.}} See trac document for details."
+
+msgid "This is a reversal document. See trac document for details."
+msgstr "This is a reversal document. See trac document for details."
+
 msgid "Service Start Extended"
 msgstr "Service Start Extended"
 
@@ -1128,11 +1169,6 @@ msgstr "Please Report what you did to complete this dispatch process."
 msgid "Send Email for this Process"
 msgstr "Send Email for this Process"
 
-msgid "Payment Means"
-msgid_plural "Payment Means"
-msgstr[0] "Payment Means"
-msgstr[1] "Payment Means"
-
 msgid "Generic"
 msgstr "Generic"
 
@@ -1150,6 +1186,9 @@ msgid_plural "Categories"
 msgstr[0] "Category"
 msgstr[1] "Categories"
 
+msgid "This invoice could not be assigned to a supplier. Please select an existing supplier or create a new one."
+msgstr "This invoice could not be assigned to a supplier. Please select an existing supplier or create a new one."
+
 msgid "Value must not be empty."
 msgstr "Value must not be empty."
 
@@ -1162,8 +1201,17 @@ msgstr "Please provide the required data before changing the workflow status."
 msgid "This is an imported e-invoice. Accounting data is write-protected. "
 msgstr "This is an imported e-invoice. Accounting data is write-protected. "
 
-msgid "Update Supplier Data?"
-msgstr "Update Supplier Data?"
+msgid "Assign Supplier"
+msgstr "Assign Supplier"
+
+msgid "Assign existing supplier"
+msgstr "Assign existing supplier"
+
+msgid "Create new supplier"
+msgstr "Create new supplier"
+
+msgid "Update Existing Supplier?"
+msgstr "Update Existing Supplier?"
 
 msgid "The selected supplier does not have an electronic address. Do you want to update it with the data from this e-invoice now?"
 msgstr "The selected supplier does not have an electronic address. Do you want to update it with the data from this e-invoice now?"
@@ -1185,6 +1233,9 @@ msgstr "Importing purchase invoice not Possible"
 
 msgid "Import Purchase Invoice"
 msgstr "Import Purchase Invoice"
+
+msgid "Documents"
+msgstr "Documents"
 
 msgid "Send as Email to Datev"
 msgstr "Send as Email to Datev"
@@ -1212,6 +1263,18 @@ msgstr "Validate eDocument"
 
 msgid "Close"
 msgstr "Close"
+
+msgid "Please enter a valid date in the format YYYY-MM-DD"
+msgstr "Please enter a valid date in the format YYYY-MM-DD"
+
+msgid "Element gets removed from the invoice"
+msgstr "Element gets removed from the invoice"
+
+msgid "Dynamic template for the element"
+msgstr "Dynamic template for the element"
+
+msgid "Static value for the element"
+msgstr "Static value for the element"
 
 msgid "Invoice Number"
 msgstr "Invoice Number"
@@ -1292,6 +1355,9 @@ msgstr "Merge Invoices"
 
 msgid "Export Records from these Positions"
 msgstr "Export Records from these Positions"
+
+msgid "Document lines"
+msgstr "Document lines"
 
 msgid "Add New Offer"
 msgstr "Add New Offer"
@@ -1426,9 +1492,6 @@ msgstr "Payed at"
 msgid "Method of payment"
 msgstr "Method of payment"
 
-msgid "Document lines"
-msgstr "Document lines"
-
 msgid "Clipboard"
 msgstr "Clipboard"
 
@@ -1447,6 +1510,9 @@ msgstr "Add New Supplier"
 #, python-brace-format
 msgid "Edit Supplier \"{0}\""
 msgstr "Edit Supplier \"{0}\""
+
+msgid "Evaluation Dimensions"
+msgstr "Evaluation Dimensions"
 
 msgid "without supplier"
 msgstr "without supplier"
@@ -1740,8 +1806,14 @@ msgstr "The main line in an address. This is usually either the street and house
 msgid "Address Prefix 2"
 msgstr "Address Prefix 2"
 
+msgid "An additional address line in an address that can be used to provide further details to supplement the main line (BT-36 [EN 16931])."
+msgstr "An additional address line in an address that can be used to provide further details to supplement the main line (BT-36 [EN 16931])."
+
 msgid "Address Prefix 3"
 msgstr "Address Prefix 3"
+
+msgid "An additional line in an address that can be used to provide further details in addition to the main line (BT-162 [EN 16931])."
+msgstr "An additional line in an address that can be used to provide further details in addition to the main line (BT-162 [EN 16931])."
 
 msgid "Address Postal Code"
 msgstr "Address Postal Code"
@@ -1890,6 +1962,12 @@ msgstr "PC-"
 msgid "Status"
 msgstr "Status"
 
+msgid "Pay at"
+msgstr "Pay at"
+
+msgid "Paid at"
+msgstr "Paid at"
+
 msgid "CR-"
 msgstr "CR-"
 
@@ -1944,6 +2022,12 @@ msgstr "Payment Reminders"
 
 msgid "Last Datev send date"
 msgstr "Last Datev send date"
+
+msgid "Remittance information"
+msgstr "Remittance information"
+
+msgid "A text value used to link the payment to the invoice issued by the seller (BT-83 [EN 16931]). Placeholders will be replaced when booking."
+msgstr "A text value used to link the payment to the invoice issued by the seller (BT-83 [EN 16931]). Placeholders will be replaced when booking."
 
 msgid "IN-"
 msgstr "IN-"
@@ -2135,12 +2219,6 @@ msgstr "Due at"
 msgid "Over due at"
 msgstr "Over due at"
 
-msgid "Pay at"
-msgstr "Pay at"
-
-msgid "Paid at"
-msgstr "Paid at"
-
 msgid "Paid amount"
 msgstr "Paid amount"
 
@@ -2247,6 +2325,9 @@ msgstr "GENDER_Electronic Address Schema"
 msgid "Code"
 msgstr "Code"
 
+msgid "Active"
+msgstr "Active"
+
 msgid "Remark"
 msgstr "Remark"
 
@@ -2307,6 +2388,9 @@ msgid_plural "Payment Cards"
 msgstr[0] "Payment Card"
 msgstr[1] "Payment Cards"
 
+msgid "GENDER_Unit of measure"
+msgstr "GENDER_Unit of measure"
+
 msgid "VAT exemption reason code"
 msgid_plural "VAT exemption reason codes"
 msgstr[0] "VAT exemption reason code"
@@ -2315,6 +2399,29 @@ msgstr[1] "VAT exemption reason codes"
 msgid "GENDER_VAT exemption reason code"
 msgstr "GENDER_VAT exemption reason code"
 
+msgid "XRechnung Elements"
+msgstr "XRechnung Elements"
+
+msgid "Parent"
+msgstr "Parent"
+
+msgid "BT Number"
+msgstr "BT Number"
+
+msgid "Is Overrideable"
+msgstr "Is Overrideable"
+
+msgid "XRechnung Overwrite"
+msgid_plural "XRechnung Overwrites"
+msgstr[0] "XRechnung Overwrite"
+msgstr[1] "XRechnung Overwrites"
+
+msgid "GENDER_XRechnung Overwrite"
+msgstr "GENDER_XRechnung Overwrite"
+
+msgid "Action"
+msgstr "Action"
+
 msgid "XRechnung"
 msgid_plural "XRechnungen"
 msgstr[0] "XRechnung"
@@ -2322,6 +2429,9 @@ msgstr[1] "XRechnungen"
 
 msgid "GENDER_XRechnung"
 msgstr "GENDER_XRechnung"
+
+msgid "Overwrites"
+msgstr "Overwrites"
 
 msgid "Reversal Invoice"
 msgstr "Reversal Invoice"
@@ -2337,6 +2447,9 @@ msgstr "Config"
 
 msgid "Billing Interval"
 msgstr "Billing Interval"
+
+msgid "Piece"
+msgstr "Piece"
 
 msgid "GTIN"
 msgstr "GTIN"
@@ -2435,6 +2548,60 @@ msgstr "All Offers"
 msgid "All offer records"
 msgstr "All offer records"
 
+msgid "Draft Offers"
+msgstr "Draft Offers"
+
+msgid "To be dispatched Offers"
+msgstr "To be dispatched Offers"
+
+msgid "Dispatched Offers"
+msgstr "Dispatched Offers"
+
+msgid "Ordered Offers"
+msgstr "Ordered Offers"
+
+msgid "Refused Offers"
+msgstr "Refused Offers"
+
+msgid "All Orders"
+msgstr "All Orders"
+
+msgid "Received Orders"
+msgstr "Received Orders"
+
+msgid "Accepted Orders"
+msgstr "Accepted Orders"
+
+msgid "To be dispatched Orders"
+msgstr "To be dispatched Orders"
+
+msgid "Dispatched Orders"
+msgstr "Dispatched Orders"
+
+msgid "Done Orders"
+msgstr "Done Orders"
+
+msgid "All Invoices"
+msgstr "All Invoices"
+
+msgid "Invoices current month"
+msgstr "Invoices current month"
+
+msgid "Invoices not booked"
+msgstr "Invoices not booked"
+
+msgid "Invoices manual dispatch"
+msgstr "Invoices manual dispatch"
+
+msgid "Invoices unpaid"
+msgstr "Invoices unpaid"
+
+msgid "Invoices reversed"
+msgstr "Invoices reversed"
+
+msgid "Reversal Invoices"
+msgstr "Reversal Invoices"
+
 msgid "All Purchase Invoices"
 msgstr "All Purchase Invoices"
 
@@ -2485,9 +2652,6 @@ msgstr "All Contracts"
 
 msgid "All contract records"
 msgstr "All contract records"
-
-msgid "All Invoices"
-msgstr "All Invoices"
 
 msgid "All invoice records"
 msgstr "All invoice records"
@@ -2542,166 +2706,3 @@ msgstr "eDocument type is not supported"
 
 msgid "Service disruption of view service"
 msgstr "Service disruption of view service"
-
-msgid "XRechnung Overwrite Actions"
-msgstr "XRechnung Overwrite Actions"
-
-msgid "Delete property"
-msgstr "Delete property"
-
-msgid "Replace with result of evaluated template"
-msgstr "Replace with result of evaluated template"
-
-msgid "Replace with static value"
-msgstr "Replace with static value"
-
-msgid "Customer and debitor need to denormalized records"
-msgstr "Customer and debitor need to denormalized records"
-
-msgid "Customer and debitor need to denormalized records with original id"
-msgstr "Customer and debitor need to denormalized records with original id"
-
-msgid "Selected debitor is not of selected customer or customer not found"
-msgstr "Selected debitor is not of selected customer or customer not found"
-
-msgid "XRechnung Element"
-msgid_plural "XRechnung Elements"
-msgstr[0] "XRechnung Element"
-msgstr[1] "XRechnung Elements"
-
-msgid "{reversed_status, select, partiallyReversed {This document is partially reversed.} other {This document is reversed.}} See trac document for details."
-msgstr "{reversed_status, select, partiallyReversed {This document is partially reversed.} other {This document is reversed.}} See trac document for details."
-
-msgid "This is a reversal document. See trac document for details."
-msgstr "This is a reversal document. See trac document for details."
-
-msgid "This invoice could not be assigned to a supplier. Please select an existing supplier or create a new one."
-msgstr "This invoice could not be assigned to a supplier. Please select an existing supplier or create a new one."
-
-msgid "Assign Supplier"
-msgstr "Assign Supplier"
-
-msgid "Assign existing supplier"
-msgstr "Assign existing supplier"
-
-msgid "Create new supplier"
-msgstr "Create new supplier"
-
-msgid "Update Existing Supplier?"
-msgstr "Update Existing Supplier?"
-
-msgid "Please enter a valid date in the format YYYY-MM-DD"
-msgstr "Please enter a valid date in the format YYYY-MM-DD"
-
-msgid "Element gets removed from the invoice"
-msgstr "Element gets removed from the invoice"
-
-msgid "Dynamic template for the element"
-msgstr "Dynamic template for the element"
-
-msgid "Static value for the element"
-msgstr "Static value for the element"
-
-msgid "An additional address line in an address that can be used to provide further details to supplement the main line (BT-36 [EN 16931])."
-msgstr "An additional address line in an address that can be used to provide further details to supplement the main line (BT-36 [EN 16931])."
-
-msgid "An additional line in an address that can be used to provide further details in addition to the main line (BT-162 [EN 16931])."
-msgstr "An additional line in an address that can be used to provide further details in addition to the main line (BT-162 [EN 16931])."
-
-msgid "Remittance information"
-msgstr "Remittance information"
-
-msgid "A text value used to link the payment to the invoice issued by the seller (BT-83 [EN 16931]). Placeholders will be replaced when booking."
-msgstr "A text value used to link the payment to the invoice issued by the seller (BT-83 [EN 16931]). Placeholders will be replaced when booking."
-
-msgid "XRechnung Elements"
-msgstr "XRechnung Elements"
-
-msgid "Parent"
-msgstr "Parent"
-
-msgid "BT Number"
-msgstr "BT Number"
-
-msgid "Is Overrideable"
-msgstr "Is Overrideable"
-
-msgid "XRechnung Overwrite"
-msgid_plural "XRechnung Overwrites"
-msgstr[0] "XRechnung Overwrite"
-msgstr[1] "XRechnung Overwrites"
-
-msgid "GENDER_XRechnung Overwrite"
-msgstr "GENDER_XRechnung Overwrite"
-
-msgid "Action"
-msgstr "Action"
-
-msgid "Overwrites"
-msgstr "Overwrites"
-
-msgid "Manage Credits"
-msgstr "Manage Credits"
-
-msgid "Add, edit and delete credits."
-msgstr "Add, edit and delete credits."
-
-msgid "View Service URL"
-msgstr "View Service URL"
-
-msgid "CII View Service URL"
-msgstr "CII View Service URL"
-
-msgid "Documents"
-msgstr "Documents"
-
-msgid "Draft Offers"
-msgstr "Draft Offers"
-
-msgid "To be dispatched Offers"
-msgstr "To be dispatched Offers"
-
-msgid "Dispatched Offers"
-msgstr "Dispatched Offers"
-
-msgid "Ordered Offers"
-msgstr "Ordered Offers"
-
-msgid "Refused Offers"
-msgstr "Refused Offers"
-
-msgid "All Orders"
-msgstr "All Orders"
-
-msgid "Received Orders"
-msgstr "Received Orders"
-
-msgid "Accepted Orders"
-msgstr "Accepted Orders"
-
-msgid "To be dispatched Orders"
-msgstr "To be dispatched Orders"
-
-msgid "Dispatched Orders"
-msgstr "Dispatched Orders"
-
-msgid "Done Orders"
-msgstr "Done Orders"
-
-msgid "Invoices current month"
-msgstr "Invoices current month"
-
-msgid "Invoices not booked"
-msgstr "Invoices not booked"
-
-msgid "Invoices manual dispatch"
-msgstr "Invoices manual dispatch"
-
-msgid "Invoices unpaid"
-msgstr "Invoices unpaid"
-
-msgid "Invoices reversed"
-msgstr "Invoices reversed"
-
-msgid "Reversal Invoices"
-msgstr "Reversal Invoices"

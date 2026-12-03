@@ -34,23 +34,17 @@ Tine.Sales.ProductGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
      */
     initComponent: function() {
         Tine.Sales.ProductGridPanel.superclass.initComponent.call(this);
-        
-        // actions depend on manage_products right
-        this.selectionModel.on('selectionchange', function(sm) {
-            var hasManageRight = Tine.Tinebase.common.hasRight('manage', 'Sales', 'products');
 
-            if (hasManageRight) {
-                Tine.widgets.actionUpdater(sm, this.actions, this.recordClass.getMeta('containerProperty'), !this.evalGrants);
-                if (this.updateOnSelectionChange && this.detailsPanel) {
-                    this.detailsPanel.onDetailsUpdate(sm);
-                }
-            } else {
-                this.action_editInNewWindow.setDisabled(true);
-                this.action_deleteRecord.setDisabled(true);
-                this.action_tagsMassAttach.setDisabled(true);
-            }
-        }, this);
-
-        this.action_addInNewWindow.setDisabled(! Tine.Tinebase.common.hasRight('manage', 'Sales', 'products'));
+        // without the right manage_products the products are read only (Sales_Controller_Product::_checkRight): they
+        // open in the edit dialog (read only, see ProductEditDialog), but can't be added, copied, deleted or tagged
+        if (! Tine.Tinebase.common.hasRight('manage', 'Sales', 'products')) {
+            [this.action_addInNewWindow, this.action_editCopyInNewWindow, this.action_deleteRecord,
+                this.action_tagsMassAttach, this.action_tagsMassDetach].forEach((action) => {
+                if (! action) return;
+                action.setDisabled(true);
+                // the action updater of the action has precedence over the generic one (grants)
+                Ext.Action.setInitialConfig(action, 'actionUpdater', (action) => action.setDisabled(true));
+            });
+        }
     }
 });

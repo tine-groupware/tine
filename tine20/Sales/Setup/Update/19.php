@@ -27,6 +27,7 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE009 = __CLASS__ . '::update009';
     protected const RELEASE019_UPDATE010 = __CLASS__ . '::update010';
     protected const RELEASE019_UPDATE011 = __CLASS__ . '::update011';
+    protected const RELEASE019_UPDATE012 = __CLASS__ . '::update012';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_STRUCTURE       => [
@@ -81,6 +82,10 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE011          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update011',
+            ],
+            self::RELEASE019_UPDATE012          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update012',
             ],
         ],
     ];
@@ -379,5 +384,20 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
         Sales_Config::getInstance()->delete('productUnit');
 
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.11', self::RELEASE019_UPDATE011);
+    }
+
+    /**
+     * remove the role right manage_costcenters - it is checked nowhere (cost centers are evaluation dimensions now)
+     */
+    public function update012(): void
+    {
+        $db = $this->getDb();
+        $db->delete(SQL_TABLE_PREFIX . 'role_rights', [
+            $db->quoteInto($db->quoteIdentifier('application_id') . ' = ?',
+                Tinebase_Application::getInstance()->getApplicationByName(Sales_Config::APP_NAME)->getId()),
+            $db->quoteInto($db->quoteIdentifier('right') . ' = ?', 'manage_costcenters'),
+        ]);
+
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.12', self::RELEASE019_UPDATE012);
     }
 }

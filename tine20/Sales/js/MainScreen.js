@@ -13,7 +13,8 @@ Tine.Sales.MainScreen = Ext.extend(Tine.widgets.MainScreen, {
     appName: 'Sales',
     activeContentType: 'Product',
     contentTypes: [
-        {modelName: 'Product', requiredRight: 'manage_products', singularContainerMode: true},
+        // all users with access to Sales can see the products (read only without manage_products), it is the start module
+        {modelName: 'Product', singularContainerMode: true},
         {modelName: 'Customer', requiredRight: 'manage_customers', singularContainerMode: true},
         {modelName: 'Debitor', requiredRight: 'manage_customers', singularContainerMode: true},
         {modelName: 'Contract', requiredRight: 'manage_contracts', singularContainerMode: true, genericCtxActions: ['grants']},
@@ -34,7 +35,7 @@ Tine.Sales.MainScreen = Ext.extend(Tine.widgets.MainScreen, {
         {modelName: 'Document_Credit', requiredRight: 'manage_credits', singularContainerMode: true},
 
 
-        // special/advanced lists
+        // special/advanced lists - group: _('Document lines')
         {modelName: 'DocumentPosition_Offer', requiredRight: 'manage_offers', singularContainerMode: true, group: 'Document lines'},
         {modelName: 'DocumentPosition_Order', requiredRight: 'manage_orderconfirmations', singularContainerMode: true, group: 'Document lines'},
         {modelName: 'DocumentPosition_Delivery', requiredRight: 'manage_orderconfirmations', singularContainerMode: true, group: 'Document lines'},

@@ -44,6 +44,15 @@ Tine.Admin.Roles.EditDialog = Ext.extend(Tine.widgets.dialog.EditRecord, {
     id: 'roleDialog',
     labelWidth: 120,
     labelAlign: 'top',
+
+    /**
+     * canonical path (context help) - this dialog is no Tine.widgets.dialog.EditDialog
+     *
+     * @return {String}
+     */
+    getCanonicalPathSegment: function () {
+        return ['', 'Admin', 'EditDialog', 'Role'].join(Tine.Tinebase.CanonicalPath.separator);
+    },
     
     /**
      * check if right is set for application and get the record id
@@ -163,7 +172,8 @@ Tine.Admin.Roles.EditDialog = Ext.extend(Tine.widgets.dialog.EditRecord, {
             title: this.translation.gettext('Rights'),
             autoScroll: true,
             rootVisible: false,
-            border: false
+            border: false,
+            getCanonicalPathSegment: () => 'Rights'
         });
         
         // sort nodes by text property

@@ -144,7 +144,7 @@ Zu beachten sind hier die beiden Reiter Kostenstellen und Verträge – dazu sp�
 
 Ergänzen Sie nun über das Pulldown das Feld Anrede sowie gegebenenfalls im nächsten Feld einen Titel. Im Block Persönliche Informationen können Sie unter Berücksichtigung des Datenschutzes nützliche Informationen hinterlegen.
 
-Im Block Interne Informationen können Sie als Vorgesetzten nur Nutzer aus dem Kreis der bereits in dieser Anwendung angelegten Mitarbeiter auswählen. Die Abteilung wählen Sie ebenfalls per Pulldown aus (zu Abteilungen vgl. [Sales - Abteilungen](ha_Sales.md/#abteilungen)).
+Im Block Interne Informationen können Sie als Vorgesetzten nur Nutzer aus dem Kreis der bereits in dieser Anwendung angelegten Mitarbeiter auswählen. Die Abteilung wählen Sie ebenfalls per Pulldown aus (siehe [Abteilungen](ka_HumanResources.md/#abteilungen)).
 
 Krankenkasse, Beruf und Position sind freie Textfelder und optional. Ein Pflichtfeld hingegen ist Angestellt von, wo Sie das Datum des Beschäftigungsbeginns hinterlegen. Sie können es ebenso wie Angestellt bis komfortabel über die Kalenderfunktion füllen.
 
@@ -247,6 +247,10 @@ Drucke Seite: öffnet Ihren systemeigenen Druckerdialog und erzeugt standardmä�
 
 Mitarbeiter exportieren: bietet zwei Optionen:
 Als ODS exportieren für eine Tabelle im Dateiformat von Open-/LibreOffice (Zeilen- und Spaltenanordnung entspricht derjenigen der Bildschirmtabelle) und Als XLS exportieren für eine XLS-Datei, also das Format für die Tabellenkalkulation MS Excel in der Version 2000/XP, wobei neuere Versionen abwärtskompatibel sind.
+
+## Abteilungen { #abteilungen data-ctx="/HumanResources/MainScreen/Division" }
+
+Abteilungen sind Einheiten Ihrer Unternehmensstruktur. Sie legen sie im Modul Abteilungen an und weisen sie den Mitarbeitern zu (Block Interne Informationen). Welche Mitarbeiter ein Benutzer sehen und bearbeiten darf, legen die Berechtigungen der Abteilungen fest - es sei denn, er hat die Rollenrechte Alle Mitarbeitenden verwalten bzw. Arbeitszeiten verwalten (siehe [Rollen](oa_Admin.md/#rollen)).
 
 ## Personalkonten { data-ctx="/HumanResources/MainScreen/Account" }
 Wie bereits erwähnt, erzeugt das System selbständig Personalkonten, sobald Sie einen Mitarbeiter anlegen. Klicken Sie links unter Modules auf Personalkonten. Wenn Sie zuvor einen Mitarbeiter angelegt haben, sehen Sie jetzt mindestens dessen zwei Personalkonten für das laufende und das folgende Jahr. Wenn alle Mitarbeiter schon vor längerer Zeit angelegt wurden, kann es sein, dass ein neues Personalkonto angelegt werden muss, weil die Zeit fortgeschritten ist. Klicken Sie dazu im Bearbeitungsmenü den Button Personalkonten anlegen. Das System fragt Sie nach dem Jahr, für das es ein Konto anlegen soll, der Rest erfolgt automatisch.
