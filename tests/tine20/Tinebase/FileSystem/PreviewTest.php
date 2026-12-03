@@ -124,12 +124,17 @@ class Tinebase_FileSystem_PreviewTest extends TestCase
         return $node;
     }
 
+    /**
+     * the deleted preview nodes are not reused but removed: previews have no history worth keeping, renamed
+     * deleted nodes ("thumbnail_0 (1).jpg") would pile up with each regeneration
+     */
     public function testRecreatePreviews()
     {
         $node = $this->testCreatePreviewsFormNodeSuccess();
         $basePath = Tinebase_FileSystem::getInstance()->getPathOfNode($this->_previews->getBasePathNode(), true);
-        $thumbNode = Tinebase_FileSystem::getInstance()->stat($basePath . '/' . substr($node->hash, 0, 3) . '/' .
-            substr($node->hash, 3) . '/thumbnail_0.jpg');
+        $hashFolderPath = $basePath . '/' . substr($node->hash, 0, 3) . '/' . substr($node->hash, 3);
+        $hashFolderNode = Tinebase_FileSystem::getInstance()->stat($hashFolderPath);
+        $thumbNode = Tinebase_FileSystem::getInstance()->stat($hashFolderPath . '/thumbnail_0.jpg');
         $this->_previews->deletePreviews([$node->hash]);
         $deletedThumbNode = Tinebase_FileSystem::getInstance()->get($thumbNode->getId(), true);
         $this->assertTrue(1 == $deletedThumbNode->is_deleted);
@@ -138,12 +143,14 @@ class Tinebase_FileSystem_PreviewTest extends TestCase
         $this->_previewService->setReturnValueGetPreviewsForFile(['thumbnail' => ['blub'], 'previews' => ['blub1', 'blub2', 'blub3']]);
         $this->_previews->createPreviewsFromNode($node);
 
-        $newThumbNode = Tinebase_FileSystem::getInstance()->stat($basePath . '/' . substr($node->hash, 0, 3) . '/' .
-            substr($node->hash, 3) . '/thumbnail_0.jpg');
-
-        $this->assertGreaterThan($deletedThumbNode->seq, $newThumbNode->seq);
-        $this->assertSame($thumbNode->getId(), $newThumbNode->getId());
-        $this->assertSame($thumbNode->object_id, $newThumbNode->object_id);
+        $newThumbNode = Tinebase_FileSystem::getInstance()->stat($hashFolderPath . '/thumbnail_0.jpg');
+        $this->assertNotSame($thumbNode->getId(), $newThumbNode->getId());
+        foreach ([$hashFolderNode, $thumbNode] as $oldNode) {
+            try {
+                Tinebase_FileSystem::getInstance()->get($oldNode->getId(), true);
+                $this->fail('the deleted preview node ' . $oldNode->name . ' should be removed');
+            } catch (Tinebase_Exception_NotFound) {}
+        }
     }
 
     /**
