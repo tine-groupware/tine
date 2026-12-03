@@ -40,8 +40,10 @@ The docs must not load anything from external servers (privacy). Everything the 
 * mermaid: `docs/assets/vendor/mermaid` (`extra_javascript`)
 * fonts: `docs/assets/vendor/fonts` (`extra_css`) with `theme.font: false` - Material loads them from Google Fonts
   otherwise
-* no `repo_url`: Material fetches repo facts from api.github.com in the browser; the repo is linked in the footer
-  (`extra.social`)
+* repo link in the header: `repo_url` is rendered by a static override of Material's `partials/source.html`
+  (`docs/overrides`, `theme.custom_dir`). The stock partial has `data-md-component="source"`, with which Material
+  fetches the repo facts (stars, forks) from api.github.com in the browser - keep the override when updating Material
+  or changing `custom_dir`. The footer (`extra.social`) links the website, the repo and transifex.
 
 The Material privacy plugin, which would do this automatically, doesn't work with our setup: it ignores
 `assets_include`/`assets_exclude` (downloads all screenshots) and breaks the screenshot links, probably together with

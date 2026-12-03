@@ -1,0 +1,14 @@
+{#-
+  Static repo link in the header and the navigation drawer. Overrides Material's partials/source.html without
+  data-md-component="source": with it, Material's JavaScript fetches the repo facts (stars, forks, version) from
+  api.github.com in the browser. See docs/developers/mkdocs.md "no external requests".
+-#}
+<a href="{{ config.repo_url }}" title="{{ lang.t('source') }}" class="md-source">
+  <div class="md-source__icon md-icon">
+    {% set icon = config.theme.icon.repo or "fontawesome/brands/git-alt" %}
+    {% include ".icons/" ~ icon ~ ".svg" %}
+  </div>
+  <div class="md-source__repository">
+    {{ config.repo_name }}
+  </div>
+</a>
