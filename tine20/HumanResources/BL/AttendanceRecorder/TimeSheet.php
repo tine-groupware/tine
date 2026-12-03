@@ -70,7 +70,25 @@ class HumanResources_BL_AttendanceRecorder_TimeSheet implements Tinebase_BL_Elem
 
         foreach (array_unique($_data->data->{HumanResources_Model_AttendanceRecord::FLD_ACCOUNT_ID}) as $accountId) {
             if (Tinebase_Core::getUser()->getId() !== $accountId) {
-                Tinebase_Core::setUser(Tinebase_User::getInstance()->getFullUserById($accountId));
+                try {
+                    $user = Tinebase_User::getInstance()->getFullUserById($accountId);
+                } catch (Tinebase_Exception_NotFound) {
+                    // the user doesn't exist any more (deleted) - no timesheets can be created for the records, they
+                    // must not block the pipe of the other users either
+                    if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                        Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' user ' . $accountId
+                            . ' not found - marking its attendance records as faulty');
+                    }
+                    $orphans = $_data->data->filter(HumanResources_Model_AttendanceRecord::FLD_ACCOUNT_ID, $accountId);
+                    /** @var HumanResources_Model_AttendanceRecord $record */
+                    foreach ($orphans as $record) {
+                        $record->{HumanResources_Model_AttendanceRecord::FLD_BLPROCESSED} = true;
+                        $record->{HumanResources_Model_AttendanceRecord::FLD_STATUS} =
+                            HumanResources_Model_AttendanceRecord::STATUS_FAULTY;
+                    }
+                    continue;
+                }
+                Tinebase_Core::setUser($user);
             }
 
             // read config, not property here!
