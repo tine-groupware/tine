@@ -267,12 +267,35 @@ const waitForDragFinished = async () => {
 };
 
 /**
- * waits until crew scheduling data is (re)loaded
+ * returns the load counters of the crew scheduling main screen ({started, finished}, 0 before it is rendered)
  */
-const waitForCrewSchedulingLoaded = async () => {
+const getLoadState = async () => global.page.evaluate((app) => {
+    const mainScreen = Ext.getCmp(document.querySelector(app)?.id);
+    return {started: mainScreen?.loadsStarted || 0, finished: mainScreen?.loadsFinished || 0};
+}, APP);
+
+/**
+ * waits until crew scheduling data is (re)loaded: a load started after the given state is finished, and no other load
+ * is running
+ * NOTE: the network of the main window is no criterion - other requests run in the background, e.g. the version check
+ *       loads a script from versioncheck.tine20.net on every load of the main window: if that server doesn't answer,
+ *       the network doesn't get idle for minutes
+ *
+ * @param {Object} [before] - load state before the action that (re)loads the data, see getLoadState(). Not needed
+ *                            after the main screen is rendered (again), e.g. after a reload of the browser
+ */
+const waitForCrewSchedulingLoaded = async (before = {started: 0, finished: 0}) => {
+    try {
+        await global.page.waitForFunction((app, startedBefore) => {
+            const mainScreen = Ext.getCmp(document.querySelector(app)?.id);
+            return !!mainScreen && mainScreen.loadsStarted > startedBefore && mainScreen.loadsFinished === mainScreen.loadsStarted;
+        }, {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, APP, before.started);
+    } catch (err) {
+        throw new Error(`crew scheduling data not loaded, loads: ${JSON.stringify(await getLoadState())}, before: ${JSON.stringify(before)}`, {cause: err});
+    }
+    // NOTE: the load mask is hidden deferred
+    await lib.waitForElement(global.page, `${APP} .ext-el-mask`, {hidden: true});
     await global.page.waitForSelector(`${GRID} .x-grid3-row`, {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
-    // Give the app some additional time to settle down, because it reloads before every test.
-    await lib.waitForAppReady(global.page, {networkTimeout: lib.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT') * 2});
 };
 
 /**
@@ -289,6 +312,7 @@ const isApplyButtonDisabled = async () => global.page.evaluate((app) => {
  */
 const applyChanges = async () => {
     expect(await isApplyButtonDisabled()).toBe(false);
+    const loadState = await getLoadState();
     await lib.clickOnElementWithLabel(global.page, BUTTON, 'Ok');
     await global.page.waitForFunction((app) => {
         const btn = Array.from(document.querySelectorAll(`${app} table.x-btn`))
@@ -296,7 +320,7 @@ const applyChanges = async () => {
         return btn?.classList.contains('x-item-disabled');
     }, {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, APP);
     await lib.waitForElement(global.page, '.modal.vue-message-box', {hidden: true});
-    await waitForCrewSchedulingLoaded();
+    await waitForCrewSchedulingLoaded(loadState);
 };
 
 /**
@@ -513,8 +537,9 @@ describe('Crew scheduling', () => {
         // Cora is capable for role B only
         await waitForPanelMembers([data.anna, data.bert]);
 
+        const loadState = await getLoadState();
         await lib.clickOnElementWithLabel(global.page, BUTTON, 'Neu laden');
-        await waitForCrewSchedulingLoaded();
+        await waitForCrewSchedulingLoaded(loadState);
         await waitForGridEvents([data.event1, data.event2]);
         await waitForPanelMembers([data.anna, data.bert]);
 
@@ -526,9 +551,10 @@ describe('Crew scheduling', () => {
     test('filter events', async () => {
         let popup = await lib.getEditDialog('Filter', global.page, {selector: BUTTON});
         await lib.formFillInputField(popup, {selector: '.tw-ftb-frow-value input', value: 'Abendmesse'});
+        let loadState = await getLoadState();
         await lib.clickOnElementWaitPageClosed(popup, '.x-btn-text', 'Ok');
 
-        await waitForCrewSchedulingLoaded();
+        await waitForCrewSchedulingLoaded(loadState);
         await waitForGridEvents([data.event2]);
         await waitForPanelMembers([data.anna, data.bert, data.cora]);
 
@@ -538,9 +564,10 @@ describe('Crew scheduling', () => {
         await popup.waitForFunction((sel, value) => document.querySelector(sel)?.value === value,
             {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, valueField, 'Abendmesse');
         await clearField(popup, '.tw-ftb-frow-value');
+        loadState = await getLoadState();
         await lib.clickOnElementWaitPageClosed(popup, '.x-btn-text', 'Ok');
 
-        await waitForCrewSchedulingLoaded();
+        await waitForCrewSchedulingLoaded(loadState);
         await waitForGridEvents([data.event1, data.event2]);
     });
 });
