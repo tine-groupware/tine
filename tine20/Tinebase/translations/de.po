@@ -2418,7 +2418,7 @@ msgstr "Auswahl umkehren"
 
 #, python-brace-format
 msgid "Enter {label}..."
-msgstr ""
+msgstr "{label} eingeben ..."
 
 msgid "Infinity %"
 msgstr "Unendlich %"
