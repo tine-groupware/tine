@@ -169,12 +169,6 @@ msgstr ""
 msgid "Message shown to users when they click the info button in the spam suspicion toolbar."
 msgstr "Nachricht, die den Nutzer*innen angezeigt wird, wenn sie auf die Info-Schaltfläche in der Spam-Verdachts-Leiste klicken."
 
-msgid "Filter Email URIs"
-msgstr "E-Mail URIs filtern"
-
-msgid "Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed."
-msgstr "Sollen Links im E-Mail-Text gefiltert werden? Wenn diese Option aktiviert ist, sind nur interne Verweise erlaubt."
-
 msgid "System Account Folder Defaults"
 msgstr "Standardordner für System Nutzer"
 
@@ -1819,3 +1813,30 @@ msgstr "Die externen Bilder von E-Mails, die tine anstelle des Browsers lädt, m
 
 msgid "Your email login details are incorrect. Please re-enter them."
 msgstr "Ihre E-Mail-Zugangsdaten sind falsch. Bitte geben Sie sie erneut ein."
+
+msgid "External images"
+msgstr "Externe Bilder"
+
+msgid "External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user)."
+msgstr "Externe Bilder in E-Mails sind Zählpixel: wer sie lädt, verrät dem Absender, dass die E-Mail gelesen wurde. nie: immer entfernt. auf Klick: entfernt, die Benutzer:innen können sie per Klick laden. immer: ohne Klick geladen. Auf Klick und immer: tine lädt die Bilder, der Absender sieht nur den tine-Server. direkt: der Browser lädt sie (nicht empfohlen, der Absender sieht IP-Adresse und Browser der Benutzer:innen)."
+
+msgid "never"
+msgstr "nie"
+
+msgid "on demand"
+msgstr "auf Klick"
+
+msgid "always"
+msgstr "immer"
+
+msgid "direct (not recommended)"
+msgstr "direkt (nicht empfohlen)"
+
+msgid "SVG images are not shown: they are only loaded with a virus scan."
+msgstr "SVG-Bilder werden nicht angezeigt: sie werden nur mit Virenscan geladen."
+
+msgid "External images have been blocked to protect your privacy."
+msgstr "Externe Bilder wurden zum Schutz Ihrer Privatsphäre blockiert."
+
+msgid "Show images"
+msgstr "Bilder anzeigen"

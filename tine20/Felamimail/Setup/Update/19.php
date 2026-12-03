@@ -17,6 +17,7 @@ class Felamimail_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE001 = __CLASS__ . '::update001';
     protected const RELEASE019_UPDATE002 = __CLASS__ . '::update002';
     protected const RELEASE019_UPDATE003 = __CLASS__ . '::update003';
+    protected const RELEASE019_UPDATE004 = __CLASS__ . '::update004';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_STRUCTURE => [
@@ -37,6 +38,10 @@ class Felamimail_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE000          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update000',
+            ],
+            self::RELEASE019_UPDATE004          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update004',
             ],
         ],
     ];
@@ -89,5 +94,38 @@ class Felamimail_Setup_Update_19 extends Setup_Update_Abstract
         Setup_SchemaTool::updateSchema([Felamimail_Model_AttachmentCache::class]);
 
         $this->addApplicationUpdate(Felamimail_Config::APP_NAME, '19.3', self::RELEASE019_UPDATE003);
+    }
+
+    /**
+     * config filterEmailUris is replaced by externalImages: true (default) -> on demand, false (the browser loaded
+     * the external images) -> always (loaded by the server)
+     */
+    public function update004(): void
+    {
+        $appId = Tinebase_Application::getInstance()->getApplicationByName(Felamimail_Config::APP_NAME)->getId();
+        $dbValue = $this->_db->fetchOne($this->_db->select()
+            ->from(SQL_TABLE_PREFIX . 'config', ['value'])
+            ->where($this->_db->quoteIdentifier('application_id') . ' = ?', $appId)
+            ->where($this->_db->quoteIdentifier('name') . ' = ?', 'filterEmailUris'));
+        if (false !== $dbValue) {
+            $filterEmailUris = json_decode((string)$dbValue, true);
+        } else {
+            $filterEmailUris = Felamimail_Config::getInstance()->getConfigFileSection('filterEmailUris')
+                ['filterEmailUris'] ?? true;
+        }
+
+        if (false === $filterEmailUris || in_array($filterEmailUris, [0, '0', 'false'], true)) {
+            $always = Felamimail_Config::EXTERNAL_IMAGES_ALWAYS;
+            Felamimail_Config::getInstance()->set(Felamimail_Config::EXTERNAL_IMAGES, $always);
+        }
+        if (false !== $dbValue) {
+            $this->_db->delete(SQL_TABLE_PREFIX . 'config', [
+                $this->_db->quoteIdentifier('application_id') . ' = ?' => $appId,
+                $this->_db->quoteIdentifier('name') . ' = ?' => 'filterEmailUris',
+            ]);
+            Felamimail_Config::getInstance()->clearCache();
+        }
+
+        $this->addApplicationUpdate(Felamimail_Config::APP_NAME, '19.4', self::RELEASE019_UPDATE004);
     }
 }

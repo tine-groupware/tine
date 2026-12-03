@@ -154,10 +154,22 @@ msgstr ""
 msgid "Message shown to users when they click the info button in the spam suspicion toolbar."
 msgstr ""
 
-msgid "Filter Email URIs"
+msgid "External images"
 msgstr ""
 
-msgid "Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed."
+msgid "External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user)."
+msgstr ""
+
+msgid "never"
+msgstr ""
+
+msgid "on demand"
+msgstr ""
+
+msgid "always"
+msgstr ""
+
+msgid "direct (not recommended)"
 msgstr ""
 
 msgid "Scan external images"
@@ -991,6 +1003,15 @@ msgid "Yes, it is SPAM"
 msgstr ""
 
 msgid "No, it is not"
+msgstr ""
+
+msgid "SVG images are not shown: they are only loaded with a virus scan."
+msgstr ""
+
+msgid "External images have been blocked to protect your privacy."
+msgstr ""
+
+msgid "Show images"
 msgstr ""
 
 msgid "Attachments"

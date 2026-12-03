@@ -154,11 +154,23 @@ msgstr "Confirm SPAM Suspicion Message"
 msgid "Message shown to users when they click the info button in the spam suspicion toolbar."
 msgstr "Message shown to users when they click the info button in the spam suspicion toolbar."
 
-msgid "Filter Email URIs"
-msgstr "Filter Email URIs"
+msgid "External images"
+msgstr "External images"
 
-msgid "Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed."
-msgstr "Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed."
+msgid "External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user)."
+msgstr "External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user)."
+
+msgid "never"
+msgstr "never"
+
+msgid "on demand"
+msgstr "on demand"
+
+msgid "always"
+msgstr "always"
+
+msgid "direct (not recommended)"
+msgstr "direct (not recommended)"
 
 msgid "Scan external images"
 msgstr "Scan external images"
@@ -992,6 +1004,15 @@ msgstr "Yes, it is SPAM"
 
 msgid "No, it is not"
 msgstr "No, it is not"
+
+msgid "SVG images are not shown: they are only loaded with a virus scan."
+msgstr "SVG images are not shown: they are only loaded with a virus scan."
+
+msgid "External images have been blocked to protect your privacy."
+msgstr "External images have been blocked to protect your privacy."
+
+msgid "Show images"
+msgstr "Show images"
 
 msgid "Attachments"
 msgstr "Attachments"

@@ -117,11 +117,16 @@ class Felamimail_Config extends Tinebase_Config_Abstract
     const SPAM_INFO_DIALOG_CONTENT = 'spamInfoDialogContent';
 
     /**
-     * Tine 2.0 filter message uris (only allow <a> uris)
+     * external images (and other resources) of mails: never / onDemand / always (loaded by the server) / direct
+     * (loaded by the browser) - replaces filterEmailUris (update 19.4)
      *
      * @var string
      */
-    const FILTER_EMAIL_URIS = 'filterEmailUris';
+    const EXTERNAL_IMAGES = 'externalImages';
+    const EXTERNAL_IMAGES_NEVER = 'never';
+    const EXTERNAL_IMAGES_ON_DEMAND = 'onDemand';
+    const EXTERNAL_IMAGES_ALWAYS = 'always';
+    const EXTERNAL_IMAGES_DIRECT = 'direct';
 
     /**
      * scan external images of mails with the antivirus scanner of the filesystem (svg images only with scan)
@@ -486,17 +491,25 @@ class Felamimail_Config extends Tinebase_Config_Abstract
             'setBySetupModule'      => FALSE,
             'default'               => null,
         ),
-        self::FILTER_EMAIL_URIS => array(
-            //_('Filter Email URIs')
-            self::LABEL                 => 'Filter Email URIs',
-            // _('Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed.')
-            self::DESCRIPTION           => 'Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed.',
-            self::TYPE                  => Tinebase_Config_Abstract::TYPE_BOOL,
-            self::CLIENTREGISTRYINCLUDE => FALSE,
-            self::SETBYADMINMODULE      => FALSE,
-            self::SETBYSETUPMODULE      => TRUE,
-            self::DEFAULT_STR           => true,
-        ),
+        self::EXTERNAL_IMAGES => [
+            //_('External images')
+            self::LABEL                 => 'External images',
+            // _('External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user).')
+            self::DESCRIPTION           => 'External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user).',
+            self::TYPE                  => Tinebase_Config_Abstract::TYPE_KEYFIELD,
+            self::OPTIONS               => [
+                'records' => [
+                    ['id' => self::EXTERNAL_IMAGES_NEVER, 'value' => 'never'], //_('never')
+                    ['id' => self::EXTERNAL_IMAGES_ON_DEMAND, 'value' => 'on demand'], //_('on demand')
+                    ['id' => self::EXTERNAL_IMAGES_ALWAYS, 'value' => 'always'], //_('always')
+                    ['id' => self::EXTERNAL_IMAGES_DIRECT, 'value' => 'direct (not recommended)'], //_('direct (not recommended)')
+                ],
+            ],
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::DEFAULT_STR           => self::EXTERNAL_IMAGES_ON_DEMAND,
+        ],
         self::EXTERNAL_IMAGES_AV_SCAN => [
             //_('Scan external images')
             self::LABEL                 => 'Scan external images',

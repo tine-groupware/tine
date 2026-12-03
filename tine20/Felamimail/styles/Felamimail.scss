@@ -321,6 +321,30 @@
     min-width: 0;
 }
 
+.felamimail-external-images-toolbar {
+    padding: 10px;
+    background-color: #e6ecf2;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.felamimail-external-images-message {
+    flex: 1 1 250px;
+    min-width: 0;
+}
+
+// white button with a border, like the "load remote content" buttons of other mail clients
+.felamimail-external-images-toolbar .btn.felamimail-external-images-load {
+    --bs-btn-border-color: #adb5bd;
+    --bs-btn-hover-border-color: #adb5bd;
+    --bs-btn-active-border-color: #adb5bd;
+    white-space: nowrap;
+}
+
 .felamimail-spam-action-group {
     display: flex;
     align-items: center;

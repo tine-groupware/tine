@@ -257,6 +257,34 @@ class Felamimail_Controller_ExternalImage
         return $record;
     }
 
+    /**
+     * replaces the urls of loaded external images (Felamimail.getExternalImage) by the original urls - for mails to
+     * be sent (reply / forward / drafts): the recipients get the original mail, no tine urls leave the server
+     */
+    public function restoreOriginalUrls(string $html): string
+    {
+        if (!str_contains($html, 'Felamimail.getExternalImage')) {
+            return $html;
+        }
+        $pattern = '#(?:https?://[^"\'\s()<>]*/)?index\.php\?method=Felamimail\.getExternalImage(?:&amp;|&)id='
+            . '([A-Za-z0-9_%:.\-]+)#';
+        return preg_replace_callback($pattern, function (array $match): string {
+            $parts = explode(':', rawurldecode($match[1]), 3);
+            $prefix = Felamimail_Model_AttachmentCache::EXTERNAL_IMAGE_PREFIX;
+            $url = '';
+            if (3 === count($parts) && str_starts_with($parts[2], $prefix)) {
+                try {
+                    // acl checked, cached per message
+                    $urls = Felamimail_Controller_Message::getInstance()->getExternalImageUrls($parts[0], $parts[1]);
+                    $url = $urls[substr($parts[2], strlen($prefix))] ?? '';
+                } catch (Tinebase_Exception_ProgramFlow) {
+                    // no access / message gone - the image is dropped, no tine url leaves the server
+                }
+            }
+            return htmlspecialchars($url, ENT_QUOTES | ENT_HTML5);
+        }, $html);
+    }
+
     public function getFailureReason(string $hash): string
     {
         return $this->_failureReasons[$hash] ?? self::REASON_NOT_FOUND;

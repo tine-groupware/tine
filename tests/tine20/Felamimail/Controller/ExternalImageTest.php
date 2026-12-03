@@ -138,6 +138,100 @@ class Felamimail_Controller_ExternalImageTest extends Felamimail_TestCase
         }
     }
 
+    public function testPurifyModes(): void
+    {
+        $ctrl = Felamimail_Controller_Message::getInstance();
+        $html = '<p><img src="' . self::PNG_URL . '"><a href="' . self::LINK_URL . '" style="background-image:url('
+            . self::CSS_URL . ')">offer</a></p>';
+        $blocked = new ReflectionProperty($ctrl, '_blockedExternalImages');
+
+        try {
+            $ctrl->setExternalImagesMode(Felamimail_Controller_Message::EXTERNAL_IMAGES_BLOCK);
+            $blocked->setValue($ctrl, 0);
+            $body = $ctrl->purifyBodyContent($html, 'msgid');
+            self::assertStringNotContainsString('images.example', $body);
+            self::assertStringContainsString('href="' . self::LINK_URL . '"', $body);
+            self::assertSame(2, $blocked->getValue($ctrl));
+
+            $ctrl->setExternalImagesMode(Felamimail_Controller_Message::EXTERNAL_IMAGES_PROXY);
+            $body = $ctrl->purifyBodyContent($html, 'msgid');
+            self::assertStringNotContainsString('images.example', $body);
+            foreach ([self::PNG_URL, self::CSS_URL] as $url) {
+                $id = Felamimail_Controller_ExternalImage::getCacheId(Felamimail_Model_Message::class, 'msgid', $url);
+                self::assertStringContainsString('index.php?method=Felamimail.getExternalImage&amp;id='
+                    . rawurlencode($id), $body);
+            }
+            self::assertStringContainsString('href="' . self::LINK_URL . '"', $body);
+
+            $ctrl->setExternalImagesMode(Felamimail_Controller_Message::EXTERNAL_IMAGES_DIRECT);
+            self::assertStringContainsString(self::PNG_URL, $ctrl->purifyBodyContent($html, 'msgid'));
+        } finally {
+            $ctrl->setExternalImagesMode(null);
+        }
+
+        // config -> mode
+        $config = Felamimail_Config::getInstance();
+        $expected = [
+            Felamimail_Config::EXTERNAL_IMAGES_NEVER => [Felamimail_Controller_Message::EXTERNAL_IMAGES_REMOVE,
+                Felamimail_Controller_Message::EXTERNAL_IMAGES_REMOVE],
+            Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND => [Felamimail_Controller_Message::EXTERNAL_IMAGES_BLOCK,
+                Felamimail_Controller_Message::EXTERNAL_IMAGES_PROXY],
+            Felamimail_Config::EXTERNAL_IMAGES_ALWAYS => [Felamimail_Controller_Message::EXTERNAL_IMAGES_PROXY,
+                Felamimail_Controller_Message::EXTERNAL_IMAGES_PROXY],
+            Felamimail_Config::EXTERNAL_IMAGES_DIRECT => [Felamimail_Controller_Message::EXTERNAL_IMAGES_DIRECT,
+                Felamimail_Controller_Message::EXTERNAL_IMAGES_DIRECT],
+        ];
+        try {
+            foreach ($expected as $configValue => [$default, $load]) {
+                $config->set(Felamimail_Config::EXTERNAL_IMAGES, $configValue);
+                self::assertSame($default, $ctrl->getExternalImagesMode(), $configValue);
+                self::assertSame($load, $ctrl->getExternalImagesMode(true), $configValue);
+            }
+        } finally {
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES, Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND);
+        }
+    }
+
+    public function testGetMessageLoadImages(): void
+    {
+        $onDemand = Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND;
+        Felamimail_Config::getInstance()->set(Felamimail_Config::EXTERNAL_IMAGES, $onDemand);
+        $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(8));
+
+        // on demand: blocked, the client shows the info bar
+        $data = $this->_json->getMessage($message->getId(), 'text/html');
+        self::assertSame(3, (int)$data['blocked_external_images']);
+        self::assertStringNotContainsString('images.example', $data['body']);
+
+        // "show images": the body with the urls of the server, all images loaded before
+        $data = $this->_json->getMessage($message->getId(), 'text/html', true);
+        self::assertSame(0, (int)$data['blocked_external_images']);
+        self::assertSame(1, (int)$data['external_images_svg_blocked']);
+        self::assertStringContainsString('Felamimail.getExternalImage', $data['body']);
+        self::assertStringNotContainsString('images.example', $data['body']);
+        self::assertEqualsCanonicalizing([self::PNG_URL, self::CSS_URL, self::SVG_URL], $this->_requested);
+        $id = $this->_getCacheId($message, self::PNG_URL);
+        self::assertNotNull(Felamimail_Controller_ExternalImage::getInstance()->getImage($id));
+
+        // the default body is cached separately
+        $data = $this->_json->getMessage($message->getId(), 'text/html');
+        self::assertSame(3, (int)$data['blocked_external_images']);
+
+        // reply / forward: the recipients get the original urls
+        $reply = $this->_json->getMessage($message->getId(), 'text/html', true)['body'];
+        $absolute = str_replace('index.php?', 'https://tine.example/index.php?', $reply);
+        foreach ([$reply, $absolute] as $html) {
+            $restored = Felamimail_Controller_ExternalImage::getInstance()->restoreOriginalUrls($html);
+            self::assertStringNotContainsString('Felamimail.getExternalImage', $restored);
+            self::assertStringContainsString('src="' . self::PNG_URL . '"', $restored);
+            self::assertStringContainsString(self::CSS_URL, $restored);
+        }
+        $foreign = 'index.php?method=Felamimail.getExternalImage&amp;id='
+            . rawurlencode($this->_getCacheId($message, 'https://images.example/other.png'));
+        self::assertSame('<img src="">', Felamimail_Controller_ExternalImage::getInstance()
+            ->restoreOriginalUrls('<img src="' . $foreign . '">'));
+    }
+
     public function testOnlyUrlsOfTheMessage(): void
     {
         $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(8));

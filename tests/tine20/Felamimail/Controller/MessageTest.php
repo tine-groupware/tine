@@ -752,11 +752,12 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
 
     /**
      * external urls in the style attribute of a link (css url()) are images: they are removed like the other external
-     * images if filterEmailUris is on - the link itself stays
+     * images if external images are blocked (externalImages on demand) - the link itself stays
      */
     public function testPurifyRemovesCssUrlsOfLinks()
     {
-        Felamimail_Config::getInstance()->set(Felamimail_Config::FILTER_EMAIL_URIS, true);
+        $onDemand = Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND;
+        Felamimail_Config::getInstance()->set(Felamimail_Config::EXTERNAL_IMAGES, $onDemand);
 
         $purified = $this->_getController()->purifyBodyContent(
             '<p><a href="https://example.org/1" style="background-image:url(https://tracker.example/a.gif)">'
@@ -1652,8 +1653,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     }
 
     /**
-     * relative uris are resolved against the tine server by the browser - they are always removed, also when the
-     * uri filter (Felamimail_Config::FILTER_EMAIL_URIS) is switched off
+     * relative uris are resolved against the tine server by the browser - they are always removed, in every mode of
+     * Felamimail_Config::EXTERNAL_IMAGES (also direct: the browser loads the external images)
      */
     public function testPurifyRemovesRelativeUris()
     {
@@ -1666,24 +1667,29 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
             . '<img src="https://example.org/external.png" alt="external">';
 
         $config = Felamimail_Config::getInstance();
-        $filterEmailUris = $config->get(Felamimail_Config::FILTER_EMAIL_URIS);
+        $externalImages = $config->get(Felamimail_Config::EXTERNAL_IMAGES);
         try {
-            foreach ([true, false] as $filter) {
-                $config->set(Felamimail_Config::FILTER_EMAIL_URIS, $filter);
+            foreach ([
+                Felamimail_Config::EXTERNAL_IMAGES_NEVER,
+                Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND,
+                Felamimail_Config::EXTERNAL_IMAGES_ALWAYS,
+                Felamimail_Config::EXTERNAL_IMAGES_DIRECT,
+            ] as $mode) {
+                $config->set(Felamimail_Config::EXTERNAL_IMAGES, $mode);
                 $body = $this->_getController()->purifyBodyContent($html);
 
                 $this->assertStringContainsString('<p>text</p>', $body);
                 foreach (['wordmark', 'root-relative.png', 'relative-bg.png', 'relative/link.html'] as $relative) {
-                    $this->assertStringNotContainsString($relative, $body, 'filter ' . var_export($filter, true));
+                    $this->assertStringNotContainsString($relative, $body, 'mode ' . $mode);
                 }
-                if (! $filter) {
+                if (Felamimail_Config::EXTERNAL_IMAGES_DIRECT === $mode) {
                     // without the uri filter external resources and anchors are kept
                     $this->assertStringContainsString('src="https://example.org/external.png"', $body);
                     $this->assertStringContainsString('href="#anchor"', $body);
                 }
             }
         } finally {
-            $config->set(Felamimail_Config::FILTER_EMAIL_URIS, $filterEmailUris);
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES, $externalImages);
         }
     }
 
