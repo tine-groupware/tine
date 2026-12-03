@@ -64,6 +64,13 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
      */
     protected $_keepTagsOnImap;
 
+    /**
+     * if set, purifyBodyContent() collects the external resource urls (images, css url()) here
+     *
+     * @var ArrayObject|null
+     */
+    protected ?ArrayObject $_externalResourceUrls = null;
+
 
     /**
      * the constructor
@@ -874,6 +881,51 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
     }
 
     /**
+     * the external urls of the html body of a message which the browser would load (images, css url()) - these may
+     * be loaded by the server (Felamimail_Controller_AttachmentCache, part id ext-<sha1 of the url>)
+     *
+     * @param string $sourceModel Felamimail_Model_Message or a node model (eml / msg file)
+     * @param string $sourceId
+     * @return array<string, string> sha1 of the url => url
+     * @throws Tinebase_Exception_AccessDenied
+     * @throws Tinebase_Exception_NotFound
+     */
+    public function getExternalImageUrls(string $sourceModel, string $sourceId): array
+    {
+        $isMessage = Felamimail_Model_Message::class === $sourceModel;
+        if ($isMessage) {
+            $message = $this->get($sourceId);
+            // get() does not check the account acl
+            Felamimail_Controller_Account::getInstance()->checkAccess($message);
+            // the content of a message doesn't change
+            $cacheId = Tinebase_Helper::convertCacheId('FelamimailExternalImageUrls' . $message->getId());
+            if (is_array($urls = Tinebase_Core::getCache()->load($cacheId))) {
+                return $urls;
+            }
+        }
+
+        $this->_externalResourceUrls = new ArrayObject();
+        try {
+            if ($isMessage) {
+                $this->_getAndDecodeMessageBody($message, null, Zend_Mime::TYPE_HTML);
+            } else {
+                $this->getMessageFromNode($sourceId);
+            }
+            $urls = [];
+            foreach ($this->_externalResourceUrls as $url) {
+                $urls[sha1($url)] = $url;
+            }
+        } finally {
+            $this->_externalResourceUrls = null;
+        }
+
+        if ($isMessage) {
+            Tinebase_Core::getCache()->save($urls, $cacheId, [], 86400);
+        }
+        return $urls;
+    }
+
+    /**
      * use html purifier to remove 'bad' tags/attributes from html body
      *
      * @param string $_content
@@ -942,8 +994,11 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         // add uri filter
         // TODO could be improved by adding on demand button if loading external resources is allowed
         //   or only load uris of known recipients
-        if (Felamimail_Config::getInstance()->get(Felamimail_Config::FILTER_EMAIL_URIS)) {
-            $uri->addFilter(new Felamimail_HTMLPurifier_URIFilter_TransformURI(), $config);
+        $filterUris = Felamimail_Config::getInstance()->get(Felamimail_Config::FILTER_EMAIL_URIS);
+        if ($filterUris || null !== $this->_externalResourceUrls) {
+            $filter = new Felamimail_HTMLPurifier_URIFilter_TransformURI();
+            $filter->externalResourceUrls = $this->_externalResourceUrls;
+            $uri->addFilter($filter, $config);
         }
 
         // add cid uri scheme

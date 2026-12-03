@@ -124,6 +124,13 @@ class Felamimail_Config extends Tinebase_Config_Abstract
     const FILTER_EMAIL_URIS = 'filterEmailUris';
 
     /**
+     * scan external images of mails with the antivirus scanner of the filesystem (svg images only with scan)
+     *
+     * @var string
+     */
+    const EXTERNAL_IMAGES_AV_SCAN = 'externalImagesAvScan';
+
+    /**
      * Prevent copying mails in the same account
      *
      * @var string
@@ -490,6 +497,17 @@ class Felamimail_Config extends Tinebase_Config_Abstract
             self::SETBYSETUPMODULE      => TRUE,
             self::DEFAULT_STR           => true,
         ),
+        self::EXTERNAL_IMAGES_AV_SCAN => [
+            //_('Scan external images')
+            self::LABEL                 => 'Scan external images',
+            // _('Scan the external images of mails, which tine loads instead of the browser, with the antivirus scanner of the filesystem. SVG images are loaded with the scan only. Without a configured scanner the images are loaded without scan.')
+            self::DESCRIPTION           => 'Scan the external images of mails, which tine loads instead of the browser, with the antivirus scanner of the filesystem. SVG images are loaded with the scan only. Without a configured scanner the images are loaded without scan.',
+            self::TYPE                  => Tinebase_Config_Abstract::TYPE_BOOL,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::DEFAULT_STR           => false,
+        ],
         /**
          * possible keys/values::
          *

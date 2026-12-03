@@ -18,6 +18,13 @@
 class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFilter
 {
     public $name = 'TransformURI';
+
+    /**
+     * if set, the external urls loaded by the browser (images, css url()) are collected here
+     *
+     * @var ArrayObject|null
+     */
+    public ?ArrayObject $externalResourceUrls = null;
     
     /**
      * filter
@@ -68,6 +75,10 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
 //         $uri = new HTMLPurifier_URI('http', null, $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'], null,
 //             '/index.php', 'Felamimail.getResource&uri=' . base64_encode($uri->toString()) . '&type=' . $token->name, null);
         
+        if (! $result && null !== $this->externalResourceUrls && in_array($uri->scheme, ['http', 'https'])) {
+            $this->externalResourceUrls[] = $uri->toString();
+        }
+
         if (! $result) {
             if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ 
                 . ' Remove  URI: ' . $uri->toString());
