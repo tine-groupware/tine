@@ -190,7 +190,7 @@ class HumanResources_Controller_Account extends Tinebase_Controller_Record_Abstr
             ->getArrayOfIds();
 
         return array_values(array_filter($employeeIds, function (string $employeeId) use ($employees, $activeUserIds) {
-            if (null === ($employee = $employees->getById($employeeId))) {
+            if (!$employee = $employees->getById($employeeId)) {
                 return false;
             }
             $userId = $employee->getIdFromProperty('account_id');
