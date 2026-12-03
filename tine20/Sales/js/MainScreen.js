@@ -35,7 +35,7 @@ Tine.Sales.MainScreen = Ext.extend(Tine.widgets.MainScreen, {
         {modelName: 'Document_Credit', requiredRight: 'manage_credits', singularContainerMode: true},
 
 
-        // special/advanced lists
+        // special/advanced lists - group: _('Document lines')
         {modelName: 'DocumentPosition_Offer', requiredRight: 'manage_offers', singularContainerMode: true, group: 'Document lines'},
         {modelName: 'DocumentPosition_Order', requiredRight: 'manage_orderconfirmations', singularContainerMode: true, group: 'Document lines'},
         {modelName: 'DocumentPosition_Delivery', requiredRight: 'manage_orderconfirmations', singularContainerMode: true, group: 'Document lines'},

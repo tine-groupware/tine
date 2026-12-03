@@ -193,54 +193,57 @@ class Sales_Acl_Rights extends Tinebase_Acl_Rights_Abstract
     {
         $translate = Tinebase_Translation::getTranslation('Sales');
         
+        // NOTE: products, customers and suppliers can be seen by all users with access to Sales - the rights guard
+        //       create / update / delete. The rights of the documents and contracts only show the modules - access is
+        //       defined by the grants of the divisions / contract folders.
         $rightDescriptions = array(
             self::MANAGE_PRODUCTS => array(
-                'text'          => $translate->_('Manage Products'),
-                'description'   => $translate->_('Add, edit and delete products.'),
-            ),
-            self::MANAGE_CONTRACTS => array(
-                'text'          => $translate->_('Manage Contracts'),
-                'description'   => $translate->_('Add, edit and delete contracts.'),
+                'text'          => $translate->_('Create, edit and delete products'),
+                'description'   => $translate->_('All users with access to Sales can see the products. This right additionally allows to create, edit and delete them.'),
             ),
             self::MANAGE_CUSTOMERS => array(
-                'text'          => $translate->_('Manage Customers'),
-                'description'   => $translate->_('Add, edit and delete customers.'),
+                'text'          => $translate->_('Create, edit and delete customers'),
+                'description'   => $translate->_('All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions.'),
             ),
             self::MANAGE_SUPPLIERS => array(
-                'text'          => $translate->_('Manage Suppliers'),
-                'description'   => $translate->_('Add, edit and delete suppliers.'),
+                'text'          => $translate->_('Create, edit and delete suppliers'),
+                'description'   => $translate->_('All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers.'),
             ),
-            self::MANAGE_INVOICES => array(
-                'text'          => $translate->_('manage invoices'),
-                'description'   => $translate->_('Add, edit and delete invoices.'),
-            ),
-            self::MANAGE_ORDERCONFIRMATIONS => array(
-                'text'          => $translate->_('Manage Order Confirmations'),
-                'description'   => $translate->_('Add, edit and delete order confirmations.'),
+            self::MANAGE_CONTRACTS => array(
+                'text'          => $translate->_('Show module contracts'),
+                'description'   => $translate->_('Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders.'),
             ),
             self::MANAGE_OFFERS => array(
-                'text'          => $translate->_('Manage Offers'),
-                'description'   => $translate->_('Add, edit and delete offers.'),
+                'text'          => $translate->_('Show module offers'),
+                'description'   => $translate->_('Shows the module offers. Who can see and edit offers is defined by the grants of the divisions.'),
             ),
-            self::MANAGE_PURCHASE_INVOICES => array(
-                'text'          => $translate->_('Manage Purchase Invoices'),
-                'description'   => $translate->_('Add, edit and delete purchase invoices.'),
+            self::MANAGE_ORDERCONFIRMATIONS => array(
+                'text'          => $translate->_('Show modules orders and deliveries'),
+                'description'   => $translate->_('Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions.'),
             ),
-            self::CHANGE_OC_NUMBER => array(
-                'text'          => $translate->_('Change number of an order confirmation'),
-                'description'   => $translate->_('Allow changing the number of an order confirmation during the update.'),
-            ),
-            self::SET_INVOICE_NUMBER => array(
-                'text'          => $translate->_('Set number of invoices'),
-                'description'   => $translate->_('Allow to set the number of an invoice.'),
-            ),
-            self::MANAGE_DIVISIONS => array(
-                'text'          => $translate->_('Manage Divisions'),
-                'description'   => $translate->_('Add, edit and delete divisions'),
+            self::MANAGE_INVOICES => array(
+                'text'          => $translate->_('Show module invoices'),
+                'description'   => $translate->_('Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions.'),
             ),
             self::MANAGE_CREDITS => array(
-                'text'          => $translate->_('Manage Credits'),
-                'description'   => $translate->_('Add, edit and delete credits.'),
+                'text'          => $translate->_('Show module credits'),
+                'description'   => $translate->_('Shows the module credits. Who can see and edit credits is defined by the grants of the divisions.'),
+            ),
+            self::MANAGE_PURCHASE_INVOICES => array(
+                'text'          => $translate->_('Show module purchase invoices'),
+                'description'   => $translate->_('Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions.'),
+            ),
+            self::MANAGE_DIVISIONS => array(
+                'text'          => $translate->_('Create divisions'),
+                'description'   => $translate->_('All users can see the divisions. Editing and deleting a division needs its admin grant.'),
+            ),
+            self::CHANGE_OC_NUMBER => array(
+                'text'          => $translate->_('Change number of legacy offers and order confirmations'),
+                'description'   => $translate->_('Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents.'),
+            ),
+            self::SET_INVOICE_NUMBER => array(
+                'text'          => $translate->_('Set number of legacy invoices'),
+                'description'   => $translate->_('Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents.'),
             ),
         );
         
