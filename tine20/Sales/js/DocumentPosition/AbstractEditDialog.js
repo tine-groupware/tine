@@ -149,6 +149,10 @@ Tine.Sales.DocumentPosition_DeliveryEditDialog = Ext.extend(Tine.Sales.AbstractE
 
 });
 
+Tine.Sales.DocumentPosition_CreditEditDialog = Ext.extend(Tine.Sales.AbstractEditDialog, {
+
+});
+
 Tine.Sales.DocumentPosition_PurchaseInvoiceEditDialog = Ext.extend(Tine.Sales.AbstractEditDialog, {
 
 });
