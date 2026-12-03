@@ -69,7 +69,7 @@ export default defineComponent({
 
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 th {
   border: none;
   padding: 0;
@@ -77,19 +77,19 @@ th {
   border-collapse: collapse;
 }
 
-thead th{
-  background: #fff;
-  z-index: 2;
-}
+thead {
+  th {
+    z-index: 2;
 
-/* Header cell of the fixed column needs higher z-index */
-thead th:first-child {
-  z-index: 3;
-}
+    /* Header cell of the fixed column needs higher z-index */
+    &:first-child {
+      z-index: 3;
+    }
 
-thead th.top-left {
-  background: #fff;
-  z-index: 3;
+    &.top-left {
+      z-index: 3;
+    }
+  }
 }
 
 div.title {

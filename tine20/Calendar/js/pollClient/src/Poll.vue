@@ -139,7 +139,9 @@ export default defineComponent({
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+  @use "./variables" as *;
+
   .poll-title {
     margin-left: auto;
     margin-right: auto;
@@ -149,7 +151,7 @@ export default defineComponent({
   table {
     border: none;
     border-spacing: 5px;
-    background-color: white;
+    background-color: $poll-bg;
     margin: 0 auto;
   }
 
@@ -165,39 +167,42 @@ export default defineComponent({
   }
 </style>
 
-<style>
+<style lang="scss">
+  @use "./variables" as *;
+
   table.poll {
     font-size: 0.9rem;
     border-collapse: separate;
     border-spacing: 6px;
-  }
 
-  table.poll th {
-    background-color: #e8ecf1;
+    th {
+      background-color: $poll-header-bg;
+    }
 
-  }
-  table.poll tr,
-  table.poll thead,
-  table.poll td {
-    border: none;
-  }
+    tr, thead, td {
+      border: none;
+    }
 
-  table.poll tr td.table-info {
-    background-color: #bec6d1;
+    tr td.table-info {
+      background-color: $poll-table-info-bg;
+    }
   }
 
   div.alert {
     width: 100%;
   }
+
   th.top-left {
     padding: 5px;
   }
+
   div.group {
     text-align: left;
     overflow: visible;
     white-space: nowrap;
     width: 100%;
   }
+
   span.group-dot {
     width: 1rem;
     height: 1rem;
@@ -206,6 +211,7 @@ export default defineComponent({
     display: inline-block;
     margin-right: .2rem;
   }
+
   span.group-name {
     font-size: 1rem;
     line-height: 1rem;
@@ -213,10 +219,64 @@ export default defineComponent({
     font-weight: normal;
     text-overflow: ellipsis;
   }
+
   div.deadline {
     font-size: .8rem;
     font-weight: normal;
-    color: #444;
+    color: $poll-deadline-color;
     text-align: left;
+  }
+
+  // Styles moved from other components to use shared variables
+  table.poll {
+    thead th {
+      z-index: 2;
+
+      /* Header cell of the fixed column needs higher z-index */
+      &:first-child {
+        z-index: 3;
+      }
+
+      &.top-left {
+        background: $poll-bg;
+        z-index: 3;
+      }
+    }
+
+    tr.active {
+      box-shadow: 0 0 0 1px $poll-active-row-shadow;
+    }
+
+    td {
+      &:first-child {
+        position: sticky;
+        left: 0;
+        background: $poll-bg;
+        z-index: 1;
+      }
+    }
+
+    input[type=text] {
+      border-bottom: 1px solid $poll-input-border;
+    }
+  }
+
+  .reply-field {
+    &.needs-action {
+      background-color: $poll-reply-bg;
+      border: 1px solid $poll-input-border;
+    }
+
+    &.accepted {
+      background-color: $poll-accepted-bg;
+    }
+
+    &.declined {
+      background-color: $poll-declined-bg;
+    }
+
+    &.tentative {
+      background-color: $poll-tentative-bg;
+    }
   }
 </style>

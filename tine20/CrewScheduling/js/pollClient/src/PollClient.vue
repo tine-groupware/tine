@@ -227,7 +227,7 @@ export default {
 }
 </script>
 
-<style>
+<style lang="scss">
   div.container {
     max-width: 90%;
   }
@@ -245,13 +245,16 @@ export default {
   h1 {
     font-size: 1.75rem;
     font-weight: normal;
-  }
-  h1 span.site-list {
-    font-size: 1.5rem;
-  }
 
-  h1 span.title {
-    font-weight: bold;
+    span {
+      &.site-list {
+        font-size: 1.5rem;
+      }
+
+      &.title {
+        font-weight: bold;
+      }
+    }
   }
 
   .poll-info {

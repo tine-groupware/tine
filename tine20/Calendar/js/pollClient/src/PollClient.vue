@@ -507,13 +507,20 @@ export default {
 }
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@use "./variables" as *;
 @import 'bootstrap/dist/css/bootstrap.css';
 @import 'bootstrap-vue-next/dist/bootstrap-vue-next.css';
 
+$poll-client-color: #555;
+$poll-header-color: #000;
+$poll-subheader-color: #222;
+$poll-client-table-info-bg: #DCE8F5;
+$poll-highlight-color: red;
+
 #root {
   padding: 10px;
-  color: #555;
+  color: $poll-client-color;
 }
 
 div.container {
@@ -526,74 +533,80 @@ div.container {
 
 h1 {
   font-size: 2rem;
-  color: #000;
+  color: $poll-header-color;
 }
 
 h2 {
   font-size: 1.5rem;
-  color: #222;
+  color: $poll-subheader-color;
 }
 
 button.btn {
-  background-color: #0a62a4;
+  background-color: $poll-button-bg;
 }
 
 .greetings {
   margin-top: 10px;
   margin-bottom: 25px;
+
+  &-text {
+    position: relative;
+
+    p {
+      position: absolute;
+      bottom: 0;
+      display: inline-block;
+      margin-bottom: 0;
+    }
+  }
 }
 
-.greetings-text {
-  position: relative;
+td {
+  &.table-info {
+    background-color: $poll-client-table-info-bg;
+  }
+
+  &.icon-cell {
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  &.name-field {
+    padding: 5px 5px 5px 5px;
+  }
+
+  &.editable {
+    cursor: pointer;
+    user-select: none;
+  }
 }
 
-.greetings-text p {
-  position: absolute;
-  bottom: 0;
-  display: inline-block;
-  margin-bottom: 0;
+tr.row-active {
+  td {
+    font-weight: bold;
+
+    &.icon-cell {
+      filter: brightness(0.9);
+    }
+  }
 }
 
-td.table-info {
-  background-color: #DCE8F5;
-}
+input {
+  &.name-field {
+    border-radius: 0px;
+    margin-bottom: 5px;
+    float: left;
+    padding: 2px 5px 2px 5px;
+  }
 
-td.icon-cell {
-  text-align: center;
-  vertical-align: middle;
-}
+  &.email-field {
+    border-radius: 0px;
+    padding: 2px 5px 2px 5px;
+  }
 
-tr.row-active td.icon-cell {
-  filter: brightness(0.9);
-}
-
-tr.row-active td {
-  font-weight: bold;
-}
-
-td.name-field {
-  padding: 5px 5px 5px 5px;
-}
-
-td.editable {
-  cursor: pointer;
-  user-select: none;
-}
-
-input.name-field {
-  border-radius: 0px;
-  margin-bottom: 5px;
-  float: left;
-  padding: 2px 5px 2px 5px;
-}
-
-input.email-field {
-  border-radius: 0px;
-  padding: 2px 5px 2px 5px;
-}
-
-input.highlight {
-  box-shadow: inset 0 0 8px #ff0000;
+  &.highlight {
+    box-shadow: inset 0 0 8px $poll-highlight-color;
+  }
 }
 
 .footer {
@@ -614,7 +627,7 @@ div.modified-marker {
   height: 0;
   border-style: solid;
   border-width: 8px 8px 0 0;
-  border-color: #ff0000 transparent transparent transparent;
+  border-color: $poll-highlight-color transparent transparent transparent;
   margin: -0.75rem 0 0 -0.75rem;
 }
 
@@ -626,32 +639,28 @@ span.calendar-symbol {
   float: left;
   margin-right: -21px;
   margin-left: 5px;
-}
 
-span.calendar-symbol img {
-  min-height: 20px;
-  min-width: 20px;
+  img {
+    min-height: 20px;
+    min-width: 20px;
+  }
 }
 
 iframe.calendar {
   width: 100%;
   border: none;
-}
 
-@media (min-height: 700px) {
-  iframe.calendar {
+  @media (min-height: 700px) {
     min-height: 600px;
   }
-}
 
-@media (max-height: 699px) {
-  iframe.calendar {
+  @media (max-height: 699px) {
     min-height: 400px;
   }
 }
 </style>
 
-<style>
+<style lang="scss">
   .calendar-window .modal-body {
     padding: 0;
   }
