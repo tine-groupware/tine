@@ -60,6 +60,52 @@ class HumanResources_Controller_AttendanceControllerTests extends HumanResources
     }
 
     /**
+     * records of a user who doesn't exist any more (deleted) must not block the pipe of the device for all users
+     */
+    public function testRunBLPipesWithDeletedUser()
+    {
+        $device = HumanResources_Controller_AttendanceRecorderDevice::getInstance()
+            ->get(HumanResources_Model_AttendanceRecorderDevice::SYSTEM_WORKING_TIME_ID);
+        $recordCtrl = HumanResources_Controller_AttendanceRecord::getInstance();
+        $taId = HumanResources_Controller_WorkingTimeScheme::getInstance()->getWorkingTimeAccount(null)->getId();
+        $tsFilter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Timetracker_Model_Timesheet::class, [
+            ['field' => 'timeaccount_id', 'operator' => 'equals', 'value' => $taId],
+        ]);
+        $tsCount = Timetracker_Controller_Timesheet::getInstance()->searchCount($tsFilter);
+
+        HumanResources_Controller_AttendanceRecorder::getInstance()->clockIn(
+            (new HumanResources_Config_AttendanceRecorder())
+                ->setDevice($device)
+                ->setTimeStamp(Tinebase_DateTime::now()->setTime(8, 0))
+        );
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_AttendanceRecord::class, [
+            ['field' => HumanResources_Model_AttendanceRecord::FLD_BLPROCESSED, 'operator' => 'equals',
+                'value' => false],
+            ['field' => HumanResources_Model_AttendanceRecord::FLD_ACCOUNT_ID, 'operator' => 'equals',
+                'value' => Tinebase_Core::getUser()->getId()],
+        ]);
+        /** @var HumanResources_Model_AttendanceRecord $record */
+        $record = $recordCtrl->search($filter)->getFirstRecord();
+        $this->assertNotNull($record);
+
+        // the same record of a deleted user
+        $orphan = clone $record;
+        $orphan->setId(null);
+        $orphan->{HumanResources_Model_AttendanceRecord::FLD_ACCOUNT_ID} = Tinebase_Record_Abstract::generateUID();
+        $orphan->{HumanResources_Model_AttendanceRecord::FLD_REFID} = Tinebase_Record_Abstract::generateUID();
+        $orphan = $recordCtrl->getBackend()->create($orphan);
+
+        HumanResources_Controller_AttendanceRecorder::runBLPipes();
+
+        // the records of the other users are processed: the clock in created a timesheet
+        $this->assertSame($tsCount + 1, Timetracker_Controller_Timesheet::getInstance()->searchCount($tsFilter));
+        $orphan = $recordCtrl->get($orphan->getId());
+        $this->assertTrue((bool)$orphan->{HumanResources_Model_AttendanceRecord::FLD_BLPROCESSED});
+        $status = $orphan->{HumanResources_Model_AttendanceRecord::FLD_STATUS};
+        $this->assertSame(HumanResources_Model_AttendanceRecord::STATUS_FAULTY, $status);
+    }
+
+    /**
      * Test that manually altering timesheet start_time before clockOut is preserved.
      * Clock in at 12:00, alter start_time to 11:00, clock out at 13:00.
      * The start_time should remain 11:00 and duration should be 2 hours.
