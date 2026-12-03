@@ -98,6 +98,8 @@ E2E tests are configured via `tests/e2etests/.env` or environment variables:
 | `TEST_NETWORK_CONDITIONS_*` | Simulates slow network speed and high latency |
 | `TEST_CPU_THROTTLING_RATE_*` | Simulates slow CPU |
 | `TEST_BROWSER_URL` | Connect to a running Chrome instead of launching one, see [Debug in a Running Browser](#debug-in-a-running-browser)<br>Implicitly sets `TEST_MODE=debug` |
+| `TEST_BROWSER` | `chrome` (default) or `firefox`: the browser the tests launch, see [Firefox](#firefox) |
+| `TEST_FIREFOX_EXECUTABLE_PATH` | Firefox binary for `TEST_BROWSER=firefox` (default: `/usr/bin/firefox-esr` if it exists, otherwise the Firefox puppeteer installed) |
 
 More variables and documentation in `tests/e2etests/.env`.
 
@@ -120,7 +122,32 @@ npm test src/test/Admin/                    # all files within a directory
 
 Jest config: `tests/e2etests/jest.config.mjs`
 
-### Debug in a Running Browser
+### Firefox
+
+`TEST_BROWSER=firefox` launches Firefox instead of Chrome (headless, or visible with `TEST_MODE=debug`). Puppeteer
+drives it via WebDriver BiDi. The e2e image of tine-dev / the CI has Debian's `firefox-esr` (puppeteer's own Firefox
+download has no linux/arm64 build); elsewhere install Firefox and set `TEST_FIREFOX_EXECUTABLE_PATH`, or let puppeteer
+download it (`npx puppeteer browsers install firefox`).
+
+```bash
+TEST_BROWSER=firefox npm test src/test/Addressbook/contactFormattedName.test.js
+```
+
+Differences to Chrome the library takes care of:
+- `expect-puppeteer` only knows the class names of the Chrome (CDP) implementation - the Firefox classes get these
+  names (`aliasBidiClassesForExpectPuppeteer()`).
+- Firefox reports no end for some requests of static files (e.g. images from its cache), so `page.waitForNetworkIdle()`
+  never resolves there - use `waitForAppReady()` / the library's `waitForNetworkIdle()`, which ignore static files in
+  Firefox.
+- Failed connections (e.g. the websocket of the broadcasthub) are no page errors (Firefox reports them as such).
+- Firefox reports a new window while it is still `about:blank` - `getNewWindow()` waits for its loaded document. It
+  also reports it before the click that opened it returns: start `getNewWindow()` before the click (or use
+  `getEditDialog()`), one started after the click misses the window.
+
+Not available in Firefox: `TEST_BROWSER_URL` (Chrome only), network / CPU throttling (`TEST_NETWORK_CONDITIONS_*`,
+`TEST_CPU_THROTTLING_RATE_*` are skipped) and `download()` (Chrome DevTools protocol).
+
+## Debug in a Running Browser
 
 Instead of launching its own browser, the tests can connect to an already running Chrome. This way you
 (or an AI agent using the Claude in Chrome extension) can watch and inspect the test while it runs.
