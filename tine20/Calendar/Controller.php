@@ -590,7 +590,7 @@ class Calendar_Controller extends Tinebase_Controller_Event implements
                 $response = $this->_getFBResponse(new Calendar_Model_Attender([
                     Calendar_Model_Attender::FLD_USER_TYPE => Calendar_Model_Attender::USERTYPE_RESOURCE,
                     Calendar_Model_Attender::FLD_USER_ID => $fbUrl->{Calendar_Model_FreeBusyUrl::FLD_OWNER_ID}->getId(),
-                ], true), $fbUrl->{Calendar_Model_FreeBusyUrl::FLD_OWNER_ID}->email); // TODO FIXME email might be empty?
+                ], true), $fbUrl->{Calendar_Model_FreeBusyUrl::FLD_OWNER_ID}->email);
 
                 unset($eventCtrlRaii);
                 break;
@@ -616,12 +616,14 @@ class Calendar_Controller extends Tinebase_Controller_Event implements
 
         $vcalendar = new \Sabre\VObject\Component\VCalendar();
         $vcalendar->METHOD = 'PUBLISH'; // @phpstan-ignore-line
-        $vFree = $vcalendar->createComponent('VFREEBUSY', [
+        $vFree = $vcalendar->createComponent('VFREEBUSY', array_merge([
             'DTSTAMP' => Tinebase_DateTime::now(),
             'DTSTART' => $from->getClone(),
             'DTEND' => $until->getClone(),
-            'ORGANIZER' => $organizer,
-        ]);
+        ], $organizer ? [
+            // a cal-address (RFC 5545) - consumers ignore a VFREEBUSY with a plain email as organizer
+            'ORGANIZER' => 'mailto:' . $organizer,
+        ] : []));
         $vcalendar->add($vFree);
 
         /** @var Calendar_Model_FreeBusy $freeBusy */
