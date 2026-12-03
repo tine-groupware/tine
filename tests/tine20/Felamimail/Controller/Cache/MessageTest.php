@@ -677,46 +677,46 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
         $this->_testNeedsTransaction();
         $this->_customInstanceFlagsHelper();
 
-        $message = $this->_emailTestClass->messageTestHelper('test_dkim.eml');
-        $this->_headerValueToDelete = 'HEADER X-Tine20TestMessage test_dkim.eml';
+        // use fresh folders: INBOX may contain other messages (e.g. in update tests) and the search result order
+        // is not defined, so looking at the first search result of a shared folder is random
+        $suffix = Tinebase_Record_Abstract::generateUID(8);
+        $source = $this->_emailTestClass->getFolder('moveSource' . $suffix);
+        $target = $this->_emailTestClass->getFolder('moveTarget' . $suffix);
 
-        $filter = array(array(
-            'field' => 'messageuid', 'operator' => 'in', 'value' => array($message->messageuid)
-        ));
+        try {
+            $message = $this->_emailTestClass->messageTestHelper('test_dkim.eml', null, $source);
+            $this->_assertImportedSenderFlag($message->message_id, $source);
+
+            // move to target and back to source again
+            foreach ([[$source, $target], [$target, $source]] as [$from, $to]) {
+                $messageFilter = new Felamimail_Model_MessageFilter([
+                    ['field' => 'folder_id', 'operator' => 'equals', 'value' => $from->getId()],
+                    ['field' => 'message_id', 'operator' => 'equals', 'value' => $message->message_id],
+                ]);
+                Felamimail_Controller_Message_Move::getInstance()->moveMessages($messageFilter, $to);
+                $json = new Felamimail_Frontend_Json();
+                $json->updateMessageCache($from->getId(), 30);
+                $json->updateMessageCache($to->getId(), 30);
+
+                $this->_assertImportedSenderFlag($message->message_id, $to);
+            }
+        } finally {
+            foreach ([$source, $target] as $folder) {
+                Felamimail_Controller_Folder::getInstance()->delete($this->_account, $folder->globalname, true);
+            }
+        }
+    }
+
+    protected function _assertImportedSenderFlag(string $messageId, Felamimail_Model_Folder $folder): void
+    {
         $json = new Felamimail_Frontend_Json();
-        $result = $json->searchMessages($filter, []);
+        $result = $json->searchMessages([
+            ['field' => 'folder_id', 'operator' => 'equals', 'value' => $folder->getId()],
+            ['field' => 'message_id', 'operator' => 'equals', 'value' => $messageId],
+        ], []);
 
-        $this->assertEquals('metaways.de', $result['results'][0]['flags'][1], 'Message should have the imported sender flag from url field');
-
-        $inbox = $this->_emailTestClass->getFolder('INBOX');
-        $test = $this->_emailTestClass->getFolder('test');
-
-        $messageFilter = new Felamimail_Model_MessageFilter(array(
-            array('field' => 'id', 'operator' => 'in', 'value' => array($message->getId()))
-        ));
-        Felamimail_Controller_Message_Move::getInstance()->moveMessages($messageFilter, $test);
-        $json->updateMessageCache($inbox['id'], 30);
-        $json->updateMessageCache($test['id'], 30);
-        $result = $json->searchMessages([['field' => 'folder_id', 'operator' => 'equals', 'value' => $test->getId()]], []);
-        $this->assertEquals('metaways.de', $result['results'][0]['flags'][1], 'Message should have the imported sender flag from url field');
-
-        /** this second move fails during update tests
-         * reproducable locally if you run the test twice in a row. the second run will fail (actually randomly, not everytime). some sort of artefact?
-         *
-        $messageFilter = new Felamimail_Model_MessageFilter(array(
-            array('field' => 'id', 'operator' => 'in', 'value' => array($result['results'][0]['id']))
-        ));
-        Felamimail_Controller_Message_Move::getInstance()->moveMessages($messageFilter, $inbox);
-
-        $json->updateMessageCache($test['id'], 30);
-        $json->updateMessageCache($inbox['id'], 30);
-        $result = $json->searchMessages([['field' => 'folder_id', 'operator' => 'equals', 'value' => $inbox->getId()]], []);
-
-        $this->assertEquals('metaways.de', $result['results'][0]['flags'][1], 'Message should have the imported sender flag from url field');
-        $this->_emailTestClass->searchAndCacheMessage('test_dkim.eml', $inbox);
-
-         */
-
-        Felamimail_Controller_Folder::getInstance()->delete($this->_account, $test->globalname, true);
+        $this->assertEquals(1, $result['totalcount'], 'message not found in folder ' . $folder->globalname);
+        $this->assertContains('metaways.de', $result['results'][0]['flags'],
+            'Message should have the imported sender flag from url field in folder ' . $folder->globalname);
     }
 }
