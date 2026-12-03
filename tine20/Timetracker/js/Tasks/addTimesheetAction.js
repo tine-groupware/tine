@@ -8,7 +8,10 @@ Promise.all([
         text: app.i18n._('Add Timesheet'),
         iconCls: 'TimetrackerTimesheet',
         handler: function () {
-            const task = this.baseAction.task;
+            // NOTE: the toolbar button is made of a copy of this action (Ext.apply), the context menu item of the
+            //       action itself - the selections of the action updater are in the initialConfig, which both share
+            const task = _.get(this, 'baseAction.initialConfig.selections[0]');
+            if (!task) return;
 
             const defaults = Tine.Timetracker.Model.Timesheet.getDefaultData()
             defaults.timeaccount_id = task.get('timeaccount');
@@ -38,8 +41,6 @@ Promise.all([
         },
         actionUpdater: function(action, grants, records, isFilterSelect, filteredContainers) {
             let enabled = records.length === 1;
-
-            action.baseAction.task = _.get(records, '[0]');
 
             action.setDisabled(!enabled);
             action.baseAction.setDisabled(!enabled); // WTF?
