@@ -165,10 +165,15 @@ Tine.widgets.form.RecordForm.getFormFields = function(recordClass, configInterce
     }, {});
 };
 
+/**
+ * height of the window of an edit dialog with a record form
+ *
+ * NOTE: the form has one field per row with the label on top (labelAlign: 'top')
+ */
 Tine.widgets.form.RecordForm.getFormHeight = function(recordClass, showFields, hideFields) {
     var dlgConstructor = Tine.widgets.dialog.EditDialog.getConstructor(recordClass),
         fieldDefinitions = Tine.widgets.form.RecordForm.getFieldDefinitions(recordClass),
-        formHeight = 38+23+30; // btnfooter + tabpanel + paddings
+        formHeight = 95; // btnfooter + tabpanel + paddings
 
     if (dlgConstructor) {
         // toolbar
@@ -183,10 +188,16 @@ Tine.widgets.form.RecordForm.getFormHeight = function(recordClass, showFields, h
             return;
         }
         var app = Tine.Tinebase.appMgr.get(recordClass.getMeta('appName')),
-            field = Tine.widgets.form.FieldManager.get(app, recordClass, fieldDefinition.fieldName, 'editDialog'),
-            height = field ? (field.height+30 || 42) : 0;
+            field = Tine.widgets.form.FieldManager.get(app, recordClass, fieldDefinition.fieldName, 'editDialog');
 
-        formHeight += height;
+        if (!field || field.hidden) return;
+        if (field.height) {
+            formHeight += field.height + 30; // + label + margin
+        } else if (field.xtype === 'checkbox' && field.hideLabel) {
+            formHeight += 34; // box label next to the checkbox
+        } else {
+            formHeight += 58; // label + field + margin
+        }
     });
 
     return formHeight;
