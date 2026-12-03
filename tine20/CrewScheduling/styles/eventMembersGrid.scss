@@ -151,3 +151,12 @@ td.cs-members-event-wrap .x-grid3-cell-inner {
 .cs-event-readonly {
     opacity: 0.5;
 }
+
+/* hint above the grid, e.g. if only some alternative filters restrict the site */
+.cs-filter-hint.x-toolbar .xtb-text {
+    padding-left: 20px;
+    background: transparent url(../../images/icon-set/icon_info.svg) left center no-repeat;
+    background-size: 16px 16px;
+    opacity: 0.8;
+    white-space: normal;
+}
