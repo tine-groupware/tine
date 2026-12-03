@@ -44,6 +44,7 @@ class Sales_Setup_Update_18 extends Setup_Update_Abstract
     protected const RELEASE018_UPDATE024 = __CLASS__ . '::update024';
     protected const RELEASE018_UPDATE025 = __CLASS__ . '::update025';
     protected const RELEASE018_UPDATE026 = __CLASS__ . '::update026';
+    protected const RELEASE018_UPDATE027 = __CLASS__ . '::update027';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_BEFORE_STRUCT   => [
@@ -56,6 +57,12 @@ class Sales_Setup_Update_18 extends Setup_Update_Abstract
             self::RELEASE018_UPDATE003          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update003',
+            ],
+        ],
+        (self::PRIO_NORMAL_APP_STRUCTURE - 1) => [
+            self::RELEASE018_UPDATE027          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update027',
             ],
         ],
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -677,5 +684,31 @@ Your tine Team',
             Sales_Model_Document_PurchaseInvoice::class,
         ]);
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '18.26', self::RELEASE018_UPDATE026);
+    }
+
+    public function update027(): void
+    {
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
+        $db = $this->getDb();
+
+        foreach ([Sales_Model_DocumentPosition_Credit::TABLE_NAME,
+                     Sales_Model_DocumentPosition_Delivery::TABLE_NAME,
+                     Sales_Model_DocumentPosition_Invoice::TABLE_NAME,
+                     Sales_Model_DocumentPosition_Offer::TABLE_NAME,
+                     Sales_Model_DocumentPosition_Order::TABLE_NAME,
+                     Sales_Model_DocumentPosition_PurchaseInvoice::TABLE_NAME,] as $table) {
+            $db->update(SQL_TABLE_PREFIX . $table, [Sales_Model_DocumentPosition_Abstract::FLD_GROUPING => ''], $db->quoteIdentifier(Sales_Model_DocumentPosition_Abstract::FLD_GROUPING) . ' IS NULL');
+        }
+
+        Setup_SchemaTool::updateSchema([
+            Sales_Model_DocumentPosition_Credit::class,
+            Sales_Model_DocumentPosition_Delivery::class,
+            Sales_Model_DocumentPosition_Invoice::class,
+            Sales_Model_DocumentPosition_Offer::class,
+            Sales_Model_DocumentPosition_Order::class,
+            Sales_Model_DocumentPosition_PurchaseInvoice::class,
+        ]);
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '18.27', self::RELEASE018_UPDATE027);
     }
 }

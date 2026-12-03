@@ -27,7 +27,7 @@ class Sales_Model_DocumentPosition_Order extends Sales_Model_DocumentPosition_Ab
     {
         parent::inheritModelConfigHook($_definition);
 
-        $_definition[self::VERSION] = 4;
+        $_definition[self::VERSION] = 5;
         $_definition[self::MODEL_NAME] = self::MODEL_NAME_PART;
         $_definition[self::TABLE][self::NAME] = self::TABLE_NAME;
         $_definition[self::RECORD_NAME] = 'Order Position'; // ngettext('Order Position', 'Order Positions', n)

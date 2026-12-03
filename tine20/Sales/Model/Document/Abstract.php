@@ -436,7 +436,6 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
                 self::NULLABLE              => true,
                 self::SHY                   => true,
             ],
-
             self::FLD_POSITIONS                 => [
                 // needs to be set by concret implementation
                 // @TODO - no filter w.o. label... but simple operations do not work like:
