@@ -412,9 +412,81 @@ class Calendar_JsonTests extends Calendar_TestCase
     }
     
     /**
+     * weekday filter: sunday (0), no weekday selected, recurrences and alternative filters (OR)
+     */
+    public function testSearchEventsWithWeekdayFilter()
+    {
+        $create = function (string $summary, string $dtstart, ?string $rrule = null) {
+            $event = $this->_getEvent();
+            $event->summary = $summary;
+            $event->dtstart = new Tinebase_DateTime($dtstart);
+            $event->dtend = $event->dtstart->getClone()->addHour(1);
+            if ($rrule) {
+                $event->originator_tz = Tinebase_Core::getUserTimezone();
+                $event->rrule = $rrule;
+            }
+            return Calendar_Controller_Event::getInstance()->create($event);
+        };
+        // 2025-06-01 is a sunday
+        $create('weekday sunday', '2025-06-01 10:00:00');
+        $create('weekday tuesday', '2025-06-03 10:00:00');
+        $create('weekday daily', '2025-06-02 08:00:00', 'FREQ=DAILY;INTERVAL=1;UNTIL=2025-06-08 23:59:59');
+
+        // like the filter of the client: selected weekdays and false for the others, week starts on monday
+        $weekday = function (array $weekdays) {
+            return ['field' => 'weekday', 'operator' => 'startson', 'value' => array_map(
+                fn($day) => in_array($day, $weekdays, true) ? $day : false,
+                [1, 2, 3, 4, 5, 6, 0]
+            )];
+        };
+        $search = function (array $filter) {
+            $result = $this->_uit->searchEvents(array_merge([
+                ['field' => 'container_id', 'operator' => 'equals', 'value' => $this->_getTestCalendar()->getId()],
+                ['field' => 'period', 'operator' => 'within', 'value' => [
+                    'from' => '2025-06-01 00:00:00',
+                    'until' => '2025-06-09 00:00:00',
+                ]],
+            ], $filter), []);
+            $events = array_map(
+                fn($event) => substr($event['summary'], 8) . ' ' . substr($event['dtstart'], 0, 10),
+                $result['results']
+            );
+            sort($events);
+            return $events;
+        };
+        $or = fn(array ...$groups) => [['condition' => 'OR', 'filters' => array_map(
+            fn($filters) => ['condition' => 'AND', 'filters' => $filters],
+            $groups
+        )]];
+
+        $sunday = $search([$weekday([0])]);
+        $this->assertSame(['daily 2025-06-08', 'sunday 2025-06-01'], $sunday, 'sunday (0) must not be dropped');
+        $mondayAndSunday = $search([$weekday([1, 0])]);
+        $this->assertSame(['daily 2025-06-02', 'daily 2025-06-08', 'sunday 2025-06-01'], $mondayAndSunday);
+        $this->assertCount(9, $search([$weekday([])]), 'no weekday selected must not restrict the events');
+        $this->assertSame(['daily 2025-06-03', 'tuesday 2025-06-03'], $search([
+            ['field' => 'weekday', 'operator' => 'endson', 'value' => ['2']],
+        ]));
+
+        // alternative filters: the weekday filter must restrict its own filter group only
+        $this->assertSame(['daily 2025-06-08', 'sunday 2025-06-01', 'tuesday 2025-06-03'], $search($or(
+            [['field' => 'summary', 'operator' => 'contains', 'value' => 'tuesday']],
+            [$weekday([0])]
+        )));
+        $this->assertSame(['daily 2025-06-08', 'tuesday 2025-06-03'], $search($or(
+            [['field' => 'summary', 'operator' => 'contains', 'value' => 'tuesday']],
+            [['field' => 'summary', 'operator' => 'contains', 'value' => 'daily'], $weekday([0])]
+        )));
+        $this->assertSame([], $search($or(
+            [['field' => 'summary', 'operator' => 'contains', 'value' => 'tuesday'], $weekday([0])],
+            [['field' => 'summary', 'operator' => 'contains', 'value' => 'sunday'], $weekday([2])]
+        )));
+    }
+
+    /**
      * testSearchEvents with period filter
-     * 
-     * @todo add an event that is in result set of Calendar_Controller_Event::search() 
+     *
+     * @todo add an event that is in result set of Calendar_Controller_Event::search()
      *       but should be removed in Calendar_Frontend_Json::_multipleRecordsToJson()
      */
     public function testSearchEventsWithPeriodFilter()
