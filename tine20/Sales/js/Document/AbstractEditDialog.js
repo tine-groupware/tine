@@ -3,13 +3,14 @@
  *
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2025-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 import FieldTriggerPlugin from "../../../Tinebase/js/ux/form/FieldTriggerPlugin";
 
 Ext.ns('Tine.Sales');
 
 import { BoilerplatePanel } from './BoilerplatePanel'
+import { DATE_CHANGE_STATE_ID } from './rememberedDateChange'
 import { getSums as getPositionsSums } from  '../DocumentPosition/AbstractGridPanel'
 import EvaluationDimensionForm from "../../../Tinebase/js/widgets/form/EvaluationDimensionForm";
 import PaymentMeansField from './PaymentMeansField'
@@ -72,7 +73,9 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
             buttons: Ext.MessageBox.YESNO,
             title: this.app.formatMessage('Change Document Date?'),
             msg: this.app.formatMessage('Change document date from { date } to today?', {date: Tine.Tinebase.common.dateRenderer(this.record.get('date'))}),
-            stateId: 'sales-document-confirm-date-change'
+            stateId: DATE_CHANGE_STATE_ID,
+            // "always change to today" and "never change" can both be remembered
+            rememberButtons: ['yes', 'no']
         }) === 'yes') {
             this.getForm().findField('date').setValue(new Date().clearTime());
         }

@@ -3,9 +3,10 @@
  *
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2024-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2024-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 import AbstractAction from "./AbstractAction";
+import { getRememberedDateChange } from './rememberedDateChange'
 
 Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
     Tine.Tinebase.ApplicationStarter.isInitialised()]).then(() => {
@@ -38,8 +39,11 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                     const notToday = _.reduce(this.unbooked, (acc, record) => {
                         return _.concat(acc, record.get('date') && record.get('date').format('Ymd') !== new Date().format('Ymd') ? record : []);
                     }, [])
-                    const state = Ext.state.Manager.get('sales-document-confirm-date-change');
-                    if (notToday.length && !state?.doNotShowAgain) {
+                    const rememberedDateChange = getRememberedDateChange()
+                    if (notToday.length && rememberedDateChange) {
+                        // same answer as remembered in the edit dialog
+                        if (rememberedDateChange === 'yes') notToday.forEach((record) => record.set('date', new Date().clearTime()))
+                    } else if (notToday.length) {
                         _.each(await Tine.widgets.dialog.MultiOptionsDialog.getOption({
                             title: this.app.formatMessage('Change Document Date?'),
                             questionText: this.app.formatMessage('Please select the { sourceRecordsName } where you want to change the document date to today.', { sourceRecordsName: this.recordClass.getRecordsName() }),
