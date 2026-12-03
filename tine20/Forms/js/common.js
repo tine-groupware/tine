@@ -7,6 +7,8 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
+import { getText as getLocalizedText } from './localized'
+
 export const getApp = () => Tine.Tinebase.appMgr.get('Forms')
 
 /**
@@ -51,23 +53,9 @@ export const getDefaultLanguage = () => {
 }
 
 /**
- * the text of a localized property (array of {language, text}) in the language, falls back to the default
- * language and then to the first text (like Forms_Controller::getLocalizedText())
+ * the text of a localized property in the language (fallback: default language, first text)
  */
-export const getText = (localizations, language) => {
-  const texts = {}
-  _.forEach(localizations || [], (localization) => {
-    if (localization?.language && localization.text) {
-      texts[localization.language] = texts[localization.language] || String(localization.text)
-    }
-  })
-  for (const lang of [language, getDefaultLanguage()]) {
-    if (lang && texts[lang]) {
-      return texts[lang]
-    }
-  }
-  return _.values(texts)[0] || ''
-}
+export const getText = (localizations, language) => getLocalizedText(localizations, language, getDefaultLanguage())
 
 /**
  * sets the text of the language in a localized property, returns the new array

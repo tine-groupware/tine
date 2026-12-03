@@ -24,38 +24,7 @@
   padding: 20px 0;
 }
 
-.forms-text-fallback {
-  color: #999;
-}
-
-.forms-response-panel {
-  .forms-section-title {
-    font-size: 1.2em;
-    font-weight: bold;
-    margin: 6px 0 4px;
-    border-bottom: 1px solid #ddd;
-  }
-
-  .forms-item-label {
-    font-weight: bold;
-    margin-bottom: 3px;
-  }
-
-  .forms-item-description {
-    color: #555;
-    margin-bottom: 4px;
-  }
-
-  .forms-choice-info {
-    color: #777;
-  }
-
-  .forms-item-error {
-    color: #c00;
-    margin-top: 3px;
-  }
-
-  .forms-response-item-invalid .x-form-field {
-    border-color: #c00;
-  }
+// the form (FormFill) in the dialogs: the unchecked boxes are visible on the grey background of the dialog
+.forms-response-fill .form-check-input {
+  border-color: #868e96;
 }

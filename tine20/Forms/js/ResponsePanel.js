@@ -7,29 +7,28 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
-import { t, getItemTypes, getText, getDefaultLanguage, createUploadButton, getOriginalJson, getOriginalValue } from './common'
-import { RuleEvaluator, getChosenIds, isEmpty } from './rules'
+import FormatMessage from 'format-message'
+import { createBootstrap } from 'bootstrap-vue-next'
+import FormFill from './vue/FormFill.vue'
+import {
+  getApp, t, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes
+} from './common'
+import { createAnswerState, toAnswers } from './vue/formFill'
 
 Ext.ns('Tine.Forms')
 
-const encode = (text) => Ext.util.Format.htmlEncode(text ?? '')
-const nl2br = (text) => encode(text).replace(/\n/g, '<br />')
+// meta data of a stored answer: the server checks concurrent changes by seq / last_modified_time
+const STORED_ANSWER_FIELDS = ['id', 'seq', 'created_by', 'creation_time', 'last_modified_by', 'last_modified_time']
 
-/**
- * sets the html of a box, also before it is rendered
- */
-const setHtml = (box, html) => {
-  if (box.rendered) {
-    box.getEl().update(html)
-  } else {
-    box.html = html
-  }
-}
+const getItemId = (answer) => answer?.item_id?.id || answer?.item_id
 
 /**
  * the answers of a response, shown as the form with its fields (e.g. in the registration dialog): the admin sees and
- * changes the answers, questions are shown / hidden by their rules like in the public form. With preview: true it is
- * the preview of the form editor.
+ * changes the answers, questions are shown / hidden by their rules. With preview: true it is the preview of the form
+ * editor.
+ *
+ * The form is rendered by the Vue component FormFill - the same as the public form, without its checks before saving
+ * (admins save answers without them, the server checks them).
  *
  * It is a field of the edit dialog of the owner (e.g. name 'form_response'): the form comes from the owner
  * (setForm()), getValue() / setValue() with the data of Forms_Model_FormResponse. The server checks the answers on
@@ -46,6 +45,12 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
    */
   preview: false,
 
+  /**
+   * @cfg {Function} getFileUrl (response, fileAnswer) => download url of a stored file of an answer, used if the file
+   *  can't be opened in the preview of the Filemanager (no grant)
+   */
+  getFileUrl: null,
+
   isFormField: true,
   border: false,
   autoScroll: true,
@@ -53,21 +58,96 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
   cls: 'forms-response-panel',
 
   /**
-   * the fields of the questions are not fields of the dialog's form (Ext.FormPanel collects the fields of every added
-   * container by these bubbling events): the dialog would check them (e.g. an invalid value in the preview blocks
-   * saving the event, admins save answers without checks) - the panel itself is the field
+   * the panel is the field: the dialog's form must not collect anything inside it (Ext.FormPanel collects the fields
+   * of every added container by these bubbling events)
    */
   bubbleEvents: [],
 
   initComponent () {
-    this.itemTypes = getItemTypes()
     this.form = null
     this.response = null
-    this.rows = {}
+    // the answers shown: the ones of the response, then the ones of FormFill (update:modelValue)
+    this.answers = []
     if (this.preview) {
       this.isFormField = false
     }
+    // a file of an answer is uploaded (FormFill)
+    this.uploading = false
+    this.addEvents(
+      /**
+       * @event answerchange
+       * an answer was changed by the user
+       * @param {Tine.Forms.ResponsePanel} this
+       */
+      'answerchange',
+      /**
+       * @event uploadingchange
+       * an upload of a file started / all uploads ended - no saving while uploading (isUploading())
+       * @param {Tine.Forms.ResponsePanel} this
+       * @param {Boolean} uploading
+       */
+      'uploadingchange'
+    )
+
+    // shallow: FormFill gets the arrays it emitted back as they are (no proxies - else it loads them again)
+    const { shallowReactive } = window.vue
+    this.fillProps = shallowReactive({
+      form: null,
+      itemTypes: this.itemTypes = getItemTypes(),
+      modelValue: [],
+      language: getDefaultLanguage(),
+      defaultLanguage: getDefaultLanguage(),
+      errors: {},
+      showBookedPlaces: !this.preview,
+      uploadFile: (file) => uploadTempFile(file),
+      acceptedFileTypes: getAllowedFileTypes().join(','),
+      downloadFile: (item) => this.openNode(item.config?.node_id, null),
+      openFile: this.preview ? null : (fileAnswer) => this.openNode(fileAnswer.value_node_id, fileAnswer),
+      priceFormatter: (price) => Ext.util.Format.money(price)
+    })
     Tine.Forms.ResponsePanel.superclass.initComponent.call(this)
+  },
+
+  onRender () {
+    Tine.Forms.ResponsePanel.superclass.onRender.apply(this, arguments)
+    this.mountVueApp()
+  },
+
+  /**
+   * FormFill in the body of the panel (bootstrap-scope: the bootstrap styles of the main screen are scoped)
+   */
+  mountVueApp () {
+    const { createApp, h } = window.vue
+    const app = getApp()
+    const formatMessage = function (template, ...args) {
+      return FormatMessage(app.i18n._hidden(template), ...args)
+    }
+    this.vueApp = createApp({
+      render: () => {
+        if (!this.fillProps.form) {
+          return null
+        }
+        if (!(this.fillProps.form.items || []).length) {
+          return h('div', { class: 'forms-response-empty' }, t('The form has no questions yet.'))
+        }
+        return h(FormFill, {
+          ...this.fillProps,
+          'onUpdate:modelValue': (answers) => this.onAnswersChange(answers),
+          onUploading: (uploading) => this.setUploading(uploading)
+        })
+      }
+    })
+    // the ids of the elements are unique per app: several forms on one page (e.g. the preview and an answer)
+    this.vueApp.config.idPrefix = this.id
+    this.vueApp.provide(Symbol.for('formatMessage'), { formatMessage, fmHidden: formatMessage })
+    this.vueApp.use(createBootstrap())
+    this.vueApp.mount(this.body.createChild({ cls: 'bootstrap-scope forms-response-fill' }).dom)
+  },
+
+  onDestroy () {
+    this.vueApp?.unmount()
+    this.vueApp = null
+    Tine.Forms.ResponsePanel.superclass.onDestroy.apply(this, arguments)
   },
 
   getLang () {
@@ -76,282 +156,73 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
 
   /**
    * @param {Object} form data of Forms_Model_Form with items and choices
-   * @param {Object|null} response data of Forms_Model_FormResponse (null: keep the current one)
+   * @param {Object|null} response data of Forms_Model_FormResponse: its answers are shown (e.g. another response, the
+   *  saved one with the stored files); null: keep the current one and the answers in the fields (e.g. the form changed)
    * @param {String|null} lang language of the texts (default: language of the response)
    */
   setForm (form, response, lang) {
     this.form = form
     if (response !== undefined && response !== null) {
       this.response = response
+      this.answers = _.cloneDeep(response.answers || [])
+      this.fillProps.modelValue = this.answers
+      this.fillProps.errors = {}
+      // FormFill drops the uploads of the answers before
+      this.setUploading(false)
+      // the loaded response: changes of the answers make the panel dirty (e.g. the list of the responses of a form)
+      this.originalValue = JSON.stringify(this.response)
     }
     this.lang = lang || null
-    this.renderForm()
+    this.fillProps.language = this.getLang()
+    this.fillProps.form = form
   },
 
-  getSortedItems () {
-    return _.sortBy(this.form?.items || [], (item) => item.sorting || 0)
-  },
-
-  renderForm () {
-    const answers = _.size(this.rows) ? this.getAnswersByItem() : this.getResponseAnswersByItem()
-    this.removeAll(true)
-    this.rows = {}
-
-    const items = this.getSortedItems()
-    if (!items.length) {
-      this.add({ xtype: 'box', html: '<div class="forms-response-empty">' + encode(t('The form has no questions yet.')) + '</div>' })
-    }
-    items.forEach((item) => {
-      const row = this.createRow(item, answers[item.id])
-      this.rows[item.id] = row
-      this.add(row.container)
-    })
-    this.doLayout()
-    this.updateRules()
-  },
-
-  createRow (item, answer) {
-    const lang = this.getLang()
-    const type = this.itemTypes[item.type] || {}
-    const label = getText(item.label, lang)
-    const description = getText(item.description, lang)
-    const level = Math.min(Math.max(parseInt(item.level, 10) || 1, 1), 5)
-    const row = { item, type, answer }
-
-    const parts = []
-    if (item.type === 'section') {
-      parts.push({ xtype: 'box', html: '<h3 class="forms-section-title">' + encode(label) + '</h3>' })
-    } else if (!['consent', 'file_ack'].includes(item.type) || !label) {
-      row.labelBox = new Ext.BoxComponent({ html: this.renderLabel(label, false), cls: 'forms-item-label' })
-      parts.push(row.labelBox)
-    }
-    if (description) {
-      parts.push({ xtype: 'box', cls: 'forms-item-description', html: '<div>' + nl2br(description) + '</div>' })
-    }
-
-    if (type.expectsAnswer) {
-      row.field = this.createField(item, answer, label)
-      if (row.field) {
-        parts.push(row.field)
-      }
-    }
-    row.errorBox = new Ext.BoxComponent({ cls: 'forms-item-error', html: '', hidden: true })
-    parts.push(row.errorBox)
-
-    row.container = new Ext.Container({
-      cls: 'forms-response-item forms-type-' + item.type,
-      style: 'margin: 0 0 12px ' + ((level - 1) * 20) + 'px;',
-      items: parts
-    })
-    return row
-  },
-
-  renderLabel (label, required) {
-    return '<div>' + encode(label) + (required ? ' <span class="forms-flag-required">*</span>' : '') + '</div>'
-  },
-
-  createField (item, answer, label) {
-    const onChange = () => this.onAnswerChange()
-    const lang = this.getLang()
-    const config = item.config || {}
-    const fieldName = 'forms-' + item.id + '-' + Ext.id()
-
-    const choiceLabel = (choice) => {
-      const infos = []
-      if (choice.price !== null && choice.price !== undefined && choice.price !== '' && Number(choice.price) !== 0) {
-        infos.push(Ext.util.Format.money(choice.price))
-      }
-      if (!this.preview && choice.total_places !== null && choice.total_places !== undefined && choice.total_places !== '') {
-        infos.push(String.format(t('{0} of {1} places booked'), choice.booked_places || 0, choice.total_places))
-      }
-      return encode(getText(choice.label, lang)) + (infos.length ? ' <span class="forms-choice-info">(' + encode(infos.join(', ')) + ')</span>' : '')
-    }
-    const choices = _.sortBy(item.choices || [], (choice) => choice.sorting || 0)
-    const chosen = getChosenIds(answer)
-
-    switch (item.type) {
-      case 'short_text':
-      case 'long_text': {
-        const FieldClass = item.type === 'short_text' ? Ext.form.TextField : Ext.form.TextArea
-        const field = new FieldClass({
-          hideLabel: true,
-          anchor: '100%',
-          enableKeyEvents: true,
-          maxLength: config.max_length || undefined,
-          value: answer?.value_text ?? '',
-          listeners: { keyup: _.debounce(onChange, 300), change: onChange }
-        })
-        field.getAnswer = () => ({ value_text: field.getValue() })
-        return field
-      }
-      case 'number': {
-        const field = new Ext.form.NumberField({
-          hideLabel: true,
-          width: 150,
-          allowDecimals: !config.integer,
-          minValue: config.min ?? Number.NEGATIVE_INFINITY,
-          maxValue: config.max ?? Number.MAX_VALUE,
-          enableKeyEvents: true,
-          value: answer?.value_number ?? '',
-          listeners: { keyup: _.debounce(onChange, 300), change: onChange }
-        })
-        field.getAnswer = () => {
-          const value = field.getValue()
-          return { value_number: value === '' || value === undefined ? null : value }
-        }
-        return field
-      }
-      case 'single_choice':
-      case 'multi_choice': {
-        if (!choices.length) {
-          return new Ext.BoxComponent({ html: '<i>' + encode(t('No answers yet.')) + '</i>' })
-        }
-        const single = item.type === 'single_choice'
-        const field = new (single ? Ext.form.RadioGroup : Ext.form.CheckboxGroup)({
-          hideLabel: true,
-          columns: 1,
-          items: choices.map((choice) => ({
-            boxLabel: choiceLabel(choice),
-            name: single ? fieldName : fieldName + '-' + choice.id,
-            inputValue: choice.id,
-            choiceId: choice.id,
-            checked: chosen.includes(choice.id)
-          })),
-          listeners: { change: onChange }
-        })
-        field.getAnswer = () => ({
-          value_choices: field.items.getRange().filter((box) => box.getValue()).map((box) => box.choiceId)
-        })
-        if (single) {
-          // a single choice can be cleared again by a click on it (it may be optional)
-          field.on('afterrender', () => {
-            field.items.each((radio) => {
-              radio.wasChecked = radio.getValue()
-              radio.getEl().on('click', () => {
-                if (radio.wasChecked) {
-                  radio.setValue(false)
-                  onChange()
-                }
-                field.items.each((other) => { other.wasChecked = other.getValue() })
-              })
-            })
-          })
-        }
-        return field
-      }
-      case 'dropdown': {
-        const field = new Ext.form.ComboBox({
-          hideLabel: true,
-          width: 300,
-          mode: 'local',
-          triggerAction: 'all',
-          editable: false,
-          valueField: 'value',
-          displayField: 'text',
-          store: new Ext.data.ArrayStore({
-            fields: ['value', 'text'],
-            data: [['', '']].concat(choices.map((choice) => [choice.id, getText(choice.label, lang)]))
-          }),
-          value: chosen[0] || '',
-          listeners: { select: onChange }
-        })
-        field.getAnswer = () => ({ value_choices: field.getValue() ? [field.getValue()] : [] })
-        return field
-      }
-      case 'consent':
-      case 'file_ack': {
-        let boxLabel = encode(label)
-        if (item.type === 'file_ack') {
-          boxLabel += ' <span class="forms-choice-info">(' + encode(config.file_name || t('No file yet')) + ')</span>'
-        }
-        const field = new Ext.form.Checkbox({
-          hideLabel: true,
-          boxLabel: boxLabel + '<span class="forms-required-marker"></span>',
-          checked: !isEmpty(item, answer, this.itemTypes),
-          listeners: { check: onChange }
-        })
-        field.getAnswer = () => ({ value_bool: field.getValue() })
-        return field
-      }
-      case 'file_upload': {
-        const nameBox = new Ext.form.DisplayField({ value: encode(answer?.value_label || t('No file yet')) })
-        const field = new Ext.Container({
-          layout: 'hbox',
-          height: 26,
-          items: [nameBox, { xtype: 'spacer', width: 10 }, createUploadButton({ text: t('Upload file') }, (tempFile) => {
-            field.fileAnswer = { value_node_id: tempFile.id, value_label: tempFile.name }
-            nameBox.setValue(encode(tempFile.name))
-            onChange()
-          })]
-        })
-        field.fileAnswer = answer?.value_node_id ? _.pick(answer, ['value_node_id', 'value_label']) : {}
-        field.getAnswer = () => ({ ...field.fileAnswer })
-        return field
-      }
-    }
-    return null
-  },
-
-  /**
-   * answers of the fields, item id => answer data (fields that are not rendered yet: the loaded answer)
-   */
-  getAnswersByItem () {
-    const answers = {}
-    _.forEach(this.rows, (row, itemId) => {
-      if (!row.field?.getAnswer) {
-        return
-      }
-      if (row.field.rendered) {
-        answers[itemId] = { item_id: itemId, ...row.field.getAnswer() }
-      } else if (row.answer) {
-        answers[itemId] = { ...row.answer, item_id: itemId }
-      }
-    })
-    return answers
-  },
-
-  getResponseAnswersByItem () {
-    return _.keyBy(this.response?.answers || [], (answer) => answer.item_id?.id || answer.item_id)
-  },
-
-  onAnswerChange () {
-    this.updateRules()
+  onAnswersChange (answers) {
+    this.answers = answers
+    this.fillProps.modelValue = answers
     this.fireEvent('answerchange', this)
   },
 
+  setUploading (uploading) {
+    if (this.uploading !== uploading) {
+      this.uploading = uploading
+      this.fireEvent('uploadingchange', this, uploading)
+    }
+  },
+
   /**
-   * shows / hides the questions and the required markers by the rules
+   * a file of an answer is uploaded: the answers must not be saved yet (the answer would be saved without the file)
    */
-  updateRules () {
-    const evaluator = new RuleEvaluator(this.form?.items || [], this.getAnswersByItem(), this.itemTypes)
-    let layout = false
-    _.forEach(this.rows, (row) => {
-      // only the rows whose state changed (this runs on every change of an answer)
-      const visible = evaluator.isVisible(row.item)
-      if (row.shownVisible !== visible) {
-        row.shownVisible = visible
-        row.container.setVisible(visible)
-        layout = true
+  isUploading () {
+    return this.uploading
+  },
+
+  /**
+   * opens a file (stored file of an answer, file to acknowledge) in the preview of the Filemanager (with download).
+   * Without access to the file in the Filemanager: the download url of the owner (getFileUrl), e.g. with the grants of
+   * the form
+   *
+   * @param {String} nodeId
+   * @param {Object|null} fileAnswer the stored answer of the file
+   */
+  async openNode (nodeId, fileAnswer) {
+    try {
+      if (!nodeId || !Tine.Tinebase.appMgr.isEnabled('Filemanager')) {
+        throw new Error('no Filemanager')
       }
-      if (!row.type.expectsAnswer) {
-        return
+      const nodeData = await Tine.Filemanager.getNode(nodeId)
+      Tine.Filemanager.QuickLookPanel.openWindow({
+        record: Tine.Tinebase.data.Record.setFromJson(nodeData, Tine.Filemanager.Model.Node),
+        initialApp: Tine.Tinebase.appMgr.get('Filemanager'),
+        requiredGrant: false
+      })
+    } catch (e) {
+      const url = fileAnswer ? this.getFileUrl?.(this.response, fileAnswer) : null
+      if (url) {
+        window.open(url, '_blank')
+      } else {
+        Ext.Msg.alert(t('Open file'), t('The file could not be opened.'))
       }
-      const required = evaluator.isRequired(row.item)
-      if (row.shownRequired === required && row.shownRequiredRendered) {
-        return
-      }
-      row.shownRequired = required
-      if (row.labelBox) {
-        setHtml(row.labelBox, this.renderLabel(getText(row.item.label, this.getLang()), required))
-        row.shownRequiredRendered = true
-      } else if (row.field?.rendered) {
-        const marker = row.container.getEl()?.child('.forms-required-marker')
-        marker?.update(required ? ' <span class="forms-flag-required">*</span>' : '')
-        row.shownRequiredRendered = !!marker
-      }
-    })
-    if (layout) {
-      this.doLayout()
     }
   },
 
@@ -359,14 +230,11 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
    * shows the errors of the server (Forms_Exception_Validation: item id => message)
    */
   markErrors (errors) {
-    _.forEach(this.rows, (row, itemId) => {
-      const message = errors?.[itemId]
-      setHtml(row.errorBox, message ? '<div>' + encode(message) + '</div>' : '')
-      row.errorBox.setVisible(!!message)
-      row.container[message ? 'addClass' : 'removeClass']('forms-response-item-invalid')
-    })
-    const first = _.find(this.rows, (row, itemId) => errors?.[itemId])
-    first?.container.getEl()?.scrollIntoView(this.body)
+    this.fillProps.errors = errors || {}
+    const first = Object.keys(errors || {})[0]
+    if (first) {
+      _.defer(() => this.body?.dom.querySelector('.forms-fill-invalid')?.scrollIntoView({ block: 'center' }))
+    }
   },
 
   // --- field interface for the edit dialog ---
@@ -377,34 +245,31 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
 
   setValue (value) {
     this.response = value && typeof value === 'object' ? _.cloneDeep(value) : null
-    if (this.form) {
-      this.rows = {}
-      this.renderForm()
-    }
-    this.originalValue = JSON.stringify(this.getValue())
+    this.answers = _.cloneDeep(this.response?.answers || [])
+    this.fillProps.modelValue = this.answers
+    this.fillProps.errors = {}
+    this.fillProps.language = this.getLang()
+    this.originalValue = JSON.stringify(this.response)
+    this.setUploading(false)
     return this
   },
 
   /**
-   * the response with the answers of the visible questions (ids of existing answers are kept)
+   * the response with the answers of the shown questions (FormFill: only the visible ones with an answer), with the
+   * meta data of the stored answers
    */
   getValue () {
     if (!this.form) {
       return this.response
     }
-    const evaluator = new RuleEvaluator(this.form.items || [], this.getAnswersByItem(), this.itemTypes)
-    const existing = this.getResponseAnswersByItem()
-    const answers = []
-    _.forEach(this.getAnswersByItem(), (answer, itemId) => {
-      const row = this.rows[itemId]
-      if (!row || !evaluator.isVisible(row.item) || isEmpty(row.item, answer, this.itemTypes)) {
-        return
+    const stored = _.keyBy((this.response?.answers || []).filter((answer) => answer.id), getItemId)
+    const answers = this.getShownAnswers(this.answers).map((answer) => {
+      const itemId = getItemId(answer)
+      return {
+        ...(stored[itemId] ? _.pick(stored[itemId], STORED_ANSWER_FIELDS) : {}),
+        ..._.omit(answer, STORED_ANSWER_FIELDS),
+        item_id: itemId
       }
-      // id and meta data of the stored answer: the server checks concurrent changes by seq / last_modified_time
-      const stored = existing[itemId]?.id
-        ? _.pick(existing[itemId], ['id', 'seq', 'created_by', 'creation_time', 'last_modified_by', 'last_modified_time'])
-        : {}
-      answers.push({ ...stored, ...answer })
     })
     return {
       ...(this.response || {}),
@@ -412,6 +277,17 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
       language: this.response?.language || this.getLang(),
       answers
     }
+  },
+
+  /**
+   * the answers of the shown questions with an answer, in the form of FormFill (stored answers and answers of FormFill
+   * compare equal)
+   */
+  getShownAnswers (answers) {
+    if (!this.form) {
+      return answers || []
+    }
+    return toAnswers(this.form, createAnswerState(this.form, answers || [], this.itemTypes), this.itemTypes)
   },
 
   getRawValue () {
@@ -423,19 +299,22 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
     if (this.preview) {
       return false
     }
-    return getOriginalJson(this) !== JSON.stringify(this.getValue())
+    // the original value: the response of setValue() (as JSON), or the value of the dialog's form (trackResetOnLoad)
+    return JSON.stringify(this.getShownAnswers(getOriginalValue(this)?.answers)) !==
+      JSON.stringify(this.getShownAnswers(this.answers))
   },
 
   reset () {
     this.setValue(getOriginalValue(this))
   },
 
+  // the answers are checked by the server - only an upload that is still running stops saving
   isValid () {
-    return true
+    return !this.uploading
   },
 
   validate () {
-    return true
+    return !this.uploading
   },
 
   markInvalid: Ext.emptyFn,
