@@ -749,7 +749,38 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
         $this->assertStringNotContainsString('style="background-image:url', $message->body);
         $this->assertStringNotContainsString('http://www.xing.com/img/xing/newsletter/navigation_bg.gif', $message->body);
     }
-    
+
+    /**
+     * external urls in the style attribute of a link (css url()) are images: they are removed like the other external
+     * images if filterEmailUris is on - the link itself stays
+     */
+    public function testPurifyRemovesCssUrlsOfLinks()
+    {
+        Felamimail_Config::getInstance()->set(Felamimail_Config::FILTER_EMAIL_URIS, true);
+
+        $purified = $this->_getController()->purifyBodyContent(
+            '<p><a href="https://example.org/1" style="background-image:url(https://tracker.example/a.gif)">'
+            . 'bg image</a></p>'
+            . '<p><a href="https://example.org/2" style="background:#fff url(https://tracker.example/b.gif) no-repeat">'
+            . 'bg shorthand</a></p>'
+            . '<ul><li><a href="https://example.org/3" style="list-style-image:url(https://tracker.example/c.gif)">list'
+            . '</a></li></ul>'
+            . '<p><a href="mailto:someone@example.org">mail</a></p>'
+            . '<p><img src="cid:image001@example.org"></p>',
+            'testmessageid'
+        );
+
+        $this->assertStringNotContainsString('tracker.example', $purified);
+        $links = [
+            'https://example.org/1', 'https://example.org/2', 'https://example.org/3', 'mailto:someone@example.org'
+        ];
+        foreach ($links as $link) {
+            $this->assertStringContainsString('href="' . $link . '"', $purified);
+        }
+        // inline images are still rewritten
+        $this->assertStringContainsString('Felamimail.getResource&amp;cid=image001@example.org', $purified);
+    }
+
     /**
      * validate fetching a complete message from order form
      */
