@@ -1429,18 +1429,20 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
     }
 
     /**
-     * the current paperslip / edocument (see getCurrentAttachedDocument()) and the other attached documents created
-     * for the current document_seq
+     * the current paperslip / edocument (see getCurrentAttachedDocument()) and all supporting documents (they are
+     * marked by the user and stay valid when the document changes)
      */
     public function getCurrentAttachedDocuments(): Tinebase_Record_RecordSet
     {
         $documentSeq = (int)$this->{self::FLD_DOCUMENT_SEQ};
         $result = $this->{self::FLD_ATTACHED_DOCUMENTS}->filter(
             fn(Sales_Model_Document_AttachedDocument $attachedDoc) => !in_array(
-                $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE},
-                self::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES,
-                true
-            ) && (int)$attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} === $documentSeq
+                    $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE},
+                    self::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES,
+                    true
+                ) && (Sales_Model_Document_AttachedDocument::TYPE_SUPPORTING_DOCUMENT ===
+                    $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE}
+                    || (int)$attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} === $documentSeq)
         );
         foreach (self::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES as $type) {
             if (null !== ($attachedDoc = $this->getCurrentAttachedDocument($type))) {
