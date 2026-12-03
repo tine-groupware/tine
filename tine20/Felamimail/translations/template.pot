@@ -160,6 +160,12 @@ msgstr ""
 msgid "Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed."
 msgstr ""
 
+msgid "Scan external images"
+msgstr ""
+
+msgid "Scan the external images of mails, which tine loads instead of the browser, with the antivirus scanner of the filesystem. SVG images are loaded with the scan only. Without a configured scanner the images are loaded without scan."
+msgstr ""
+
 msgid "System Account Folder Defaults"
 msgstr ""
 
@@ -754,7 +760,7 @@ msgstr ""
 msgid "IMAP Credentials Error"
 msgstr ""
 
-msgid "Your email login details are incorrect. Please check them or contact your administrator"
+msgid "Your email login details are incorrect. Please re-enter them."
 msgstr ""
 
 msgid "One of your folders was deleted or renamed by another client. Please update the folder list of this account."

@@ -771,9 +771,6 @@ msgstr "Keine Verbindung zum Empfangsserver-Server (IMAP)."
 msgid "IMAP Credentials Error"
 msgstr "Zugangsdaten für Empfangsserver (IMAP) falsch"
 
-msgid "Your email login details are incorrect. Please check them or contact your administrator"
-msgstr "Ihre E-Mail-Zugangsdaten sind falsch. Bitte kontaktieren Sie Ihren Administrator"
-
 msgid "One of your folders was deleted or renamed by another client. Please update the folder list of this account."
 msgstr "Einer Ihrer Ordner wurde von einem anderen Client gelöscht oder umbenannt.  Bitte aktualisieren Sie die Ordnerliste."
 
@@ -1814,3 +1811,11 @@ msgstr "Nur weitergeleitete E-Mail als .eml im Anhang"
 msgid "Depending on content format"
 msgstr "Abhängig vom Format"
 
+msgid "Scan external images"
+msgstr "Externe Bilder scannen"
+
+msgid "Scan the external images of mails, which tine loads instead of the browser, with the antivirus scanner of the filesystem. SVG images are loaded with the scan only. Without a configured scanner the images are loaded without scan."
+msgstr "Die externen Bilder von E-Mails, die tine anstelle des Browsers lädt, mit dem Virenscanner des Dateisystems prüfen. SVG-Bilder werden nur mit Prüfung geladen. Ohne eingerichteten Virenscanner werden die Bilder ohne Prüfung geladen."
+
+msgid "Your email login details are incorrect. Please re-enter them."
+msgstr "Ihre E-Mail-Zugangsdaten sind falsch. Bitte geben Sie sie erneut ein."
