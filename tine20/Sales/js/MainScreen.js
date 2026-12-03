@@ -13,7 +13,8 @@ Tine.Sales.MainScreen = Ext.extend(Tine.widgets.MainScreen, {
     appName: 'Sales',
     activeContentType: 'Product',
     contentTypes: [
-        {modelName: 'Product', requiredRight: 'manage_products', singularContainerMode: true},
+        // all users with access to Sales can see the products (read only without manage_products), it is the start module
+        {modelName: 'Product', singularContainerMode: true},
         {modelName: 'Customer', requiredRight: 'manage_customers', singularContainerMode: true},
         {modelName: 'Debitor', requiredRight: 'manage_customers', singularContainerMode: true},
         {modelName: 'Contract', requiredRight: 'manage_contracts', singularContainerMode: true, genericCtxActions: ['grants']},
