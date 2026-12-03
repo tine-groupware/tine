@@ -96,17 +96,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             const lang = this.lang || this.editDialog?.getForm?.()?.findField('document_language').getValue();
 
             if (_.isString(productData)) {
-                // manual position
-                if(position.get('type') === 'PRODUCT') {
-                    position.set('quantity', 1)
-                    position.set('unit', await this.getDefaultUnit())
-                    position.set('unit_price', 0)
-                    position.set('position_price', 0)
-                    position.set('position_discount_type', 'SUM')
-                    position.set('sales_tax_rate', Tine.Tinebase.configManager.get('salesTax'))
-                    position.set('sales_tax', 0)
-                    position.set('gross_price', 0)
-                    position.set('net_price', 0)
+                // manual position (quickadd) or position created in the edit dialog: keep what was entered there
+                if (position.isProductType()) {
+                    position.setManualProductDefaults(null, await this.getDefaultUnit())
                 }
 
             } else {
@@ -225,19 +217,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         return false;
     },
 
-    /**
-     * unit of a manual product position: piece (H87)
-     *
-     * NOTE: the unit is a record (UN/ECE Recommendation N°20, Sales_Model_EDocument_UnitOfMeasure) - the former
-     *       string 'PIECE' isn't a valid unit anymore (record with id = PIECE not found)
-     */
     getDefaultUnit() {
-        if (!this.defaultUnitPromise) {
-            this.defaultUnitPromise = Tine.Sales.searchEDocument_UnitOfMeasures([
-                { field: 'code', operator: 'equals', value: 'H87' }
-            ], {}).then((result) => result?.results?.[0] || null).catch(() => null);
-        }
-        return this.defaultUnitPromise;
+        return this.recordClass.getDefaultUnit();
     },
 
     onAfterManualSort() {
