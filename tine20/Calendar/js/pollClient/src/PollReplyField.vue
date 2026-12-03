@@ -55,34 +55,32 @@ export default defineComponent({
 })
 </script>
 
-<style scoped>
-.needs-action {
-  background-color: #FFF;
-  border: 1px solid #ccc;
-  background-image: url('../../../../images/icon-set/icon_invite.svg');
-}
-.accepted {
-  background-color: #b0d8d2;
-  background-image: url('../../../../images/icon-set/icon_calendar_attendee_accepted.svg');
-}
-.declined {
-  background-color: #eaa1c3;
-  background-image: url('../../../../images/icon-set/icon_calendar_attendee_cancle.svg');
-}
-.tentative {
-  background-color: #fef3cf;
-  background-image: url('../../../../images/icon-set/icon_calendar_attendee_tentative.svg');
-}
-
+<style scoped lang="scss">
 .reply-field {
   height: 100%;
   width: 100%;
   background-repeat: no-repeat;
   background-position: center center;
   background-size: 24px 24px;
-}
 
-.clickable {
-  cursor: pointer;
+  &.needs-action {
+    background-image: url('../../../../images/icon-set/icon_invite.svg');
+  }
+
+  &.accepted {
+    background-image: url('../../../../images/icon-set/icon_calendar_attendee_accepted.svg');
+  }
+
+  &.declined {
+    background-image: url('../../../../images/icon-set/icon_calendar_attendee_cancle.svg');
+  }
+
+  &.tentative {
+    background-image: url('../../../../images/icon-set/icon_calendar_attendee_tentative.svg');
+  }
+
+  &.clickable {
+    cursor: pointer;
+  }
 }
 </style>

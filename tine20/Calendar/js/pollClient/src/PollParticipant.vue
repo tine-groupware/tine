@@ -76,43 +76,48 @@ export default defineComponent({
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .reply-field {
   min-width: 84px;
 }
+
 td {
   padding: 0;
   border: none;
   height: inherit;
+
+  &:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+
+  &.table-info {
+    padding: 5px;
+  }
 }
 
-td:first-child {
-  position: sticky;
-  left: 0;
-  background: #fff;
-  z-index: 1;
-}
 tr {
   height: 4em;
-}
-tr.active {
-  font-weight: bold;
+
+  &.active {
+    font-weight: bold;
+  }
+
+  &.inactive {
+    font-weight: normal;
+  }
 }
 
 table.poll tr.active {
-  box-shadow: 0 0 0 1px #000;
 }
 
-tr.inactive {
-  font-weight: normal;
-}
-td.table-info {
-  padding: 5px;
-}
 .row-title {
   display: inline-block;
   text-align: left;
-  white-space: nowrap;}
+  white-space: nowrap;
+}
+
 input {
   margin: 0;
   border: none;
@@ -120,13 +125,14 @@ input {
   box-sizing: border-box;
   width: 100%;
   height: 50%;
-}
-input:focus {
-  outline: none;
-  border: none;
-}
-input[type=text] {
-  border-bottom: 1px solid #ccc;
-  margin-bottom: -1px;
+
+  &:focus {
+    outline: none;
+    border: none;
+  }
+
+  &[type=text] {
+    margin-bottom: -1px;
+  }
 }
 </style>

@@ -36,7 +36,9 @@ export default defineComponent({
 </script>
 
 
-<style scoped>
+<style scoped lang="scss">
+  @use "./variables" as *;
+
   .row {
     margin-top: 20px;
     text-align: right;
@@ -47,6 +49,6 @@ export default defineComponent({
   button.btn {
     border-radius: 0;
     border: none;
-    background-color: #0a62a4;
+    background-color: $poll-button-bg;
   }
 </style>
