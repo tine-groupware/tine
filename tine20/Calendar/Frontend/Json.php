@@ -344,6 +344,101 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public static ?string $getExternalFreeBusyInfoTestData = null;
 
     /**
+     * subnets not covered by FILTER_FLAG_NO_PRIV_RANGE / FILTER_FLAG_NO_RES_RANGE (in all php versions)
+     */
+    protected const NON_PUBLIC_SUBNETS = [
+        '100.64.0.0/10',    // shared address space (carrier grade nat)
+        '192.0.0.0/24',     // ietf protocol assignments
+        '198.18.0.0/15',    // benchmarking
+        '::ffff:0:0/96',    // ipv4 mapped
+        '64:ff9b::/96',     // nat64
+        '64:ff9b:1::/48',   // local nat64
+    ];
+
+    /**
+     * fetches the data of an external free/busy url
+     *
+     * the url comes from the client: only public https hosts are allowed, so the server can't be used to reach
+     * hosts of its internal network (SSRF). The connection goes to the checked ip only (no second dns lookup,
+     * independent of how curl parses the url), redirects are checked the same way.
+     *
+     * @param string $url
+     * @return string|false
+     */
+    protected function _fetchExternalFreeBusyData(string $url): string|false
+    {
+        $maxSize = 10 * 1024 * 1024;
+        for ($redirects = 0; $redirects <= 3; ++$redirects) {
+            $parts = parse_url($url);
+            if (
+                false === $parts || 'https' !== strtolower($parts['scheme'] ?? '') || empty($parts['host'])
+                || isset($parts['user']) || (isset($parts['port']) && 443 !== (int)$parts['port'])
+                || null === ($ip = $this->_getPublicIp(trim($parts['host'], '[]')))
+            ) {
+                return false;
+            }
+
+            $data = '';
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_CONNECT_TO => ['::' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip) . ':443'],
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT => 20,
+                CURLOPT_WRITEFUNCTION => function ($ch, string $chunk) use (&$data, $maxSize): int {
+                    if (strlen($data) + strlen($chunk) > $maxSize) {
+                        return 0; // abort
+                    }
+                    $data .= $chunk;
+                    return strlen($chunk);
+                },
+            ]);
+            $success = curl_exec($ch);
+            $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+            $location = curl_getinfo($ch, CURLINFO_REDIRECT_URL);
+            curl_close($ch);
+
+            if (false === $success) {
+                return false;
+            }
+            if ($status >= 300 && $status < 400 && $location) {
+                $url = $location;
+                continue;
+            }
+            return $status >= 200 && $status < 300 ? $data : false;
+        }
+        return false;
+    }
+
+    /**
+     * @param string $host
+     * @return string|null the ip to connect to, null if the host doesn't resolve or one of its ips is not public
+     */
+    protected function _getPublicIp(string $host): ?string
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            $ips = [$host];
+        } else {
+            $ips = gethostbynamel($host) ?: [];
+            foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $record) {
+                $ips[] = $record['ipv6'];
+            }
+        }
+        if (empty($ips)) {
+            return null;
+        }
+        foreach ($ips as $ip) {
+            if (
+                !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)
+                || \Symfony\Component\HttpFoundation\IpUtils::checkIp($ip, self::NON_PUBLIC_SUBNETS)
+            ) {
+                return null;
+            }
+        }
+        return $ips[0];
+    }
+
+    /**
      * @param array $freeBusyUrl
      * @return array of Calendar_Model_FreeBusy::toArray
      */
@@ -354,7 +449,7 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             throw new Tinebase_Exception_SystemGeneric('free busy url "' . $url . '" does not start with a https:// scheme');
         }
         if (!($fbData = static::$getExternalFreeBusyInfoTestData)) {
-            if (false === ($fbData = file_get_contents($url, length: 10 * 1024 * 1024))) {// read 10 MB max
+            if (false === ($fbData = $this->_fetchExternalFreeBusyData($url))) {
                 throw new Tinebase_Exception_SystemGeneric('could not fetch data from free busy url "' . $url . '"');
             }
         }
