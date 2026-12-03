@@ -1130,7 +1130,9 @@ Tine.Calendar.RrulePanel.INDIVIDUALcard = Ext.extend(Tine.Calendar.RrulePanel.Ab
         const exception = Tine.Tinebase.data.Record.setFromJson(baseEvent.data, Tine.Calendar.Model.Event);
         const duration = (baseEvent.get('dtend').getTime() - baseEvent.get('dtstart').getTime()) / 60000;
 
-        exception.set('base_event_id', individualEvent.get('base_event_id') || baseEvent.get('id'));
+        // NOTE: the dialog might show a recur instance, its id (fakeid...) is no base event id
+        exception.set('base_event_id', individualEvent.get('base_event_id') || baseEvent.get('base_event_id')
+            || baseEvent.get('id'));
         exception.set('id', '');
         exception.set('recurid', '');
         exception.set('dtstart', individualEvent.get('dtstart'));
