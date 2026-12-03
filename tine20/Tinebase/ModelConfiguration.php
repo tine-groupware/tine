@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Configuration
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2013-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2013-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Alexander Stintzing <a.stintzing@metaways.de>
  */
 
@@ -2026,6 +2026,59 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
     public function getContainerProperty()
     {
         return $this->_containerProperty ?: $this->_extendsContainer;
+    }
+
+    /**
+     * the acl is delegated to a dynamic record field (refModelField + refId), the delegate model differs per record
+     */
+    public function isDelegateAclFieldDynamic(): bool
+    {
+        return $this->_delegateAclField &&
+            self::TYPE_DYNAMIC_RECORD === ($this->_fields[$this->_delegateAclField][self::TYPE] ?? null);
+    }
+
+    /**
+     * returns the models the acl can be delegated to by a dynamic delegate acl field
+     *
+     * @return string[]
+     */
+    public function getDelegateAclAvailableModels(): array
+    {
+        if (!$this->isDelegateAclFieldDynamic()) {
+            return [];
+        }
+        $refModelField = $this->_fields[$this->_delegateAclField][self::CONFIG][self::REF_MODEL_FIELD] ?? null;
+        return $this->_fields[$refModelField][self::CONFIG][self::AVAILABLE_MODELS] ?? [];
+    }
+
+    /**
+     * returns the model of the record the acl of $record is delegated to
+     *
+     * @throws Tinebase_Exception_AccessDenied if the model is not available for acl delegation
+     */
+    public function getDelegateAclModel(Tinebase_Record_Interface $record): string
+    {
+        if (!$this->isDelegateAclFieldDynamic()) {
+            return $this->_fields[$this->_delegateAclField][self::CONFIG][self::RECORD_CLASS_NAME];
+        }
+        $model = $record->{$this->_fields[$this->_delegateAclField][self::CONFIG][self::REF_MODEL_FIELD]};
+        if (!is_string($model) || !in_array($model, $this->getDelegateAclAvailableModels(), true)) {
+            throw new Tinebase_Exception_AccessDenied('acl delegation model ' . print_r($model, true) .
+                ' is not available');
+        }
+        return $model;
+    }
+
+    /**
+     * returns the controller of the record the acl of $record is delegated to
+     */
+    public function getDelegateAclController(Tinebase_Record_Interface $record): Tinebase_Controller_Record_Abstract
+    {
+        if (!$this->isDelegateAclFieldDynamic()) {
+            $ctrl = $this->_fields[$this->_delegateAclField][self::CONFIG][self::CONTROLLER_CLASS_NAME];
+            return $ctrl::getInstance();
+        }
+        return Tinebase_Core::getApplicationInstance($this->getDelegateAclModel($record), '', true);
     }
 
     public function getTable()
