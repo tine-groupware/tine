@@ -350,12 +350,23 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             layout: 'fit',
             // NOTE: shown by updateFilterInfo
             tbar: {
-                hidden: true,
+                xtype: 'container',
                 cls: 'cs-filter-hint',
+                hidden: true,
                 items: [{
-                    xtype: 'tbtext',
-                    text: this.app.i18n._('Not all alternative filters restrict the site: the events are not grouped by site and the members of all sites are shown.')
-                }]
+                    xtype: 'v-alert',
+                    variant: 'warning',
+                    label: Ext.util.Format.htmlEncode(this.app.i18n._('Not all alternative filters restrict the site: the events are not grouped by site and the members of all sites are shown.'))
+                }],
+                listeners: {
+                    // NOTE: the alert is a vue component which is mounted async - the grid needs to adopt its height
+                    //       (syncSize doesn't help as panels defer their height)
+                    afterrender: (hint) => {
+                        const resizeObserver = new ResizeObserver(() => this.membersGrid.syncHeight());
+                        resizeObserver.observe(hint.getEl().dom);
+                        hint.on('beforedestroy', () => resizeObserver.disconnect());
+                    }
+                }
             },
             store: this.eventStore,
             csRolesStore: this.csRolesStore,
@@ -476,12 +487,8 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
         this.buttonFilter.setText(this.buttonFilter.initialConfig.text + (count ?
             `&nbsp;<span class="cs-count" style="background-color: red;">${count}</span>` : ''));
 
-        const hint = this.membersGrid.getTopToolbar();
-        const showHint = Tine.Tinebase.featureEnabled('featureSite') && this.getEventFilterSites(filters).isPartial;
-        if (hint.hidden === showHint) {
-            hint.setVisible(showHint);
-            this.membersGrid.syncSize();
-        }
+        // NOTE: the grid adopts the height of the hint by its resize observer
+        this.membersGrid.getTopToolbar().setVisible(Tine.Tinebase.featureEnabled('featureSite') && this.getEventFilterSites(filters).isPartial);
     },
 
     onPeriodChange: function(combo, value, oldValue) {
