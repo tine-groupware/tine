@@ -23,6 +23,27 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.onRecordLoad();
     },
 
+    /**
+     * a product position doesn't need a product (manual position, like in the quickadd): defaults for a new position
+     * and when the type is changed to a product type
+     */
+    setManualProductDefaults() {
+        const vatProcedure = this.documentEditDialog?.record?.get('vat_procedure');
+        this.record.setManualProductDefaults(vatProcedure, null);
+        ['quantity', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
+            this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName));
+        });
+
+        if (!this.record.get('unit')) {
+            this.recordClass.getDefaultUnit().then((unit) => {
+                if (unit && !this.isDestroyed && !this.record.get('unit')) {
+                    this.record.set('unit', unit);
+                    this.getForm().findField('unit')?.setValue(unit);
+                }
+            });
+        }
+    },
+
     checkStates() {
         if (this.loadRequest) {
             return _.delay(_.bind(this.checkStates, this), 250);
@@ -31,10 +52,16 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
         const type = this.record.get('type');
         const isProductType = this.record.isProductType();
-        const productId = this.record.get('product_id');
-        const isEmptyProduct = isProductType && !productId && !this.record.get('title') && !this.record.get('description');
-        
-        this.getForm().findField('product_id').allowBlank = !isProductType;
+
+        // NOTE: the first check is the load: only a new (empty) position gets defaults, not e.g. a set / bundle
+        //       position without price
+        const isFirstCheck = this.lastCheckedIsProductType === undefined;
+        const isNewPosition = !this.record.get('title') && !this.record.get('product_id');
+        if (isProductType && (isFirstCheck ? isNewPosition : !this.lastCheckedIsProductType)) {
+            this.setManualProductDefaults();
+        }
+        this.lastCheckedIsProductType = isProductType;
+
         this.getForm().items.items.forEach((field) => {
             // NOTE: the position (number, sorting) is needed for all types - clearing it moves the position
             const isGenericField = ['type', 'pos_number', 'title', 'grouping', 'sorting'].concat(type === 'TEXT' ? 'description' : []).indexOf(field.name) >= 0;
@@ -47,9 +74,7 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                 if (field.clearValue) field.clearValue();
             }
 
-            // disable fields unless product is chosen
-            field.setDisabled(this.fixedFields.get(field.name) ||
-                (isEmptyProduct && ['type', 'product_id'].indexOf(field.name) < 0));
+            field.setDisabled(!!this.fixedFields.get(field.name));
 
             this.currencySymbol && _.isFunction(field.setCurrencySymbol) ? field.setCurrencySymbol(this.currencySymbol) : null;
         });
