@@ -73,6 +73,8 @@ Tine.Felamimail.sieve.RuleEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog
         var cardLayout = Ext.getCmp(this.idPrefix + 'CardLayout').getLayout();
         if (cardLayout !== 'card') {
             cardLayout.setActiveItem(this.idPrefix + type);
+            // the action may need another height (e.g. text) - the filter rows above adapt (afterlayout)
+            this.conditionsPanel.ownerCt?.doLayout();
             if (this.record.get('action_type') == type) {
                 var field = this.getForm().findField('action_argument_' + type);
                 if (field !== null) {
@@ -364,10 +366,19 @@ Tine.Felamimail.sieve.RuleEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog
                     scope: this,
                     afterlayout: function(ct, layout) {
                         ct.suspendEvents();
-                        if (this.conditionsPanel.getHeight() < 170) {
-                            ct.setHeight(this.conditionsPanel.getHeight() + 35);
-                        }
-                        ct.ownerCt.layout.layout();
+                        // as high as the conjunction combo + the filter rows need (measured - the conjunction row
+                        // is higher than a fixed offset in the current theme), but leave the space the action below
+                        // needs - the filter rows scroll then
+                        const outer = ct.ownerCt;
+                        const action = outer.items.get(1);
+                        const conjunctionHeight = ct.items.get(0).getHeight();
+                        const actionHeight = action.rendered && action.layout.innerCt
+                            ? action.getHeight() - action.body.getHeight() + action.layout.innerCt.getHeight() : 0;
+                        ct.setHeight(Math.max(conjunctionHeight, Math.min(
+                            conjunctionHeight + this.conditionsPanel.getHeight(),
+                            outer.body.getHeight() - actionHeight
+                        )));
+                        outer.layout.layout();
                         ct.resumeEvents();
                     }
                 }
