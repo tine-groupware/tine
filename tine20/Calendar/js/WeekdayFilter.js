@@ -117,8 +117,11 @@ Tine.Calendar.WeekdayFilterValueField = Ext.extend(Ext.ux.form.LayerCombo, {
 
     setFormValue: function(value) {
         if (!value) return ;
-        value.forEach((data, idx) => {
-            this.bydayItems[idx].setValue(!!data);
+        // NOTE: value contains the selected weekdays (0 = sunday) and false for the others
+        const weekdays = value.filter((day) => day !== false && day !== null && day !== '').map(String);
+        this.bydayItems.forEach((item, idx) => {
+            const day = (idx+Ext.DatePicker.prototype.startDay)%7;
+            item.setValue(weekdays.includes(String(day)));
         })
     }
 });
