@@ -13,78 +13,6 @@ msgstr ""
 "X-Poedit-SourceCharset: utf-8\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
-msgid "Manage Products"
-msgstr ""
-
-msgid "Add, edit and delete products."
-msgstr ""
-
-msgid "Manage Contracts"
-msgstr ""
-
-msgid "Add, edit and delete contracts."
-msgstr ""
-
-msgid "Manage Cost Centers"
-msgstr ""
-
-msgid "Add, edit and delete cost centers."
-msgstr ""
-
-msgid "Manage Customers"
-msgstr ""
-
-msgid "Add, edit and delete customers."
-msgstr ""
-
-msgid "Manage Suppliers"
-msgstr ""
-
-msgid "Add, edit and delete suppliers."
-msgstr ""
-
-msgid "manage invoices"
-msgstr ""
-
-msgid "Add, edit and delete invoices."
-msgstr ""
-
-msgid "Manage Order Confirmations"
-msgstr ""
-
-msgid "Add, edit and delete order confirmations."
-msgstr ""
-
-msgid "Manage Offers"
-msgstr ""
-
-msgid "Add, edit and delete offers."
-msgstr ""
-
-msgid "Manage Purchase Invoices"
-msgstr ""
-
-msgid "Add, edit and delete purchase invoices."
-msgstr ""
-
-msgid "Change number of an order confirmation"
-msgstr ""
-
-msgid "Allow changing the number of an order confirmation during the update."
-msgstr ""
-
-msgid "Set number of invoices"
-msgstr ""
-
-msgid "Allow to set the number of an invoice."
-msgstr ""
-
-msgid "Manage Divisions"
-msgstr ""
-
-msgid "Add, edit and delete divisions"
-msgstr ""
-
 msgid "Manage Credits"
 msgstr ""
 
@@ -413,9 +341,6 @@ msgid "Shared"
 msgstr ""
 
 msgid "Own"
-msgstr ""
-
-msgid "Product Unit"
 msgstr ""
 
 msgid "Piece"
@@ -2703,4 +2628,87 @@ msgid "eDocument type is not supported"
 msgstr ""
 
 msgid "Service disruption of view service"
+msgstr ""
+
+msgid "Create, edit and delete products"
+msgstr ""
+
+msgid "All users with access to Sales can see the products. This right additionally allows to create, edit and delete them."
+msgstr ""
+
+msgid "Create, edit and delete customers"
+msgstr ""
+
+msgid "All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions."
+msgstr ""
+
+msgid "Create, edit and delete suppliers"
+msgstr ""
+
+msgid "All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers."
+msgstr ""
+
+msgid "Show module contracts"
+msgstr ""
+
+msgid "Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders."
+msgstr ""
+
+msgid "Show module offers"
+msgstr ""
+
+msgid "Shows the module offers. Who can see and edit offers is defined by the grants of the divisions."
+msgstr ""
+
+msgid "Show modules orders and deliveries"
+msgstr ""
+
+msgid "Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions."
+msgstr ""
+
+msgid "Show module invoices"
+msgstr ""
+
+msgid "Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions."
+msgstr ""
+
+msgid "Show module credits"
+msgstr ""
+
+msgid "Shows the module credits. Who can see and edit credits is defined by the grants of the divisions."
+msgstr ""
+
+msgid "Show module purchase invoices"
+msgstr ""
+
+msgid "Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions."
+msgstr ""
+
+msgid "Create divisions"
+msgstr ""
+
+msgid "All users can see the divisions. Editing and deleting a division needs its admin grant."
+msgstr ""
+
+msgid "Change number of legacy offers and order confirmations"
+msgstr ""
+
+msgid "Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents."
+msgstr ""
+
+msgid "Set number of legacy invoices"
+msgstr ""
+
+msgid "Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents."
+msgstr ""
+
+msgid "Unit of measure"
+msgid_plural "Units of measure"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Active"
+msgstr ""
+
+msgid "GENDER_Unit of measure"
 msgstr ""

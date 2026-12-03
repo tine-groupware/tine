@@ -23,6 +23,7 @@ class Sales_AllTests
     public static function suite ()
     {
         $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Sales All Tests');
+        $suite->addTestSuite(Sales_Acl_RightsTest::class);
         $suite->addTestSuite(Sales_Backend_ContractTest::class);
         $suite->addTestSuite(Sales_Backend_NumberTest::class);
         $suite->addTestSuite(Sales_BoilerplateControllerTest::class);

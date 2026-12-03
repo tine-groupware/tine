@@ -8,7 +8,7 @@
  * @subpackage  HTMLPurifier
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * @copyright   Copyright (c) 2013 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2013-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -35,7 +35,7 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
             . ' TOKEN: ' . var_export($token, TRUE));
 
 
-        return $this->_checkExternalUrl($uri, $token);
+        return $this->_checkExternalUrl($uri, $token, $context->get('CurrentAttr', true));
     }
     
     /**
@@ -43,11 +43,12 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
      * 
      * @param HTMLPurifier_URI $uri
      * @param HTMLPurifier_Token $token
+     * @param string|null $attr attribute of the uri (null: not in an attribute)
      * @return boolean
      * 
      * @todo use a different namespace for src= e.g. tine20:src= $context->attr[tine20:URI] = OR use "library/extjs/blank.gif?resourceURI"
      */
-    protected function _checkExternalUrl($uri, $token)
+    protected function _checkExternalUrl($uri, $token, $attr = null)
     {
         // remove URIs with no scheme (relative paths like /content/tmp/...)
         if (empty($uri->host)) {
@@ -56,8 +57,9 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
 
         $result = in_array($uri->scheme, array('http', 'https', 'mailto'));
         
-        // only allow external urls in anchors for the moment
-        $result = $result && $token->name === 'a';
+        // only allow external urls in links (href) for the moment - urls in the style attribute of a link
+        // (css url(), e.g. background-image) are loaded as images by the browser
+        $result = $result && $token->name === 'a' && $attr === 'href';
         
 //         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ 
 //             . ' Moving uri to another namespace and replace current uri with blank.gif: ' . $uri->toString());

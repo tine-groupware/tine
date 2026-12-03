@@ -13,84 +13,6 @@ msgstr ""
 "X-Poedit-SourceCharset: utf-8\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
-msgid "Manage Products"
-msgstr "Manage Products"
-
-msgid "Add, edit and delete products."
-msgstr "Add, edit and delete products."
-
-msgid "Manage Contracts"
-msgstr "Manage Contracts"
-
-msgid "Add, edit and delete contracts."
-msgstr "Add, edit and delete contracts."
-
-msgid "Manage Cost Centers"
-msgstr "Manage Cost Centers"
-
-msgid "Add, edit and delete cost centers."
-msgstr "Add, edit and delete cost centers."
-
-msgid "Manage Customers"
-msgstr "Manage Customers"
-
-msgid "Add, edit and delete customers."
-msgstr "Add, edit and delete customers."
-
-msgid "Manage Suppliers"
-msgstr "Manage Suppliers"
-
-msgid "Add, edit and delete suppliers."
-msgstr "Add, edit and delete suppliers."
-
-msgid "manage invoices"
-msgstr "manage invoices"
-
-msgid "Add, edit and delete invoices."
-msgstr "Add, edit and delete invoices."
-
-msgid "Manage Order Confirmations"
-msgstr "Manage Order Confirmations"
-
-msgid "Add, edit and delete order confirmations."
-msgstr "Add, edit and delete order confirmations."
-
-msgid "Manage Offers"
-msgstr "Manage Offers"
-
-msgid "Add, edit and delete offers."
-msgstr "Add, edit and delete offers."
-
-msgid "Manage Purchase Invoices"
-msgstr "Manage Purchase Invoices"
-
-msgid "Add, edit and delete purchase invoices."
-msgstr "Add, edit and delete purchase invoices."
-
-msgid "Change number of an order confirmation"
-msgstr "Change number of an order confirmation"
-
-msgid "Allow changing the number of an order confirmation during the update."
-msgstr "Allow changing the number of an order confirmation during the update."
-
-msgid "Set number of invoices"
-msgstr "Set number of invoices"
-
-msgid "Allow to set the number of an invoice."
-msgstr "Allow to set the number of an invoice."
-
-msgid "Manage Divisions"
-msgstr "Manage Divisions"
-
-msgid "Add, edit and delete divisions"
-msgstr "Add, edit and delete divisions"
-
-msgid "Manage Credits"
-msgstr "Manage Credits"
-
-msgid "Add, edit and delete credits."
-msgstr "Add, edit and delete credits."
-
 msgid "Auto Invoice Contract Interval"
 msgstr "Auto Invoice Contract Interval"
 
@@ -414,9 +336,6 @@ msgstr "Shared"
 
 msgid "Own"
 msgstr "Own"
-
-msgid "Product Unit"
-msgstr "Product Unit"
 
 msgid "Piece"
 msgstr "Piece"
@@ -2704,3 +2623,86 @@ msgstr "eDocument type is not supported"
 
 msgid "Service disruption of view service"
 msgstr "Service disruption of view service"
+
+msgid "Create, edit and delete products"
+msgstr "Create, edit and delete products"
+
+msgid "All users with access to Sales can see the products. This right additionally allows to create, edit and delete them."
+msgstr "All users with access to Sales can see the products. This right additionally allows to create, edit and delete them."
+
+msgid "Create, edit and delete customers"
+msgstr "Create, edit and delete customers"
+
+msgid "All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions."
+msgstr "All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions."
+
+msgid "Create, edit and delete suppliers"
+msgstr "Create, edit and delete suppliers"
+
+msgid "All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers."
+msgstr "All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers."
+
+msgid "Show module contracts"
+msgstr "Show module contracts"
+
+msgid "Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders."
+msgstr "Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders."
+
+msgid "Show module offers"
+msgstr "Show module offers"
+
+msgid "Shows the module offers. Who can see and edit offers is defined by the grants of the divisions."
+msgstr "Shows the module offers. Who can see and edit offers is defined by the grants of the divisions."
+
+msgid "Show modules orders and deliveries"
+msgstr "Show modules orders and deliveries"
+
+msgid "Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions."
+msgstr "Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions."
+
+msgid "Show module invoices"
+msgstr "Show module invoices"
+
+msgid "Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions."
+msgstr "Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions."
+
+msgid "Show module credits"
+msgstr "Show module credits"
+
+msgid "Shows the module credits. Who can see and edit credits is defined by the grants of the divisions."
+msgstr "Shows the module credits. Who can see and edit credits is defined by the grants of the divisions."
+
+msgid "Show module purchase invoices"
+msgstr "Show module purchase invoices"
+
+msgid "Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions."
+msgstr "Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions."
+
+msgid "Create divisions"
+msgstr "Create divisions"
+
+msgid "All users can see the divisions. Editing and deleting a division needs its admin grant."
+msgstr "All users can see the divisions. Editing and deleting a division needs its admin grant."
+
+msgid "Change number of legacy offers and order confirmations"
+msgstr "Change number of legacy offers and order confirmations"
+
+msgid "Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents."
+msgstr "Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents."
+
+msgid "Set number of legacy invoices"
+msgstr "Set number of legacy invoices"
+
+msgid "Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents."
+msgstr "Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents."
+
+msgid "Unit of measure"
+msgid_plural "Units of measure"
+msgstr[0] "Unit of measure"
+msgstr[1] "Units of measure"
+
+msgid "Active"
+msgstr "Active"
+
+msgid "GENDER_Unit of measure"
+msgstr "GENDER_Unit of measure"

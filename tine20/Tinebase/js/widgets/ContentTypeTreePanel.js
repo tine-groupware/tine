@@ -142,7 +142,16 @@ Ext.extend(Tine.widgets.ContentTypeTreePanel, Ext.tree.TreePanel, {
             }
 
             var contentType = ct.contentType ? ct.contentType : recordClass.getMeta('modelName');
-            
+
+            // check requiredRight if any (before the group node - no empty groups)
+            // add check for model name also
+            if (
+                ct.requiredRight && recordClass &&
+                ! Tine.Tinebase.common.hasRight(ct.requiredRight, (ct.appName || this.app.appName), recordClass.getMeta('recordsName').toLowerCase()) &&
+                ! Tine.Tinebase.common.hasRight(ct.requiredRight, (ct.appName || this.app.appName), recordClass.getMeta('modelName').toLowerCase()) &&
+                ! Tine.Tinebase.common.hasRight(ct.requiredRight, (ct.appName || this.app.appName), recordClass.getMeta('modelName').toLowerCase() + 's')
+            ) return true;
+
             var group = ct.group || (recordClass ? recordClass.getMeta('group') : false);
             
             if (group) {
@@ -160,15 +169,6 @@ Ext.extend(Tine.widgets.ContentTypeTreePanel, Ext.tree.TreePanel, {
             } else {
                 var parentNode = treeRoot;
             }
-            
-            // check requiredRight if any
-            // add check for model name also
-            if (
-                ct.requiredRight && recordClass &&
-                ! Tine.Tinebase.common.hasRight(ct.requiredRight, (ct.appName || this.app.appName), recordClass.getMeta('recordsName').toLowerCase()) &&
-                ! Tine.Tinebase.common.hasRight(ct.requiredRight, (ct.appName || this.app.appName), recordClass.getMeta('modelName').toLowerCase()) &&
-                ! Tine.Tinebase.common.hasRight(ct.requiredRight, (ct.appName || this.app.appName), recordClass.getMeta('modelName').toLowerCase() + 's')
-            ) return true;
 
             var c = {
                 id : 'treenode-' + contentType,

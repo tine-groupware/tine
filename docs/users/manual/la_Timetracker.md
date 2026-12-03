@@ -49,7 +49,7 @@ Nach Überschreiten der Buchungsfrist können Anwender auf dieses Zeitkonto kein
 
 Abgerechnet am ist ein Datumsfeld und erlaubt Ihnen, das Datum der Abrechnung des betreffenden Zeitkontos zu setzen.
 
-Im nächsten Feld können Sie dem Zeitkonto eine Kostenstelle zuweisen. Damit werden die hier erfassten Aufwände dieser Kostenstelle zugeordnet. Wie Kostenstellen angelegt werden, lesen Sie bitte im [Sales - Kostenstellen](ha_Sales.md/#kostenstellen) nach.
+Im nächsten Feld können Sie dem Zeitkonto eine Kostenstelle zuweisen. Damit werden die hier erfassten Aufwände dieser Kostenstelle zugeordnet. Kostenstellen pflegen Sie in der Anwendung Stammdaten unter Allgemeine Daten → Auswertungsdimensionen.
 
 Mit dem letzten Feld auf dieser Maske weisen Sie dem Zeitkonto einen Verantwortlichen zu. Dabei können Sie auf den gesamten Kontaktpool Ihrer {{ branding.title }}-Installation zugreifen, d.h. es können auch externe Personen zu Verantwortlichen eines Zeitkontos gemacht werden, nicht nur {{ branding.title }}-Benutzer.
 

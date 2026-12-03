@@ -26,84 +26,6 @@ msgstr ""
 "X-Poedit-Language: en\n"
 "X-Poedit-SourceCharset: utf-8\n"
 
-msgid "Manage Products"
-msgstr "Produkte verwalten"
-
-msgid "Add, edit and delete products."
-msgstr "Produkte hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Contracts"
-msgstr "Verträge verwalten"
-
-msgid "Add, edit and delete contracts."
-msgstr "Verträge hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Cost Centers"
-msgstr "Kostenstellen verwalten"
-
-msgid "Add, edit and delete cost centers."
-msgstr "Kostenstellen hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Customers"
-msgstr "Kund*innen verwalten"
-
-msgid "Add, edit and delete customers."
-msgstr "Kund*innen hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Suppliers"
-msgstr "Lieferanten verwalten"
-
-msgid "Add, edit and delete suppliers."
-msgstr "Lieferanten hinzufügen, editieren oder entfernen."
-
-msgid "manage invoices"
-msgstr "Rechnungen verwalten"
-
-msgid "Add, edit and delete invoices."
-msgstr "Rechnungen hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Order Confirmations"
-msgstr "Auftragsbestätigungen verwalten"
-
-msgid "Add, edit and delete order confirmations."
-msgstr "Auftragsbestätigungen hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Offers"
-msgstr "Angebote verwalten"
-
-msgid "Add, edit and delete offers."
-msgstr "Angebote hinzufügen, bearbeiten und löschen."
-
-msgid "Manage Purchase Invoices"
-msgstr "Eingangsrechnungen verwalten"
-
-msgid "Add, edit and delete purchase invoices."
-msgstr "Eingangsrechnungen hinzufügen, editieren oder entfernen."
-
-msgid "Change number of an order confirmation"
-msgstr "Nummer einer Auftragsbestätigung ändern"
-
-msgid "Allow changing the number of an order confirmation during the update."
-msgstr "Änderung der Nummer einer Auftragsbestätigung beim Update erlauben."
-
-msgid "Set number of invoices"
-msgstr "Rechnungsnummer manuell vergeben"
-
-msgid "Allow to set the number of an invoice."
-msgstr "Erlaubt, die Rechnungsnummer manuell zu vergeben."
-
-msgid "Manage Divisions"
-msgstr "Geschäftsbereiche verwalten"
-
-msgid "Add, edit and delete divisions"
-msgstr "Geschäftsbereiche hinzufügen, bearbeiten und löschen"
-
-msgid "Manage Credits"
-msgstr "Gutschriften verwalten"
-
-msgid "Add, edit and delete credits."
-msgstr "Gutschriften hinzufügen, bearbeiten und löschen."
-
 msgid "Auto Invoice Contract Interval"
 msgstr "Vertragsintervall automatisch abrechnen"
 
@@ -427,9 +349,6 @@ msgstr "Gemeinsam"
 
 msgid "Own"
 msgstr "Eigen"
-
-msgid "Product Unit"
-msgstr "Produkt Einheit"
 
 msgid "Piece"
 msgstr "Stück"
@@ -2750,3 +2669,86 @@ msgstr "Die Positionen werden neu aus dem PDF der vorherigen Rechnung eingelesen
 
 msgid "The accountables of the invoice changed, its positions are not up to date anymore. The invoice can only be booked after it has been updated."
 msgstr "Die abzurechnenden Leistungen der Rechnung haben sich geändert, ihre Positionen sind nicht mehr aktuell. Die Rechnung kann erst nach ihrer Aktualisierung gebucht werden."
+
+msgid "Create, edit and delete products"
+msgstr "Produkte anlegen, bearbeiten und löschen"
+
+msgid "All users with access to Sales can see the products. This right additionally allows to create, edit and delete them."
+msgstr "Produkte sehen alle Benutzer*innen mit Zugriff auf Sales. Dieses Recht erlaubt zusätzlich, sie anzulegen, zu bearbeiten und zu löschen."
+
+msgid "Create, edit and delete customers"
+msgstr "Kund*innen anlegen, bearbeiten und löschen"
+
+msgid "All users with access to Sales can see the customers. This right additionally allows to create, edit and delete them and shows the modules customers and debitors. Access to the debitors is defined by the grants of the divisions."
+msgstr "Kund*innen sehen alle Benutzer*innen mit Zugriff auf Sales. Dieses Recht erlaubt zusätzlich, sie anzulegen, zu bearbeiten und zu löschen, und zeigt die Module Kund*innen und Debitoren. Den Zugriff auf die Debitoren legen die Berechtigungen der Geschäftsbereiche fest."
+
+msgid "Create, edit and delete suppliers"
+msgstr "Lieferanten anlegen, bearbeiten und löschen"
+
+msgid "All users with access to Sales can see the suppliers. This right additionally allows to create, edit and delete them and shows the module suppliers."
+msgstr "Lieferanten sehen alle Benutzer*innen mit Zugriff auf Sales. Dieses Recht erlaubt zusätzlich, sie anzulegen, zu bearbeiten und zu löschen, und zeigt das Modul Lieferanten."
+
+msgid "Show module contracts"
+msgstr "Modul Verträge anzeigen"
+
+msgid "Shows the module contracts. Who can see and edit contracts is defined by the grants of the contract folders."
+msgstr "Zeigt das Modul Verträge. Wer Verträge sehen und bearbeiten darf, legen die Berechtigungen der Vertragsordner fest."
+
+msgid "Show module offers"
+msgstr "Modul Angebote anzeigen"
+
+msgid "Shows the module offers. Who can see and edit offers is defined by the grants of the divisions."
+msgstr "Zeigt das Modul Angebote. Wer Angebote sehen und bearbeiten darf, legen die Berechtigungen der Geschäftsbereiche fest."
+
+msgid "Show modules orders and deliveries"
+msgstr "Module Aufträge und Lieferungen anzeigen"
+
+msgid "Shows the modules orders and deliveries. Who can see and edit orders and deliveries is defined by the grants of the divisions."
+msgstr "Zeigt die Module Aufträge und Lieferungen. Wer Aufträge und Lieferungen sehen und bearbeiten darf, legen die Berechtigungen der Geschäftsbereiche fest."
+
+msgid "Show module invoices"
+msgstr "Modul Rechnungen anzeigen"
+
+msgid "Shows the module invoices. Who can see and edit invoices is defined by the grants of the divisions."
+msgstr "Zeigt das Modul Rechnungen. Wer Rechnungen sehen und bearbeiten darf, legen die Berechtigungen der Geschäftsbereiche fest."
+
+msgid "Show module credits"
+msgstr "Modul Gutschriften anzeigen"
+
+msgid "Shows the module credits. Who can see and edit credits is defined by the grants of the divisions."
+msgstr "Zeigt das Modul Gutschriften. Wer Gutschriften sehen und bearbeiten darf, legen die Berechtigungen der Geschäftsbereiche fest."
+
+msgid "Show module purchase invoices"
+msgstr "Modul Eingangsrechnungen anzeigen"
+
+msgid "Shows the module purchase invoices. Who can see, edit and approve purchase invoices is defined by the grants of the divisions."
+msgstr "Zeigt das Modul Eingangsrechnungen. Wer Eingangsrechnungen sehen, bearbeiten und freigeben darf, legen die Berechtigungen der Geschäftsbereiche fest."
+
+msgid "Create divisions"
+msgstr "Geschäftsbereiche anlegen"
+
+msgid "All users can see the divisions. Editing and deleting a division needs its admin grant."
+msgstr "Geschäftsbereiche sehen alle Benutzer*innen. Zum Bearbeiten und Löschen eines Geschäftsbereichs ist dessen Admin-Berechtigung nötig."
+
+msgid "Change number of legacy offers and order confirmations"
+msgstr "Nummer alter Angebote und Auftragsbestätigungen ändern"
+
+msgid "Allows to change the number of an offer or order confirmation of the legacy modules. No effect on the new documents."
+msgstr "Erlaubt, die Nummer eines Angebots oder einer Auftragsbestätigung der alten Module zu ändern. Keine Wirkung auf die neuen Belege."
+
+msgid "Set number of legacy invoices"
+msgstr "Nummer alter Rechnungen manuell vergeben"
+
+msgid "Allows to set the number of an invoice of the legacy invoice module. No effect on the new documents."
+msgstr "Erlaubt, die Nummer einer Rechnung im alten Rechnungsmodul manuell zu vergeben. Keine Wirkung auf die neuen Belege."
+
+msgid "Unit of measure"
+msgid_plural "Units of measure"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Active"
+msgstr ""
+
+msgid "GENDER_Unit of measure"
+msgstr ""
