@@ -1169,6 +1169,12 @@ msgstr "Please Report what you did to complete this dispatch process."
 msgid "Send Email for this Process"
 msgstr "Send Email for this Process"
 
+msgid "Apply Product Values?"
+msgstr "Apply Product Values?"
+
+msgid "Apply the title, description, unit, price and tax rate of the product to this position? With \"No\" only the product is referenced and the current values of the position are kept."
+msgstr "Apply the title, description, unit, price and tax rate of the product to this position? With \"No\" only the product is referenced and the current values of the position are kept."
+
 msgid "Generic"
 msgstr "Generic"
 
