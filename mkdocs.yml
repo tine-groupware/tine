@@ -1,10 +1,19 @@
 site_name: tine groupware docs
 site_url: https://www.tine-groupware.de
-# no repo_url: Material fetches repo facts from api.github.com in the browser. The repo is linked in
-# extra.social (footer).
+# the header links the repo with a static partial (docs/overrides/partials/source.html): the stock one makes Material
+# fetch the repo facts from api.github.com in the browser
+repo_url: https://github.com/tine-groupware/tine
+repo_name: tine-groupware/tine
+
+# theme overrides (custom_dir), not a page
+exclude_docs: |
+  /overrides/
 
 theme:
   name: material
+  custom_dir: docs/overrides
+  icon:
+    repo: fontawesome/brands/github
   # fonts are self-hosted (docs/assets/vendor/fonts), Material would load them from Google Fonts
   font: false
   logo: images/logo.svg
@@ -83,10 +92,13 @@ extra:
     weburl: https://www.tine-groupware.de
     repo_url: https://github.com/tine-groupware/tine
   social:
+    - icon: fontawesome/solid/globe
+      link: https://www.tine-groupware.de
+      name: tine groupware website
     - icon: fontawesome/brands/github
       link: https://github.com/tine-groupware/tine
       name: tine groupware on Github
-    - icon: fontawesome/solid/globe
+    - icon: fontawesome/solid/language
       link: https://transifex.com/tine
       name: translations on transifex
   version:
