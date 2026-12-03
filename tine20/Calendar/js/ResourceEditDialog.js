@@ -228,6 +228,20 @@ Tine.Calendar.ResourceEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         if (this.record.data && this.record.data.grants) {
             this.grantsGridPanel.getStore().loadData({results: this.record.data.grants});
         }
+
+        // grants are only saved by the server if the user has the resource admin grant
+        const grantsReadOnly = !_.get(this.record, this.recordClass.getMeta('grantsPath') + '.resourceAdminGrant');
+        const applyGrantsReadOnly = () => {
+            this.grantsGridPanel.setReadOnly(grantsReadOnly);
+            this.grantsGridPanel.el[grantsReadOnly ? 'addClass' : 'removeClass']('x-item-disabled');
+        };
+        if (this.grantsGridPanel.rendered) {
+            applyGrantsReadOnly();
+        } else {
+            this.grantsGridPanel.readOnly = grantsReadOnly;
+            this.grantsGridPanel.on('afterrender', applyGrantsReadOnly, this, {single: true});
+        }
+
         this.getForm().items.each(function (f) {
             if (f.isFormField && f.requiredGrant !== undefined) {
                 var hasRequiredGrant = _.get(this.record, this.recordClass.getMeta('grantsPath') + '.resourceEditGrant');
