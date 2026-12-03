@@ -136,6 +136,13 @@ class Felamimail_Config extends Tinebase_Config_Abstract
     const EXTERNAL_IMAGES_AV_SCAN = 'externalImagesAvScan';
 
     /**
+     * the server loads the external images of new mails in the background (the sender can't tell if a mail was read)
+     *
+     * @var string
+     */
+    const EXTERNAL_IMAGES_PREFETCH = 'externalImagesPrefetch';
+
+    /**
      * Prevent copying mails in the same account
      *
      * @var string
@@ -509,6 +516,17 @@ class Felamimail_Config extends Tinebase_Config_Abstract
             self::SETBYADMINMODULE      => true,
             self::SETBYSETUPMODULE      => true,
             self::DEFAULT_STR           => self::EXTERNAL_IMAGES_ON_DEMAND,
+        ],
+        self::EXTERNAL_IMAGES_PREFETCH => [
+            //_('Prefetch external images')
+            self::LABEL                 => 'Prefetch external images',
+            // _('tine loads the external images of new mails in the background, whether they are shown or not - the sender cannot tell if or when a mail was read. Not for spam and mails in the junk folder.')
+            self::DESCRIPTION           => 'tine loads the external images of new mails in the background, whether they are shown or not - the sender cannot tell if or when a mail was read. Not for spam and mails in the junk folder.',
+            self::TYPE                  => Tinebase_Config_Abstract::TYPE_BOOL,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::DEFAULT_STR           => true,
         ],
         self::EXTERNAL_IMAGES_AV_SCAN => [
             //_('Scan external images')

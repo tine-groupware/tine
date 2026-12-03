@@ -62,7 +62,7 @@ class Felamimail_Controller_ExternalImageTest extends Felamimail_TestCase
         );
     }
 
-    protected function _appendHtmlMessage(string $subject): Felamimail_Model_Message
+    protected function _appendHtmlMessage(string $subject, ?string $folderName = null): Felamimail_Model_Message
     {
         $eml = "From: sender@example.org\r\n"
             . "To: " . $this->_account->email . "\r\n"
@@ -76,9 +76,11 @@ class Felamimail_Controller_ExternalImageTest extends Felamimail_TestCase
         $stream = fopen('php://memory', 'w+');
         fwrite($stream, $eml);
         rewind($stream);
-        $this->_foldersToClear[] = $this->_testFolderName;
-        Felamimail_Controller_Message::getInstance()->appendMessage($this->_getFolder($this->_testFolderName), $stream);
-        $message = $this->_searchForMessageBySubject($subject, $this->_testFolderName);
+        $this->_requested = [];
+        $folderName = $folderName ?? $this->_testFolderName;
+        $this->_foldersToClear[] = $folderName;
+        Felamimail_Controller_Message::getInstance()->appendMessage($this->_getFolder($folderName), $stream);
+        $message = $this->_searchForMessageBySubject($subject, $folderName);
         return Felamimail_Controller_Message::getInstance()->get($message['id']);
     }
 
@@ -230,6 +232,85 @@ class Felamimail_Controller_ExternalImageTest extends Felamimail_TestCase
             . rawurlencode($this->_getCacheId($message, 'https://images.example/other.png'));
         self::assertSame('<img src="">', Felamimail_Controller_ExternalImage::getInstance()
             ->restoreOriginalUrls('<img src="' . $foreign . '">'));
+    }
+
+    /**
+     * @return string[] ids of the messages for which the prefetch is queued (until the commit in tests)
+     */
+    protected function _getQueuedPrefetches(): array
+    {
+        $cache = new ReflectionProperty(Tinebase_ActionQueue::getInstance(), '_messageCache');
+        $ids = [];
+        foreach ($cache->getValue(Tinebase_ActionQueue::getInstance()) as $queued) {
+            if ('Felamimail.prefetchExternalImages' === $queued['action']) {
+                $ids[] = $queued['params'][0];
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * prefetch queued (until the commit) or executed directly (queue of the tests)
+     */
+    protected function _isPrefetched(Felamimail_Model_Message $message): bool
+    {
+        $requested = $this->_requested;
+        $this->_requested = [];
+        return in_array($message->getId(), $this->_getQueuedPrefetches()) || !empty($requested);
+    }
+
+    public function testPrefetch(): void
+    {
+        // the queue of the tests executes the action directly
+        Felamimail_Controller_Cache_Message::$prefetchExternalImagesWithDirectQueue = true;
+        try {
+            $this->_testPrefetch();
+        } finally {
+            Felamimail_Controller_Cache_Message::$prefetchExternalImagesWithDirectQueue = false;
+        }
+    }
+
+    protected function _testPrefetch(): void
+    {
+        // the body of new mails is cached as html (that counts the external images)
+        $this->_account->display_format = Felamimail_Model_Account::DISPLAY_HTML;
+        $this->_account = Felamimail_Controller_Account::getInstance()->update($this->_account);
+        $config = Felamimail_Config::getInstance();
+        $config->set(Felamimail_Config::EXTERNAL_IMAGES, Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND);
+
+        // new mail in the junk folder (the test folder) -> no prefetch (it would confirm the address to a spammer)
+        $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(8));
+        self::assertFalse($this->_isPrefetched($message));
+
+        // new mail in the inbox -> prefetch (queued, executed directly by the queue of the tests)
+        $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(8), 'INBOX');
+        $queued = in_array($message->getId(), $this->_getQueuedPrefetches());
+        self::assertTrue($this->_isPrefetched($message));
+        if ($queued) {
+            // the worker
+            Felamimail_Controller::getInstance()->prefetchExternalImages($message->getId());
+        }
+
+        // "show images" fetches nothing more (only the svg again - not stored without av scan)
+        $this->_requested = [];
+        $data = $this->_json->getMessage($message->getId(), 'text/html', true);
+        self::assertStringContainsString('Felamimail.getExternalImage', $data['body']);
+        self::assertSame([self::SVG_URL], $this->_requested);
+
+        // prefetch off / external images never -> not queued
+        try {
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES_PREFETCH, false);
+            $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(4), 'INBOX');
+            self::assertFalse($this->_isPrefetched($message));
+
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES_PREFETCH, true);
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES, Felamimail_Config::EXTERNAL_IMAGES_NEVER);
+            $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(4), 'INBOX');
+            self::assertFalse($this->_isPrefetched($message));
+        } finally {
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES_PREFETCH, true);
+            $config->set(Felamimail_Config::EXTERNAL_IMAGES, Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND);
+        }
     }
 
     public function testOnlyUrlsOfTheMessage(): void

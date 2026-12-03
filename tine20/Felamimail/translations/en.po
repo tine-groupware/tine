@@ -172,6 +172,12 @@ msgstr "always"
 msgid "direct (not recommended)"
 msgstr "direct (not recommended)"
 
+msgid "Prefetch external images"
+msgstr "Prefetch external images"
+
+msgid "tine loads the external images of new mails in the background, whether they are shown or not - the sender cannot tell if or when a mail was read. Not for spam and mails in the junk folder."
+msgstr "tine loads the external images of new mails in the background, whether they are shown or not - the sender cannot tell if or when a mail was read. Not for spam and mails in the junk folder."
+
 msgid "Scan external images"
 msgstr "Scan external images"
 

@@ -159,11 +159,21 @@ konvertiert sie und speichert sie im Anhang-Cache; der Browser bekommt sie von t
 (Standard: aus) werden sie zusätzlich mit dem Virenscanner des Dateisystems (`filesystem.avscanMode`) geprüft;
 SVG-Bilder werden nur mit Virenscan geladen. Ein Internet-Proxy (`internetProxy`) wird verwendet.
 
+Mit `externalImagesPrefetch` (Standard: an) lädt tine die externen Bilder neuer E-Mails im Hintergrund, egal ob sie
+angezeigt werden. Dann kann der Absender nicht mehr erkennen, ob oder wann eine E-Mail gelesen wurde (er sieht nur
+einen Abruf pro zugestellter E-Mail vom tine-Server). Nicht vorab geladen werden E-Mails im Spam-Ordner, als Spam
+markierte oder verdächtige E-Mails (das würde dem Spammer die Adresse bestätigen) und E-Mails über der Größengrenze
+des Body-Caches; höchstens 50 Bilder pro E-Mail. Voraussetzungen: ein Action-Queue-Worker (mit der direkten Queue
+wird nicht vorab geladen, sonst würde der Abgleich der Ordner auf die fremden Server warten) und `externalImages`
+= `onDemand` oder `always`. Die Bilder liegen im Anhang-Cache (`attachmentCacheTTL`, Standard 2 Wochen) - Speicher
+und Traffic entsprechen etwa der Größe der Bilder aller neuen E-Mails dieses Zeitraums.
+
 Konfiguration (z.b. in config.inc.php):
 
     'Felamimail' => [
         Felamimail_Config::EXTERNAL_IMAGES => Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND,
         Felamimail_Config::EXTERNAL_IMAGES_AV_SCAN => true,
+        Felamimail_Config::EXTERNAL_IMAGES_PREFETCH => true,
     ]
 
 `externalImages` ersetzt die frühere Config `filterEmailUris`: das Update (Felamimail 19.4) übernimmt einen in der

@@ -1840,3 +1840,9 @@ msgstr "Externe Bilder wurden zum Schutz Ihrer Privatsphäre blockiert."
 
 msgid "Show images"
 msgstr "Bilder anzeigen"
+
+msgid "Prefetch external images"
+msgstr "Externe Bilder vorab laden"
+
+msgid "tine loads the external images of new mails in the background, whether they are shown or not - the sender cannot tell if or when a mail was read. Not for spam and mails in the junk folder."
+msgstr "tine lädt die externen Bilder neuer E-Mails im Hintergrund, unabhängig davon, ob sie angezeigt werden - der Absender kann nicht erkennen, ob oder wann eine E-Mail gelesen wurde. Nicht für Spam und E-Mails im Spam-Ordner."

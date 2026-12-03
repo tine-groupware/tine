@@ -28,6 +28,9 @@ class Felamimail_Controller_ExternalImage
     /** @use Tinebase_Controller_SingletonTrait<Felamimail_Controller_ExternalImage> */
     use Tinebase_Controller_SingletonTrait;
 
+    // max images of a mail which are prefetched
+    public const PREFETCH_MAX_IMAGES = 50;
+
     // reasons why an image is not delivered (http header of the placeholder, for the client)
     public const REASON_NOT_FOUND = 'not-found';
     public const REASON_FETCH_FAILED = 'fetch-failed';
@@ -176,11 +179,14 @@ class Felamimail_Controller_ExternalImage
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_NotFound
      */
-    public function loadAll(string $sourceModel, string $sourceId): array
+    public function loadAll(string $sourceModel, string $sourceId, ?int $max = null): array
     {
         $urls = Felamimail_Controller_Message::getInstance()->getExternalImageUrls($sourceModel, $sourceId);
         if (empty($urls)) {
             return [];
+        }
+        if (null !== $max) {
+            $urls = array_slice($urls, 0, $max, true);
         }
 
         $cacheCtrl = Felamimail_Controller_AttachmentCache::getInstance();

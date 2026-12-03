@@ -86,6 +86,11 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
      */
     protected int $_blockedExternalImages = 0;
 
+    /**
+     * number of external images (blocked or proxied) of the last getMessageBody()
+     */
+    protected int $_externalImages = 0;
+
     // external images are removed and counted (info bar) / rewritten to Felamimail.getExternalImage / removed /
     // kept (the browser loads them)
     public const EXTERNAL_IMAGES_BLOCK = 'block';
@@ -778,12 +783,14 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
                 $cached = $cache->load($cacheId);
                 if (is_array($cached)) {
                     $this->_blockedExternalImages = $cached['blockedExternalImages'];
+                    $this->_externalImages = $cached['externalImages'] ?? 0;
                     return $cached['body'];
                 }
             }
         }
 
         $this->_blockedExternalImages = 0;
+        $this->_externalImages = 0;
         $messageBody = $this->_getAndDecodeMessageBody($message, $_partId, $_contentType, $_account);
 
         // activate garbage collection (@see 0008216: HTMLPurifier/TokenFactory.php : Allowed memory size exhausted)
@@ -796,6 +803,7 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
             $cache->save([
                 'body' => $messageBody,
                 'blockedExternalImages' => $this->_blockedExternalImages,
+                'externalImages' => $this->_externalImages,
             ], $cacheId, array('getMessageBody'), 86400);
         }
 
@@ -942,6 +950,14 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
     }
 
     /**
+     * number of external images (blocked or loaded by the server) of the last getMessageBody()
+     */
+    public function getExternalImagesCount(): int
+    {
+        return $this->_externalImages;
+    }
+
+    /**
      * the external urls of the html body of a message which the browser would load (images, css url()) - these may
      * be loaded by the server (Felamimail_Controller_AttachmentCache, part id ext-<sha1 of the url>)
      *
@@ -1057,6 +1073,7 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         //   or only load uris of known recipients
         $mode = $this->_externalImagesMode ?? $this->getExternalImagesMode();
         $blocked = null;
+        $proxied = null;
         if (self::EXTERNAL_IMAGES_DIRECT !== $mode || null !== $this->_externalResourceUrls) {
             $filter = new Felamimail_HTMLPurifier_URIFilter_TransformURI();
             if (null !== $this->_externalResourceUrls) {
@@ -1065,6 +1082,7 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
             } elseif (self::EXTERNAL_IMAGES_BLOCK === $mode) {
                 $filter->externalResourceUrls = $blocked = new ArrayObject();
             } elseif (self::EXTERNAL_IMAGES_PROXY === $mode) {
+                $filter->externalResourceUrls = $proxied = new ArrayObject();
                 $filter->proxySource = $this->_externalImagesSource
                     ?? ($messageId ? [Felamimail_Model_Message::class, $messageId] : null);
             }
@@ -1078,6 +1096,9 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         $content = $purifier->purify($_content);
         if (null !== $blocked) {
             $this->_blockedExternalImages += count(array_unique($blocked->getArrayCopy()));
+        }
+        if (null !== ($blocked ?? $proxied)) {
+            $this->_externalImages += count(array_unique(($blocked ?? $proxied)->getArrayCopy()));
         }
 
         if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
