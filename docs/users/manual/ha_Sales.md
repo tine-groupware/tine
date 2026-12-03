@@ -148,6 +148,54 @@ Der Menüpunkt öffnet Ihren browserinternen Druckdialog und erzeugt standardmä
 
 Über die Export-Funktion können Sie eine Tabellenkalkulationsdatei im ODS-Format (Open/LibreOffice) erstellen, die alle Felder der Kundendatenbank enthält, nicht nur die in der Tabellenansicht eingeblendeten. Nur die letzten vier Felder zum Bearbeitungsstatus werden nicht mit übertragen.
 
+<!--Debitoren-->
+## Debitoren { data-ctx="/Sales/MainScreen/Debitor" }
+
+Ein Debitor ist das Konto eines Kunden in einem Geschäftsbereich: Jeder Kunde hat pro Geschäftsbereich einen Debitor mit eigener Nummer. An ihm hängen die Angaben für elektronische Rechnungen (z.B. XRechnung, Leitweg-ID) und für den Belegversand. Sie bearbeiten Debitoren im Modul Debitoren oder im Kunden-Dialog im Reiter Debitoren.
+
+<a id="ctx:Sales.EditDialog.Debitor"></a>
+### Versandkonfiguration { #versandkonfiguration }
+
+Wie Rechnungen und andere gebuchte Belege eines Debitors versendet werden, legen zwei Felder im Debitor-Dialog fest:
+
+* **Elektronische Dokumenten Übertragungsmethode**: der Versandweg, siehe unten.
+* **Elektronische Dokumenten Konfiguration**: die Einstellungen dieses Versandwegs. Das Feld zeigt eine Zusammenfassung (z.B. "Dispatch to Email: rechnung@example.com"). Das Stift-Symbol rechts im Feld öffnet einen eigenen Dialog mit den Einstellungen. Mit Ok übernehmen Sie sie in den Debitor, gespeichert werden sie mit dem Debitor.
+
+<a id="ctx:Sales.EditDialog.EDocument_Dispatch_Email"></a>
+<a id="ctx:Sales.EditDialog.EDocument_Dispatch_Manual"></a>
+<a id="ctx:Sales.EditDialog.EDocument_Dispatch_Upload"></a>
+Jeder Versandweg hat diese Einstellungen:
+
+* **Dokumenttypen**: welche Dokumente versendet werden - der Papierbeleg (PDF) und/oder das eDokument (z.B. XRechnung). Fehlen sie beim Versand noch, erstellt {{ branding.title }} sie automatisch. Die Vorgabe für neue Debitoren legt der Administrator fest.
+* **Erwartet Rückmeldung**: Nach dem Versand per E-Mail wartet der Versand auf eine Rückmeldung des Empfängers (Eintrag "Warte auf Rückmeldung" in der Versand-Historie), statt sofort als erfolgreich zu gelten.
+
+Dazu kommen je nach Versandweg:
+
+* **E-Mail**: Die Dokumente gehen als Anhang an die angegebene E-Mail-Adresse. Bleibt das Feld leer, wird die E-Mail-Adresse des Belegempfängers verwendet. Gesendet wird über das Versand-E-Mail-Konto des Geschäftsbereichs.
+* **Manueller Versandvorgang**: In Anweisungen beschreiben Sie, was zu tun ist (z.B. "ausdrucken und per Post senden"). Beim Versand erstellt {{ branding.title }} die Dokumente und eine Aufgabe mit diesen Anweisungen, der Beleg erhält den Status "Manueller Versand erforderlich".
+* **Upload**: die URL des Upload-Portals des Kunden. Das Hochladen erfolgt (noch) nicht automatisch, der Upload wird wie ein manueller Versand behandelt.
+* **Benutzerdefinierte Konfiguration**: mehrere Versandwege für denselben Debitor, z.B. die XRechnung per E-Mail und zusätzlich der Papierbeleg per Post. Beim Versand werden alle ausgeführt.
+
+<a id="ctx:Sales.EditDialog.EDocument_Dispatch_Custom"></a>
+<a id="ctx:Sales.EditDialog.EDocument_Dispatch_DynamicConfig"></a>
+#### Mehrere Versandwege (Benutzerdefinierte Konfiguration)
+
+1. Wählen Sie als Übertragungsmethode "Benutzerdefinierte Konfiguration" und klicken Sie auf das Stift-Symbol der Konfiguration.
+2. Wählen Sie oben im Dialog nacheinander die gewünschten Versandwege aus. Jeder bekommt eine Zeile in der Liste, derselbe Versandweg darf mehrfach vorkommen (z.B. zwei E-Mail-Adressen).
+3. Ein Doppelklick auf eine Zeile öffnet sie. Dort öffnet das Stift-Symbol der Konfiguration die Einstellungen dieses Versandwegs (siehe oben).
+4. Bestätigen Sie alle Dialoge mit Ok und speichern Sie den Debitor.
+
+Wechseln Sie die Übertragungsmethode eines Debitors, gehören die bisherigen Einstellungen zum alten Versandweg: Prüfen Sie die Konfiguration des neuen Versandwegs, bevor Sie speichern.
+
+### Belege versenden { #belege-versenden }
+
+Gebuchte Belege (z.B. Rechnungen) versenden Sie mit Belegversandt in der Werkzeugleiste des Moduls oder im Beleg-Dialog. {{ branding.title }} versendet den Beleg so, wie es die Versandkonfiguration seines Debitors vorgibt:
+
+* Automatische Versandwege (E-Mail) werden sofort ausgeführt, die Dokumente werden vorher erstellt, falls sie fehlen.
+* Für manuelle Versandwege (Manueller Versandvorgang, Upload) erscheint der Hinweis "Manueller Versand erforderlich", danach öffnet sich die Versand-Historie mit den Anweisungen. Haben Sie die Aufgabe erledigt, markieren Sie den Eintrag dort als erledigt. Sind alle Einträge erledigt, gilt der Beleg als versendet.
+
+Über das Menü des Buttons können Sie einen Beleg mit "Manueller Versand per E-Mail" auch unabhängig von der Versandkonfiguration per E-Mail versenden: Sie wählen die Empfänger und die Dateien aus, die E-Mail öffnet sich zum Bearbeiten.
+
 <!--Verträge-->
 ## Verträge { data-ctx="/Sales/MainScreen/Contract" }
 
