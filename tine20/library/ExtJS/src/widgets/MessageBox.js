@@ -104,7 +104,9 @@ Ext.MessageBox = function(){
         handleHide()
         if (opt.stateId && dialogStateIdData) {
             dialogStateIdData['lastClickedButton'] = buttonName;
-            if (['no', 'cancel'].includes(buttonName) && dialogStateIdData['doNotShowAgain']) {
+            // only the answers of rememberButtons can be remembered - e.g. not "no" where it aborts the action, a
+            // remembered "no" would silently do nothing then
+            if (!(opt.rememberButtons || ['yes', 'ok']).includes(buttonName)) {
                 dialogStateIdData['doNotShowAgain'] = false;
             }
             Ext.state.Manager.set(opt.stateId, dialogStateIdData);
@@ -240,6 +242,10 @@ Ext.MessageBox = function(){
          * <li><b>progressText</b> : String<div class="sub-desc">The text to display inside the progress bar if progress = true (defaults to '')</div></li>
          * <li><a id="show-option-prompt"></a><b>prompt</b> : Boolean<div class="sub-desc">True to prompt the user to enter single-line text (defaults to false)</div></li>
          * <li><b>proxyDrag</b> : Boolean<div class="sub-desc">True to display a lightweight proxy while dragging (defaults to false)</div></li>
+         * <li><b>stateId</b> : String<div class="sub-desc">Offers "don't show again": a remembered box isn't shown
+         * any more, show resolves the remembered button (reset in the settings: client states)</div></li>
+         * <li><b>rememberButtons</b> : Array<div class="sub-desc">The buttons whose answer can be remembered with
+         * stateId (defaults to ['yes', 'ok']) - only add 'no' where "no" doesn't abort the action</div></li>
          * <li><b>title</b> : String<div class="sub-desc">The title text</div></li>
          * <li><b>value</b> : String<div class="sub-desc">The string value to set into the active textbox element if displayed</div></li>
          * <li><b>wait</b> : Boolean<div class="sub-desc">True to display a progress bar (defaults to false)</div></li>
@@ -265,7 +271,7 @@ Ext.MessageBox = function(){
         show: async function(options){
             if (options?.stateId) {
                 const state = Ext.state.Manager.get(options.stateId);
-                if (state?.doNotShowAgain) return Promise.resolve('yes');
+                if (state?.doNotShowAgain) return Promise.resolve(state.lastClickedButton || 'yes');
             }
 
             clearInterval(this.animateProgressInterval);
