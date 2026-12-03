@@ -16,11 +16,75 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.getForm().findField('product_id').on('select', this.onProductSelect, this);
     },
 
-    onProductSelect(combo, record, idx) {
+    /**
+     * a product was picked: take over its values - if the position has own values already, ask first. "no" only
+     * references the product and keeps the values of the position
+     */
+    async onProductSelect(combo, product) {
         const lang = this.localizedLangPicker?.getValue() ||_.get(this.app.getRegistry().get('config'), 'languagesAvailable.definition.default.default')
+        // NOTE: the record still has the values of before the selection (form → record happens in checkStates)
+        const previousProduct = this.record.get('product_id');
+        const form = this.getForm();
+        const hasValues = ['title', 'description', 'unit_price'].some((fieldName) => form.findField(fieldName)?.getValue());
 
-        this.record.setFromProduct(record, lang, this.documentEditDialog.record.getData());
+        const answer = !hasValues ? 'yes' : await Ext.MessageBox.show({
+            icon: Ext.MessageBox.QUESTION,
+            buttons: Ext.MessageBox.YESNOCANCEL,
+            title: this.app.formatMessage('Apply Product Values?'),
+            msg: this.app.formatMessage('Apply the title, description, unit, price and tax rate of the product to this position? With "No" only the product is referenced and the current values of the position are kept.'),
+        });
+
+        if (answer === 'cancel') {
+            if (previousProduct) {
+                combo.setValue(previousProduct);
+            } else {
+                combo.clearValue();
+            }
+            return;
+        }
+
+        // values entered in the form so far
+        this.onRecordUpdate();
+        if (answer === 'yes') {
+            // the position stays where it is, quantity and discount are no product values (a new position gets the
+            // defaults of the product, like in the quickadd)
+            const keep = hasValues ? ['sorting', 'grouping', 'quantity', 'position_discount_type', 'position_discount_percentage', 'position_discount_sum'] : ['sorting'];
+            const kept = _.pickBy(_.pick(this.record.data, keep), (value) => value !== null && value !== undefined);
+
+            this.record.setFromProduct(product, lang, this.documentEditDialog.record.getData());
+            Object.keys(kept).forEach((fieldName) => this.record.set(fieldName, kept[fieldName]));
+
+            // NOTE: like in the quickadd - the unit of a position is a record, products may still have a keyfield
+            //       unit (e.g. 'PIECE')
+            if (this.record.get('unit') && !Ext.isObject(this.record.get('unit'))) {
+                this.record.set('unit', await this.recordClass.getDefaultUnit());
+            }
+        } else {
+            this.record.set('product_id', product.data);
+        }
+        this.record.computePrice();
         this.onRecordLoad();
+    },
+
+    /**
+     * a product position doesn't need a product (manual position, like in the quickadd): defaults for a new position
+     * and when the type is changed to a product type
+     */
+    setManualProductDefaults() {
+        const vatProcedure = this.documentEditDialog?.record?.get('vat_procedure');
+        this.record.setManualProductDefaults(vatProcedure, null);
+        ['quantity', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
+            this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName));
+        });
+
+        if (!this.record.get('unit')) {
+            this.recordClass.getDefaultUnit().then((unit) => {
+                if (unit && !this.isDestroyed && !this.record.get('unit')) {
+                    this.record.set('unit', unit);
+                    this.getForm().findField('unit')?.setValue(unit);
+                }
+            });
+        }
     },
 
     checkStates() {
@@ -31,13 +95,20 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
         const type = this.record.get('type');
         const isProductType = this.record.isProductType();
-        const productId = this.record.get('product_id');
-        const isEmptyProduct = isProductType && !productId && !this.record.get('title') && !this.record.get('description');
-        
-        this.getForm().findField('product_id').allowBlank = !isProductType;
+
+        // NOTE: the first check is the load: only a new (empty) position gets defaults, not e.g. a set / bundle
+        //       position without price
+        const isFirstCheck = this.lastCheckedIsProductType === undefined;
+        const isNewPosition = !this.record.get('title') && !this.record.get('product_id');
+        if (isProductType && (isFirstCheck ? isNewPosition : !this.lastCheckedIsProductType)) {
+            this.setManualProductDefaults();
+        }
+        this.lastCheckedIsProductType = isProductType;
+
         this.getForm().items.items.forEach((field) => {
-            // tags belong to every position type
-            const isGenericField = ['type', 'title', 'grouping', 'tags'].concat(type === 'TEXT' ? 'description' : []).indexOf(field.name) >= 0;
+            // NOTE: the position (number, sorting) is needed for all types - clearing it moves the position
+            //       tags belong to every position type
+            const isGenericField = ['type', 'pos_number', 'title', 'grouping', 'sorting', 'tags'].concat(type === 'TEXT' ? 'description' : []).indexOf(field.name) >= 0;
 
             // manage type relevant fields
             const isTypeField = isProductType || isGenericField;
@@ -51,9 +122,7 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                 if (field.clearValue) field.clearValue();
             }
 
-            // disable fields unless product is chosen
-            field.setDisabled(this.fixedFields.get(field.name) ||
-                (isEmptyProduct && ['type', 'product_id'].indexOf(field.name) < 0));
+            field.setDisabled(!!this.fixedFields.get(field.name));
 
             this.currencySymbol && _.isFunction(field.setCurrencySymbol) ? field.setCurrencySymbol(this.currencySymbol) : null;
         });
@@ -82,6 +151,10 @@ Tine.Sales.DocumentPosition_InvoiceEditDialog = Ext.extend(Tine.Sales.AbstractEd
 });
 
 Tine.Sales.DocumentPosition_DeliveryEditDialog = Ext.extend(Tine.Sales.AbstractEditDialog, {
+
+});
+
+Tine.Sales.DocumentPosition_CreditEditDialog = Ext.extend(Tine.Sales.AbstractEditDialog, {
 
 });
 

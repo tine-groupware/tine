@@ -1111,6 +1111,12 @@ msgid_plural "Payment Means"
 msgstr[0] "Zahlungsmittel"
 msgstr[1] "Zahlungsmittel"
 
+msgid "Apply Product Values?"
+msgstr "Werte des Produkts übernehmen?"
+
+msgid "Apply the title, description, unit, price and tax rate of the product to this position? With \"No\" only the product is referenced and the current values of the position are kept."
+msgstr "Titel, Beschreibung, Einheit, Preis und Steuersatz des Produkts in diese Position übernehmen? Mit „Nein“ wird nur das Produkt verknüpft, die aktuellen Werte der Position bleiben erhalten."
+
 msgid "Generic"
 msgstr "Generell"
 

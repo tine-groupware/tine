@@ -8,6 +8,8 @@
 
 import DocumentMixin from '../Document/AbstractMixin'
 
+let defaultUnitPromise = null
+
 const AbstractMixin = {
     parentOnly() {
         console.error('parentOnly');
@@ -59,6 +61,35 @@ const AbstractMixin = {
         this.commit();
     },
 
+    /**
+     * defaults of a product position without product (manual position) - only for the values that are not set yet
+     *
+     * @param {String} vatProcedure of the document
+     * @param {Object} unit (record data), see getDefaultUnit()
+     */
+    setManualProductDefaults(vatProcedure, unit) {
+        const defaults = {
+            quantity: 1,
+            unit,
+            unit_price_type: 'net',
+            unit_price: 0,
+            position_discount_type: 'SUM',
+            position_discount_sum: 0,
+            sales_tax_rate: vatProcedure && vatProcedure !== 'standard' ? 0 : Tine.Tinebase.configManager.get('salesTax'),
+            // NOTE: computed below - purchase invoice positions don't compute them (entered by the user)
+            position_price: 0,
+            net_price: 0,
+            sales_tax: 0,
+            gross_price: 0,
+        };
+        Object.keys(defaults).forEach((fieldName) => {
+            if ([null, undefined, ''].indexOf(this.get(fieldName)) >= 0) {
+                this.set(fieldName, defaults[fieldName]);
+            }
+        });
+        this.computePrice();
+    },
+
     clearPrice() {
         this.set('unit_price_type', null);
         this.set('unit_price', null);
@@ -100,6 +131,23 @@ const AbstractMixin = {
 
     statics: {
         toFixed: DocumentMixin.statics.toFixed,
+
+        /**
+         * unit of a manual product position: piece (H87)
+         *
+         * NOTE: the unit is a record (UN/ECE Recommendation N°20, Sales_Model_EDocument_UnitOfMeasure) - the former
+         *       string 'PIECE' isn't a valid unit anymore (record with id = PIECE not found)
+         *
+         * @return {Promise<Object|null>} unit (record data)
+         */
+        getDefaultUnit() {
+            if (!defaultUnitPromise) {
+                defaultUnitPromise = Tine.Sales.searchEDocument_UnitOfMeasures([
+                    { field: 'code', operator: 'equals', value: 'H87' }
+                ], {}).then((result) => result?.results?.[0] || null).catch(() => null);
+            }
+            return defaultUnitPromise;
+        },
         parentOnly() {
             console.error('parentOnlyStatic');
         },
