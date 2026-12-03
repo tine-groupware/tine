@@ -18,6 +18,13 @@
  */
 class HumanResources_Controller_FreeTime extends Tinebase_Controller_Record_Abstract
 {
+    /**
+     * the days of the free times before an update (_inspectBeforeUpdate) - checked against booked working time reports
+     *
+     * @var array<string, Tinebase_Record_RecordSet>
+     */
+    protected array $_oldFreeDays = [];
+
     /** @use Tinebase_Controller_SingletonTrait<HumanResources_Controller_FreeTime> */
     use Tinebase_Controller_SingletonTrait;
     use HumanResources_Controller_CheckFilterACLEmployeeTrait;
@@ -155,6 +162,28 @@ class HumanResources_Controller_FreeTime extends Tinebase_Controller_Record_Abst
     }
     
     /**
+     * remembers the days of the free time before the update: the dependent days are updated before _inspect() checks
+     * them against the booked working time reports
+     *
+     * @param   Tinebase_Record_Interface $_record      the update record
+     * @param   Tinebase_Record_Interface $_oldRecord   the current record (before update)
+     * @return  void
+     */
+    protected function _inspectBeforeUpdate($_record, $_oldRecord)
+    {
+        parent::_inspectBeforeUpdate($_record, $_oldRecord);
+
+        // the days before the update (the dependent days are updated before _inspect())
+        $this->_oldFreeDays[$_oldRecord->getId()] = $_oldRecord->freedays instanceof Tinebase_Record_RecordSet
+            ? $_oldRecord->freedays
+            : HumanResources_Controller_FreeDay::getInstance()->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_FreeDay::class, [
+                    ['field' => 'freetime_id', 'operator' => 'equals', 'value' => $_oldRecord->getId()],
+                ])
+            );
+    }
+
+    /**
      * inspect update of one record (after setReleatedData)
      *
      * @param   Tinebase_Record_Interface $updatedRecord   the just updated record
@@ -228,29 +257,13 @@ class HumanResources_Controller_FreeTime extends Tinebase_Controller_Record_Abst
         $record->days_count = $freeDays->filter('sickoverwrite', false)->count();
         $this->_backend->update($record);
 
-        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
-        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
-
-        /** @phpstan-ignore-next-line */
-        if (($oldRecord && $dwtrCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-                    HumanResources_Model_DailyWTReport::class,[
-                    ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $oldRecord->firstday_date],
-                    ['field' => 'employee_id', 'operator' => 'equals', 'value' => $oldRecord->employee_id],
-                    ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
-                    ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $oldRecord->lastday_date],
-                ])) > 0) ||
-            /** @phpstan-ignore-next-line */
-                $dwtrCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-                    HumanResources_Model_DailyWTReport::class,[
-                    ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $record->firstday_date],
-                    ['field' => 'employee_id', 'operator' => 'equals', 'value' => $record->employee_id],
-                    ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
-                    ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $record->lastday_date],
-                ])) > 0) {
+        $oldFreeDays = $oldRecord ? ($this->_oldFreeDays[$oldRecord->getId()] ?? null) : null;
+        if ($oldRecord) {
+            unset($this->_oldFreeDays[$oldRecord->getId()]);
+        }
+        if (($oldRecord && $this->_hasClearedDays($oldRecord, $oldFreeDays)) || $this->_hasClearedDays($record)) {
             throw new Tinebase_Exception_SystemGeneric('wtr during affected time is already booked, no changes possible anymore'); // _('wtr during affected time is already booked, no changes possible anymore')
         }
-
-        unset($dwtrRaii);
 
         if ((null === $oldRecord && $record->{HumanResources_Model_FreeTime::FLD_PROCESS_STATUS} !==
                 \HumanResources_Config::FREE_TIME_PROCESS_STATUS_ACCEPTED) || ($oldRecord &&
@@ -275,26 +288,67 @@ class HumanResources_Controller_FreeTime extends Tinebase_Controller_Record_Abst
     {
         $_ids = parent::_inspectDelete($_ids);
 
-        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
-        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
         /** @var HumanResources_Model_FreeTime $freeTime */
         foreach ($this->getMultiple($_ids, true) as $freeTime) {
-            /** @phpstan-ignore-next-line */
-            if ($dwtrCtrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-                    HumanResources_Model_DailyWTReport::class,[
-                        ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $freeTime->firstday_date],
-                        ['field' => 'employee_id', 'operator' => 'equals', 'value' => $freeTime->employee_id],
-                        ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
-                        ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $freeTime->lastday_date],
-                    ])) > 0) {
+            if ($this->_hasClearedDays($freeTime, true)) {
                 unset($_ids[array_search($freeTime->getId(), $_ids)]);
             }
         }
-        unset($dwtrRaii);
 
         return $_ids;
     }
    
+    /**
+     * does a day of the free time fall into a booked (cleared) working time report? Only the days themselves count, not
+     * the range between the first and the last day - the days can be spread over several months.
+     *
+     * @param Tinebase_Record_RecordSet|bool|null $days the days, true: load them if the record has none (not for the
+     *     old record of an update: the days are updated already - without days the whole range counts)
+     */
+    protected function _hasClearedDays(
+        HumanResources_Model_FreeTime $freeTime,
+        Tinebase_Record_RecordSet|bool|null $days = null
+    ): bool {
+        if (!$freeTime->firstday_date || !$freeTime->lastday_date) {
+            return false;
+        }
+        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
+        $dwtrRaii = new Tinebase_RAII($dwtrCtrl->assertPublicUsage());
+        /** @phpstan-ignore-next-line */
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_DailyWTReport::class, [
+            ['field' => 'date', 'operator' => 'after_or_equals', 'value' => $freeTime->firstday_date],
+            ['field' => 'employee_id', 'operator' => 'equals', 'value' => $freeTime->employee_id],
+            ['field' => 'is_cleared', 'operator' => 'equals', 'value' => true],
+            ['field' => 'date', 'operator' => 'before_or_equals', 'value' => $freeTime->lastday_date],
+        ]);
+        $clearedDates = $dwtrCtrl->search($filter)->date;
+        unset($dwtrRaii);
+        if (empty($clearedDates)) {
+            return false;
+        }
+        $freeDays = $days instanceof Tinebase_Record_RecordSet ? $days : $freeTime->freedays;
+        if (!$freeDays instanceof Tinebase_Record_RecordSet && true === $days) {
+            $freeDays = HumanResources_Controller_FreeDay::getInstance()->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_FreeDay::class, [
+                    ['field' => 'freetime_id', 'operator' => 'equals', 'value' => $freeTime->getId()],
+                ])
+            );
+        }
+        if (!$freeDays instanceof Tinebase_Record_RecordSet) {
+            // days unknown - the whole range
+            return true;
+        }
+
+        $toDate = fn($date) => $date instanceof DateTime ? $date->format('Y-m-d') : substr((string)$date, 0, 10);
+        $cleared = array_map($toDate, $clearedDates);
+        foreach ($freeDays as $freeDay) {
+            if (in_array($toDate($freeDay->date), $cleared)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
    /**
     * inspect creation of one record (before create)
     *
