@@ -262,6 +262,100 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         $this->assertStringContainsString('0,00', substr($text, strpos($text, 'pos free')));
     }
 
+    public static function headerReferencesProvider(): array
+    {
+        return [
+            'offer' => [Sales_Model_Document_Offer::class, 'document_offer_docx', 'sales_document_offer.docx'],
+            'delivery' => [
+                Sales_Model_Document_Delivery::class,
+                'document_delivery_pdf',
+                'sales_document_delivery.docx',
+            ],
+        ];
+    }
+
+    /**
+     * the references are rows in the header above the document number, each one only if it has a value: without
+     * values there are no empty rows. The address is one cell, rows on the right don't move it.
+     *
+     * @dataProvider headerReferencesProvider
+     */
+    public function testExportHeaderReferences(string $model, string $definitionName, string $template): void
+    {
+        $references = [
+            Sales_Model_Document_Abstract::FLD_PURCHASE_ORDER_REFERENCE => ['Bestellnummer:', 'PO-4711'],
+            Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE =>
+                ['Kundenreferenz / Leitweg-ID:', '04011000-1234512345-06'],
+            Sales_Model_Document_Abstract::FLD_PROJECT_REFERENCE => ['Projektkennung:', 'PRJ-0815'],
+            Sales_Model_Document_Abstract::FLD_CONTRACT_NUMBER => ['Vertragsnummer:', 'V-2026-1'],
+        ];
+        // the debitor of the test customer has a buyer reference, the documents would take it over
+        $customer = $this->_createCustomer();
+        $debitor = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
+        $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE} = null;
+        $customerData = Sales_Controller_Customer::getInstance()->update($customer)->toArray();
+        $save = 'saveDocument_' . str_replace('Sales_Model_Document_', '', $model);
+        $export = function (array $data) use ($model, $definitionName, $template, $customerData, $save): string {
+            $document = (new Sales_Frontend_Json())->$save(array_merge([
+                Sales_Model_Document_Abstract::FLD_DOCUMENT_LANGUAGE => 'de',
+                Sales_Model_Document_Abstract::FLD_CUSTOMER_ID => $customerData,
+                Sales_Model_Document_Abstract::FLD_RECIPIENT_ID => $customerData['postal'],
+            ], $data));
+            $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel($model, [
+                ['field' => 'id', 'operator' => 'equals', 'value' => $document['id']]
+            ]);
+            $definition = Tinebase_ImportExportDefinition::getInstance()->getByName($definitionName);
+            $doc = new Sales_Export_Document($filter, null, ['definitionId' => $definition->getId()]);
+            // the shipped template (the installed copy in the file system is updated by setup --update)
+            (new ReflectionProperty($doc, '_templateFileName'))->setValue(
+                $doc,
+                dirname(__DIR__, 4) . '/tine20/Sales/Export/templates/' . $template
+            );
+            $tempfile = tempnam(Tinebase_Core::getTempDir(), __METHOD__ . '_') . '.docx';
+            try {
+                $doc->generate();
+                $doc->save($tempfile);
+                $xml = file_get_contents('zip://' . $tempfile . '#word/document.xml');
+            } finally {
+                @unlink($tempfile);
+            }
+            // the header: the first table
+            $start = strpos($xml, '<w:tbl>');
+            return substr($xml, $start, strpos($xml, '</w:tbl>', $start) + 8 - $start);
+        };
+
+        $withAll = $export(array_map(fn($ref) => $ref[1], $references));
+        $withNone = $export([]);
+        $withProject = $export([Sales_Model_Document_Abstract::FLD_PROJECT_REFERENCE => 'PRJ-0815']);
+
+        $text = strip_tags($withAll);
+        $numberPos = strpos($text, 'Nummer:');
+        $this->assertNotFalse($numberPos, $text);
+        $lastPos = 0;
+        foreach ($references as $field => [$label, $value]) {
+            $pos = strpos($text, $label . $value);
+            $this->assertNotFalse($pos, $field . ' missing: ' . $text);
+            $this->assertGreaterThan($lastPos, $pos, $field . ' order: ' . $text);
+            $this->assertLessThan($numberPos, $pos, $field . ' not above the document number: ' . $text);
+            $lastPos = $pos;
+        }
+
+        $rows = fn(string $table) => preg_match_all('/<w:tr[ >]/', $table);
+        $text = strip_tags($withNone);
+        foreach ($references as $field => [$label]) {
+            $this->assertStringNotContainsString($label, $text, $field);
+        }
+        $this->assertSame($rows($withAll) - 4, $rows($withNone), 'one row per reference, none without values');
+
+        $text = strip_tags($withProject);
+        $this->assertStringContainsString('Projektkennung:PRJ-0815', $text);
+        $this->assertStringNotContainsString('Bestellnummer:', $text);
+        $this->assertSame($rows($withNone) + 1, $rows($withProject));
+
+        // the address is one cell next to all rows of the header
+        $this->assertSame(1, substr_count($withAll, '<w:vMerge w:val="restart"/>'), $withAll);
+    }
+
     public function testExportSimpleDocumentPdf()
     {
         $this->markTestSkipped('needs OOI, also, it doesnt clean up, as it needs to commit for OOI to work...');
