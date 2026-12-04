@@ -56,7 +56,42 @@ const openNewInvoice = async () => {
     return invoiceDialog;
 };
 
+// the state of the invoices grid, for the error message if the invoice isn't shown
+const getGridState = (externalNumber) => global.page.evaluate((number) => {
+    // the grid on the screen (the Sales app has a hidden one of the same model)
+    const panel = Ext.ComponentMgr.all.items.find((cmp) => cmp instanceof Tine.widgets.grid.GridPanel && cmp.rendered
+        && cmp.getEl()?.dom.offsetParent && cmp.recordClass?.getPhpClassName?.() === 'Sales_Model_Document_PurchaseInvoice');
+    const columns = panel?.grid.getColumnModel();
+    const column = columns ? columns.findColumnIndex('external_invoice_number') : -1;
+    return {
+        gridPanel: !!panel,
+        storeIndex: panel ? panel.store.findExact('external_invoice_number', number) : null,
+        storeCount: panel?.store.getCount(),
+        totalCount: panel?.store.getTotalCount(),
+        columnHidden: column >= 0 ? columns.isHidden(column) : null,
+        rows: document.querySelectorAll('.x-grid3-row').length,
+        shownNumbers: [...document.querySelectorAll('.x-grid3-col-external_invoice_number')].filter((cell) => cell.offsetParent)
+            .map((cell) => cell.textContent.trim()).slice(0, 5),
+        masks: [...document.querySelectorAll('.ext-el-mask-msg')].filter((mask) => mask.offsetParent).map((mask) => mask.textContent.trim()),
+        window: [window.innerWidth, window.innerHeight],
+    };
+}, externalNumber).catch((err) => ({stateError: err.message}));
+
+// the grid reloads after the invoice dialog was saved: wait for the row of this invoice (not for any row), and tell
+// what the grid shows if it doesn't come
+const waitForInvoiceRow = async (externalNumber) => {
+    try {
+        await global.page.waitForFunction((number) => [...document.querySelectorAll('.x-grid3-col-external_invoice_number')]
+            .some((cell) => cell.offsetParent && cell.textContent.trim() === number),
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, externalNumber);
+    } catch (err) {
+        throw new Error(`invoice ${externalNumber} is not shown in the grid: ${JSON.stringify(await getGridState(externalNumber))}`,
+            {cause: err});
+    }
+};
+
 const openExistingInvoice = async (externalNumber) => {
+    await waitForInvoiceRow(externalNumber);
     const invoiceDialog = await lib.getEditDialog(externalNumber, null,
         {selector: '.x-grid3-col-external_invoice_number', clickCount: 2, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
     await invoiceDialog.waitForSelector(SUPPLIER_EDIT, {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
