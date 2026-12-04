@@ -2048,6 +2048,9 @@ msgstr "Payable within {days} days without deduction."
 msgid "Not provided by buyer"
 msgstr "Not provided by buyer"
 
+msgid "Row"
+msgstr "Row"
+
 msgid "GENDER_Offer"
 msgstr "GENDER_Offer"
 

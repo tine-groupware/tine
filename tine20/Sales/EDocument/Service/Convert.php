@@ -36,7 +36,7 @@ class Sales_EDocument_Service_Convert
             $client->setAdapter(static::$zendHttpClientAdapter);
         }
 
-        $client->setRawData($ubl);
+        $client->setRawData(preg_replace('/<cac:PartyIdentification>\s*<cbc:ID schemeID="SEPA">/', '<cac:PartyIdentification><cbc:ID>', $ubl));
         $response = $client->request(Zend_Http_Client::POST);
 
         if ($response->getStatus() !== 200) {

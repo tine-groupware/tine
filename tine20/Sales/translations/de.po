@@ -2061,6 +2061,9 @@ msgstr "Zahlbar innerhalb {days} Tage ohne Abzug."
 msgid "Not provided by buyer"
 msgstr "Nicht vom Käufer bereitgestellt"
 
+msgid "Row"
+msgstr "Zeile"
+
 msgid "GENDER_Offer"
 msgstr "other"
 
