@@ -33,6 +33,10 @@ const defaultTypingDelay = 50;
 const proxiedPages = new WeakSet();
 // Firefox: pending requests per page, see waitForNetworkIdle()
 const pendingRequests = new WeakMap();
+// all browsers: requests without response per page {request: start time} and number of requests, for the error message
+// of waitForNetworkIdle()
+const requestsInFlight = new WeakMap();
+const requestCounts = new WeakMap();
 // static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
 const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
 
@@ -196,7 +200,14 @@ export default {
     waitForNetworkIdle: async function (page, {timeout, idleTime = 500}) {
         const pending = this.isFirefox() ? pendingRequests.get(page) : null;
         if (!pending) {
-            return page.waitForNetworkIdle({timeout, idleTime});
+            const requestCount = requestCounts.get(page) || 0;
+            try {
+                return await page.waitForNetworkIdle({timeout, idleTime});
+            } catch (err) {
+                // NOTE: tells a request without end (still pending) from continuous traffic (many requests)
+                const inFlight = Array.from(requestsInFlight.get(page) || [], ([request, start]) => this.describeRequest(request, start));
+                throw new Error(`waitForNetworkIdle: timed out after ${timeout}ms, ${(requestCounts.get(page) || 0) - requestCount} requests while waiting, pending requests: ${inFlight.join(', ') || 'none'}`, {cause: err});
+            }
         }
 
         const start = Date.now();
@@ -216,6 +227,24 @@ export default {
             }
             await new Promise(resolve => setTimeout(resolve, 50));
         }
+    },
+
+    /**
+     * Describes a request for error messages: the method of json api requests (they all go to index.php), the url
+     * otherwise, and since when it is running.
+     *
+     * @param {puppeteer.HTTPRequest} request
+     * @param {number} start - timestamp of the request
+     * @returns {string}
+     */
+    describeRequest: function (request, start) {
+        let name = request.url();
+        try {
+            name = JSON.parse(request.postData() || '').method || name;
+        } catch (e) {
+            // no json api request
+        }
+        return `${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`;
     },
 
     /**
@@ -621,6 +650,17 @@ export default {
                 .on('requestfinished', request => pending.delete(request))
                 .on('requestfailed', request => pending.delete(request));
         }
+        // NOTE: like page.waitForNetworkIdle(), a request ends with its response
+        const inFlight = new Map();
+        requestsInFlight.set(page, inFlight);
+        page
+            .on('request', request => {
+                inFlight.set(request, Date.now());
+                requestCounts.set(page, (requestCounts.get(page) || 0) + 1);
+            })
+            .on('response', response => inFlight.delete(response.request()))
+            .on('requestfinished', request => inFlight.delete(request))
+            .on('requestfailed', request => inFlight.delete(request));
 
         const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
         const printStacktraces = this.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');

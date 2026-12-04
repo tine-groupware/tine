@@ -1052,6 +1052,9 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
     },
 
     showLoadMask: function() {
+        // NOTE: the loads are counted, so it can be told when a load is finished (e.g. by e2e tests - the network of
+        //       the main window is no criterion, other apps send requests in the background)
+        this.loadsStarted = (this.loadsStarted || 0) + 1;
         if (! this.loadMask) {
             this.loadMask = new Ext.LoadMask(this.getEl(), {msg: this.app.i18n._("Loading Crew Scheduling data...")});
         }
@@ -1061,6 +1064,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
 
     hideLoadMask: function() {
         this.loadMask.hide.defer(100, this.loadMask);
+        this.loadsFinished = (this.loadsFinished || 0) + 1;
         return Promise.resolve();
     },
 
