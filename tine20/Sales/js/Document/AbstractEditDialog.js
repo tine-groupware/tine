@@ -337,6 +337,35 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
         this.lastRecord = Tine.Tinebase.data.Record.clone(this.record);
     },
 
+    /**
+     * takes over the fields of the chosen contract, customer, debitor and category (Sales.getDocumentTakeOverFields -
+     * the same fields as the auto invoicing: contract number, references, payment terms, discount, vat procedure,
+     * evaluation dimensions; the more concrete source wins: contract < customer < debitor < category). Never the
+     * description.
+     */
+    async takeOverFields() {
+        const token = this.takeOverToken = {}
+        const customer = this.fields.customer_id?.selectedRecord
+        const debitor = this.record.get('debitor_id')
+        const contract = this.fields.contract_id?.selectedRecord || this.fields.contract_id?.getValue()
+        const category = this.fields.document_category?.selectedRecord || this.fields.document_category?.getValue()
+        const sources = {
+            contract_id: contract?.id || (_.isString(contract) ? contract : null),
+            customer_id: customer?.json?.original_id || customer?.get?.('original_id') || customer?.id || null,
+            debitor_id: debitor?.original_id || debitor?.id || (_.isString(debitor) ? debitor : null),
+            // evaluation dimensions of the category have the highest priority
+            document_category: category?.id || (_.isString(category) ? category : null)
+        }
+        if (!sources.contract_id && !sources.customer_id && !sources.debitor_id) return
+
+        const fields = await Tine.Sales.getDocumentTakeOverFields(this.recordClass.getPhpClassName(), sources)
+        // a later choice wins
+        if (token !== this.takeOverToken) return
+        Object.entries(fields).forEach(([name, value]) => {
+            this.getForm().findField(name)?.setValue(value)
+        })
+    },
+
     setBookedFieldsReadOnly: function(readOnly) {
         this.getForm().items.each((field) => {
             if (_.get(field, 'initialConfig.readOnly')) return;
@@ -393,16 +422,8 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                         }
                     }
                     config.listeners.select = (combo, record, index) => {
-                        fields['credit_term']?.setValue(record.get('credit_term'))
-                        fields['document_language'].setValue(record.get('language') || fields['document_language'].getValue())
-                        if (record.get('discount')) {
-                            fields['invoice_discount_type'].setValue('PERCENTAGE')
-                            fields['invoice_discount_percentage'].setValue(record.get('discount'))
-                        }
-                        const vatProcedure = record.get('vat_procedure')
-                        if (vatProcedure) {
-                            fields['vat_procedure']?.setValue(vatProcedure)
-                        }
+                        // payment terms, discount, vat procedure, evaluation dimensions (server, see takeOverFields)
+                        this.takeOverFields()
                     }
                     break;
                 case 'recipient_id':
@@ -411,8 +432,9 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                         if (record?.get && record?.get('language')) {
                             fields['document_language'].setValue(record?.get('language'))
                         }
-                        fields['buyer_reference'].setValue(_.get(record, 'data.debitor_id.buyer_reference', ''))
                         this.record.set('debitor_id', _.get(record, 'data.debitor_id', null))
+                        // Leitweg-ID, evaluation dimensions of the debitor (server, see takeOverFields)
+                        this.takeOverFields()
                     }
                     config.plugins = config.plugins || []
                     config.plugins.push(new FieldTriggerPlugin({
@@ -460,7 +482,8 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                             const customer = Record.setFromJson(await Tine.Sales.getCustomer(customer_id), 'Sales.Customer')
                             this.fields.customer_id.onSelect(customer, 0, true)
                         }
-                        this.fields.contract_number.setValue(record ? (record.get('buyer_contract_number') || record.get('number')): null)
+                        // contract number, references, evaluation dimensions (server, see takeOverFields)
+                        this.takeOverFields()
                     }
                     config.forceReload = true
                     config.onBeforeLoad = function (store, options) {

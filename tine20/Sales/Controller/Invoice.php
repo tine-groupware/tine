@@ -813,24 +813,8 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
     }
 
     /**
-     * the fields of an invoice taken from its contract and the customer / debitor of the contract
-     *
-     * @return array<string, mixed>
-     */
-    protected function _getContractInvoiceFields(Sales_Model_Contract $contract, Sales_Model_Customer $customer, ?Sales_Model_Debitor $debitor): array
-    {
-        return [
-            Sales_Model_Document_Invoice::FLD_VAT_PROCEDURE => $customer->{Sales_Model_Customer::FLD_VAT_PROCEDURE},
-            Sales_Model_Document_Invoice::FLD_BUYER_REFERENCE => $contract->{Sales_Model_Contract::FLD_BUYER_REFERENCE}
-                ?? $debitor?->{Sales_Model_Debitor::FLD_BUYER_REFERENCE},
-            Sales_Model_Document_Invoice::FLD_PURCHASE_ORDER_REFERENCE => $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE},
-            Sales_Model_Document_Invoice::FLD_PROJECT_REFERENCE => $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE},
-            Sales_Model_Document_Invoice::FLD_PAYMENT_TERMS => $customer->credit_term,
-        ];
-    }
-
-    /**
-     * saves the invoice relevant fields of the contract (and its customer / debitor) in its unbooked invoices
+     * saves the invoice relevant fields of the contract (and its customer, the debitor and category of the invoice) in
+     * its unbooked invoices
      */
     public function updateUnbookedInvoicesOfContract(Sales_Model_Contract $contract): void
     {
@@ -845,8 +829,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             return;
         }
         Tinebase_Record_Expander::expandRecord($customer);
-        $fields = $this->_getContractInvoiceFields($contract, $customer,
-            $customer->{Sales_Model_Customer::FLD_DEBITORS}?->getFirstRecord());
+        $debitors = $customer->{Sales_Model_Customer::FLD_DEBITORS};
 
         $invoiceController = Sales_Controller_Document_Invoice::getInstance();
         $invoiceIds = $invoiceController->search(
@@ -861,11 +844,31 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             true
         );
 
+        $categories = [];
         foreach ($invoiceIds as $invoiceId) {
             $invoice = $invoiceController->get($invoiceId);
+            // the debitor and the category of the invoice itself
+            $documentDebitor = $invoice->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID};
+            $debitorId = $documentDebitor instanceof Sales_Model_Document_Debitor
+                ? $documentDebitor->{Sales_Model_Document_Debitor::FLD_ORIGINAL_ID} : null;
+            $debitor = ($debitorId ? $debitors?->getById($debitorId) : null) ?: $debitors?->getFirstRecord();
+            $categoryId = $invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_DOCUMENT_CATEGORY);
+            if ($categoryId && !array_key_exists($categoryId, $categories)) {
+                $categories[$categoryId] = Sales_Controller_Document_Category::getInstance()->get($categoryId);
+            }
+            $fields = Sales_Controller_Document_Abstract::getTakeOverFields(
+                Sales_Model_Document_Invoice::class,
+                $contract,
+                $customer,
+                $debitor ?: null,
+                $categoryId ? $categories[$categoryId] : null
+            );
             $changed = false;
             foreach ($fields as $field => $value) {
-                if ($invoice->{$field} != $value) {
+                // records (evaluation dimensions) by id
+                $current = $invoice->{$field} instanceof Tinebase_Record_Interface ? $invoice->{$field}->getId()
+                    : $invoice->{$field};
+                if ($current != $value) {
                     $invoice->{$field} = $value;
                     $changed = true;
                 }
@@ -1198,26 +1201,35 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 }
 
                 // prepare invoice
+                $category = Sales_Controller_Document_Category::getInstance()->get(
+                    Sales_Config::getInstance()->{Sales_Config::DOCUMENT_CATEGORY_DEFAULT}
+                );
                 $invoice = new Sales_Model_Document_Invoice([
                     Sales_Model_Document_Invoice::FLD_INVOICE_STATUS => Sales_Model_Document_Invoice::STATUS_PROFORMA,
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_DATE => clone $this->_currentMonthToBill,
                     Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE => clone $this->_currentMonthToBill,
                     Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START => $earliestStartDate,
                     Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_END => $latestEndDate,
-                    Sales_Model_Document_Invoice::FLD_DOCUMENT_CATEGORY => Sales_Controller_Document_Category::getInstance()->get(Sales_Config::getInstance()->{Sales_Config::DOCUMENT_CATEGORY_DEFAULT}),
+                    Sales_Model_Document_Invoice::FLD_DOCUMENT_CATEGORY => $category,
                     Sales_Model_Document_Invoice::FLD_DEBITOR_ID => $debitor,
                     Sales_Model_Document_Invoice::FLD_PAYMENT_MEANS => $debitor->{Sales_Model_Debitor::FLD_PAYMENT_MEANS}->toArray(),
                     Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => clone $this->_currentBillingCustomer,
                     Sales_Model_Document_Invoice::FLD_CONTRACT_ID => $contract,
                     Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => Sales_Controller_Address::getInstance()->get($this->_currentBillingContract->billing_address_id),
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_LANGUAGE => 'de',
-                    // vat procedure, buyer, purchase order and project reference, payment terms
-                    ...$this->_getContractInvoiceFields($contract, $this->_currentBillingCustomer, $debitor),
+                    // like the invoice dialog: contract number, references, vat procedure, payment terms, discount,
+                    // evaluation dimensions (contract < customer < debitor < category)
+                    ...Sales_Controller_Document_Abstract::getTakeOverFields(
+                        Sales_Model_Document_Invoice::class,
+                        $contract,
+                        $this->_currentBillingCustomer,
+                        $debitor,
+                        $category
+                    ),
                     Sales_Model_Document_Invoice::FLD_POSITIONS => $positions,
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE => $newInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ?: ($prevInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ? preg_replace('/ \(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d\)$/', '', $prevInvoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE}) : ($this->_currentBillingContract->title . ' (' . $this->_currentMonthToBill->toString() . ')')),
                     'invoice_positions' => $invoicePositions,
                     'is_auto' => true,
-                    Sales_Model_Document_Invoice::FLD_EVAL_DIM_COST_CENTER => $this->_currentBillingCostCenter->getId(),
                 ]);
                 
                 $invoice->relations = $relations;

@@ -821,9 +821,12 @@ class Sales_Setup_Initialize extends Setup_Initialize
             Sales_Model_DocumentPosition_PurchaseInvoice::class,
             Sales_Model_DocumentPosition_Credit::class,
             Sales_Model_Supplier::class,
+            Sales_Model_Customer::class,
+            Sales_Model_Debitor::class,
         ]);
         Tinebase_Controller_EvaluationDimension::addModelsToDimension(Tinebase_Model_EvaluationDimension::COST_BEARER, [
             Sales_Model_Product::class,
+            Sales_Model_Contract::class,
             Sales_Model_Document_Category::class,
             Sales_Model_Document_Invoice::class,
             Sales_Model_Document_Offer::class,
@@ -836,6 +839,8 @@ class Sales_Setup_Initialize extends Setup_Initialize
             Sales_Model_DocumentPosition_PurchaseInvoice::class,
             Sales_Model_DocumentPosition_Credit::class,
             Sales_Model_Supplier::class,
+            Sales_Model_Customer::class,
+            Sales_Model_Debitor::class,
         ]);
     }
 

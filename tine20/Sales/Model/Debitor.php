@@ -54,6 +54,7 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
         self::RECORD_NAME               => 'Debitor', // gettext('GENDER_Debitor')
         self::RECORDS_NAME              => 'Debitors', // ngettext('Debitor', 'Debitors', n)
         self::MODLOG_ACTIVE             => true,
+        self::HAS_SYSTEM_CUSTOM_FIELDS  => true,
         self::HAS_DELETED_TIME_UNIQUE   => true,
         self::CREATE_MODULE             => false,
         self::EXPOSE_JSON_API           => true,
