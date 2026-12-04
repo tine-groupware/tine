@@ -1,7 +1,8 @@
 import lib from '../../lib/browser.js';
 
 // drag and drop scrolls the scrollable container under the mouse near its upper / lower edge (Ext.dd.ScrollManager
-// autoScroll), so a drop target out of view can be reached - here: sorting the positions of an offer (DDSortPlugin).
+// autoScroll), so a drop target out of view can be reached - here: sorting the positions of a proforma invoice
+// (DDSortPlugin). NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
 // In the document dialog the form scrolls (the positions grid is as high as its rows).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Drag Scroll ${suffix}`;
@@ -49,27 +50,27 @@ beforeAll(async () => {
             debitors: [{name: title, division_id: division.id}],
         });
         const positions = [...Array(count).keys()].map((i) => ({title: `pos ${i + 1}`, sorting: (i + 1) * 10000, type: 'TEXT'}));
-        const offer = await Tine.Sales.saveDocument_Offer({
+        const invoice = await Tine.Sales.saveDocument_Invoice({
             document_title: title, customer_id: customer, recipient_id: customer.postal, positions,
         });
-        return {offer: offer.id, customer: customer.id};
+        return {invoice: invoice.id, customer: customer.id};
     }, TITLE, COUNT);
-    await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Angebote');
+    await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Rechnungen');
     await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
     await setQuickFilter(TITLE);
 });
 
 afterAll(async () => {
     await setQuickFilter('');
-    await global.page.evaluate(async ({offer, customer}) => {
-        await Tine.Sales.deleteDocument_Offers([offer]);
+    await global.page.evaluate(async ({invoice, customer}) => {
+        await Tine.Sales.deleteDocument_Invoices([invoice]);
         await Tine.Sales.deleteCustomers([customer]);
     }, ids);
 });
 
 describe('Drag and drop scrolls near the edges of the scrolled container', () => {
     test('a position dragged to the lower edge is dropped on a position that was out of view', async () => {
-        // the offer: double click on its row (title / customer cell)
+        // the invoice: double click on its row (title / customer cell)
         const dialog = await lib.getEditDialog(TITLE, null,
             {selector: '.t-app-sales .x-grid3-cell-inner', clickCount: 2, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
 
