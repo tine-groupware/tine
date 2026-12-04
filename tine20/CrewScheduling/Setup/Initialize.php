@@ -68,22 +68,6 @@ class CrewScheduling_Setup_Initialize extends Setup_Initialize
                 ),
             )
         ),
-        array(
-            'app'       => 'Addressbook',
-            'model'     => 'Addressbook_Model_List',
-            'cfields'   => array(
-                array(
-                    'name' => 'schedulingRole',
-                    'label' => 'Dienstplanungs Rolle',
-                    'uiconfig' => array(
-                        'order' => '',
-                        'group' => '',
-                        'tab' => 'Dienstplanung'),
-                    'type' => 'record',
-                    'recordConfig' => array('value' => array('records' => 'Tine.CrewScheduling.Model.SchedulingRole'))
-                )
-            )
-        )
     );
 
     /**

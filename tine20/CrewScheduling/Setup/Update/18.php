@@ -124,8 +124,11 @@ class CrewScheduling_Setup_Update_18 extends Setup_Update_Abstract
             $cf = Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
                 Addressbook_Config::APP_NAME, 'schedulingRole',
                 Addressbook_Model_List::class);
-            $cf->xprops('definition')['uiconfig']['disabled'] = true;
-            Tinebase_CustomField::getInstance()->updateCustomField($cf);
+            // the cf is not created by the initialization anymore and removed in 19.2
+            if ($cf) {
+                $cf->xprops('definition')['uiconfig']['disabled'] = true;
+                Tinebase_CustomField::getInstance()->updateCustomField($cf);
+            }
         }
         $this->addApplicationUpdate('CrewScheduling', '18.3', self::RELEASE018_UPDATE003);
     }

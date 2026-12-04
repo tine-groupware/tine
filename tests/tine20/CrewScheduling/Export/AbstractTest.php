@@ -18,11 +18,6 @@ class CrewScheduling_Export_AbstractTest extends TestCase
      */
     protected $_schedulingRoles = null;
 
-    /**
-     * @var Tinebase_Model_CustomField_Config|null
-     */
-    protected $_schedulingRoleCfCfg = null;
-
     public function setUp(): void
     {
         // FIXME: groups created in _createSchedulingGroups need to be removed in tearDown or only be created once
@@ -31,16 +26,11 @@ class CrewScheduling_Export_AbstractTest extends TestCase
         parent::setUp();
 
         $this->_schedulingRoles = CrewScheduling_Controller_SchedulingRole::getInstance()->getAll('order');
-
-        $this->_schedulingRoleCfCfg = Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
-            Tinebase_Application::getInstance()->getApplicationByName('Addressbook'), 'schedulingRole',
-            Addressbook_Model_List::class);
     }
 
     protected function _createSchedulingGroups()
     {
         $groupController = Admin_Controller_Group::getInstance();
-        $listController = Addressbook_Controller_List::getInstance();
 
         /** @var CrewScheduling_Model_SchedulingRole $role */
         foreach ($this->_schedulingRoles as $role) {
@@ -48,9 +38,6 @@ class CrewScheduling_Export_AbstractTest extends TestCase
                 'name' => $role->name,
             ));
             $group = $groupController->create($newGroup);
-            $list = $listController->get($group->list_id);
-            $list->customfields = [$this->_schedulingRoleCfCfg->name => [$role->getIdProperty() => $role->getId()]];
-            $listController->update($list);
             $groupController->addGroupMember($group->getId(), $this->_personas['sclever']->getId());
             $groupController->addGroupMember($group->getId(), $this->_personas['rwright']->getId());
             $groupController->addGroupMember($group->getId(), $this->_personas['pwulf']->getId());
