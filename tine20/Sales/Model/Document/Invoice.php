@@ -603,14 +603,14 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
             );
         }
 
-        $lineCounter = 0;
+        $lineCounter = 0; // prefix 'row ' <- translated (zeile) ++$lineCounter
         /** @var Sales_Model_DocumentPosition_Invoice $position */
         foreach ($this->{self::FLD_POSITIONS} as $position) {
             if (Sales_Model_DocumentPosition_Invoice::POS_TYPE_PRODUCT !== $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}) {
                 continue;
             }
             $ublInvoice->addToInvoiceLine((new \UBL21\Common\CommonAggregateComponents\InvoiceLine)
-                ->setID(new \UBL21\Common\CommonBasicComponents\ID(++$lineCounter))
+                ->setID(new \UBL21\Common\CommonBasicComponents\ID($position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER}))
                 //->setUUID($position->getId() ? new \UBL21\Common\CommonBasicComponents\UUID($position->getId()) : null)
                 ->setInvoicedQuantity((new \UBL21\Common\CommonBasicComponents\InvoicedQuantity($position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY}))
                     ->setUnitCode('C62')
@@ -631,9 +631,22 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
                             )
                     ] : null
                 )
+                ->setInvoicePeriod(
+                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START} instanceof DateTime
+                        && $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} instanceof DateTime ?
+                    [
+                    (new \UBL21\Common\CommonAggregateComponents\InvoicePeriod())
+                        ->setStartDate($position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START})
+                        ->setEndDate($position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END})
+                    ] : null
+                )
                 ->setItem((new \UBL21\Common\CommonAggregateComponents\Item)
                     ->setName($position->{Sales_Model_DocumentPosition_Invoice::FLD_TITLE} ?
                         new \UBL21\Common\CommonBasicComponents\Name($position->{Sales_Model_DocumentPosition_Invoice::FLD_TITLE})
+                        : null
+                    )
+                    ->setDescription(trim((string)$position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}) ?
+                        [new \UBL21\Common\CommonBasicComponents\Description(trim((string)$position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}))]
                         : null
                     )
                     ->addToClassifiedTaxCategory((new \UBL21\Common\CommonAggregateComponents\ClassifiedTaxCategory)
@@ -651,10 +664,6 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
                             : $position->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE} * 100 / (100 + $position->{Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE}))))
                         ->setCurrencyID('EUR')
                     )
-                )
-                ->setNote(trim((string)$position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}) ?
-                    [new \UBL21\Common\CommonBasicComponents\Note(trim((string)$position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}))]
-                    : null
                 )
             );
         }
