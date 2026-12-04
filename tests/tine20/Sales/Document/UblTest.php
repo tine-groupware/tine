@@ -533,14 +533,21 @@ EOSTR;
         $this->assertSame([], $validationResult['errors'], $validationResult['html']);
     }
 
-    public function testZugpferdEDocument(): void
+    protected function _createZugferdCustomer(bool $withElectronicAddress = true): Sales_Model_Customer
     {
         $customer = $this->_createCustomer();
         $debitor = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
         $debitor->{Sales_Model_Debitor::FLD_EINVOICE_TYPE} = Sales_Model_Einvoice_ZUGFeRD::class;
         $debitor->{Sales_Model_Debitor::FLD_EINVOICE_CONFIG} = new Sales_Model_Einvoice_ZUGFeRD([], true);
-        $customer = Sales_Controller_Customer::getInstance()->update($customer);
+        if (!$withElectronicAddress) {
+            // the e-invoice doesn't validate without (PEPPOL-EN16931-R010)
+            $debitor->{Sales_Model_Debitor::FLD_ELECTRONIC_ADDRESS} = null;
+        }
+        return Sales_Controller_Customer::getInstance()->update($customer);
+    }
 
+    protected function _createBookedZugferdInvoice(Sales_Model_Customer $customer): SMDI
+    {
         $invoice = $this->_createUblInvoice([
             new SMDPI([
                 SMDPI::FLD_TITLE => 'pos 1',
@@ -551,11 +558,42 @@ EOSTR;
                 SMDPI::FLD_SALES_TAX_RATE => Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX},
             ], true),
         ], customer: $customer);
-        $this->assertSame(Sales_Model_Einvoice_ZUGFeRD::class,
-            $invoice->{SMDI::FLD_DEBITOR_ID}->{Sales_Model_Debitor::FLD_EINVOICE_TYPE});
+        $einvoiceType = $invoice->{SMDI::FLD_DEBITOR_ID}->{Sales_Model_Debitor::FLD_EINVOICE_TYPE};
+        $this->assertSame(Sales_Model_Einvoice_ZUGFeRD::class, $einvoiceType);
         $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
-        /** @var SMDI $invoice */
-        $invoice = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+        return Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+    }
+
+    /**
+     * ZUGFeRD: the paper slip with the CII embedded is the eDocument - one pdf, named like the paper slip, attached
+     * document of both types
+     */
+    protected function _assertZugferdPaperSlip(SMDI $invoice): void
+    {
+        $this->assertSame(1, $invoice->attachments->count(), print_r($invoice->attachments->name, true));
+        $current = $invoice->getCurrentAttachedDocuments();
+        $this->assertEqualsCanonicalizing([
+            Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP,
+            Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT,
+        ], $current->{Sales_Model_Document_AttachedDocument::FLD_TYPE});
+        $nodeIds = array_unique(array_map(
+            fn($attachedDoc) => $attachedDoc->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID),
+            $current->asArray()
+        ));
+        $this->assertSame([$invoice->attachments->getFirstRecord()->getId()], array_values($nodeIds));
+        $this->assertStringNotContainsString('zugferd', $invoice->attachments->getFirstRecord()->name);
+
+        $pdf = $this->_getAttachedDocumentContent($invoice, Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+        $this->assertNotNull($zugPferd = Sales_EDocument_ZUGFeRD::isStringZugFeRD($pdf), 'result is not a ZUGFeRD pdf');
+        $this->assertStringContainsString('CrossIndustryInvoice', $zugPferd->getXml());
+
+        $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnungContent($pdf);
+        $this->assertSame([], $validationResult['errors'], $validationResult['html']);
+    }
+
+    public function testZugpferdEDocument(): void
+    {
+        $invoice = $this->_createBookedZugferdInvoice($this->_createZugferdCustomer());
 
         // ZUGFeRD embeds the CII into the paperslip pdf: there is no paperslip yet, it gets created
         $returnedInvoice = $this->_withPaperSlipExport(
@@ -569,35 +607,59 @@ EOSTR;
         Tinebase_Record_Expander_DataRequest::clearCache();
         /** @var SMDI $invoice */
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
-        $this->assertSame(2, $invoice->attachments->count());
-        $this->assertCount(2, $invoice->getCurrentAttachedDocuments());
-        $getPaperSlipNodeIds = function (SMDI $invoice): array {
-            $paperSlips = $invoice->getCurrentAttachedDocuments()->filter(
-                Sales_Model_Document_AttachedDocument::FLD_TYPE,
-                Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP
-            );
-            return array_values($paperSlips->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID});
-        };
-        $this->assertCount(1, $paperSlipNodeIds = $getPaperSlipNodeIds($invoice));
+        $this->_assertZugferdPaperSlip($invoice);
+        $nodeId = $invoice->attachments->getFirstRecord()->getId();
 
-        $eDocAttachedDoc = $invoice->{SMDI::FLD_ATTACHED_DOCUMENTS}->find(Sales_Model_Document_AttachedDocument::FLD_TYPE,
-            Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
-        $this->assertStringEndsWith('-zugferd.pdf', $invoice->attachments->getById(
-            $eDocAttachedDoc->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID})->name);
-
-        $pdf = $this->_getAttachedDocumentContent($invoice, Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
-        $this->assertNotNull($zugPferd = Sales_EDocument_ZUGFeRD::isStringZugFeRD($pdf), 'result is not a ZUGFeRD pdf');
-        $this->assertStringContainsString('CrossIndustryInvoice', $zugPferd->getXml());
-
-        $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnungContent($pdf);
-        $this->assertSame([], $validationResult['errors'], $validationResult['html']);
-
-        // a current paperslip is used, not created again
+        // the current ZUGFeRD paper slip is the eDocument, it is not created again
         Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId());
         Tinebase_Record_Expander_DataRequest::clearCache();
         /** @var SMDI $invoice */
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
-        $this->assertSame($paperSlipNodeIds, $getPaperSlipNodeIds($invoice));
+        $this->assertSame([$nodeId], array_values($invoice->attachments->getArrayOfIds()));
+    }
+
+    /**
+     * "Print Paper Slip" of a booked invoice of a ZUGFeRD debitor creates the ZUGFeRD in one step
+     */
+    public function testZugpferdPaperSlip(): void
+    {
+        $invoice = $this->_createBookedZugferdInvoice($this->_createZugferdCustomer());
+        $this->_createPaperSlip($invoice);
+
+        Tinebase_Record_Expander_DataRequest::clearCache();
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $this->_assertZugferdPaperSlip($invoice);
+    }
+
+    /**
+     * the e-invoice doesn't validate: the paper slip is created without it, the validation report is attached - the
+     * eDocument (e.g. for the dispatch) fails with the report
+     */
+    public function testZugpferdPaperSlipValidationErrors(): void
+    {
+        if (!Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC}) {
+            $this->markTestSkipped('no edocument validation service');
+        }
+        $invoice = $this->_createBookedZugferdInvoice($this->_createZugferdCustomer(withElectronicAddress: false));
+
+        $this->_createPaperSlip($invoice);
+        Tinebase_Record_Expander_DataRequest::clearCache();
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $currentTypes = $invoice->getCurrentAttachedDocuments()->{Sales_Model_Document_AttachedDocument::FLD_TYPE};
+        $this->assertSame([Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP], $currentTypes);
+        $paperSlip = $invoice->attachments->find(fn($node) => str_ends_with($node->name, '.pdf'), null);
+        $this->assertNotNull($paperSlip);
+        $this->assertNull(Sales_EDocument_ZUGFeRD::isStringZugFeRD(
+            Tinebase_FileSystem::getInstance()->getNodeContents($paperSlip->getId())
+        ));
+        $this->assertNotNull($invoice->attachments->find('name', $paperSlip->name . '.validation.html'));
+
+        $this->expectException(Tinebase_Exception_HtmlReport::class);
+        $this->_withPaperSlipExport(
+            fn() => Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId())
+        );
     }
 
     protected function _getSupportingDocumentPath(): string

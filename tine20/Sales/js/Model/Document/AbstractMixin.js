@@ -13,6 +13,14 @@ const AbstractMixin = {
         return _.find(this.get('attachments'), {id: latest.node_id})
     },
 
+    /**
+     * an invoice of a ZUGFeRD debitor: the paper slip of the booked invoice is the eDocument (pdf with the e-invoice)
+     */
+    isZugferd: function() {
+        return this.constructor.getMeta('modelName') === 'Document_Invoice'
+            && _.get(this.get('debitor_id'), 'einvoice_type') === 'Sales_Model_Einvoice_ZUGFeRD'
+    },
+
     isBooked: function() {
         const statusFieldName = `${_.snakeCase(this.constructor.getMeta('modelName').replace(/^Document_/, ''))}_status`
         const statusDef = Tine.Tinebase.widgets.keyfield.getDefinitionFromMC(this.constructor, statusFieldName)

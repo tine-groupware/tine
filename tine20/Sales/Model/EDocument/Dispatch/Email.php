@@ -72,7 +72,12 @@ class Sales_Model_EDocument_Dispatch_Email extends Sales_Model_EDocument_Dispatc
                 foreach ($document->getCurrentAttachedDocuments()->filter(Sales_Model_Document_AttachedDocument::FLD_TYPE,
                         $docType->{Sales_Model_EDocument_Dispatch_DocumentType::FLD_DOCUMENT_TYPE}) as $attachedDoc) {
                     $attachedDocSend->addRecord($attachedDoc);
-                    $node = Tinebase_FileSystem::getInstance()->get($attachedDoc->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID));
+                    $nodeId = $attachedDoc->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID);
+                    // one file can be several document types, e.g. a ZUGFeRD paper slip is the eDocument too
+                    if (in_array($nodeId, array_column($attachments, 'id'), true)) {
+                        continue;
+                    }
+                    $node = Tinebase_FileSystem::getInstance()->get($nodeId);
                     $attachments[] = [
                         'attachment_type' => 'attachment',
                         'id' => $node->getId(),
