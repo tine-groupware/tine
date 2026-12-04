@@ -2311,10 +2311,10 @@ msgid "GENDER_Email"
 msgstr "female"
 
 msgid "If empty, email address of document recipient will be taken."
-msgstr "Wenn leer, wird die E-Mail-Adresse des Dokumentempfängers verwendet.."
+msgstr "Wenn leer, wird die E-Mail-Adresse des Dokumentempfängers verwendet."
 
 msgid "email to: "
-msgstr "E-Mail an:"
+msgstr "E-Mail an: "
 
 msgid "GENDER_Manual Dispatching"
 msgstr "male"

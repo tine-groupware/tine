@@ -1480,20 +1480,25 @@ export default {
         // NOTE: the refresh button stays enabled while the store loads, so waiting for the button alone returns while
         //       the load is still running - its response then re-renders the grid and clears the selection (e.g.
         //       of a row selected right after). Wait for the load (or exception) event of the grid's store.
-        const loadId = await page.evaluate((sel) => {
+        const {loadId, refreshMarked} = await page.evaluate((sel) => {
             const appEl = document.querySelector(sel);
+            // NOTE: the grids of other modules of the app stay in the DOM, hidden by offsets (x-hide-offsets)
+            const onScreen = (el) => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.right > 0 && rect.bottom > 0; };
             const grid = window.Ext?.ComponentMgr.all.items.find((c) => c instanceof Tine.widgets.grid.GridPanel &&
-                c.rendered && c.store && appEl?.contains(c.getEl().dom) && c.getEl().isVisible(true));
-            if (!grid) return null;
+                c.rendered && c.store && appEl?.contains(c.getEl().dom) && c.getEl().isVisible(true) && onScreen(c.getEl().dom));
+            if (!grid) return {};
             const loadId = `e2eGridLoad${Date.now()}`;
             const done = () => { window[loadId] = true; };
             grid.store.on('load', done, null, {single: true});
             grid.store.on('exception', done, null, {single: true});
-            return loadId;
+            // mark the refresh button of this grid
+            const button = grid.getEl().dom.querySelector('.x-btn-image.x-tbar-loading');
+            if (button) button.dataset.e2eRefresh = loadId;
+            return {loadId, refreshMarked: !!button};
         }, appSelector);
 
         // Click on "refresh" button to update the grid.
-        const buttonSelector = `${appSelector} .x-btn-image.x-tbar-loading`;
+        const buttonSelector = refreshMarked ? `[data-e2e-refresh="${loadId}"]` : `${appSelector} .x-btn-image.x-tbar-loading`;
         await this.clickOnElement(page, buttonSelector);
 
         if (loadId) {
