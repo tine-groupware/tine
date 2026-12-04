@@ -972,6 +972,15 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 $fields[$field] = Tinebase_Controller_EvaluationDimensionItem::getInstance()->get($value)->toArray();
             }
         }
+        if ($fields[Sales_Model_Document_Abstract::FLD_CONTACT_ID] ?? null) {
+            try {
+                $fields[Sales_Model_Document_Abstract::FLD_CONTACT_ID] = Addressbook_Controller_Contact::getInstance()
+                    ->get($fields[Sales_Model_Document_Abstract::FLD_CONTACT_ID])->toArray();
+            } catch (Tinebase_Exception_AccessDenied | Tinebase_Exception_NotFound) {
+                // the contact person is not visible for the user - leave the field as it is
+                unset($fields[Sales_Model_Document_Abstract::FLD_CONTACT_ID]);
+            }
+        }
         return $fields;
     }
 

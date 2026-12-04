@@ -739,8 +739,9 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
      *
      * From the general to the concrete source: contract, customer, debitor - a later source overrides an earlier one if
      * it has a value. The category has the highest priority (evaluation dimensions only). Evaluation dimensions: all
-     * eval_dim_* the source and the document have. Never taken over: description, tags, notes, attachments, relations,
-     * custom fields.
+     * eval_dim_* the source and the document have. Reference person (contact_id): the external contact person of the
+     * contract / customer / supplier. Never taken over: description, tags, notes, attachments, relations, custom
+     * fields.
      *
      * @param string $documentModel
      * @param Sales_Model_Contract|null $contract
@@ -782,11 +783,22 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
             $orderReference = $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE};
             $set($doc::FLD_PURCHASE_ORDER_REFERENCE, $orderReference, false);
             $set($doc::FLD_PROJECT_REFERENCE, $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE}, false);
+            // the external contact person is a relation of the contract
+            $set($doc::FLD_CONTACT_ID, Tinebase_Relations::getInstance()->getRelations(
+                Sales_Model_Contract::class,
+                Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                $contract->getId(),
+                null,
+                [Sales_Model_Contract::RELATION_TYPE_CUSTOMER],
+                false,
+                [Addressbook_Model_Contact::class]
+            )->getFirstRecord()?->related_id);
             $setEvalDims($contract);
         }
         if ($customer) {
             $set($doc::FLD_PAYMENT_TERMS, $customer->credit_term);
             $set($doc::FLD_VAT_PROCEDURE, $customer->{Sales_Model_Customer::FLD_VAT_PROCEDURE});
+            $set($doc::FLD_CONTACT_ID, $customer->cpextern_id);
             if ($customer->discount) {
                 $set($doc::FLD_INVOICE_DISCOUNT_TYPE, Sales_Config::INVOICE_DISCOUNT_PERCENTAGE);
                 $set($doc::FLD_INVOICE_DISCOUNT_PERCENTAGE, $customer->discount);
@@ -803,6 +815,7 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
         if ($supplier) {
             $set($doc::FLD_PAYMENT_TERMS, $supplier->credit_term);
             $set($doc::FLD_VAT_PROCEDURE, $supplier->vat_procedure);
+            $set($doc::FLD_CONTACT_ID, $supplier->cpextern_id);
             $set(Sales_Model_Document_PurchaseInvoice::FLD_DOCUMENT_CURRENCY, $supplier->currency);
             $set(
                 Sales_Model_Document_PurchaseInvoice::FLD_PAYMENT_MEANS_USED,
