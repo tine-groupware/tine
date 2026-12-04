@@ -720,9 +720,10 @@ EOSTR;
     }
 
     /**
-     * the paper slip / eDocument of a booked invoice are read-only (e.g. in OnlyOffice), other attachments are not
+     * the paper slip / eDocument of an invoice (proforma or booked) are read-only (e.g. in OnlyOffice), other
+     * attachments are not
      */
-    public function testBookedAttachedDocumentsReadOnly(): void
+    public function testAttachedDocumentsReadOnly(): void
     {
         $invoiceController = Sales_Controller_Document_Invoice::getInstance();
         $invoice = $this->_createUblInvoice([
@@ -759,7 +760,8 @@ EOSTR;
             true
         );
         $invoice = $invoiceController->update($invoice);
-        $this->assertFalse($invoiceController->isAttachmentReadOnly($invoice, $paperSlipId), 'not booked yet');
+        $this->assertTrue($invoiceController->isAttachmentReadOnly($invoice, $paperSlipId), 'proforma');
+        $this->assertFalse($invoiceController->isAttachmentReadOnly($invoice, $otherId));
 
         $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
         $invoice = $invoiceController->update($invoice);
