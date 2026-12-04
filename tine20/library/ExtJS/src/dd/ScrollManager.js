@@ -46,7 +46,10 @@ Ext.dd.ScrollManager = function(){
             var dds = Ext.dd.ScrollManager;
             var inc = proc.el.ddScrollConfig ?
                       proc.el.ddScrollConfig.increment : dds.increment;
-            if(!dds.animate){
+            // tine: animate can be set per element as well
+            var animate = proc.el.ddScrollConfig && proc.el.ddScrollConfig.animate !== undefined ?
+                      proc.el.ddScrollConfig.animate : dds.animate;
+            if(!animate){
                 if(proc.el.scroll(proc.dir, inc)){
                     triggerRefresh();
                 }
@@ -60,6 +63,11 @@ Ext.dd.ScrollManager = function(){
         if(proc.id){
             clearInterval(proc.id);
         }
+        // tine: delay before scrolling starts
+        if(proc.timeout){
+            clearTimeout(proc.timeout);
+        }
+        proc.timeout = 0;
         proc.id = 0;
         proc.el = null;
         proc.dir = "";
@@ -71,9 +79,32 @@ Ext.dd.ScrollManager = function(){
         proc.dir = dir;
         var freq = (el.ddScrollConfig && el.ddScrollConfig.frequency) ? 
                 el.ddScrollConfig.frequency : Ext.dd.ScrollManager.frequency;
-        proc.id = setInterval(doScroll, freq);
+        // tine: an optional delay (ms) before scrolling starts, so passing the edge on the way doesn't scroll
+        var delay = el.ddScrollConfig && el.ddScrollConfig.delay;
+        if(delay){
+            proc.timeout = setTimeout(function(){
+                proc.timeout = 0;
+                proc.id = setInterval(doScroll, freq);
+            }, delay);
+        }else{
+            proc.id = setInterval(doScroll, freq);
+        }
     };
     
+    // tine: the innermost scrollable container (overflow auto / scroll) under the mouse
+    var getAutoScrollDom = function(e){
+        var dom = Ext.lib.Event.getTarget(e);
+        for(; dom && dom.nodeType === 1 && dom !== document.body && dom !== document.documentElement; dom = dom.parentNode){
+            if(dom.scrollHeight > dom.clientHeight + 1){
+                var overflow = Ext.fly(dom).getStyle('overflow-y');
+                if(overflow === 'auto' || overflow === 'scroll'){
+                    return dom;
+                }
+            }
+        }
+        return null;
+    };
+
     var onFire = function(e, isDrop){
         if(isDrop || !ddm.dragCurrent){ return; }
         var dds = Ext.dd.ScrollManager;
@@ -107,6 +138,30 @@ Ext.dd.ScrollManager = function(){
                 }else if(pt.x - r.left <= c.hthresh){
                     if(proc.el != el){
                         startProc(el, "right");
+                    }
+                    return;
+                }
+            }
+        }
+
+        // tine: a scrollable container under the mouse that isn't registered (e.g. a grid or a form that scrolls)
+        // scrolls when the mouse comes near its upper / lower edge
+        if(dds.autoScroll){
+            var dom = getAutoScrollDom(e);
+            if(dom && !(dom.id && els[dom.id])){
+                var ac = dds.autoScrollConfig, ar = Ext.fly(dom).getRegion(), dir = null;
+                if(ar.bottom - pt.y <= ac.vthresh && dom.scrollTop + dom.clientHeight < dom.scrollHeight){
+                    dir = "down";
+                }else if(pt.y - ar.top <= ac.vthresh && dom.scrollTop > 0){
+                    dir = "up";
+                }
+                if(dir){
+                    var ael = Ext.get(dom);
+                    if(!ael.ddScrollConfig){
+                        ael.ddScrollConfig = ac;
+                    }
+                    if(proc.el != ael || proc.dir != dir){
+                        startProc(ael, dir);
                     }
                     return;
                 }
@@ -186,7 +241,31 @@ Ext.dd.ScrollManager = function(){
          * @type Number
          */
         animDuration: .4,
-        
+
+        /**
+         * tine: True to scroll any scrollable container (overflow auto / scroll) under the pointer during a drag when
+         * the pointer comes near its upper or lower edge, also if it isn't registered - e.g. a grid or a form with a
+         * grid that scrolls, so a drop target out of view can be reached (defaults to true). Registered elements
+         * keep their own config.
+         * @type Boolean
+         */
+        autoScroll: true,
+
+        /**
+         * tine: the config of the containers scrolled by {@link #autoScroll}: within 40px of the upper / lower edge
+         * they scroll slowly (10px every 50ms, without animation) after the pointer stayed there for 300ms, not
+         * horizontally
+         * @type Object
+         */
+        autoScrollConfig: {
+            vthresh: 40,
+            hthresh: -1,
+            increment: 10,
+            frequency: 50,
+            delay: 300,
+            animate: false
+        },
+
         /**
          * Manually trigger a cache refresh.
          */
