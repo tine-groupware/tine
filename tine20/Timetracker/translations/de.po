@@ -404,7 +404,7 @@ msgid "hour"
 msgstr "Stunde"
 
 msgid "Account"
-msgstr "Benutzerkonto"
+msgstr "Benutzer*innenkonto"
 
 msgid "Time Account (Number - Title)"
 msgstr "Zeitkonto (Nummer - Titel)"
