@@ -61,6 +61,18 @@ describe('Sales position numbering', () => {
         expect(after(before, P([['a', '1'], ['n', null], ['c', '3'], ['d', '4']]))).toEqual([['a', '1'], ['n', '2'], ['c', '3'], ['d', '4']])
     })
 
+    test('positions added at the end (e.g. read from a file) get the next numbers', () => {
+        const added = P([['n1', null], ['n2', null]])
+        const auto = P([['a', '1'], ['b', '2']])
+        expect(after(auto, auto.concat(added))).toEqual([['a', '1'], ['b', '2'], ['n1', '3'], ['n2', '4']])
+        const own = P([['a', '1'], ['b', '3'], ['c', '4']])
+        expect(after(own, own.concat(added)))
+            .toEqual([['a', '1'], ['b', '3'], ['c', '4'], ['n1', '5'], ['n2', '6']])
+        const prefixed = P([['a', 'A1'], ['b', 'A2']])
+        expect(after(prefixed, prefixed.concat(added))).toEqual([['a', 'A1'], ['b', 'A2'], ['n1', 'A3'], ['n2', 'A4']])
+        expect(after([], added)).toEqual([['n1', '1'], ['n2', '2']])
+    })
+
     test('prefixes are ranges: A, A1, A2, B, ... C3 moved between A1 and A2', () => {
         const before = P([['A', 'A'], ['a1', 'A1'], ['a2', 'A2'], ['B', 'B'], ['b1', 'B1'], ['C', 'C'], ['c1', 'C1'], ['c2', 'C2'], ['c3', 'C3']])
         expect(after(before, P([['A', 'A'], ['a1', 'A1'], ['c3', 'C3'], ['a2', 'A2'], ['B', 'B'], ['b1', 'B1'], ['C', 'C'], ['c1', 'C1'], ['c2', 'C2']]), ['c3']))

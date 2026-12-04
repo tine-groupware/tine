@@ -83,13 +83,17 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                 const position = Tine.Tinebase.data.Record.setFromJson(positionData, field.recordClass)
                 sorting += sortInc
                 position.set('sorting', sorting)
+                if (!replace) {
+                    // the numbers of the pdf start at 1 again: the added positions get the next numbers (below)
+                    position.set('pos_number', null)
+                }
                 position.computePrice()
                 return position.getData()
             })
             field.setValue(current.concat(positions))
             if (!replace) {
-                // the numbers of the pdf start at 1 again
-                field.applyNumbering()
+                // the next numbers of the current positions - their own numbers stay (see DocumentPosition/numbering.js)
+                field.applyAutoNumbering()
                 field.getView().refresh()
             }
             editDialog.checkStates()
