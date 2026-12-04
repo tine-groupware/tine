@@ -99,6 +99,16 @@ const selectDispatchType = async (debitorDialog, type, configTitle) => {
     await waitForFieldValue(debitorDialog, 'edocument_dispatch_config', configTitle);
 };
 
+// the quick filter of the module shown (the Sales app has one per module)
+const setQuickFilter = async (value) => {
+    const input = await global.page.evaluateHandle(() => [...document.querySelectorAll('.t-app-sales input.x-form-search-trigger')]
+        .find((el) => el.offsetParent));
+    await input.click({clickCount: 3});
+    await global.page.keyboard.press('Backspace');
+    if (value) await input.type(value);
+    await global.page.keyboard.press('Enter');
+};
+
 const getDebitor = () => global.page.evaluate(async (id) => Tine.Sales.getDebitor(id), customer.debitors[0].id);
 
 beforeAll(async () => {
@@ -118,6 +128,8 @@ beforeAll(async () => {
     await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Debitoren');
     // the module may have been the active one already (state of the test user)
     await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
+    // only the debitor of the test - there may be more debitors than the first page of the grid shows
+    await setQuickFilter(DEBITOR);
     await global.page.waitForFunction((name) => [...document.querySelectorAll('.t-app-sales .x-grid3-col-name')]
         .some((cell) => cell.offsetParent && cell.textContent.trim() === name), {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, DEBITOR);
 });
@@ -130,6 +142,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
+    await setQuickFilter('').catch(() => {});
     // NOTE: the booked invoice keeps the customer
     await global.page?.evaluate(async (id) => Tine.Sales.deleteCustomers([id]), customer?.id).catch(() => {});
     await lib.closeBrowser();
