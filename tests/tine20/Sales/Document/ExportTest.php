@@ -213,6 +213,7 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
             Sales_Model_DocumentPosition_Offer::FLD_POSITION_PRICE,
             Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_SUM,
             Sales_Model_DocumentPosition_Offer::FLD_NET_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE,
             Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX,
             Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE,
         ];
