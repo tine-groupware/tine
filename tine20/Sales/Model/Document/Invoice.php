@@ -603,14 +603,16 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
             );
         }
 
-        $lineCounter = 0; // prefix 'row ' <- translated (zeile) ++$lineCounter
+        $lineCounter = 0;
+        $linePrefix = Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_('Row') . ' ';
         /** @var Sales_Model_DocumentPosition_Invoice $position */
         foreach ($this->{self::FLD_POSITIONS} as $position) {
+            ++$lineCounter;
             if (Sales_Model_DocumentPosition_Invoice::POS_TYPE_PRODUCT !== $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}) {
                 continue;
             }
             $ublInvoice->addToInvoiceLine((new \UBL21\Common\CommonAggregateComponents\InvoiceLine)
-                ->setID(new \UBL21\Common\CommonBasicComponents\ID($position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER}))
+                ->setID(new \UBL21\Common\CommonBasicComponents\ID($position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER} ?: $linePrefix . $lineCounter))
                 //->setUUID($position->getId() ? new \UBL21\Common\CommonBasicComponents\UUID($position->getId()) : null)
                 ->setInvoicedQuantity((new \UBL21\Common\CommonBasicComponents\InvoicedQuantity($position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY}))
                     ->setUnitCode('C62')
