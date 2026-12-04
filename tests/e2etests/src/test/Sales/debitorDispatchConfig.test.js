@@ -5,8 +5,9 @@ import lib from '../../lib/browser.js';
 // NOTE: dialogs open as browser popups (default of preference windowtype). Headless, a popup gets the viewport
 //       TEST_RESOLUTION (and the window opening it is 800x600, which skews the zoom correction of the popup size) -
 //       the tests give each dialog the size it asked for, as users see it.
-// NOTE: the dispatch test uses a manual dispatch without document types: paper slips (pdf) and eDocuments need
-//       services the test stack may not have. Booked invoices can't be deleted, the invoice stays.
+// NOTE: the manual dispatch test has no document types. The e-mail dispatch test creates the paper slip (pdf) and
+//       the eDocument: it needs the document services and a mail account of the stack. Booked invoices can't be
+//       deleted, the invoices stay.
 const suffix = Math.round(Math.random() * 10000000);
 const CUSTOMER = `E2E Dispatch ${suffix}`;
 const DEBITOR = `E2E Debitor ${suffix}`;
@@ -104,10 +105,12 @@ beforeAll(async () => {
     await lib.getBrowser('Sales');
     customer = await global.page.evaluate(async (name, debitor, email) => {
         const division = (await Tine.Sales.searchDivisions([], {limit: 1})).results[0];
+        // electronic address of the buyer: needed by a valid XRechnung (e-mail dispatch test)
+        const eas = (await Tine.Sales.searchEDocument_EASs([{field: 'code', operator: 'equals', value: '9930'}], {})).results[0];
         return Tine.Sales.saveCustomer({
             name,
             postal: {name, street: 'Teststr. 1', postalcode: '20095', locality: 'Hamburg', countryname: 'DE'},
-            debitors: [{name: debitor, division_id: division.id,
+            debitors: [{name: debitor, division_id: division.id, eas_id: eas.id, electronic_address: 'DE123456789',
                 edocument_dispatch_type: 'Sales_Model_EDocument_Dispatch_Email',
                 edocument_dispatch_config: {email}}],
         });
@@ -254,4 +257,64 @@ describe('Dispatch config of debitors', () => {
         expect(dispatched.dispatch_history.map((entry) => entry.dispatch_report)).toStrictEqual(['E2E per Post']);
         await historyDialog.close();
     });
+
+    test('dispatch a booked invoice by e-mail: paper slip and eDocument are created and sent', async () => {
+        // e-mail config with the default document types (paper slip + eDocument), sent with the dispatch account of
+        // the division (the account of the test user if the division has none)
+        const setup = await global.page.evaluate(async (customerId, email) => {
+            const customer = await Tine.Sales.getCustomer(customerId);
+            const debitor = customer.debitors[0];
+            debitor.edocument_dispatch_type = 'Sales_Model_EDocument_Dispatch_Email';
+            debitor.edocument_dispatch_config = {email};
+            await Tine.Sales.saveCustomer(customer);
+
+            const division = await Tine.Sales.getDivision(debitor.division_id.id || debitor.division_id);
+            const oldAccountId = division.dispatch_fm_account_id?.id || division.dispatch_fm_account_id || null;
+            if (!oldAccountId) {
+                const account = (await Tine.Felamimail.searchAccounts([], {})).results
+                    .find((acc) => acc.user_id?.id === Tine.Tinebase.registry.get('currentAccount').accountId || acc.type === 'system');
+                await Tine.Sales.saveDivision({...division, dispatch_fm_account_id: account.id});
+            }
+
+            const product = (await Tine.Sales.searchProducts([], {limit: 1})).results[0];
+            const reloaded = await Tine.Sales.getCustomer(customerId);
+            const invoice = await Tine.Sales.saveDocument_Invoice({customer_id: reloaded, recipient_id: reloaded.postal,
+                positions: [{title: 'E2E Mail', product_id: product.id, quantity: 1, unit_price: 10, unit_price_type: 'net', sales_tax_rate: 19, type: 'PRODUCT'}]});
+            const booked = await Tine.Sales.saveDocument_Invoice({...invoice, invoice_status: 'BOOKED'});
+            return {invoice: booked, divisionId: division.id, oldAccountId, accountSet: !oldAccountId};
+        }, customer.id, EMAIL);
+        expect(setup.invoice.invoice_status).toBe('BOOKED');
+
+        try {
+            await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Rechnungen');
+            await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
+            await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-grid3-col-document_number', setup.invoice.document_number,
+                {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
+            await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-btn-text', 'Belegversandt');
+
+            // creating the pdf and the eDocument and sending the mail take a while - done, failed, or the eDocument
+            // didn't validate (report attached)
+            const dispatched = await global.page.waitForFunction(async (id) => {
+                const invoice = await Tine.Sales.getDocument_Invoice(id);
+                return invoice.invoice_status === 'DISPATCHED' || invoice.dispatch_history.some((entry) => entry.type === 'fail')
+                    || invoice.attachments.some((node) => node.name.endsWith('.validation.html')) ? invoice : false;
+            }, {timeout: 120000, polling: 2000}, setup.invoice.id).then((handle) => handle.jsonValue());
+
+            expect(dispatched.attachments.map((node) => node.name).filter((name) => name.endsWith('.validation.html')))
+                .toStrictEqual([]);
+            const history = dispatched.dispatch_history.map((entry) => `${entry.type}: ${entry.dispatch_report}`);
+            expect(history).toContain(`start: E-Mail an: ${EMAIL}`);
+            expect(history.filter((entry) => entry.startsWith('fail'))).toStrictEqual([]);
+            expect(dispatched.invoice_status).toBe('DISPATCHED');
+            // the documents of the dispatch config were created and sent
+            expect(dispatched.attached_documents.map((doc) => doc.type).sort()).toStrictEqual(['edocument', 'paperslip']);
+        } finally {
+            if (setup.accountSet) {
+                await global.page.evaluate(async (divisionId) => {
+                    const division = await Tine.Sales.getDivision(divisionId);
+                    await Tine.Sales.saveDivision({...division, dispatch_fm_account_id: null});
+                }, setup.divisionId);
+            }
+        }
+    }, 180000);
 });
