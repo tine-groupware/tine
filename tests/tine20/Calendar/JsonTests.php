@@ -2292,8 +2292,37 @@ END:VCALENDAR';
     }
     
     /**
+     * the scheduler task of a periodic remote import gets the name given in the import dialog, a generated one
+     * without - a name which exists already gives a clear error
+     */
+    public function testImportRemoteEventsSchedulerName()
+    {
+        $container = $this->_getTestContainer('Calendar', Calendar_Model_Event::class);
+        $importOptions = [
+            'container_id' => $container->getId(),
+            'sourceType' => 'remote_ics',
+            'importFileByScheduler' => true,
+        ];
+        $remoteUrl = 'https://example.com/calendar-' . Tinebase_Record_Abstract::generateUID(8) . '.ics';
+
+        $task = $this->_uit->importRemoteEvents($remoteUrl, 'daily', $importOptions, '  My holiday calendar  ');
+        $this->assertSame('My holiday calendar', $task[Admin_Model_SchedulerTask::FLD_NAME]);
+
+        $task = $this->_uit->importRemoteEvents($remoteUrl, 'daily', $importOptions);
+        $this->assertSame('import remote events for ' . Tinebase_Core::getUser()->accountDisplayName . ' from '
+            . $remoteUrl, $task[Admin_Model_SchedulerTask::FLD_NAME]);
+
+        try {
+            $this->_uit->importRemoteEvents($remoteUrl, 'weekly', $importOptions, 'My holiday calendar');
+            $this->fail('a scheduler task with an existing name should not be created');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            $this->assertStringContainsString('"My holiday calendar"', $tesg->getMessage());
+        }
+    }
+
+    /**
      * testGetRelations
-     * 
+     *
      * @see 0009542: load event relations on demand
      */
     public function testGetRelations()
