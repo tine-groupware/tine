@@ -50,6 +50,7 @@ class Sales_Model_Customer extends Tinebase_Record_NewAbstract
 
         self::HAS_RELATIONS             => true,
         self::HAS_CUSTOM_FIELDS         => true,
+        self::HAS_SYSTEM_CUSTOM_FIELDS  => true,
         self::HAS_NOTES                 => true,
         self::HAS_TAGS                  => true,
         self::HAS_ATTACHMENTS           => true,

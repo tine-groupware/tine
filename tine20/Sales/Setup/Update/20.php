@@ -16,12 +16,17 @@ class Sales_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE000 = __CLASS__ . '::update000';
     protected const RELEASE020_UPDATE001 = __CLASS__ . '::update001';
     protected const RELEASE020_UPDATE002 = __CLASS__ . '::update002';
+    protected const RELEASE020_UPDATE003 = __CLASS__ . '::update003';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_STRUCTURE     => [
             self::RELEASE020_UPDATE002          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update002',
+            ],
+            self::RELEASE020_UPDATE003          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update003',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -72,5 +77,25 @@ class Sales_Setup_Update_20 extends Setup_Update_Abstract
             Sales_Model_Document_PurchaseInvoice::class,
         ]);
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '20.2', self::RELEASE020_UPDATE002);
+    }
+
+    /**
+     * evaluation dimensions cost center + cost bearer for customers and debitors, cost bearer for contracts
+     */
+    public function update003(): void
+    {
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
+        Tinebase_Controller_EvaluationDimension::addModelsToDimension(Tinebase_Model_EvaluationDimension::COST_CENTER, [
+            Sales_Model_Customer::class,
+            Sales_Model_Debitor::class,
+        ]);
+        Tinebase_Controller_EvaluationDimension::addModelsToDimension(Tinebase_Model_EvaluationDimension::COST_BEARER, [
+            Sales_Model_Customer::class,
+            Sales_Model_Debitor::class,
+            Sales_Model_Contract::class,
+        ]);
+
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '20.3', self::RELEASE020_UPDATE003);
     }
 }

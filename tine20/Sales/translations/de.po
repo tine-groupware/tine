@@ -1460,7 +1460,7 @@ msgid "Edit Supplier \"{0}\""
 msgstr "Lieferant*in \"{0}\" bearbeiten"
 
 msgid "Evaluation Dimensions"
-msgstr ""
+msgstr "Auswertungsdimensionen"
 
 msgid "without supplier"
 msgstr "ohne Lieferant*in"

@@ -6,6 +6,7 @@
  * @copyright   Copyright (c) 2013 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 import RelatedDocumentsGridPanel from './Document/RelatedDocumentsGridPanel'
+import EvaluationDimensionForm from '../../Tinebase/js/widgets/form/EvaluationDimensionForm'
 import './createFromContactAction'
 
 Ext.ns('Tine.Sales');
@@ -409,6 +410,23 @@ Tine.Sales.CustomerEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                 name: 'url',
                                 maxLength: 128,
                             }
+                        ]]
+                    }]
+                }, {
+                    xtype: 'fieldset',
+                    layout: 'hfit',
+                    autoHeight: true,
+                    title: this.app.i18n._('Evaluation Dimensions'),
+                    items: [{
+                        xtype: 'columnform',
+                        labelAlign: 'top',
+                        formDefaults: formFieldDefaults,
+                        items: [[
+                            new EvaluationDimensionForm({
+                                columnWidth: 1,
+                                maxItemsPerRow: 2,
+                                recordClass: this.recordClass
+                            })
                         ]]
                     }]
                 }]

@@ -351,6 +351,48 @@ class Sales_CustomersTest extends TestCase
     }
 
     /**
+     * customers and debitors have the evaluation dimensions cost center and cost bearer, contracts also the cost bearer
+     */
+    public function testEvaluationDimensions(): void
+    {
+        $createItem = function (string $dimensionName, string $number): string {
+            $dimension = Tinebase_Controller_EvaluationDimension::getInstance()->getAll()
+                ->find(Tinebase_Model_EvaluationDimension::FLD_NAME, $dimensionName);
+            return Tinebase_Controller_EvaluationDimensionItem::getInstance()->create(
+                new Tinebase_Model_EvaluationDimensionItem([
+                    Tinebase_Model_EvaluationDimensionItem::FLD_NUMBER => $number,
+                    Tinebase_Model_EvaluationDimensionItem::FLD_NAME => $dimensionName . ' ' . $number,
+                    Tinebase_Model_EvaluationDimensionItem::FLD_EVALUATION_DIMENSION_ID => $dimension->getId(),
+                ], true)
+            )->getId();
+        };
+        $costCenter = $createItem(Tinebase_Model_EvaluationDimension::COST_CENTER, '4711');
+        $costBearer = $createItem(Tinebase_Model_EvaluationDimension::COST_BEARER, '0815');
+        $id = fn($value) => is_array($value) ? $value['id'] : $value;
+
+        $customer = $this->_createCustomer(null, [
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER => $costCenter,
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_BEARER => $costBearer,
+        ]);
+        $customer[Sales_Model_Customer::FLD_DEBITORS][0][Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_BEARER] =
+            $costBearer;
+        $customer = $this->_json->saveCustomer($customer);
+
+        $this->assertSame($costCenter, $id($customer[Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER]));
+        $this->assertSame($costBearer, $id($customer[Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_BEARER]));
+        $debitor = $customer[Sales_Model_Customer::FLD_DEBITORS][0];
+        $this->assertSame($costBearer, $id($debitor[Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_BEARER]));
+        $this->assertArrayHasKey(
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER,
+            Sales_Model_Debitor::getConfiguration()->getFields()
+        );
+        $this->assertArrayHasKey(
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_BEARER,
+            Sales_Model_Contract::getConfiguration()->getFields()
+        );
+    }
+
+    /**
      * tests setting a debitor number of a billing address
      */
     public function testChangeDebitorNumber()
