@@ -110,7 +110,8 @@ Ext.extend(DDSortPlugin, Ext.util.Observable, {
                 me.applySorting(data.selections, ref, edge);
                 me.store.applySort();
                 _.defer(() => {
-                    me.onAfterSort();
+                    // the moved records, e.g. for numbering them
+                    me.onAfterSort(data.selections);
                     me.grid.getView().refresh();
                 });
 

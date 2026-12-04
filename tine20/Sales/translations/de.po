@@ -2729,6 +2729,9 @@ msgstr "Der eDokument Typ wird nicht unterstützt"
 msgid "Service disruption of view service"
 msgstr "Störung des anzeige Services"
 
+msgid "Renumber Positions"
+msgstr "Positionen neu nummerieren"
+
 #~ msgid "Manage Products"
 #~ msgstr "Produkte verwalten"
 
