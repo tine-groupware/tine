@@ -570,6 +570,107 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->_instance->importFromPreviousInvoicePdf($invoice->getId());
     }
 
+    protected function _createCostCenterItem(string $number): Tinebase_Model_EvaluationDimensionItem
+    {
+        $cc = Tinebase_Controller_EvaluationDimension::getInstance()->getAll()
+            ->find(Tinebase_Model_EvaluationDimension::FLD_NAME, Tinebase_Model_EvaluationDimension::COST_CENTER);
+        return Tinebase_Controller_EvaluationDimensionItem::getInstance()->create(
+            new Tinebase_Model_EvaluationDimensionItem([
+                Tinebase_Model_EvaluationDimensionItem::FLD_NUMBER => $number,
+                Tinebase_Model_EvaluationDimensionItem::FLD_NAME => 'cost center ' . $number,
+                Tinebase_Model_EvaluationDimensionItem::FLD_EVALUATION_DIMENSION_ID => $cc->getId(),
+            ], true)
+        );
+    }
+
+    /**
+     * the edit dialog takes over the fields of contract, customer and debitor like the auto invoicing - the more
+     * concrete source wins, never the description
+     */
+    public function testGetDocumentTakeOverFields(): void
+    {
+        $customer = $this->_createCustomer();
+        $customer->credit_term = 14;
+        $customer->discount = 5;
+        $customer->description = 'customer description';
+        $customer = Sales_Controller_Customer::getInstance()->update($customer);
+        $debitor = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
+        // first without Leitweg-ID at the debitor
+        $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE} = null;
+        $debitor = Sales_Controller_Debitor::getInstance()->update($debitor);
+        $costCenter = $this->_createCostCenterItem('4711');
+        $contract = Sales_Controller_Contract::getInstance()->create(new Sales_Model_Contract([
+            'title' => 'take over',
+            'description' => 'contract description',
+            Sales_Model_Contract::FLD_BUYER_CONTRACT_NUMBER => 'BC-1',
+            Sales_Model_Contract::FLD_BUYER_REFERENCE => 'leitweg contract',
+            Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE => 'PO-1',
+            Sales_Model_Contract::FLD_PROJECT_REFERENCE => 'PR-1',
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER => $costCenter->getId(),
+        ], true));
+        $sources = [
+            'contract_id' => $contract->getId(),
+            'customer_id' => $customer->getId(),
+            'debitor_id' => $debitor->getId(),
+        ];
+
+        $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_Invoice::class, $sources);
+        $this->assertSame('BC-1', $fields[Sales_Model_Document_Abstract::FLD_CONTRACT_NUMBER]);
+        $this->assertSame('leitweg contract', $fields[Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE]);
+        $this->assertSame('PO-1', $fields[Sales_Model_Document_Abstract::FLD_PURCHASE_ORDER_REFERENCE]);
+        $this->assertSame('PR-1', $fields[Sales_Model_Document_Abstract::FLD_PROJECT_REFERENCE]);
+        $this->assertEquals(14, $fields[Sales_Model_Document_Abstract::FLD_PAYMENT_TERMS]);
+        $discountType = $fields[Sales_Model_Document_Abstract::FLD_INVOICE_DISCOUNT_TYPE];
+        $this->assertSame(Sales_Config::INVOICE_DISCOUNT_PERCENTAGE, $discountType);
+        $this->assertEquals(5, $fields[Sales_Model_Document_Abstract::FLD_INVOICE_DISCOUNT_PERCENTAGE]);
+        // evaluation dimensions as records for the dialog
+        $this->assertSame($costCenter->getId(), $fields[Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER]['id']);
+        $this->assertArrayNotHasKey('description', $fields);
+
+        // the debitor is more concrete than the contract
+        $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE} = 'leitweg debitor';
+        Sales_Controller_Debitor::getInstance()->update($debitor);
+        $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_Invoice::class, $sources);
+        $this->assertSame('leitweg debitor', $fields[Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE]);
+
+        // only the customer (e.g. an offer without contract)
+        $sources = ['customer_id' => $customer->getId()];
+        $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_Offer::class, $sources);
+        $this->assertArrayNotHasKey(Sales_Model_Document_Abstract::FLD_CONTRACT_NUMBER, $fields);
+        $this->assertEquals(14, $fields[Sales_Model_Document_Abstract::FLD_PAYMENT_TERMS]);
+    }
+
+    /**
+     * purchase invoices take over the fields of their supplier the same way - no description, tags, notes ...
+     */
+    public function testGetDocumentTakeOverFieldsSupplier(): void
+    {
+        $costCenter = $this->_createCostCenterItem('0815');
+        $paymentMeans = Sales_Config::getInstance()->{Sales_Config::PAYMENT_METHODS}->records->getFirstRecord()
+            ->getId();
+        $supplier = Sales_Controller_Supplier::getInstance()->create(new Sales_Model_Supplier([
+            'name' => 'take over supplier',
+            'description' => 'supplier description',
+            'credit_term' => 30,
+            'currency' => 'EUR',
+            Sales_Model_Supplier::FLD_PAYMENT_MEANS_DEFAULT => $paymentMeans,
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER => $costCenter->getId(),
+        ]));
+
+        $sources = ['supplier_id' => $supplier->getId()];
+        $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_PurchaseInvoice::class, $sources);
+        $this->assertEquals(30, $fields[Sales_Model_Document_Abstract::FLD_PAYMENT_TERMS]);
+        $this->assertSame('EUR', $fields[Sales_Model_Document_PurchaseInvoice::FLD_DOCUMENT_CURRENCY]);
+        $this->assertSame($paymentMeans, $fields[Sales_Model_Document_PurchaseInvoice::FLD_PAYMENT_MEANS_USED]);
+        $this->assertSame($costCenter->getId(), $fields[Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER]['id']);
+        foreach (['description', 'tags', 'notes', 'attachments', 'relations', 'customfields'] as $notTakenOver) {
+            $this->assertArrayNotHasKey($notTakenOver, $fields);
+        }
+
+        $this->expectException(Tinebase_Exception_InvalidArgument::class);
+        $this->_instance->getDocumentTakeOverFields(Sales_Model_Customer::class, ['customer_id' => 'x']);
+    }
+
     public function testCanParseUnstructuredDocumentsRegistry(): void
     {
         $configs = [

@@ -942,6 +942,37 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         return Sales_Controller_Document_PurchaseInvoice::getInstance()->isEDocumentFile($fileLocation);
     }
 
+    /**
+     * the fields a document takes over from the chosen contract / customer / debitor or supplier (edit dialog), see
+     * Sales_Controller_Document_Abstract::getTakeOverFields()
+     *
+     * @param string $documentModel e.g. Sales_Model_Document_Invoice
+     * @param array $sources ids of the original records: contract_id, customer_id, debitor_id, supplier_id
+     * @return array field => value, evaluation dimensions as records
+     */
+    public function getDocumentTakeOverFields(string $documentModel, array $sources): array
+    {
+        if (!is_subclass_of($documentModel, Sales_Model_Document_Abstract::class)) {
+            throw new Tinebase_Exception_InvalidArgument('not a document model: ' . $documentModel);
+        }
+        $get = fn(string $key, Tinebase_Controller_Record_Abstract $controller) =>
+            empty($sources[$key]) ? null : $controller->get($sources[$key]);
+
+        $fields = Sales_Controller_Document_Abstract::getTakeOverFields(
+            $documentModel,
+            $get('contract_id', Sales_Controller_Contract::getInstance()),
+            $get('customer_id', Sales_Controller_Customer::getInstance()),
+            $get('debitor_id', Sales_Controller_Debitor::getInstance()),
+            $get('supplier_id', Sales_Controller_Supplier::getInstance())
+        );
+        foreach ($fields as $field => $value) {
+            if (str_starts_with($field, 'eval_dim_') && $value) {
+                $fields[$field] = Tinebase_Controller_EvaluationDimensionItem::getInstance()->get($value)->toArray();
+            }
+        }
+        return $fields;
+    }
+
     public function importPurchaseInvoice(array $fileLocation, bool $importNonXR = false): array
     {
         /** @var Tinebase_Model_FileLocation $fileLocation */

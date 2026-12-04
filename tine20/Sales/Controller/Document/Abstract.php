@@ -732,6 +732,82 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
     }
 
     /**
+     * the fields a document takes over from its contract, customer and debitor (sales documents) or its supplier
+     * (purchase invoices): the edit dialog when they are chosen (Sales_Frontend_Json::getDocumentTakeOverFields), the
+     * auto invoicing and the unbooked invoices of a contract when it changes.
+     *
+     * From the general to the concrete source: contract, customer, debitor - a later source overrides an earlier one if
+     * it has a value. Evaluation dimensions: all eval_dim_* the source and the document have. Never taken over:
+     * description, tags, notes, attachments, relations, custom fields.
+     *
+     * @param string $documentModel
+     * @param Sales_Model_Contract|null $contract
+     * @param Sales_Model_Customer|null $customer
+     * @param Sales_Model_Debitor|null $debitor
+     * @param Sales_Model_Supplier|null $supplier
+     * @return array<string, mixed> field => value (records as ids)
+     */
+    public static function getTakeOverFields(
+        string $documentModel,
+        ?Sales_Model_Contract $contract = null,
+        ?Sales_Model_Customer $customer = null,
+        ?Sales_Model_Debitor $debitor = null,
+        ?Sales_Model_Supplier $supplier = null
+    ): array {
+        $documentFields = $documentModel::getConfiguration()->getFields();
+        $fields = [];
+        $set = function (string $field, $value, bool $onlyIfValue = true) use (&$fields, $documentFields): void {
+            if (!isset($documentFields[$field]) || ($onlyIfValue && (null === $value || '' === $value))) {
+                return;
+            }
+            $fields[$field] = $value instanceof Tinebase_Record_Interface ? $value->getId() : $value;
+        };
+        $setEvalDims = function (Tinebase_Record_Interface $source) use ($set): void {
+            foreach (array_keys($source::getConfiguration()->getFields()) as $field) {
+                if (str_starts_with($field, 'eval_dim_')) {
+                    $set($field, $source->{$field});
+                }
+            }
+        };
+
+        $doc = Sales_Model_Document_Abstract::class;
+        if ($contract) {
+            $contractNumber = $contract->{Sales_Model_Contract::FLD_BUYER_CONTRACT_NUMBER} ?: $contract->number;
+            $set($doc::FLD_CONTRACT_NUMBER, $contractNumber, false);
+            $set($doc::FLD_BUYER_REFERENCE, $contract->{Sales_Model_Contract::FLD_BUYER_REFERENCE});
+            $orderReference = $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE};
+            $set($doc::FLD_PURCHASE_ORDER_REFERENCE, $orderReference, false);
+            $set($doc::FLD_PROJECT_REFERENCE, $contract->{Sales_Model_Contract::FLD_PROJECT_REFERENCE}, false);
+            $setEvalDims($contract);
+        }
+        if ($customer) {
+            $set($doc::FLD_PAYMENT_TERMS, $customer->credit_term);
+            $set($doc::FLD_VAT_PROCEDURE, $customer->{Sales_Model_Customer::FLD_VAT_PROCEDURE});
+            if ($customer->discount) {
+                $set($doc::FLD_INVOICE_DISCOUNT_TYPE, Sales_Config::INVOICE_DISCOUNT_PERCENTAGE);
+                $set($doc::FLD_INVOICE_DISCOUNT_PERCENTAGE, $customer->discount);
+            }
+            $setEvalDims($customer);
+        }
+        if ($debitor) {
+            $set($doc::FLD_BUYER_REFERENCE, $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE});
+            $setEvalDims($debitor);
+        }
+        if ($supplier) {
+            $set($doc::FLD_PAYMENT_TERMS, $supplier->credit_term);
+            $set($doc::FLD_VAT_PROCEDURE, $supplier->vat_procedure);
+            $set(Sales_Model_Document_PurchaseInvoice::FLD_DOCUMENT_CURRENCY, $supplier->currency);
+            $set(
+                Sales_Model_Document_PurchaseInvoice::FLD_PAYMENT_MEANS_USED,
+                $supplier->{Sales_Model_Supplier::FLD_PAYMENT_MEANS_DEFAULT}
+            );
+            $setEvalDims($supplier);
+        }
+
+        return $fields;
+    }
+
+    /**
      * @return array<string>
      */
     public static function getDocumentModels(): array
