@@ -3,8 +3,10 @@
  * 
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2007-2011 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
+import {getLayoutClass} from "../../util/responsiveLayout";
+
 Ext.ns('Tine.widgets.grid');
 
 Tine.widgets.grid.FilterPanel = function(config) {
@@ -119,8 +121,27 @@ Ext.extend(Tine.widgets.grid.FilterPanel, Ext.Panel, {
                 afterlayout: this.manageHeight
             }
         }];
-        
+
         Tine.widgets.grid.FilterPanel.superclass.initComponent.call(this);
+
+        // NOTE: not on resize - the filter panel is not always sized by its container (e.g. in a dialog)
+        this.on('afterlayout', this.manageAlternativesVisibility, this);
+    },
+
+    /**
+     * hides the alternatives (east) on narrow screens: with their fixed width there is no room left for the filter rows
+     * (e.g. a filter dialog on a phone) - the filter rows of the active alternative stay usable
+     */
+    manageAlternativesVisibility: function() {
+        const east = this.layout.east?.panel;
+        const width = this.getWidth();
+        if (!east || !width) return;
+
+        const isNarrow = getLayoutClass(width).level <= getLayoutClass('small');
+        if (east.hidden !== isNarrow) {
+            east.setVisible(!isNarrow);
+            this.doLayout();
+        }
     },
     
     /**
