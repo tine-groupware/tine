@@ -835,9 +835,45 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
     }
 
     /**
-     * prepares the positions read from the pdf of the previous invoice for the next invoice: positions with a price
-     * are products (sales tax rate of the previous invoice, service period moved on by its length), the others are
-     * headings (no description) or texts
+     * prepares positions read from a pdf (createPositionsFromFileLocation): positions with a price are products with
+     * the sales tax rate of the vat procedure (standard: the configured sales tax - the pdf may not name one), the
+     * others are headings (no description) or texts without service period. Titles are cut to 255 characters.
+     *
+     * @param Tinebase_Record_RecordSet $positions Sales_Model_DocumentPosition_Invoice
+     * @param string|null $vatProcedure vat procedure of the invoice, null: standard
+     */
+    public static function preparePositionsFromFile(
+        Tinebase_Record_RecordSet $positions,
+        ?string $vatProcedure = null
+    ): void {
+        $salesTaxRate = null === $vatProcedure || Sales_Config::VAT_PROCEDURE_STANDARD === $vatProcedure
+            ? (float)Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX} : 0;
+
+        /** @var Sales_Model_DocumentPosition_Invoice $position */
+        foreach ($positions as $position) {
+            if (null !== $position->{Sales_Model_DocumentPosition_Invoice::FLD_POSITION_PRICE}) {
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE} =
+                    Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT;
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE} = $salesTaxRate;
+            } else {
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE} =
+                    empty($position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}) ?
+                        Sales_Model_DocumentPosition_Abstract::POS_TYPE_HEADING :
+                        Sales_Model_DocumentPosition_Abstract::POS_TYPE_TEXT;
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START} = null;
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} = null;
+            }
+
+            if (mb_strlen((string)$position->title) > 255) {
+                $position->title = mb_substr($position->title, 0, 252) . '...';
+            }
+        }
+    }
+
+    /**
+     * prepares the positions read from the pdf of the previous invoice for the next invoice: like
+     * preparePositionsFromFile (sales tax rate of the vat procedure of the previous invoice), the service period of
+     * products is moved on by its length
      *
      * @param Tinebase_Record_RecordSet $positions Sales_Model_DocumentPosition_Invoice
      * @param self $prevInvoice
@@ -852,38 +888,29 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
         ?Tinebase_DateTime $periodEnd = null,
         ?Tinebase_Model_Tag $checkTag = null
     ): void {
+        self::preparePositionsFromFile($positions, $prevInvoice->{self::FLD_VAT_PROCEDURE});
+
         /** @var Sales_Model_DocumentPosition_Invoice $position */
         foreach ($positions as $position) {
-            if (null !== $position->{Sales_Model_DocumentPosition_Invoice::FLD_POSITION_PRICE}) {
-                $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE} =
-                    Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT;
-                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE} =
-                    Sales_Config::VAT_PROCEDURE_STANDARD === $prevInvoice->{self::FLD_VAT_PROCEDURE} ? 19 : 0;
-                $start = $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START};
-                $end = $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END};
-                if ($start && $end) {
-                    $months = round(($end->getTimestamp() - $start->getTimestamp()) / (30 * 24 * 60 * 60));
-                    $start->addMonth($months);
-                    $end = $start->getClone()->addMonth($months)->subDay(1);
-                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} = $end;
-                    if (
-                        $checkTag && $periodStart && $periodEnd
-                        && ($start->isEarlier($periodStart) || $end->isLater($periodEnd))
-                    ) {
-                        $position->tags = new Tinebase_Record_RecordSet(Tinebase_Model_Tag::class, [clone $checkTag]);
-                    }
-                }
-            } else {
-                $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE} =
-                    empty($position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}) ?
-                        Sales_Model_DocumentPosition_Abstract::POS_TYPE_HEADING :
-                        Sales_Model_DocumentPosition_Abstract::POS_TYPE_TEXT;
-                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START} = null;
-                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} = null;
+            if (
+                Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT !==
+                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}
+            ) {
+                continue;
             }
-
-            if (mb_strlen((string)$position->title) > 255) {
-                $position->title = mb_substr($position->title, 0, 252) . '...';
+            $start = $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START};
+            $end = $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END};
+            if ($start && $end) {
+                $months = round(($end->getTimestamp() - $start->getTimestamp()) / (30 * 24 * 60 * 60));
+                $start->addMonth($months);
+                $end = $start->getClone()->addMonth($months)->subDay(1);
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} = $end;
+                if (
+                    $checkTag && $periodStart && $periodEnd
+                    && ($start->isEarlier($periodStart) || $end->isLater($periodEnd))
+                ) {
+                    $position->tags = new Tinebase_Record_RecordSet(Tinebase_Model_Tag::class, [clone $checkTag]);
+                }
             }
         }
     }

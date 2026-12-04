@@ -1013,7 +1013,10 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $fileLocation = $this->_jsonToRecord($fileLocation, Tinebase_Model_FileLocation::class);
         /** @var Tinebase_Model_FileLocation $fileLocation */
-        return Sales_Model_Document_Invoice::createPositionsFromFileLocation($fileLocation)->toArray();
+        $invoice = Sales_Model_Document_Invoice::createPositionsFromFileLocation($fileLocation);
+        // a new invoice has the standard vat procedure
+        Sales_Model_Document_Invoice::preparePositionsFromFile($invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS});
+        return $invoice->toArray();
     }
 
     /**
