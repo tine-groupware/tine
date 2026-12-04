@@ -232,10 +232,11 @@ class Calendar_Convert_Event_VCalendar_Abstract extends Tinebase_Convert_VCalend
                     // is converted after the series was deleted)
                     $_mainEvent = Calendar_Controller_Event::getInstance()
                         ->get($event->base_event_id, null, false, true);
+                } catch (Tinebase_Exception_NotFound) {
                 } finally {
                     Calendar_Controller_Event::getInstance()->doContainerACLChecks($oldAclVal);
                 }
-                if ($_mainEvent->is_all_day_event) {
+                if ($_mainEvent?->is_all_day_event) {
                     $recurrenceId->offsetSet('VALUE', 'DATE');
                 }
             }
