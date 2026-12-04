@@ -149,9 +149,8 @@ class GDPR_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
         Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Creating 2 test '
             . GDPR_Model_DataIntendedPurpose::MODEL_NAME_PART);
 
-        $user = Tinebase_Core::getUser();
         $filter = new Addressbook_Model_ContactFilter(array(
-            array('field' => 'n_fileas',      'operator' => 'equals', 'value' => $user->accountDisplayName),
+            array('field' => 'type', 'operator' => 'equals', 'value' => 'user'),
         ));
         $contact = Addressbook_Controller_Contact::getInstance()->search($filter)->getFirstRecord();
         $contact[GDPR_Controller_DataIntendedPurposeRecord::ADB_CONTACT_CUSTOM_FIELD_NAME] = [
