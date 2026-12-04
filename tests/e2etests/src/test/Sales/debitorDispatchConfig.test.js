@@ -5,9 +5,10 @@ import lib from '../../lib/browser.js';
 // NOTE: dialogs open as browser popups (default of preference windowtype). Headless, a popup gets the viewport
 //       TEST_RESOLUTION (and the window opening it is 800x600, which skews the zoom correction of the popup size) -
 //       the tests give each dialog the size it asked for, as users see it.
-// NOTE: the manual dispatch test has no document types. The e-mail dispatch test creates the paper slip (pdf) and
-//       the eDocument: it needs the document services and a mail account of the stack. Booked invoices can't be
-//       deleted, the invoices stay.
+// NOTE: the manual dispatch test has no document types. The e-mail dispatch test sends the eDocument only: the paper
+//       slip (pdf) needs a document service (OnlyOffice / preview service), which the CI stack doesn't have.
+//       Dispatching with a paper slip is covered by Sales_Document_ControllerTest (test preview service). Booked
+//       invoices can't be deleted, the invoices stay.
 const suffix = Math.round(Math.random() * 10000000);
 const CUSTOMER = `E2E Dispatch ${suffix}`;
 const DEBITOR = `E2E Debitor ${suffix}`;
@@ -271,14 +272,14 @@ describe('Dispatch config of debitors', () => {
         await historyDialog.close();
     });
 
-    test('dispatch a booked invoice by e-mail: paper slip and eDocument are created and sent', async () => {
-        // e-mail config with the default document types (paper slip + eDocument), sent with the dispatch account of
-        // the division (the account of the test user if the division has none)
+    test('dispatch a booked invoice by e-mail: the eDocument is sent', async () => {
+        // e-mail config with the eDocument (no paper slip: no document service needed), sent with the dispatch account
+        // of the division (the account of the test user if the division has none)
         const setup = await global.page.evaluate(async (customerId, email) => {
             const customer = await Tine.Sales.getCustomer(customerId);
             const debitor = customer.debitors[0];
             debitor.edocument_dispatch_type = 'Sales_Model_EDocument_Dispatch_Email';
-            debitor.edocument_dispatch_config = {email};
+            debitor.edocument_dispatch_config = {email, document_types: [{document_type: 'edocument'}]};
             await Tine.Sales.saveCustomer(customer);
 
             const division = await Tine.Sales.getDivision(debitor.division_id.id || debitor.division_id);
@@ -303,24 +304,27 @@ describe('Dispatch config of debitors', () => {
             await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
             await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-grid3-col-document_number', setup.invoice.document_number,
                 {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
+            // the server dispatches within the request (creates missing documents, sends the mail): a failure (e.g. a
+            // document that can't be created) shows in its response, not in the invoice
+            const response = global.page.waitForResponse(
+                // fetchPostData(): postData() is not available in Firefox (WebDriver BiDi)
+                async (res) => ((await res.request().fetchPostData()) || '').includes('"Sales.dispatchDocument"'),
+                {timeout: 60000}
+            );
             await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-btn-text', 'Belegversandt');
+            const result = await (await response).json();
+            expect(result.error?.message).toBeUndefined();
+            expect(result.result).toBe(true);
 
-            // creating the pdf and the eDocument and sending the mail take a while - done, failed, or the eDocument
-            // didn't validate (report attached)
-            const dispatched = await global.page.waitForFunction(async (id) => {
-                const invoice = await Tine.Sales.getDocument_Invoice(id);
-                return invoice.invoice_status === 'DISPATCHED' || invoice.dispatch_history.some((entry) => entry.type === 'fail')
-                    || invoice.attachments.some((node) => node.name.endsWith('.validation.html')) ? invoice : false;
-            }, {timeout: 120000, polling: 2000}, setup.invoice.id).then((handle) => handle.jsonValue());
-
+            const dispatched = await global.page.evaluate(async (id) => Tine.Sales.getDocument_Invoice(id), setup.invoice.id);
+            // eDocument not valid (validation service of the stack, if there is one): report attached
             expect(dispatched.attachments.map((node) => node.name).filter((name) => name.endsWith('.validation.html')))
                 .toStrictEqual([]);
             const history = dispatched.dispatch_history.map((entry) => `${entry.type}: ${entry.dispatch_report}`);
             expect(history).toContain(`start: E-Mail an: ${EMAIL}`);
             expect(history.filter((entry) => entry.startsWith('fail'))).toStrictEqual([]);
             expect(dispatched.invoice_status).toBe('DISPATCHED');
-            // the documents of the dispatch config were created and sent
-            expect(dispatched.attached_documents.map((doc) => doc.type).sort()).toStrictEqual(['edocument', 'paperslip']);
+            expect(dispatched.attached_documents.map((doc) => doc.type)).toStrictEqual(['edocument']);
         } finally {
             if (setup.accountSet) {
                 await global.page.evaluate(async (divisionId) => {
@@ -329,5 +333,5 @@ describe('Dispatch config of debitors', () => {
                 }, setup.divisionId);
             }
         }
-    }, 180000);
+    }, 120000);
 });
