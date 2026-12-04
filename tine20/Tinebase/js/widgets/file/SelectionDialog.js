@@ -93,6 +93,10 @@ Tine.Tinebase.widgets.file.SelectionDialog = Ext.extend(Tine.Tinebase.dialog.Dia
             this.locationTypesEnabled[localIdx] = _.indexOf(['source', 'src'], this.mode) >= 0 ?
                 'upload' : 'download';
         }
+        // 'local' as default location type as well (otherwise the first location type is used)
+        if (this.defaultLocationType === 'local') {
+            this.defaultLocationType = _.indexOf(['source', 'src'], this.mode) >= 0 ? 'upload' : 'download';
+        }
         
         // init locationType plugins
         if (this.uploadMode && ! _.get(this, 'pluginConfig.upload.uploadMode')) {
