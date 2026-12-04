@@ -313,9 +313,11 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      * @param string $remoteUrl
      * @param string $interval
      * @param array $importOptions
+     * @param string $schedulerName name of the scheduler task (Admin / Scheduler), generated if empty
+     *                              NOTE: no "|null" - the SMD of the json api rejects that type
      * @return array
      */
-    public function importRemoteEvents($remoteUrl, $interval, $importOptions)
+    public function importRemoteEvents($remoteUrl, $interval, $importOptions, $schedulerName = null)
     {
         switch ($interval) {
             case 'hourly':
@@ -366,19 +368,38 @@ class Calendar_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             unset($importOptions['password']);
 
 
-            return $this->_recordToJson(Admin_Controller_SchedulerTask::getInstance()->create(new Admin_Model_SchedulerTask([
-                Admin_Model_SchedulerTask::FLD_ACCOUNT_ID => Tinebase_Core::getUser()->getId(),
-                Admin_Model_SchedulerTask::FLD_NAME => mb_substr('import remote events for ' . Tinebase_Core::getUser()->accountDisplayName . ' from ' . $remoteUrl, 0, 255),
-                Admin_Model_SchedulerTask::FLD_CONFIG_CLASS => Admin_Model_SchedulerTask_Import::class,
-                Admin_Model_SchedulerTask::FLD_CONFIG => [
-                    Admin_Model_SchedulerTask_Import::FLD_PLUGIN_CLASS => $plugin,
-                    Admin_Model_SchedulerTask_Import::FLD_OPTIONS => array_merge($importOptions, [
-                        'url' => $remoteUrl,
-                    ]),
-                ],
-                Admin_Model_SchedulerTask::FLD_CRON => $interval,
-                Admin_Model_SchedulerTask::FLD_APPLICATION_ID   =>  Tinebase_Application::getInstance()->getApplicationByName(Calendar_Config::APP_NAME)->getId()
-            ])));
+            $schedulerName = mb_substr(trim((string)$schedulerName) ?: 'import remote events for '
+                . Tinebase_Core::getUser()->accountDisplayName . ' from ' . $remoteUrl, 0, 255);
+
+            try {
+                $task = Admin_Controller_SchedulerTask::getInstance()->create(new Admin_Model_SchedulerTask([
+                    Admin_Model_SchedulerTask::FLD_ACCOUNT_ID => Tinebase_Core::getUser()->getId(),
+                    Admin_Model_SchedulerTask::FLD_NAME => $schedulerName,
+                    Admin_Model_SchedulerTask::FLD_CONFIG_CLASS => Admin_Model_SchedulerTask_Import::class,
+                    Admin_Model_SchedulerTask::FLD_CONFIG => [
+                        Admin_Model_SchedulerTask_Import::FLD_PLUGIN_CLASS => $plugin,
+                        Admin_Model_SchedulerTask_Import::FLD_OPTIONS => array_merge($importOptions, [
+                            'url' => $remoteUrl,
+                        ]),
+                    ],
+                    Admin_Model_SchedulerTask::FLD_CRON => $interval,
+                    Admin_Model_SchedulerTask::FLD_APPLICATION_ID => Tinebase_Application::getInstance()
+                        ->getApplicationByName(Calendar_Config::APP_NAME)->getId(),
+                ]));
+            } catch (Exception $e) {
+                // the name of a scheduler task is unique
+                if ($e instanceof Tinebase_Exception_Duplicate || Tinebase_Exception::isDbDuplicate($e)) {
+                    throw new Tinebase_Exception_SystemGeneric(sprintf(
+                        Tinebase_Translation::getTranslation(Calendar_Config::APP_NAME)->_(
+                            'A scheduled import with the name "%s" already exists. Please choose another name.'
+                        ),
+                        $schedulerName
+                    ));
+                }
+                throw $e;
+            }
+
+            return $this->_recordToJson($task);
         } else {
             $plugin = new $plugin(array_merge($importOptions, [
                 'url' => $remoteUrl,
