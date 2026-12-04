@@ -633,6 +633,53 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
             self::POS_TYPE_OPTIONAL === $this->{self::FLD_TYPE};
     }
 
+    /**
+     * the number fields of quantity and prices
+     */
+    protected const QUANTITY_AND_PRICE_NUMBER_FIELDS = [
+        self::FLD_QUANTITY,
+        self::FLD_UNIT_PRICE,
+        self::FLD_POSITION_PRICE,
+        self::FLD_POSITION_DISCOUNT_PERCENTAGE,
+        self::FLD_POSITION_DISCOUNT_SUM,
+        self::FLD_NET_PRICE,
+        self::FLD_SALES_TAX_RATE,
+        self::FLD_SALES_TAX,
+        self::FLD_GROSS_PRICE,
+    ];
+
+    /**
+     * no number (e.g. '' of api clients) -> null, 0 stays 0
+     */
+    public function normalizeQuantityAndPrices(): void
+    {
+        // e.g. delivery positions have no prices
+        $fields = static::getConfiguration()->getFields();
+        foreach (self::QUANTITY_AND_PRICE_NUMBER_FIELDS as $field) {
+            if (isset($fields[$field]) && null !== $this->{$field} && !is_numeric($this->{$field})) {
+                $this->{$field} = null;
+            }
+        }
+    }
+
+    /**
+     * text, heading, page break: no quantity, unit and prices - nothing to print, nothing to sum up
+     */
+    public function clearQuantityAndPrices(): void
+    {
+        $fields = static::getConfiguration()->getFields();
+        $clear = array_merge(self::QUANTITY_AND_PRICE_NUMBER_FIELDS, [
+            self::FLD_UNIT,
+            self::FLD_UNIT_PRICE_TYPE,
+            self::FLD_POSITION_DISCOUNT_TYPE,
+        ]);
+        foreach ($clear as $field) {
+            if (isset($fields[$field])) {
+                $this->{$field} = null;
+            }
+        }
+    }
+
     protected function canCreatePartialFollowUp(): void
     {
     }
@@ -644,6 +691,16 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
     public function computePrice(bool $onlyProductType = true): void
     {
         if ($onlyProductType && $this->{self::FLD_TYPE} && self::POS_TYPE_PRODUCT !== $this->{self::FLD_TYPE}) {
+            return;
+        }
+        // no unit price (e.g. cleared, or a part of a bundle): no prices at all - nothing to print, nothing to sum up
+        if (null === $this->{self::FLD_UNIT_PRICE}) {
+            $priceFields = [self::FLD_POSITION_PRICE, self::FLD_POSITION_DISCOUNT_SUM,
+                self::FLD_POSITION_DISCOUNT_PERCENTAGE, self::FLD_NET_PRICE, self::FLD_SALES_TAX_RATE,
+                self::FLD_SALES_TAX, self::FLD_GROSS_PRICE];
+            foreach ($priceFields as $field) {
+                $this->{$field} = null;
+            }
             return;
         }
         $this->{self::FLD_POSITION_PRICE} = is_null($this->{self::FLD_UNIT_PRICE}) || is_null($this->{self::FLD_QUANTITY}) ? null

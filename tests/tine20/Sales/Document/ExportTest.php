@@ -161,6 +161,107 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         }
     }
 
+    /**
+     * product positions print a price of 0 (free product, quantity 0), positions without a price (null) print nothing.
+     * Text / heading / page break positions have no quantity and prices at all, '' (api clients) is no number (null).
+     */
+    public function testExportZeroPrices(): void
+    {
+        $customerData = $this->_createCustomer()->toArray();
+        $position = fn(string $title, int $sorting, array $data = []) => array_merge([
+            Sales_Model_DocumentPosition_Offer::FLD_TITLE => $title,
+            Sales_Model_DocumentPosition_Offer::FLD_SORTING => $sorting,
+            Sales_Model_DocumentPosition_Offer::FLD_TYPE => Sales_Model_DocumentPosition_Offer::POS_TYPE_PRODUCT,
+            Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 1,
+            Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+            Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE => 19,
+        ], $data);
+        $document = (new Sales_Frontend_Json())->saveDocument_Offer([
+            Sales_Model_Document_Offer::FLD_DOCUMENT_LANGUAGE => 'de',
+            Sales_Model_Document_Offer::FLD_CUSTOMER_ID => $customerData,
+            Sales_Model_Document_Offer::FLD_RECIPIENT_ID => $customerData['postal'],
+            Sales_Model_Document_Offer::FLD_OFFER_STATUS => Sales_Model_Document_Offer::STATUS_DRAFT,
+            Sales_Model_Document_Offer::FLD_POSITIONS => [
+                $position('pos free', 1, [Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 0]),
+                $position('pos quantity zero', 2, [
+                    Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 0,
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 10,
+                ]),
+                // no unit price: no discount, tax, totals either
+                $position('pos no price', 3, [
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => '',
+                    Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_TYPE =>
+                        Sales_Config::INVOICE_DISCOUNT_SUM,
+                    Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_SUM => 1,
+                    Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE => 5,
+                ]),
+                $position('pos text', 4, [
+                    Sales_Model_DocumentPosition_Offer::FLD_TYPE => Sales_Model_DocumentPosition_Offer::POS_TYPE_TEXT,
+                    Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 2,
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 5,
+                    Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE => 11.9,
+                ]),
+                $position('pos end', 5, [Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 10]),
+            ],
+        ]);
+
+        $positions = array_column($document[Sales_Model_Document_Offer::FLD_POSITIONS], null, 'title');
+        $this->assertEquals(0, $positions['pos free'][Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE]);
+        $this->assertNotNull($positions['pos free'][Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE]);
+        $noPriceFields = [
+            Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_POSITION_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_SUM,
+            Sales_Model_DocumentPosition_Offer::FLD_NET_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE,
+            Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX,
+            Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE,
+        ];
+        foreach ($noPriceFields as $field) {
+            $this->assertNull($positions['pos no price'][$field], 'position without price: ' . $field);
+        }
+        $clearedFields = [
+            Sales_Model_DocumentPosition_Offer::FLD_QUANTITY,
+            Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE,
+        ];
+        foreach ($clearedFields as $field) {
+            $this->assertNull($positions['pos text'][$field], 'text position: ' . $field);
+        }
+
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Offer::class, [
+            ['field' => 'id', 'operator' => 'equals', 'value' => $document['id']]
+        ]);
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('document_offer_docx');
+        $doc = new Sales_Export_Document($filter, null, ['definitionId' => $definition->getId()]);
+        // the shipped template (the installed copy in the file system is updated by setup --update)
+        (new ReflectionProperty($doc, '_templateFileName'))->setValue(
+            $doc,
+            dirname(__DIR__, 4) . '/tine20/Sales/Export/templates/sales_document_offer.docx'
+        );
+        $tempfile = tempnam(Tinebase_Core::getTempDir(), __METHOD__ . '_') . '.docx';
+        try {
+            $doc->generate();
+            $doc->save($tempfile);
+            $text = strip_tags(file_get_contents('zip://' . $tempfile . '#word/document.xml'));
+        } finally {
+            @unlink($tempfile);
+        }
+
+        // the text of each position up to the next one: unit price and gross price (each with currency) or nothing
+        $titles = ['pos free', 'pos quantity zero', 'pos no price', 'pos text', 'pos end'];
+        $prices = ['pos free' => 2, 'pos quantity zero' => 2, 'pos no price' => 0, 'pos text' => 0];
+        foreach ($prices as $title => $count) {
+            $start = strpos($text, $title);
+            $end = strpos($text, $titles[array_search($title, $titles) + 1]);
+            $this->assertNotFalse($start, $title);
+            $positionText = substr($text, $start, $end - $start);
+            $this->assertSame($count, substr_count($positionText, '€'), $title . ': ' . $positionText);
+        }
+        $this->assertStringContainsString('0,00', substr($text, strpos($text, 'pos free')));
+    }
+
     public function testExportSimpleDocumentPdf()
     {
         $this->markTestSkipped('needs OOI, also, it doesnt clean up, as it needs to commit for OOI to work...');

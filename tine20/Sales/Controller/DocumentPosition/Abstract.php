@@ -34,6 +34,21 @@ abstract class Sales_Controller_DocumentPosition_Abstract extends Tinebase_Contr
     }
 
     /**
+     * product positions need a tax rate - unless they have no price (e.g. a part of a bundle), then they have no tax
+     * rate either
+     */
+    protected function _checkTaxRate(Tinebase_Record_Interface $_record): void
+    {
+        $missing = $_record->{Sales_Model_DocumentPosition_Abstract::FLD_PRODUCT_ID}
+            && $_record->has(Sales_Model_DocumentPosition_Abstract::FLD_SALES_TAX_RATE)
+            && null === $_record->{Sales_Model_DocumentPosition_Abstract::FLD_SALES_TAX_RATE}
+            && null !== $_record->{Sales_Model_DocumentPosition_Abstract::FLD_UNIT_PRICE};
+        if ($missing) {
+            throw new Tinebase_Exception_Record_Validation('product positions need a tax rate set');
+        }
+    }
+
+    /**
      * inspect creation of one record (before create)
      *
      * @param   Sales_Model_SubProductMapping $_record
@@ -46,11 +61,7 @@ abstract class Sales_Controller_DocumentPosition_Abstract extends Tinebase_Contr
             throw new Tinebase_Exception_Record_Validation(Sales_Model_DocumentPosition_Abstract::FLD_TITLE . ' and ' .
                 Sales_Model_DocumentPosition_Abstract::FLD_DESCRIPTION . ' can not be both empty at the same time');
         }
-        if ($_record->{Sales_Model_DocumentPosition_Abstract::FLD_PRODUCT_ID} &&
-                $_record->has(Sales_Model_DocumentPosition_Abstract::FLD_SALES_TAX_RATE) &&
-                null === $_record->{Sales_Model_DocumentPosition_Abstract::FLD_SALES_TAX_RATE}) {
-            throw new Tinebase_Exception_Record_Validation('product positions need a tax rate set');
-        }
+        $this->_checkTaxRate($_record);
         parent::_inspectBeforeCreate($_record);
     }
 
@@ -65,11 +76,7 @@ abstract class Sales_Controller_DocumentPosition_Abstract extends Tinebase_Contr
             throw new Tinebase_Exception_Record_Validation(Sales_Model_DocumentPosition_Abstract::FLD_TITLE . ' and ' .
                 Sales_Model_DocumentPosition_Abstract::FLD_DESCRIPTION . ' can not be both empty at the same time');
         }
-        if ($_record->{Sales_Model_DocumentPosition_Abstract::FLD_PRODUCT_ID} &&
-                $_record->has(Sales_Model_DocumentPosition_Abstract::FLD_SALES_TAX_RATE) &&
-                null === $_record->{Sales_Model_DocumentPosition_Abstract::FLD_SALES_TAX_RATE}) {
-            throw new Tinebase_Exception_Record_Validation('product positions need a tax rate set');
-        }
+        $this->_checkTaxRate($_record);
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
     }
 }
