@@ -20,3 +20,8 @@ cat /etc/cron.d/tine20-tinebase:
 ## Wie kann ich die Scheduler-Jobs einsehen?
 
 Im Admin-Bereich gibt es eine Anzeige der Jobs unter dem Punkt "Scheduler".
+
+## Feiertags-Importe
+
+Die Feiertagskalender (HumanResources) und Feiertags-/Ferienkalender (Kalender) werden durch geplante Importe aktuell
+gehalten, siehe [Holiday calendars and their scheduled imports](tine20AdminHolidayImports.md).
