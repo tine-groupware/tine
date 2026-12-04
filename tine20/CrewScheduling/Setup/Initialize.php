@@ -44,30 +44,6 @@ class CrewScheduling_Setup_Initialize extends Setup_Initialize
                 ),
             ),
         ),
-        array(
-            'app'       => 'Calendar',
-            'model'     => 'Calendar_Model_Event',
-            'cfields'   => array(
-                array(
-                    'name' => 'site',
-                    'label' => 'Standort',
-                    'uiconfig' => array(
-                        'order' => '',
-                        'group' => '',
-                        'tab' => ''),
-                    'type' => 'record',
-                    'recordConfig' => array(
-                        'value' => array('records' => 'Tine.Addressbook.Model.Contact'),
-                        'additionalFilterSpec' => [
-                            'config' => [
-                                'name' => 'siteFilter',
-                                'appName' => 'Addressbook'
-                            ]
-                        ]
-                    )
-                ),
-            )
-        ),
     );
 
     /**
