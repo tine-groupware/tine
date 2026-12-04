@@ -2712,3 +2712,6 @@ msgstr "Active"
 
 msgid "GENDER_Unit of measure"
 msgstr "GENDER_Unit of measure"
+
+msgid "Row"
+msgstr "Row"

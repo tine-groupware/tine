@@ -2779,3 +2779,6 @@ msgstr ""
 
 msgid "GENDER_Unit of measure"
 msgstr ""
+
+msgid "Row"
+msgstr "Zeile"
