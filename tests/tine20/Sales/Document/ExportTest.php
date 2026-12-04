@@ -187,7 +187,14 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
                     Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 0,
                     Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 10,
                 ]),
-                $position('pos no price', 3, [Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => '']),
+                // no unit price: no discount, tax, totals either
+                $position('pos no price', 3, [
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => '',
+                    Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_TYPE =>
+                        Sales_Config::INVOICE_DISCOUNT_SUM,
+                    Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_SUM => 1,
+                    Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE => 5,
+                ]),
                 $position('pos text', 4, [
                     Sales_Model_DocumentPosition_Offer::FLD_TYPE => Sales_Model_DocumentPosition_Offer::POS_TYPE_TEXT,
                     Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 2,
@@ -201,7 +208,17 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         $positions = array_column($document[Sales_Model_Document_Offer::FLD_POSITIONS], null, 'title');
         $this->assertEquals(0, $positions['pos free'][Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE]);
         $this->assertNotNull($positions['pos free'][Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE]);
-        $this->assertNull($positions['pos no price'][Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE]);
+        $noPriceFields = [
+            Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_POSITION_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_POSITION_DISCOUNT_SUM,
+            Sales_Model_DocumentPosition_Offer::FLD_NET_PRICE,
+            Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX,
+            Sales_Model_DocumentPosition_Offer::FLD_GROSS_PRICE,
+        ];
+        foreach ($noPriceFields as $field) {
+            $this->assertNull($positions['pos no price'][$field], 'position without price: ' . $field);
+        }
         $clearedFields = [
             Sales_Model_DocumentPosition_Offer::FLD_QUANTITY,
             Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE,

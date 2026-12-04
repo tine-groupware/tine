@@ -693,6 +693,16 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
         if ($onlyProductType && $this->{self::FLD_TYPE} && self::POS_TYPE_PRODUCT !== $this->{self::FLD_TYPE}) {
             return;
         }
+        // no unit price (e.g. cleared, or a part of a bundle): no prices at all - nothing to print, nothing to sum up
+        if (null === $this->{self::FLD_UNIT_PRICE}) {
+            $priceFields = [self::FLD_POSITION_PRICE, self::FLD_POSITION_DISCOUNT_SUM,
+                self::FLD_POSITION_DISCOUNT_PERCENTAGE, self::FLD_NET_PRICE, self::FLD_SALES_TAX,
+                self::FLD_GROSS_PRICE];
+            foreach ($priceFields as $field) {
+                $this->{$field} = null;
+            }
+            return;
+        }
         $this->{self::FLD_POSITION_PRICE} = is_null($this->{self::FLD_UNIT_PRICE}) || is_null($this->{self::FLD_QUANTITY}) ? null
             : $this->{self::FLD_UNIT_PRICE} * $this->{self::FLD_QUANTITY};
         if ($this->{self::FLD_POSITION_DISCOUNT_TYPE}) {
