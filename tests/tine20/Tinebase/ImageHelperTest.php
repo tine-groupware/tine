@@ -182,4 +182,25 @@ class Tinebase_ImageHelperTest extends \PHPUnit\Framework\TestCase
 
         $this->assertTrue(strlen($dataUrl) > 100);
     }
+
+    public function testGetDataUrlNotFound()
+    {
+        $imagePath = './images/doesNotExist.png';
+        $cacheId = md5(Tinebase_ImageHelper::class . 'getDataUrl' . $imagePath);
+        Tinebase_Core::getCache()->remove($cacheId . 'failed');
+
+        // the failure is cached briefly: the second call doesn't try to load the image again
+        foreach (['', ' (cached failure)'] as $suffix) {
+            try {
+                Tinebase_ImageHelper::getDataUrl($imagePath);
+                $this->fail('expected Tinebase_Exception_NotFound');
+            } catch (Tinebase_Exception_NotFound $tenf) {
+                $this->assertSame('Could not load image ' . $imagePath . $suffix, $tenf->getMessage());
+            }
+        }
+
+        // no (empty) image is cached
+        $this->assertFalse(Tinebase_Core::getCache()->load($cacheId));
+        Tinebase_Core::getCache()->remove($cacheId . 'failed');
+    }
 }

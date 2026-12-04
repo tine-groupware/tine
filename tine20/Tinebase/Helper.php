@@ -496,6 +496,9 @@ class Tinebase_Helper
         curl_setopt($ch, CURLOPT_NOBODY, true); // HEAD request only
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, $options['followlocation'] ?? true);
+        // runs inside user requests: don't wait for unreachable hosts
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
         curl_exec($ch);
 
         if (isset($options['contenttype'])) {

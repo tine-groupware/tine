@@ -75,6 +75,7 @@ class Tinebase_Controller_Instance extends Tinebase_Controller_Record_Abstract
                         if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
                             Tinebase_Core::getLogger()->warn(
                                 __METHOD__ . '::' . __LINE__ . ' Failed to load the flag icon from : ' . $imageUrl
+                                . ' - ' . get_class($e) . ': ' . $e->getMessage()
                             );
                         }
                     }

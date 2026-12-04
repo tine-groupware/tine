@@ -187,7 +187,16 @@ class Tinebase_ImageHelper
         $dataUrl = Tinebase_Core::getCache()->load($cacheId);
 
         if (! $dataUrl) {
+            $failedCacheId = $cacheId . 'failed';
+            if (Tinebase_Core::getCache()->test($failedCacheId)) {
+                throw new Tinebase_Exception_NotFound('Could not load image ' . $imagePath . ' (cached failure)');
+            }
             $blob = Tinebase_Helper::getFileOrUriContents($imagePath);
+            if (! $blob) {
+                // cache the failure only briefly: the next try is in 10 minutes
+                Tinebase_Core::getCache()->save(true, $failedCacheId, [], 600);
+                throw new Tinebase_Exception_NotFound('Could not load image ' . $imagePath);
+            }
             $mime = '';
 
             $path = strtolower((string) parse_url($imagePath, PHP_URL_PATH));
