@@ -1161,18 +1161,11 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                             // also if reading fails: the positions can be read again from the invoice dialog
                             $positionsFromPreviousInvoicePdf = true;
                             try {
-                                $positions = ($newInvoice = Sales_Model_Document_Invoice::createPositionsFromFileLocation(
-                                    new Tinebase_Model_FileLocation([
-                                        Tinebase_Model_FileLocation::FLD_LOCATION => new Tinebase_Model_FileLocation_RecordAttachment(
-                                            [
-                                                Tinebase_Model_FileLocation_RecordAttachment::FLD_RECORD_ID => $prevInvoice->getId(),
-                                                Tinebase_Model_FileLocation_RecordAttachment::FLD_MODEL => Sales_Model_Document_Invoice::class,
-                                                Tinebase_Model_FileLocation_RecordAttachment::FLD_NAME => $attachment->name,
-                                            ]
-                                        ),
-                                        Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_RecordAttachment::class
-                                    ])
-                                ))->{Sales_Model_Document_Invoice::FLD_POSITIONS};
+                                $newInvoice = Sales_Model_Document_Invoice::createPositionsFromPdfAttachment(
+                                    $prevInvoice,
+                                    $attachment
+                                );
+                                $positions = $newInvoice->{Sales_Model_Document_Invoice::FLD_POSITIONS};
                                 Sales_Model_Document_Invoice::preparePositionsFromPreviousInvoicePdf(
                                     $positions,
                                     $prevInvoice,

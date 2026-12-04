@@ -517,23 +517,39 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
                 $sdpi::FLD_TITLE => 'note',
                 $sdpi::FLD_DESCRIPTION => 'some text',
             ], true),
+            // a flat price: no quantity, no unit price
+            new $sdpi([
+                $sdpi::FLD_TITLE => 'flat fee',
+                $sdpi::FLD_POSITION_PRICE => 500,
+            ], true),
         ]);
         $salesTax = Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX};
         $this->assertGreaterThan(0, $salesTax);
 
         $positions = $createPositions();
         Sales_Model_Document_Invoice::preparePositionsFromFile($positions);
-        [$product, $text] = $positions->asArray();
+        [$product, $text, $flat] = $positions->asArray();
         $this->assertSame(Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT, $product->{$sdpi::FLD_TYPE});
         $this->assertEquals($salesTax, $product->{$sdpi::FLD_SALES_TAX_RATE});
         $this->assertSame('2026-01-01', $product->{$sdpi::FLD_SERVICE_PERIOD_START}->format('Y-m-d'));
         $this->assertSame('2026-01-31', $product->{$sdpi::FLD_SERVICE_PERIOD_END}->format('Y-m-d'));
+        // computed prices: the client shows the sums right away
+        $this->assertEquals(200, $product->{$sdpi::FLD_NET_PRICE});
+        $this->assertEquals(round(200 * $salesTax / 100, 2), $product->{$sdpi::FLD_SALES_TAX});
+        $this->assertEquals(round(200 + 200 * $salesTax / 100, 2), $product->{$sdpi::FLD_GROSS_PRICE});
         $this->assertSame(Sales_Model_DocumentPosition_Abstract::POS_TYPE_TEXT, $text->{$sdpi::FLD_TYPE});
         $this->assertNull($text->{$sdpi::FLD_SALES_TAX_RATE});
+
+        $this->assertSame(Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT, $flat->{$sdpi::FLD_TYPE});
+        $this->assertEquals(1, $flat->{$sdpi::FLD_QUANTITY});
+        $this->assertEquals(500, $flat->{$sdpi::FLD_UNIT_PRICE});
+        $this->assertEquals(500, $flat->{$sdpi::FLD_POSITION_PRICE});
+        $this->assertEquals(500, $flat->{$sdpi::FLD_NET_PRICE});
 
         $positions = $createPositions();
         Sales_Model_Document_Invoice::preparePositionsFromFile($positions, Sales_Config::VAT_PROCEDURE_REVERSE_CHARGE);
         $this->assertEquals(0, $positions->getFirstRecord()->{$sdpi::FLD_SALES_TAX_RATE});
+        $this->assertEquals(200, $positions->getFirstRecord()->{$sdpi::FLD_GROSS_PRICE});
     }
 
     public function testImportFromPreviousInvoicePdfNeedsXprop(): void

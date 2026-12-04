@@ -951,8 +951,9 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * reads the positions of an (auto) invoice again from the pdf of the previous invoice of the contract and saves
-     * the invoice - its positions are replaced
+     * reads the positions of an (auto) invoice again from the pdf of the previous invoice of the contract - returns the
+     * invoice read from the pdf like createInvoiceFromFileLocation (not saved, the client takes its positions and the
+     * user saves the invoice)
      *
      * @apiTimeout 780
      * @param string $invoiceId
@@ -983,39 +984,33 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         if (null === ($attachment = Sales_Model_Document_Invoice::getPdfAttachment($prevInvoice))) {
             throw new Tinebase_Exception_NotFound('the previous invoice has no pdf');
         }
-        $positions = Sales_Model_Document_Invoice::createPositionsFromFileLocation(
-            new Tinebase_Model_FileLocation([
-                Tinebase_Model_FileLocation::FLD_LOCATION => new Tinebase_Model_FileLocation_RecordAttachment(
-                    [
-                        Tinebase_Model_FileLocation_RecordAttachment::FLD_RECORD_ID => $prevInvoice->getId(),
-                        Tinebase_Model_FileLocation_RecordAttachment::FLD_MODEL => Sales_Model_Document_Invoice::class,
-                        Tinebase_Model_FileLocation_RecordAttachment::FLD_NAME => $attachment->name,
-                    ]
-                ),
-                Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_RecordAttachment::class
-            ])
-        )->{Sales_Model_Document_Invoice::FLD_POSITIONS};
+        $fromPdf = Sales_Model_Document_Invoice::createPositionsFromPdfAttachment($prevInvoice, $attachment);
         // NOTE: like the auto invoicing (Sales_Controller_Invoice), without the check tag of the billing period
-        Sales_Model_Document_Invoice::preparePositionsFromPreviousInvoicePdf($positions, $prevInvoice);
-
-        $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS} = $positions;
-        return $this->_recordToJson(Sales_Controller_Document_Invoice::getInstance()->update($invoice));
+        Sales_Model_Document_Invoice::preparePositionsFromPreviousInvoicePdf(
+            $fromPdf->{Sales_Model_Document_Invoice::FLD_POSITIONS},
+            $prevInvoice
+        );
+        return $fromPdf->toArray();
     }
 
     /**
-     * reads an invoice from a file (docling + llm), the invoice is not saved
+     * reads an invoice from a file (docling + llm), the invoice is not saved: a new invoice ("Rechnung aus PDF
+     * erstellen"), or the positions for an existing one ("Positionen aus PDF einlesen", the client takes them)
      *
      * @apiTimeout 780
      * @param array $fileLocation
+     * @param ?string $vatProcedure vat procedure of the invoice (sales tax rate of the positions), null: standard
      * @return array
      */
-    public function createInvoiceFromFileLocation(array $fileLocation): array
+    public function createInvoiceFromFileLocation(array $fileLocation, ?string $vatProcedure = null): array
     {
         $fileLocation = $this->_jsonToRecord($fileLocation, Tinebase_Model_FileLocation::class);
         /** @var Tinebase_Model_FileLocation $fileLocation */
         $invoice = Sales_Model_Document_Invoice::createPositionsFromFileLocation($fileLocation);
-        // a new invoice has the standard vat procedure
-        Sales_Model_Document_Invoice::preparePositionsFromFile($invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS});
+        Sales_Model_Document_Invoice::preparePositionsFromFile(
+            $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS},
+            $vatProcedure ?: null
+        );
         return $invoice->toArray();
     }
 

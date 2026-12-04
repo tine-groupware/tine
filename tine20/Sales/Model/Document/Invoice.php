@@ -836,8 +836,9 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
 
     /**
      * prepares positions read from a pdf (createPositionsFromFileLocation): positions with a price are products with
-     * the sales tax rate of the vat procedure (standard: the configured sales tax - the pdf may not name one), the
-     * others are headings (no description) or texts without service period. Titles are cut to 255 characters.
+     * the sales tax rate of the vat procedure (standard: the configured sales tax - the pdf may not name one) and
+     * computed prices (a flat price without quantity / unit price: quantity 1), the others are headings (no
+     * description) or texts without service period. Titles are cut to 255 characters.
      *
      * @param Tinebase_Record_RecordSet $positions Sales_Model_DocumentPosition_Invoice
      * @param string|null $vatProcedure vat procedure of the invoice, null: standard
@@ -855,6 +856,19 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
                 $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE} =
                     Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT;
                 $position->{Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE} = $salesTaxRate;
+                // the position price is computed from quantity and unit price (computePrice, also when saving)
+                if (null === $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY}) {
+                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} = 1;
+                }
+                if (
+                    null === $position->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE}
+                    && (float)$position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} !== 0.0
+                ) {
+                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE} =
+                        $position->{Sales_Model_DocumentPosition_Invoice::FLD_POSITION_PRICE}
+                        / $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY};
+                }
+                $position->computePrice();
             } else {
                 $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE} =
                     empty($position->{Sales_Model_DocumentPosition_Invoice::FLD_DESCRIPTION}) ?
@@ -923,6 +937,22 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
         return !empty(Tinebase_Config::getInstance()->{Tinebase_Config::DOCLING_SERVE_URL})
             && !empty(Tinebase_Config::getInstance()->{Tinebase_Config::LLM_API_URL})
             && !empty(Sales_Config::getInstance()->{Sales_Config::UNSTRUCTURED_DOCUMENT_PARSER_LLM});
+    }
+
+    /**
+     * reads an invoice from a pdf attachment of an invoice, e.g. the previous invoice of a contract
+     * (createPositionsFromFileLocation)
+     */
+    public static function createPositionsFromPdfAttachment(self $invoice, Tinebase_Model_Tree_Node $attachment): self
+    {
+        return self::createPositionsFromFileLocation(new Tinebase_Model_FileLocation([
+            Tinebase_Model_FileLocation::FLD_LOCATION => new Tinebase_Model_FileLocation_RecordAttachment([
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_RECORD_ID => $invoice->getId(),
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_MODEL => self::class,
+                Tinebase_Model_FileLocation_RecordAttachment::FLD_NAME => $attachment->name,
+            ]),
+            Tinebase_Model_FileLocation::FLD_MODEL_NAME => Tinebase_Model_FileLocation_RecordAttachment::class,
+        ]));
     }
 
     public static function createPositionsFromFileLocation(Tinebase_Model_FileLocation $fileLocation): self
@@ -1066,9 +1096,10 @@ EOT
             $piece = $units->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, 'H87');
             foreach ($result[Sales_Model_Document_Invoice::FLD_POSITIONS] as $offset => &$position) {
                 $position[Sales_Model_DocumentPosition_Invoice::FLD_SORTING] = ($offset + 1) * 10000;
+                // the unit record (not only its id): the dialog shows the positions before they are saved
                 if ($unit = ($position[Sales_Model_DocumentPosition_Invoice::FLD_UNIT] ?? false)) {
                     if ('piece' === $unit) {
-                        $position[Sales_Model_DocumentPosition_Invoice::FLD_UNIT] = $piece->getId();
+                        $position[Sales_Model_DocumentPosition_Invoice::FLD_UNIT] = $piece->toArray();
                     } else {
                         $position[Sales_Model_DocumentPosition_Invoice::FLD_UNIT] = ($units->find(
                             fn($unit) => $unit->{Sales_Model_EDocument_UnitOfMeasure::FLD_NAME}->find(
@@ -1076,7 +1107,7 @@ EOT
                                 $position[Sales_Model_DocumentPosition_Invoice::FLD_UNIT]
                             ),
                             null
-                        ) ?? $piece)->getId();
+                        ) ?? $piece)->toArray();
                     }
                 }
             }
