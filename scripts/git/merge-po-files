@@ -2,7 +2,8 @@
 #
 # Three-way merge driver for PO files
 # usage:
-#   git config merge.pofile.driver "tine20/scripts/git/merge-po-files %A %O %B"
+#   git config merge.pofile.driver "scripts/git/merge-po-files %A %O %B"
+#   (git runs merge drivers in the top level directory of the working tree)
 #
 # Merges on message level (msgctxt + msgid):
 #  - messages changed on one side only are taken from that side
