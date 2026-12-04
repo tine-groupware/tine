@@ -18,7 +18,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: tine-groupware\n"
 "POT-Creation-Date: 2008-05-17 22:12+0100\n"
-"PO-Revision-Date: 2026-02-05 17:17+0100\n"
+"PO-Revision-Date: 2026-04-15 12:22+0200\n"
 "Last-Translator: pschuele <p.schuele@metaways.de>, 2012\n"
 "Language-Team: German (http://app.transifex.com/tine/groupware/language/de/)\n"
 "Language: de\n"
@@ -26,10 +26,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Poedit-Country: GB\n"
-"X-Poedit-Language: en\n"
 "X-Poedit-SourceCharset: utf-8\n"
-"X-Generator: Poedit 3.8\n"
+"X-Generator: Poedit 3.9\n"
 
 msgid "admin"
 msgstr "Admin"
@@ -166,7 +164,7 @@ msgid "Account Deletion Event"
 msgstr "Account Löschungs Event"
 
 msgid "Configure what should happen to data of deleted users"
-msgstr "Konfiguriere was mit den Daten gelöschter Benutzer*innen geschehen soll"
+msgstr "Konfiguriere was mit den Daten gelöschter Benutzer geschehen soll"
 
 msgid "Delete personal containers"
 msgstr "Lösche persönliche Ordner"
@@ -197,9 +195,6 @@ msgstr "Konfigurierte Bereichs Sperren"
 
 msgid "Database Configuration"
 msgstr "Datenbankkonfiguration"
-
-msgid "Session Configuration"
-msgstr ""
 
 msgid "External Database Configuration"
 msgstr "Externe Datenbankkonfiguration"
@@ -286,7 +281,7 @@ msgid "Authentication Backend"
 msgstr "Authentifizierungs-Backend"
 
 msgid "Backend adapter for user authentication."
-msgstr "Backend zur Benutzer*innen-Authentifizierung"
+msgstr "Backend zur Benutzer-Authentifizierung"
 
 msgid "Authentication Configuration"
 msgstr "Konfiguration der Authentifizierung"
@@ -304,19 +299,16 @@ msgid "Skip maximum license user check in setup"
 msgstr "Prüfung der maximalen Benutzer*innenanzahl im Setup überspringen"
 
 msgid "User Backend"
-msgstr "Benutzer*innen-Backend"
+msgstr "Benutzer-Backend"
 
 msgid "Backend adapter for user data."
-msgstr "Backend für Benutzer*innendaten"
+msgstr "Backend für Benutzerdaten"
 
 msgid "Replication master configuration"
 msgstr "Replikation Master Konfiguration"
 
 msgid "Replication master configuration."
 msgstr "Replikation Master Konfiguration."
-
-msgid "Disable Owncloud permissions support"
-msgstr ""
 
 msgid "Report WebDAV issues"
 msgstr ""
@@ -340,16 +332,22 @@ msgid "Action queue configuration."
 msgstr "Action Queue Konfiguration."
 
 msgid "User Configuration"
-msgstr "Benutzer*innenkonfiguration"
+msgstr "Benutzerkonfiguration"
 
 msgid "User backend configuration."
-msgstr "Benutzer*innen-Backend Konfiguration"
+msgstr "Benutzer-Backend Konfiguration"
 
 msgid "Sync contact data from sync backend"
 msgstr "Kontaktdaten vom synchronisierten Backend synchronisieren"
 
 msgid "Sync user contact data from sync backend"
-msgstr "Benutzer*innenkontaktdaten vom synchronisierten Backend synchronisieren"
+msgstr "Benutzer Kontaktdaten vom synchronisierten Backend synchronisieren"
+
+msgid "Sync contact photo from sync backend"
+msgstr "Kontaktphoto vom Sync-Backend Synchronisieren"
+
+msgid "Sync user contact photo from sync backend"
+msgstr "Das Benutzer Kontaktphoto vom Sync-Backend Synchronisieren"
 
 msgid "Sync deleted users from sync backend"
 msgstr "Im Sync-Backend gelöschte Nutzer entfernen"
@@ -432,7 +430,7 @@ msgid "Cronuser ID"
 msgstr "Cronuser-ID"
 
 msgid "User ID of the cron user."
-msgstr "ID der Cronjob-Benutzer*innen"
+msgstr "ID des Cronjob-Benutzers"
 
 msgid "Import/Export Default Container"
 msgstr "Standard-Container für Import/Export"
@@ -506,12 +504,6 @@ msgstr "Deaktiviere LDAP TLS Zertifikatüberprüfung"
 msgid "LDAP TLS Certificate should not be checked"
 msgstr "LDAP TLS Zertifikat konnte nicht überprüft werden"
 
-msgid "LDAP Network Timeout"
-msgstr ""
-
-msgid "LDAP network timeout in seconds (0 = no timeout)"
-msgstr ""
-
 msgid "Contact fields overwritten by LDAP"
 msgstr "Adressfelder die vom LDAP überschrieben werden"
 
@@ -552,7 +544,7 @@ msgid "Configure PHP hook class for custom event handling"
 msgstr "PHP-Hook-Klasse für benutzer*innendefinierte Ereignisverarbeitung konfigurieren"
 
 msgid "Configure hook class for user sync"
-msgstr "Konfiguriere Hook-Klasse für die Synchronisation durch den Benutzer oder die Benutzerin"
+msgstr "Konfiguriere Hook-Klasse für die Synchronisation durch den Benutzer"
 
 msgid "Allows changing data after fetching user from sync backend"
 msgstr "Änderung der Daten erlauben, nachdem ein Benutzer oder eine Benutzerin von einem synchronisierten Backend geladen wurde"
@@ -567,7 +559,7 @@ msgid "IP Session Validator"
 msgstr "IP-Sitzungsüberwachung"
 
 msgid "Destroy session if the users IP changes."
-msgstr "Sitzung abbrechen, wenn die IP-Adresse des Benutzers oder der Benutzerin geändert wird."
+msgstr "Sitzung abbrechen, wenn der Benutzer seine IP ändert."
 
 msgid "UA Session Validator"
 msgstr "UA-Sitzungsüberwachung"
@@ -579,13 +571,13 @@ msgid "Files Directory"
 msgstr "Verzeichnis für Dateien"
 
 msgid "Directory with web server write access for user files."
-msgstr "Verzeichnis für Benutzer*innendateien, zu dem der Webserver Schreibzugriff hat."
+msgstr "Verzeichnis für Benutzerdateien, zu dem der Webserver Schreibzugriff hat."
 
 msgid "Reuse username from last login"
 msgstr "Den zuletzt benutzten Benutzer*innennamen verwenden"
 
 msgid "User may change password"
-msgstr "Benutzer*in kann Passwort ändern"
+msgstr "Benutzer kann Passwort ändern"
 
 msgid "Browser password manager can be used"
 msgstr "Passwortmanager des Browsers kann verwendet werden"
@@ -660,10 +652,10 @@ msgid "Minimum numbers in password"
 msgstr "Minimale Anzahl Zahlen im Passwort"
 
 msgid "Forbid part of username"
-msgstr "Verbiete einen Teil des Benutzer*innennamens"
+msgstr "Verbiete einen Teil des Benutzernamens"
 
 msgid "Forbid part of username in password"
-msgstr "Verbiete einen Teil des Benutzer*innennamens im Passwort"
+msgstr "Verbiete einen Teil des Benutzernamens im Passwort"
 
 msgid "Change Password After ... Days"
 msgstr "Passwort nach … Tagen ändern"
@@ -723,10 +715,10 @@ msgid "Allows configuration of which user is allowed to switch to another user's
 msgstr "Erlaubt es zu konfigurieren, welchem Benutzer oder welcher Benutzerin es erlaubt ist sich in einem anderen Konto anzumelden"
 
 msgid "Max username length"
-msgstr "Maximale Benutzer*innennamen Länge"
+msgstr "Maximale Benutzernamen Länge"
 
 msgid "User PIN"
-msgstr "Benutzer*in PIN"
+msgstr "Benutzer PIN"
 
 msgid "Users can have a PIN"
 msgstr "Nutzer können einen PIN haben"
@@ -768,10 +760,10 @@ msgid "Custom title for branding."
 msgstr "Angepasster Titel fürs Branding."
 
 msgid "custom logo path"
-msgstr "Benutzer*innendefinierter Logo-Pfad"
+msgstr "Benutzerdefinierter Logo-Pfad"
 
 msgid "Path to custom logo."
-msgstr "Pfad zu einem benutzer*innendefinierten Logo."
+msgstr "Pfad zu einem benutzerdefinierten Logo."
 
 msgid "custom description"
 msgstr "Eingene Beschreibung"
@@ -1002,10 +994,10 @@ msgid "Filesystem total quota in MB (0 for unlimited)"
 msgstr "Gesamtes Dateisystem-Kontingent in MB (0 = unbegrenzt)"
 
 msgid "Total quota by user in MB"
-msgstr "Gesamte Quota nach Benutzer*in in MB"
+msgstr "Gesamte Quota nach Benutzer in MB"
 
 msgid "Total quota by user in MB (0 for unlimited)"
-msgstr "Gesamte Quota nach Benutzer*in in MB (0 für unlimitiert)"
+msgstr "Gesamte Quota nach Benutzer in MB (0 für unlimitiert)"
 
 msgid "Soft quota in %"
 msgstr "Soft-Quota in %"
@@ -1030,18 +1022,6 @@ msgstr "Adressen für den Versand von Kontingent-Benachrichtigungen per E-Mail"
 
 msgid "Quota Monitoring"
 msgstr "Kontingentüberwachung"
-
-msgid "Monitoring Emails"
-msgstr ""
-
-msgid "Email addresses to send monitoring notifications to"
-msgstr ""
-
-msgid "Monitoring Emails Threshold"
-msgstr ""
-
-msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
-msgstr ""
 
 msgid "Tine20 URL"
 msgstr "Tine20 URL"
@@ -1185,13 +1165,10 @@ msgid "%s's personal files"
 msgstr "Persönliche Dateien von %s"
 
 msgid "Maximum number of users reached."
-msgstr "Maximale Anzahl von Benutzer*innen erreicht."
+msgstr "Maximale Anzahl von Benutzern erreicht."
 
 msgid "The new password must be different from the old one."
 msgstr "Das neue Passwort muss sich vom alten unterscheiden."
-
-msgid "WebDAV issues notification"
-msgstr ""
 
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
@@ -1251,7 +1228,7 @@ msgid "Invalid Relations"
 msgstr "Ungültige Verknüpfung"
 
 msgid "You tried to create a relation which is forbidden by the constraints config of one of the models."
-msgstr "Sie haben versucht, eine Relation zu erstellen, die durch eine für diesen Datentyp konfigurierte Beschränkung verboten ist."
+msgstr "Sie haben versucht eine Relation zu erstellen, die durch eine, für dieses model konfigurierte, Beschränkung, verboten ist."
 
 msgid "Wrong month format!"
 msgstr "Falsches Format des Monats!"
@@ -1341,13 +1318,13 @@ msgid "filemanager soft quota notification"
 msgstr "Dateimanager Fließ-Kontingent Benachrichtigungen"
 
 msgid "Number of distinct users"
-msgstr "Anzahl der einzelnen Benutzer*innen"
+msgstr "Anzahl der einzelnen Benutzer"
 
 msgid "Number of users"
-msgstr "Anzahl der Benutzer*innen"
+msgstr "Anzahl der Benutzer"
 
 msgid "  User Accounts:\n"
-msgstr "  Benutzer*innenkonten:\n"
+msgstr "  Benutzerkonten:\n"
 
 msgid "Feature is not available. Please ask admin to enable public page config"
 msgstr "Die Funktion ist nicht verfügbar. Bitte kontaktieren Sie Ihren Administrator, die Konfiguration der öffentlichen Seite zu aktivieren."
@@ -1581,7 +1558,7 @@ msgstr "Gemeinsame {0}"
 
 #, python-brace-format
 msgid "Other Users {0}"
-msgstr "{0} andere Benutzer*innen"
+msgstr "{0} anderer Benutzer"
 
 #, python-brace-format
 msgid "My {0}"
@@ -1715,7 +1692,7 @@ msgid "No Role Memberships"
 msgstr "Keine Rollen-Mitgliedschaften vorhanden"
 
 msgid "Your user account has no role memberships. Please contact your administrator."
-msgstr "Ihr Benutzer*innenkonto besitzt keine Mitgliedschaften in Rollen. Bitte kontaktieren Sie Ihren Administrator."
+msgstr "Ihr Benutzerkonto besitzt keine Mitgliedschaften in Rollen. Bitte kontaktieren Sie Ihren Administrator."
 
 msgid "Method Not Found / Insufficient Permissions"
 msgstr "Methode nicht gefunden oder fehlende Rechte"
@@ -1832,10 +1809,10 @@ msgstr "Powered by:"
 
 #, python-brace-format
 msgid "User: {0}"
-msgstr "Benutzer*in: {0}"
+msgstr "Benutzer: {0}"
 
 msgid "Return to original user account"
-msgstr "Kehre zurück zum ursprünglichen Benutzer*innenkonto"
+msgstr "Kehre zurück zum ursprünglichen Benutzer-Konto"
 
 msgid "Help"
 msgstr "Hilfe"
@@ -2032,7 +2009,7 @@ msgid "FIDO2 WebAuthn Device is configured."
 msgstr "FIDO2 WebAuthn Gerät ist konfiguriert."
 
 msgid "This installation requires user verification for FIDO2 devices. Firefox does not support user verification. You need to use a different browser to use FIDO2."
-msgstr "Diese Installation erfordert eine Benutzer*innenverifizierung für FIDO2-Geräte. Firefox unterstützt keine Benutzer*innenverifizierung. Sie müssen einen anderen Browser verwenden, um FIDO2 zu nutzen."
+msgstr "Diese Installation erfordert eine Benutzerverifizierung für FIDO2-Geräte. Firefox unterstützt keine Benutzerverifizierung. Sie müssen einen anderen Browser verwenden, um FIDO2 zu nutzen."
 
 msgid "Unsupported Configuration"
 msgstr "Nicht unterstützte Konfiguration"
@@ -2175,7 +2152,7 @@ msgid "Activation Key"
 msgstr "Aktivierungsschlüssel"
 
 msgid "Maximum Users (0=unlimited)"
-msgstr "Maximale Benutzer*innenzahl (0=Unbegrenzt)"
+msgstr "Maximale Benutzerzahl (0=Unbegrenzt)"
 
 msgid "Organization"
 msgstr "Lizenznehmer"
@@ -2242,12 +2219,6 @@ msgstr "Übersetzungsproblem"
 
 msgid "A problem with the translations was detected. Trying to reload the client..."
 msgstr "Es wurde ein Problem mit den Übersetzungen festgestellt. Der Client wird neu geladen..."
-
-msgid "Uploads"
-msgstr "Uploads"
-
-msgid ". Clicking this button will open the content in a new window."
-msgstr ". Klicken dieses Knopfes öffnet den Inhalt in einem neuen Fenster."
 
 msgid "Total    Uploads"
 msgstr "Alle    Uploads"
@@ -2334,9 +2305,6 @@ msgstr "Kein gültiges Zeitformat (verwenden Sie Stunden:Minuten)"
 msgid "Not a valid time"
 msgstr "Kein gültiger Zeitpunkt"
 
-msgid "Clear Value"
-msgstr ""
-
 msgid "Copied to clipboard"
 msgstr "In die Zwischenablage kopiert"
 
@@ -2358,6 +2326,9 @@ msgstr "In reinen Text converteiren"
 
 msgid "Loading"
 msgstr "lädt"
+
+msgid "Click to edit"
+msgstr "Zum Bearbeiten klicken"
 
 msgid "Image Failed"
 msgstr "Fehler bei Bildverarbeitung"
@@ -2385,9 +2356,6 @@ msgstr "Bild löschen"
 
 msgid "Show Original Image"
 msgstr "Zeige Originalbild"
-
-msgid "Lock/Unlock"
-msgstr ""
 
 msgid "When a preference is locked, a normal user cannot edit the preference anymore."
 msgstr "Wenn eine Einstellung gesperrt ist, kann sie nur im Admin-Modus bearbeitet werden."
@@ -2431,9 +2399,6 @@ msgstr "Bitte nach „{0}“ sortieren"
 msgid "To use manual sorting, you need to sort by column \"{0}\""
 msgstr "Für manuelle Sortierung muss nach Spalte „{0}“ sortiert werden"
 
-msgid "Choose more column categories."
-msgstr "Wählen Sie weitere Spalten-Kategorien aus."
-
 msgid "Export Records from these Positions"
 msgstr "Exportiere Einträge dieser Positionen"
 
@@ -2453,7 +2418,7 @@ msgstr "Auswahl umkehren"
 
 #, python-brace-format
 msgid "Enter {label}..."
-msgstr ""
+msgstr "{label} eingeben ..."
 
 msgid "Infinity %"
 msgstr "Unendlich %"
@@ -2506,10 +2471,10 @@ msgid "Changes you made may not be saved."
 msgstr "Ihre Änderungen wurden möglicherweise nicht gespeichert."
 
 msgid "Change user account"
-msgstr "Wechsel Benutzer*innenkonto"
+msgstr "Wechsel Benutzerkonto"
 
 msgid "Switch to another user's account"
-msgstr "Zu einem anderen Benutzer*innenkonto wechseln"
+msgstr "Zu einem anderen Benutzerkonto wechseln"
 
 msgid "Switch to this user account:"
 msgstr "Wechsel zu diesem Konto:"
@@ -2521,7 +2486,7 @@ msgid "Changing user account..."
 msgstr "Wechsel Benutzer*innenkonto..."
 
 msgid "Search User"
-msgstr "Benutzer*innensuche"
+msgstr "Benutzersuche"
 
 msgid "Search Group"
 msgstr "Gruppensuche"
@@ -2755,7 +2720,7 @@ msgid "2 days before"
 msgstr "2 Tage davor"
 
 msgid "Custom Datetime"
-msgstr "Benutzer*innendefinierter Zeitpunkt"
+msgstr "Benutzerdefinierter Zeitpunkt"
 
 msgid "Alarm Time"
 msgstr "Alarmzeit"
@@ -2778,12 +2743,6 @@ msgstr "Benutzername"
 
 msgid "Please enter your credentials"
 msgstr "Bitte geben Sie Ihre Zugangsdaten ein"
-
-msgid "Discard changes?"
-msgstr "Änderungen verwerfen?"
-
-msgid "Do you want to overwrite the local changes with the data from the original record?"
-msgstr "Möchten Sie die lokalen Änderungen mit den Daten aus dem Originaldatensatz überschreiben?"
 
 msgid "OK"
 msgstr "OK"
@@ -2968,6 +2927,9 @@ msgstr "Nachfolgend finden Sie eine Liste mit allen Import-Formaten und eine Bei
 msgid "Below you find a list of all supported import formats."
 msgstr "Nachfolgend finden Sie eine Liste mit allen unterstützten Import-Formaten."
 
+msgid "Choose File and Format"
+msgstr "Datei und Format wählen"
+
 msgid "Choose Import File"
 msgstr "Importdatei wählen"
 
@@ -2976,7 +2938,7 @@ msgstr "Bitte wählen Sie die Datei, die die Datensätze enthält, die Sie zu Ti
 
 #, python-brace-format
 msgid "Select file containing your {0}"
-msgstr "Wählen Sie die Datei aus, die Ihre {0} enthält"
+msgstr "Wählen Sie die Datei mit Ihren {0}"
 
 msgid "What should the file you upload look like?"
 msgstr "Wie soll die Datei, die Sie hochladen, aussehen?"
@@ -2991,8 +2953,8 @@ msgid "Download example file"
 msgstr "Beispieldatei herunterladen"
 
 #, python-brace-format
-msgid "Select {0} to add your {1} to:"
-msgstr "{0} zum hinzufügen der {1} auswählen:"
+msgid "Select {0} to add you {1} to:"
+msgstr "Wählen {0} hinzufügen {1} zu:"
 
 msgid "Set Import Options"
 msgstr "Import-Optionen setzen"
@@ -3129,11 +3091,17 @@ msgstr "{0} {1} haben invalide Daten nach der Aktualisierung. Diese {1} wurden n
 msgid "{0} {1} has invalid data after updating. This {1} has not been changed."
 msgstr "{0} {1} hat invalide Daten nach der Aktualisierung. Dieser {1} wurde nicht geändert."
 
+msgid "Set password"
+msgstr "Setze Passwort"
+
+msgid "Generate password"
+msgstr "Passwort generieren"
+
 msgid "Admin Mode"
 msgstr "Adminmodus"
 
 msgid "All Users"
-msgstr "Alle Benutzer*innen"
+msgstr "Alle Benutzer"
 
 msgid "Applications"
 msgstr "Anwendungen"
@@ -3174,6 +3142,9 @@ msgstr "Bitte geben Sie das neue Passwort ein:"
 msgid "Send SMS with new password"
 msgstr "SMS Nachricht mit neuem Passwort senden"
 
+msgid "Password has expired in accordance with the password policy and needs to be changed"
+msgstr "Das Passwort ist gemäß der Passwortrichtlinie abgelaufen und muss geändert werden."
+
 msgid "The character string {{ password }} is automatically replaced by the password when the message is sent and must be included in the message."
 msgstr "Die Zeichenkette {{ password }} wird beim Versenden der Nachricht automatisch durch das Passwort ersetzt und muss in der Nachricht enthalten sein."
 
@@ -3201,14 +3172,14 @@ msgstr "Falsches Passwort"
 msgid "Invalid second factor password given"
 msgstr "Ungültiges zweites Passwort"
 
-msgid "Choose File and Format"
-msgstr "Datei und Format wählen"
-
 msgid "Tine 2.0 does not understand all kind of files you might want to upload. You will have to manually adjust your file so Tine 2.0 can handle it."
 msgstr "Tine 2.0 versteht nicht alle Dateien, die Sie möglicherweise hochladen möchten. Eventuell müssen Sie manuell die Datei so anpassen, dass sie von Tine 2.0 verarbeitet werden kann."
 
 msgid "Client states"
 msgstr "Client-Zustände"
+
+msgid "{numSavedStates, plural, one {# saved state} other {# saved states}}"
+msgstr "{numSavedStates, plural, one {# gespeicherter Zustand} other {# gespeicherte Zustände}}"
 
 msgid "Edit states"
 msgstr "Zustände bearbeiten"
@@ -3216,14 +3187,11 @@ msgstr "Zustände bearbeiten"
 msgid "Delete All States"
 msgstr "Alle Zustände löschen"
 
-msgid "{numSavedStates, plural, one {# saved state} other {# saved states}}"
-msgstr "{numSavedStates, plural, one {# gespeicherter Zustand} other {# gespeicherte Zustände}}"
-
 msgid "Delete All States?"
 msgstr "Alle Zustände löschen?"
 
-msgid "Really delete all client states?"
-msgstr "Wollen Sie wirklich alle Client-Zustände löschen?"
+msgid "Really delete all client states)"
+msgstr ""
 
 msgid "State List"
 msgstr "Zustandsliste"
@@ -3242,12 +3210,6 @@ msgstr "Ungültiger Zustand"
 
 msgid "State data for \"{ key }\" is not valid. You need to fix the errors first."
 msgstr "Die Zustandsdaten für \"{ key }\" sind ungültig. Sie müssen die Fehler zuerst beheben."
-
-msgid "Set password"
-msgstr "Setze Passwort"
-
-msgid "Generate password"
-msgstr "Passwort generieren"
 
 msgid "Back"
 msgstr "Zurück"
@@ -3351,63 +3313,6 @@ msgstr "Wird automatisch zugewiesen"
 msgid "Some fields are multilingual. Click here to select the language to display."
 msgstr "Einige Felder sind mehrsprachig. Zum auswählen der Sprache hier klicken."
 
-msgid "bold text"
-msgstr "fetter Text"
-
-msgid "italic text"
-msgstr "kursiver Text"
-
-msgid "strikethrough text"
-msgstr "durchgestrichener Text"
-
-msgid "Heading"
-msgstr "Überschrift"
-
-msgid "Subheading"
-msgstr "Zwischenüberschrift"
-
-msgid "List item"
-msgstr "Listeneintrag"
-
-msgid "First item"
-msgstr "Erster Eintrag"
-
-msgid "Second item"
-msgstr "Zweiter Eintrag"
-
-msgid "link text"
-msgstr "Linktext"
-
-msgid "Quote"
-msgstr "Zitat"
-
-msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
-msgstr "Dieses Feld unterstützt Markdown. Zeilenumbrüche bleiben erhalten, eine Leerzeile beginnt einen neuen Absatz."
-
-msgid "You type"
-msgstr "Eingabe"
-
-msgid "You get"
-msgstr "Ergebnis"
-
-msgid "Markdown help"
-msgstr "Markdown-Hilfe"
-
-msgid "Bold"
-msgstr "Fett"
-
-msgid "Italic"
-msgstr "Kursiv"
-
-msgid "Bulleted list"
-msgstr "Aufzählung"
-
-msgid "Link"
-msgstr "Link"
-
-msgid "Preview"
-msgstr "Vorschau"
-
 msgid "Search for Model..."
 msgstr "Suche nach Datentyp…"
 
@@ -3419,9 +3324,6 @@ msgid_plural "Models"
 msgstr[0] "Datentyp"
 msgstr[1] "Datentypen"
 
-msgid "Value needs to start with { prefix }"
-msgstr ""
-
 msgid "Cleartext/Hidden"
 msgstr "Klartext/Versteckt"
 
@@ -3432,17 +3334,8 @@ msgstr "Kein Datensatz"
 msgid "{recordName} is not valid."
 msgstr ""
 
-msgid "Edit this copy"
-msgstr "Diese Kopie bearbeiten"
-
-msgid "Edit original"
-msgstr "Original bearbeiten"
-
-msgid "{contextRecordGender, select, male {The associated} female {The associated} other {The associated}} {contextRecordName} keeps its own copy. Changes to this copy apply only to {contextRecordGender, select, male {this} female {this} other {this}} {contextRecordName}, {recordGender, select, male {the} female {the} other {the}} original {recordName} remains unchanged."
-msgstr "{contextRecordGender, select, male {Der zugrundeliegende} female {Die zugrundeliegende} other {Das zugrundeliegende}} {contextRecordName} pflegt eine eigene Kopie. Änderungen an dieser Kopie gelten nur für {contextRecordGender, select, male {diesen} female {diese} other {dieses}} {contextRecordName}, {recordGender, select, male {der} female {die} other {das}} original {recordName} bleibt unverändert."
-
-msgid "Edit copy or original"
-msgstr "Kopie oder Original bearbeiten"
+msgid "Edit copy"
+msgstr "Kopie bearbeiten"
 
 #, python-brace-format
 msgid "Search for {0} ..."
@@ -3466,9 +3359,6 @@ msgstr "Suche nach Einträgen..."
 #, python-brace-format
 msgid "No {0} could be found. Please try changing your filter criteria or view options."
 msgstr "Es konnte keine {0} gefunden werden. Bitte ändern Sie die Filterkriterien oder Ansichtseinstellungen."
-
-msgid "Checker"
-msgstr ""
 
 msgid "Image"
 msgstr "Bild"
@@ -3659,14 +3549,17 @@ msgstr "Wählen Sie ein Feld"
 msgid "Delete this filter"
 msgstr "Diesen Filter löschen"
 
-msgid "Filters"
-msgstr "Filter"
+msgid "show details"
+msgstr "Details anzeigen"
 
-msgid "Show advanced filters"
-msgstr ""
+msgid "Always show advanced filters"
+msgstr "Zeige erweiterte Filter immer an"
 
-msgid "Hide Filters"
-msgstr "Verberge Filter"
+msgid "hide details"
+msgstr "Details verbergen"
+
+msgid "show"
+msgstr "Zeigen"
 
 #, fuzzy, python-brace-format
 msgid "Your view is limited by {0} criteria:"
@@ -3854,23 +3747,8 @@ msgstr "ID muss folgendem Schema folgen PARENTID:ID"
 msgid "Setting new language..."
 msgstr "neue Sprache wird eingestellt..."
 
-msgid "action bar"
-msgstr "Aktionsleiste"
-
-msgid "modules and filters"
-msgstr "Module und Filter"
-
-msgid "has been opened"
-msgstr "wurde geöffnet"
-
-msgid "is empty. There is no data to be shown."
-msgstr "ist leer. Es können keine Daten angezeigt werden."
-
 msgid "Save current view as favorite"
 msgstr "Diese Ansicht als Favorit speichern"
-
-msgid "Main content"
-msgstr "Hauptinhalt"
 
 msgid "containers"
 msgstr "Kontainer"
@@ -3885,13 +3763,7 @@ msgid "Title"
 msgstr "Bezeichnung"
 
 msgid "Shared Favorite (visible by other users)"
-msgstr "Gemeinsame Favoriten (sichtbar für andere Benutzer*innen)"
-
-msgid "Show total count of found records"
-msgstr ""
-
-msgid "fetch result count in background"
-msgstr ""
+msgstr "Gemeinsame Favoriten (sichtbar für andere Benutzer)"
 
 msgid "The grant to see and use this filter"
 msgstr "Das Recht diesen Filter zu sehen und zu bearbeiten"
@@ -3913,9 +3785,6 @@ msgstr "Favorit bearbeiten"
 
 msgid "Overwrite Favorite"
 msgstr "Favorit überschreiben"
-
-msgid "Last updated"
-msgstr ""
 
 #, python-brace-format
 msgid "Do you really want to delete the favorite \"{0}\"?"
@@ -4468,25 +4337,6 @@ msgstr "Filter"
 msgid "Skip Upstream Updates"
 msgstr "Upstream-Aktualisierungen unterdrücken"
 
-msgid "Instance Domain"
-msgid_plural "Instance Domains"
-msgstr[0] "Instanz Domain"
-msgstr[1] "Instanz-Domänen"
-
-msgid "Instance ID"
-msgstr "Instanz ID"
-
-msgid "Domain Name"
-msgstr ""
-
-msgid "Instance"
-msgid_plural "Instances"
-msgstr[0] "Instanz"
-msgstr[1] "Instanzen"
-
-msgid "Flag Icon URL/File"
-msgstr ""
-
 msgid "LogEntry"
 msgid_plural "LogEntries"
 msgstr[0] "Protokolleintrag"
@@ -4900,16 +4750,13 @@ msgid "Redirecting..."
 msgstr ""
 
 msgid "Your user account has been deactivated"
-msgstr "Ihr Benutzer*innenkonto würde deaktiviert"
+msgstr "Ihr Benutzerkonto würde deaktiviert"
 
 msgid "Deactivation date"
 msgstr "Deaktivierungsdatum"
 
 msgid "Tine 2.0 URL"
 msgstr "Tine 2.0 URL"
-
-msgid "Privacy Policy"
-msgstr "Datenschutzerklärung"
 
 msgid "Hello"
 msgstr "Hallo"
@@ -4922,6 +4769,9 @@ msgstr "Ihr %1$s Team"
 
 msgid "Terms of Service"
 msgstr "Nutzungsbedingungen"
+
+msgid "Privacy Policy"
+msgstr "Datenschutzerklärung"
 
 msgid "Contact Us"
 msgstr "Kontakt"
@@ -4940,3 +4790,140 @@ msgstr "Rechte Spalten anteilig"
 
 msgid "Neighbours only"
 msgstr "Nur Nachbarn"
+
+msgid "Preview"
+msgstr "Vorschau"
+
+msgid "show markdown"
+msgstr "Markdown anzeigen"
+
+msgid "Setting new timezone..."
+msgstr "Neue Zeitzone setzen..."
+
+msgid "Confirm Logout"
+msgstr "Ausloggen bestätigen"
+
+msgid "Show confirmation dialog on logout."
+msgstr "Bestätigungsdialog beim Ausloggen anzeigen."
+
+msgid "Uploads"
+msgstr "Uploads"
+
+msgid ". Clicking this button will open the content in a new window."
+msgstr ". Klicken dieses Knopfes öffnet den Inhalt in einem neuen Fenster."
+
+msgid "Choose more column categories."
+msgstr "Wählen Sie weitere Spalten-Kategorien aus."
+
+msgid "Discard changes?"
+msgstr "Änderungen verwerfen?"
+
+msgid "Do you want to overwrite the local changes with the data from the original record?"
+msgstr "Möchten Sie die lokalen Änderungen mit den Daten aus dem Originaldatensatz überschreiben?"
+
+#, python-brace-format
+msgid "Select {0} to add your {1} to:"
+msgstr "{0} zum hinzufügen der {1} auswählen:"
+
+msgid "Really delete all client states?"
+msgstr "Wollen Sie wirklich alle Client-Zustände löschen?"
+
+msgid "bold text"
+msgstr "fetter Text"
+
+msgid "italic text"
+msgstr "kursiver Text"
+
+msgid "strikethrough text"
+msgstr "durchgestrichener Text"
+
+msgid "Heading"
+msgstr "Überschrift"
+
+msgid "Subheading"
+msgstr "Zwischenüberschrift"
+
+msgid "List item"
+msgstr "Listeneintrag"
+
+msgid "First item"
+msgstr "Erster Eintrag"
+
+msgid "Second item"
+msgstr "Zweiter Eintrag"
+
+msgid "link text"
+msgstr "Linktext"
+
+msgid "Quote"
+msgstr "Zitat"
+
+msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+msgstr "Dieses Feld unterstützt Markdown. Zeilenumbrüche bleiben erhalten, eine Leerzeile beginnt einen neuen Absatz."
+
+msgid "You type"
+msgstr "Eingabe"
+
+msgid "You get"
+msgstr "Ergebnis"
+
+msgid "Markdown help"
+msgstr "Markdown-Hilfe"
+
+msgid "Bold"
+msgstr "Fett"
+
+msgid "Italic"
+msgstr "Kursiv"
+
+msgid "Bulleted list"
+msgstr "Aufzählung"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Edit this copy"
+msgstr "Diese Kopie bearbeiten"
+
+msgid "Edit original"
+msgstr "Original bearbeiten"
+
+msgid "{contextRecordGender, select, male {The associated} female {The associated} other {The associated}} {contextRecordName} keeps its own copy. Changes to this copy apply only to {contextRecordGender, select, male {this} female {this} other {this}} {contextRecordName}, {recordGender, select, male {the} female {the} other {the}} original {recordName} remains unchanged."
+msgstr "{contextRecordGender, select, male {Der zugrundeliegende} female {Die zugrundeliegende} other {Das zugrundeliegende}} {contextRecordName} pflegt eine eigene Kopie. Änderungen an dieser Kopie gelten nur für {contextRecordGender, select, male {diesen} female {diese} other {dieses}} {contextRecordName}, {recordGender, select, male {der} female {die} other {das}} original {recordName} bleibt unverändert."
+
+msgid "Edit copy or original"
+msgstr "Kopie oder Original bearbeiten"
+
+msgid "Filters"
+msgstr "Filter"
+
+msgid "Hide Filters"
+msgstr "Verberge Filter"
+
+msgid "action bar"
+msgstr "Aktionsleiste"
+
+msgid "modules and filters"
+msgstr "Module und Filter"
+
+msgid "has been opened"
+msgstr "wurde geöffnet"
+
+msgid "is empty. There is no data to be shown."
+msgstr "ist leer. Es können keine Daten angezeigt werden."
+
+msgid "Main content"
+msgstr "Hauptinhalt"
+
+msgid "Instance Domain"
+msgid_plural "Instance Domains"
+msgstr[0] "Instanz Domain"
+msgstr[1] "Instanz-Domänen"
+
+msgid "Instance ID"
+msgstr "Instanz ID"
+
+msgid "Instance"
+msgid_plural "Instances"
+msgstr[0] "Instanz"
+msgstr[1] "Instanzen"
