@@ -51,6 +51,19 @@ const createAttachedDocument = async (config) => {
                 data: {...record.data}
             });
             attachedDocument = record.getAttachedDocument(config.type)
+            if (config.type === 'paperslip' && record.isZugferd?.() && record.isBooked?.()
+                    && !record.getAttachedDocument('edocument')) {
+                // the e-invoice couldn't be embedded (e.g. validation errors): a paper slip without e-invoice data
+                const report = _.find(record.get('attachments'), (node) => _.endsWith(node.name, '.validation.html'))
+                await win.Ext.MessageBox.show({
+                    title: app.formatMessage('No valid ZUGFeRD'),
+                    msg: report
+                        ? app.formatMessage('The PDF contains no e-invoice data. The validation report is in the attachments of the invoice.')
+                        : app.formatMessage('The PDF contains no e-invoice data: the e-invoice could not be created.'),
+                    buttons: win.Ext.MessageBox.OK,
+                    icon: win.Ext.MessageBox.WARNING
+                })
+            }
         }
     } catch (e) {
         console.error(e)
@@ -80,6 +93,10 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                 let enabled = records.length === 1
                 action.setDisabled(!enabled)
                 action.baseAction.setDisabled(!enabled) // WTF?
+                // ZUGFeRD: the paper slip of a booked invoice is the eDocument
+                const zugferd = enabled && records[0].isZugferd?.() && records[0].isBooked?.()
+                // NOTE: the action updater gets the component (button)
+                action.setTooltip?.(zugferd ? app.formatMessage('Creates the ZUGFeRD: the PDF with the e-invoice data') : '')
             },
             async handler(cmp, e) {
                 let record = this.initialConfig.selections[0];
@@ -180,7 +197,8 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
             menu: [
                 new AbstractAction({
                     documentType: type,
-                    text: app.formatMessage('Create eDocument'),
+                    // ZUGFeRD debitors: hidden, see actionUpdater
+                    text: app.formatMessage('Create XRechnung (XML)'),
                     iconCls: `SalesEDocument`,
                     actionUpdater(action, grants, records, isFilterSelect, filteredContainers) {
                         let enabled = records.length === 1
@@ -192,6 +210,10 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                         }, enabled)
 
                         action.setDisabled(!enabled) // this is the action which sets all instances
+                        // ZUGFeRD: the paper slip is the eDocument, "Print Paper Slip" creates it
+                        // NOTE: the action updater gets the component (menu item) - it has no setHidden
+                        const hidden = records.length === 1 && !!records[0].isZugferd?.()
+                        action.setVisible ? action.setVisible(!hidden) : action.setHidden(hidden)
                     },
                     handler: async function(cmp, e) {
                         AbstractAction.prototype.handler.call(this, cmp);

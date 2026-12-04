@@ -1057,12 +1057,17 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
+     * creates the paper slip (pdf) of a document. A booked invoice of a ZUGFeRD debitor gets its e-invoice embedded
+     * (ZUGFeRD): the pdf is paper slip and eDocument. If the e-invoice can't be created (e.g. validation errors), the
+     * paper slip is created without it and the validation report is attached.
+     *
      * @apiTimeout 60
      * @param string $model
      * @param string $documentId
-     * @return array
+     * @param bool $throwEDocumentErrors throw the error of the e-invoice (after the paper slip was created)
+     * @return array the document
      */
-    public function createPaperSlip(string $model, string $documentId)
+    public function createPaperSlip(string $model, string $documentId, bool $throwEDocumentErrors = false)
     {
         if ('0' === $documentId || '' === $documentId) {
             throw new Tinebase_Exception_SystemGeneric('documentId missing');
@@ -1090,6 +1095,26 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         rewind($stream);
         $model::resetConfiguration();
 
+        // ZUGFeRD: the e-invoice embedded into the paper slip of a booked invoice
+        $invoiceCtrl = Sales_Controller_Document_Invoice::getInstance();
+        $zugferd = Sales_Model_Document_Invoice::class === $model && $preExportDocument->isBooked()
+            && $invoiceCtrl->isZugferd($preExportDocument);
+        $eInvoice = null;
+        $eDocumentError = null;
+        if ($zugferd) {
+            try {
+                $pdf = $invoiceCtrl->createZugferdPdf($preExportDocument, stream_get_contents($stream));
+                ftruncate($stream, 0);
+                rewind($stream);
+                fwrite($stream, $pdf);
+                $eInvoice = 'zugferd';
+            } catch (Throwable $t) {
+                Tinebase_Exception::log($t);
+                $eDocumentError = $t;
+            }
+            rewind($stream);
+        }
+
         $transaction = Tinebase_RAII::getTransactionManagerRAII();
 
         /** @var Sales_Model_Document_Abstract $document */
@@ -1106,6 +1131,8 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         ]))->load(Sales_Config::INVOICE_PAPERSLIP_NAME_TMPL)->render([
             'document' => $document,
             'date' => Tinebase_DateTime::now()->format('Y-m-d'),
+            // e-invoice embedded into the pdf: 'zugferd' or null
+            'einvoice' => $eInvoice,
         ]);
 
         if ($node = $document->attachments->find('name', $name)) {
@@ -1130,30 +1157,64 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             }
         }
         $document->attachments->addRecord(new Tinebase_Model_Tree_Node(['name' => $name, 'tempFile' => $stream], true));
+        if ($zugferd) {
+            // the validation report of the e-invoice: the one of this paper slip or none
+            $document->attachments->removeRecords($document->attachments->filter(
+                fn($node) => str_ends_with($node->name, '.validation.html')
+            ));
+            if ($eDocumentError instanceof Tinebase_Exception_HtmlReport) {
+                $reportStream = fopen('php://temp', 'w+');
+                fwrite($reportStream, $eDocumentError->getHtml());
+                rewind($reportStream);
+                $document->attachments->addRecord(new Tinebase_Model_Tree_Node([
+                    'name' => $name . '.validation.html',
+                    'tempFile' => $reportStream,
+                ], true));
+            }
+        }
         /** @var Sales_Model_Document_Abstract $document */
         $document = $docCtrl->update($document);
         $attachmentId = $document->attachments->find('name', $name)->getId();
         if (!$document->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS}) {
             $document->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS} = new Tinebase_Record_RecordSet(Sales_Model_Document_AttachedDocument::class, []);
         }
-        if (($attachedDocument = $document->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS}->find(Sales_Model_Document_AttachedDocument::FLD_NODE_ID, $attachmentId))) {
-            $attachedDocument->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} = $document->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1;
-        } else {
-            $document->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS}->addRecord(new Sales_Model_Document_AttachedDocument([
-                Sales_Model_Document_AttachedDocument::FLD_TYPE => Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP,
-                Sales_Model_Document_AttachedDocument::FLD_NODE_ID => $attachmentId,
-                Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ => $document->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1,
-            ], true));
-        }
-        // the current edocument stays current
-        $eDocument = $document->getCurrentAttachedDocument(Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
-        if (null !== $eDocument) {
-            $eDocument->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} =
-                $document->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1;
+        $attachedDocuments = $document->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS};
+        $createdForSeq = $document->{Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ} + 1;
+        $register = function (string $type) use ($attachedDocuments, $attachmentId, $createdForSeq): void {
+            $attachedDocument = $attachedDocuments->find(
+                fn($attachedDoc) => $type === $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE}
+                    && $attachmentId ===
+                        $attachedDoc->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID),
+                null
+            );
+            if ($attachedDocument) {
+                $attachedDocument->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} = $createdForSeq;
+            } else {
+                $attachedDocuments->addRecord(new Sales_Model_Document_AttachedDocument([
+                    Sales_Model_Document_AttachedDocument::FLD_TYPE => $type,
+                    Sales_Model_Document_AttachedDocument::FLD_NODE_ID => $attachmentId,
+                    Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ => $createdForSeq,
+                ], true));
+            }
+        };
+        $register(Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP);
+        if ($eInvoice) {
+            // ZUGFeRD: the paper slip is the eDocument (one pdf)
+            $register(Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+        } elseif (!$zugferd) {
+            // the current edocument (XRechnung) stays current
+            $eDocument = $document->getCurrentAttachedDocument(Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+            if (null !== $eDocument) {
+                $eDocument->{Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ} = $createdForSeq;
+            }
         }
         $result = $this->_recordToJson($docCtrl->update($document));
 
         $transaction->release();
+
+        if ($throwEDocumentErrors && $eDocumentError) {
+            throw $eDocumentError;
+        }
         return $result;
     }
 

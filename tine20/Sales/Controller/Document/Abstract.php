@@ -828,6 +828,22 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
     }
 
     /**
+     * the paper slip and the eDocument are representations of the document (booked or proforma), they are not edited
+     * as pdf, e.g. in OnlyOffice - and a ZUGFeRD pdf would lose its e-invoice (see OnlyOfficeIntegrator)
+     */
+    public function isAttachmentReadOnly(Sales_Model_Document_Abstract $record, string $nodeId): bool
+    {
+        return null !== $record->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS}?->find(
+            fn(Sales_Model_Document_AttachedDocument $attachedDoc) => in_array(
+                $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE},
+                Sales_Model_Document_Abstract::SEQ_BOUND_ATTACHED_DOCUMENT_TYPES,
+                true
+            ) && $nodeId === $attachedDoc->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID),
+            null
+        );
+    }
+
+    /**
      * @return array<string>
      */
     public static function getDocumentModels(): array

@@ -463,39 +463,154 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
         return $document;
     }
 
+    /**
+     * the einvoice type of the debitor decides about the eDocument: XRechnung (UBL xml attachment) or ZUGFeRD (CII
+     * embedded into the paper slip pdf - the paper slip is the eDocument then, see
+     * Sales_Frontend_Json::createPaperSlip())
+     */
+    public function isZugferd(Sales_Model_Document_Invoice $record): bool
+    {
+        return ($debitor = $record->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID}) instanceof Sales_Model_Debitor
+            && Sales_Model_Einvoice_ZUGFeRD::class === $debitor->{Sales_Model_Debitor::FLD_EINVOICE_TYPE};
+    }
+
+    /**
+     * the e-invoice xml of the invoice - UBL (XRechnung) or CII (ZUGFeRD) - validated if the validation service is
+     * configured
+     *
+     * @throws Tinebase_Exception_HtmlReport validation errors
+     */
+    public function createEInvoiceXml(Sales_Model_Document_Invoice $record): string
+    {
+        $xml = $record->toUbl();
+        if ($this->isZugferd($record)) {
+            $xml = (new Sales_EDocument_Service_Convert())->convertUblToCii($xml);
+        }
+
+        if (!Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC}) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
+                Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
+                    . ' edocument validation service not configured, skipping! created xrechnung is not validated!');
+            }
+            return $xml;
+        }
+
+        if (!($stream = fopen('php://temp', 'r+'))) {
+            throw new Tinebase_Exception('cant create temp stream');
+        }
+        try {
+            fwrite($stream, $xml);
+            rewind($stream);
+            $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnung($stream);
+        } finally {
+            fclose($stream);
+        }
+        if (!empty($validationResult['errors'])) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
+                Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
+                    . ' edocument validation service reported errors: ' . print_r($validationResult['errors'], true));
+            }
+            throw new Tinebase_Exception_HtmlReport($validationResult['html'], 'Validation Errors');
+        }
+        return $xml;
+    }
+
+    /**
+     * the paper slip pdf with the e-invoice (CII) embedded - ZUGFeRD
+     *
+     * @throws Tinebase_Exception_HtmlReport validation errors
+     */
+    public function createZugferdPdf(Sales_Model_Document_Invoice $record, string $paperSlipPdf): string
+    {
+        return (new Sales_EDocument_Service_Convert())->embedZugPferd($paperSlipPdf, $this->createEInvoiceXml($record));
+    }
+
+    /**
+     * the dispatch config of the debitor of the invoice sends the eDocument
+     */
+    public function dispatchesEDocument(Sales_Model_Document_Invoice $record): bool
+    {
+        $documentDebitor = $record->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID};
+        $debitorId = $documentDebitor instanceof Sales_Model_Document_Debitor
+            ? $documentDebitor->getIdFromProperty(Sales_Model_Document_Debitor::FLD_ORIGINAL_ID) : null;
+        if (!$debitorId) {
+            return false;
+        }
+        try {
+            $dispatchConfig = Sales_Controller_Debitor::getInstance()->get($debitorId)
+                ->{Sales_Model_Debitor::FLD_EDOCUMENT_DISPATCH_CONFIG};
+        } catch (Tinebase_Exception_NotFound) {
+            return false;
+        }
+        return $dispatchConfig instanceof Sales_Model_EDocument_Dispatch_Interface && in_array(
+            Sales_Config::ATTACHED_DOCUMENT_TYPES_EDOCUMENT,
+            $dispatchConfig->getRequiredDocumentTypes(),
+            true
+        );
+    }
+
+    protected function _inspectAfterSetRelatedDataCreate($createdRecord, $record)
+    {
+        parent::_inspectAfterSetRelatedDataCreate($createdRecord, $record);
+
+        /** @var Sales_Model_Document_Invoice $createdRecord */
+        if ($createdRecord->isBooked()) {
+            $this->_validateEDocumentOnBooking($createdRecord);
+        }
+    }
+
+    protected function _inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord)
+    {
+        parent::_inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord);
+
+        /**
+         * @var Sales_Model_Document_Invoice $updatedRecord
+         * @var Sales_Model_Document_Invoice $currentRecord
+         */
+        if ($updatedRecord->isBooked() && !$currentRecord->isBooked()) {
+            $this->_validateEDocumentOnBooking($updatedRecord);
+        }
+    }
+
+    /**
+     * booking an invoice whose eDocument is dispatched validates it (dry run, nothing is attached): validation errors
+     * refuse the booking - they show up while the invoice can still be changed. Not for reversals (a storno must always
+     * be possible) and only with the validation service.
+     *
+     * @throws Tinebase_Exception_HtmlReport validation errors
+     */
+    protected function _validateEDocumentOnBooking(Sales_Model_Document_Invoice $invoice): void
+    {
+        $validationSvc = Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC};
+        if (!$validationSvc || $invoice->{Sales_Model_Document_Invoice::FLD_REVERSAL}) {
+            return;
+        }
+        /** @var Sales_Model_Document_Invoice $invoice */
+        $invoice = $this->get($invoice->getId());
+        if (!$this->dispatchesEDocument($invoice)) {
+            return;
+        }
+        try {
+            $this->createEInvoiceXml($invoice);
+        } catch (Tinebase_Exception_Backend $teb) {
+            // a service is not available (e.g. conversion to CII) - that's no reason to refuse the booking, the
+            // eDocument is created (and validated) later anyway
+            Tinebase_Exception::log($teb);
+        }
+    }
+
     protected function _createEDocument(Sales_Model_Document_Invoice $record, ?Sales_Model_Document_Invoice $oldRecord = null): ?Sales_Model_Document_Abstract
     {
         if (!$record->isBooked() || ($oldRecord && $oldRecord->isBooked())) {
             return null;
         }
 
-        // the einvoice type of the debitor decides: XRechnung (UBL) or ZUGFeRD (CII embedded into the paperslip pdf)
-        $isZugferd = ($debitor = $record->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID}) instanceof Sales_Model_Debitor
-            && Sales_Model_Einvoice_ZUGFeRD::class === $debitor->{Sales_Model_Debitor::FLD_EINVOICE_TYPE};
-
-        $paperSlip = null;
-        if ($isZugferd) {
-            $findPaperSlip = fn() => $record->getCurrentAttachedDocument(
-                Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP
-            );
-            if (null === ($paperSlip = $findPaperSlip())) {
-                // the CII gets embedded into the paperslip pdf: create the paperslip if there is no current one
-                (new Sales_Frontend_Json())->createPaperSlip(Sales_Model_Document_Invoice::class, $record->getId());
-                // the caller holds $record: update it in place, like after the update below
-                $currentRecord = $this->get($record->getId());
-                $changedFields = ['attachments', Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS, 'seq',
-                    Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ, 'last_modified_time'];
-                foreach ($changedFields as $field) {
-                    $record->{$field} = $currentRecord->{$field};
-                }
-                if (null === ($paperSlip = $findPaperSlip())) {
-                    throw new Tinebase_Exception('paperslip for the ZUGFeRD eDocument was not created');
-                }
-            }
+        if ($this->isZugferd($record)) {
+            return $this->_createZugferdEDocument($record);
         }
 
         $stream = null;
-        $nameTmplCfg = $isZugferd ? Sales_Config::INVOICE_ZUGFERD_NAME_TMPL : Sales_Config::INVOICE_EDOCUMENT_NAME_TMPL;
+        $nameTmplCfg = Sales_Config::INVOICE_EDOCUMENT_NAME_TMPL;
         $attachmentName = str_replace('/', '_', (new Tinebase_Twig(Tinebase_Core::getLocale(), Tinebase_Translation::getTranslation(Sales_Config::APP_NAME), [
             Tinebase_Twig::TWIG_LOADER =>
                 new Tinebase_Twig_CallBackLoader(__METHOD__ . $nameTmplCfg, time() - 1, fn() => Sales_Config::getInstance()->{$nameTmplCfg}),
@@ -509,7 +624,9 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                 throw new Tinebase_Exception('cant create temp stream');
             }
             try {
-                $xml = $record->toUbl();
+                $xml = $this->createEInvoiceXml($record);
+            } catch (Tinebase_Exception_HtmlReport $e) {
+                throw $e;
             } catch (Throwable $t) {
                 Tinebase_Exception::log($t);
                 if (Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC}) {
@@ -517,39 +634,8 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                 }
                 return null;
             }
-            if ($isZugferd) {
-                $xml = (new Sales_EDocument_Service_Convert())->convertUblToCii($xml);
-            }
             fwrite($stream, $xml);
             rewind($stream);
-
-            if (Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC}) {
-                $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnung($stream);
-                rewind($stream); // redundant, but cheap and good for readability
-                if (!empty($validationResult['errors'])) {
-                    if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
-                        Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                            . ' edocument validation service reported errors: ' . print_r($validationResult['errors'], true));
-                    }
-                    throw new Tinebase_Exception_HtmlReport($validationResult['html'], 'Validation Errors');
-                }
-            } else {
-                if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                    . ' edocument validation service not configured, skipping! created xrechnung is not validated!');
-            }
-
-            if ($isZugferd) {
-                $pdf = (new Sales_EDocument_Service_Convert())->embedZugPferd(
-                    Tinebase_FileSystem::getInstance()->getNodeContents(
-                        $paperSlip->{Sales_Model_Document_AttachedDocument::FLD_NODE_ID}
-                    ),
-                    $xml
-                );
-                ftruncate($stream, 0);
-                rewind($stream);
-                fwrite($stream, $pdf);
-                rewind($stream);
-            }
 
             if (($remove = $record->attachments->filter(fn($rec) => $attachmentName === $rec->name || str_ends_with($rec->name, '.validation.html')))->count() > 0) {
                 if (Sales_Config::getInstance()->{Sales_Config::INVOICE_EDOCUMENT_RENAME_TMPL} && ($node = $remove->find('name', $attachmentName))) {
@@ -638,5 +724,34 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                 @fclose($stream);
             }
         }
+    }
+
+    /**
+     * ZUGFeRD: the paper slip with the e-invoice embedded is the eDocument (one pdf, attached document of both types) -
+     * created with a new paper slip if there is no current one, see Sales_Frontend_Json::createPaperSlip()
+     *
+     * @throws Tinebase_Exception_HtmlReport validation errors (the report is attached to the invoice)
+     */
+    protected function _createZugferdEDocument(Sales_Model_Document_Invoice $record): Sales_Model_Document_Invoice
+    {
+        $eDocument = $record->getCurrentAttachedDocument(Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+        $paperSlip = $record->getCurrentAttachedDocument(Sales_Model_Document_AttachedDocument::TYPE_PAPERSLIP);
+        $nodeId = Sales_Model_Document_AttachedDocument::FLD_NODE_ID;
+        // the current paper slip is the eDocument already
+        $isCurrent = null !== $eDocument && null !== $paperSlip
+            && $eDocument->getIdFromProperty($nodeId) === $paperSlip->getIdFromProperty($nodeId);
+        if (!$isCurrent) {
+            (new Sales_Frontend_Json())->createPaperSlip(Sales_Model_Document_Invoice::class, $record->getId(), true);
+        }
+
+        // the caller holds $record: update it in place
+        /** @var Sales_Model_Document_Invoice $currentRecord */
+        $currentRecord = $this->get($record->getId());
+        $changedFields = ['attachments', Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS, 'seq',
+            Sales_Model_Document_Abstract::FLD_DOCUMENT_SEQ, 'last_modified_time'];
+        foreach ($changedFields as $field) {
+            $record->{$field} = $currentRecord->{$field};
+        }
+        return $currentRecord;
     }
 }

@@ -2782,3 +2782,18 @@ msgstr ""
 
 msgid "Row"
 msgstr "Zeile"
+
+msgid "No valid ZUGFeRD"
+msgstr "Kein gültiges ZUGFeRD"
+
+msgid "The PDF contains no e-invoice data. The validation report is in the attachments of the invoice."
+msgstr "Das PDF enthält keine E-Rechnungsdaten. Der Prüfbericht ist in den Anhängen der Rechnung."
+
+msgid "Creates the ZUGFeRD: the PDF with the e-invoice data"
+msgstr "Erstellt das ZUGFeRD: das PDF mit den E-Rechnungsdaten"
+
+msgid "Create XRechnung (XML)"
+msgstr "XRechnung erstellen (XML)"
+
+msgid "The PDF contains no e-invoice data: the e-invoice could not be created."
+msgstr "Das PDF enthält keine E-Rechnungsdaten: die E-Rechnung konnte nicht erstellt werden."

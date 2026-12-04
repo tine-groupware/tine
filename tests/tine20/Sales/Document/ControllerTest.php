@@ -2090,6 +2090,15 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
     public function testInvoiceNumbers()
     {
         $customer = $this->_createCustomer();
+        // an invoice without positions is no valid eDocument: dispatched by post
+        $customer->debitors->getFirstRecord()->{Sales_Model_Debitor::FLD_EDOCUMENT_DISPATCH_TYPE} =
+            Sales_Model_EDocument_Dispatch_Manual::class;
+        $customer->debitors->getFirstRecord()->{Sales_Model_Debitor::FLD_EDOCUMENT_DISPATCH_CONFIG} =
+            new Sales_Model_EDocument_Dispatch_Manual([
+                Sales_Model_EDocument_Dispatch_Manual::FLD_INSTRUCTIONS => 'print and send',
+                Sales_Model_EDocument_Dispatch_Manual::FLD_DOCUMENT_TYPES => [],
+            ], true);
+        $customer = Sales_Controller_Customer::getInstance()->update($customer);
 
         $invoice = Sales_Controller_Document_Invoice::getInstance()->create(new Sales_Model_Document_Invoice([
             Sales_Model_Document_Abstract::FLD_CUSTOMER_ID => $customer,
