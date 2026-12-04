@@ -633,11 +633,70 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_Invoice::class, $sources);
         $this->assertSame('leitweg debitor', $fields[Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE]);
 
+        // the evaluation dimensions of the category have the highest priority
+        $category = $this->_setDefaultCategoryCostCenter('4712');
+        $sources['document_category'] = $category->getId();
+        $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_Invoice::class, $sources);
+        $categoryCostCenterId = $category->getIdFromProperty(Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER);
+        $takenOverCostCenter = $fields[Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER];
+        $this->assertSame($categoryCostCenterId, $takenOverCostCenter['id']);
+        $this->assertSame('leitweg debitor', $fields[Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE]);
+
         // only the customer (e.g. an offer without contract)
         $sources = ['customer_id' => $customer->getId()];
         $fields = $this->_instance->getDocumentTakeOverFields(Sales_Model_Document_Offer::class, $sources);
         $this->assertArrayNotHasKey(Sales_Model_Document_Abstract::FLD_CONTRACT_NUMBER, $fields);
         $this->assertEquals(14, $fields[Sales_Model_Document_Abstract::FLD_PAYMENT_TERMS]);
+    }
+
+    protected function _setDefaultCategoryCostCenter(string $number): Sales_Model_Document_Category
+    {
+        $categoryController = Sales_Controller_Document_Category::getInstance();
+        $category = $categoryController->get(Sales_Config::getInstance()->{Sales_Config::DOCUMENT_CATEGORY_DEFAULT});
+        $category->{Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER} =
+            $this->_createCostCenterItem($number)->getId();
+        return $categoryController->update($category);
+    }
+
+    /**
+     * a changed contract updates its unbooked invoices with the same fields - the debitor and the category of the
+     * invoice win
+     */
+    public function testUpdateUnbookedInvoicesOfContract(): void
+    {
+        $customer = $this->_createCustomer();
+        $category = $this->_setDefaultCategoryCostCenter('4713');
+        $contractController = Sales_Controller_Contract::getInstance();
+        $contract = $contractController->create(new Sales_Model_Contract([
+            'title' => 'unbooked invoices',
+            Sales_Model_Contract::FLD_BUYER_REFERENCE => 'leitweg contract',
+            Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE => 'PO-1',
+            Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER => $this->_createCostCenterItem('4714')->getId(),
+            'relations' => [[
+                'own_model' => Sales_Model_Contract::class,
+                'own_backend' => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                'related_degree' => Tinebase_Model_Relation::DEGREE_SIBLING,
+                'related_model' => Sales_Model_Customer::class,
+                'related_backend' => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                'related_id' => $customer->getId(),
+                'type' => 'CUSTOMER',
+            ]],
+        ], true));
+        $invoice = $this->_createContractInvoice($customer, $contract->getId(), 'pos 1', false);
+
+        $contract = $contractController->get($contract->getId());
+        $contract->{Sales_Model_Contract::FLD_PURCHASE_ORDER_REFERENCE} = 'PO-2';
+        $contractController->update($contract);
+
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $this->assertSame('PO-2', $invoice->{Sales_Model_Document_Abstract::FLD_PURCHASE_ORDER_REFERENCE});
+        // the Leitweg-ID of the debitor of the invoice, not the one of the contract
+        $this->assertSame('buy ref', $invoice->{Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE});
+        // the cost center of the category, not the one of the contract
+        $this->assertSame(
+            $category->getIdFromProperty(Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER),
+            $invoice->getIdFromProperty(Sales_Model_Document_Abstract::FLD_EVAL_DIM_COST_CENTER)
+        );
     }
 
     /**

@@ -338,19 +338,23 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
     },
 
     /**
-     * takes over the fields of the chosen contract, customer and debitor (Sales.getDocumentTakeOverFields - the same
-     * fields as the auto invoicing: contract number, references, payment terms, discount, vat procedure, evaluation
-     * dimensions; the more concrete source wins: contract < customer < debitor). Never the description.
+     * takes over the fields of the chosen contract, customer, debitor and category (Sales.getDocumentTakeOverFields -
+     * the same fields as the auto invoicing: contract number, references, payment terms, discount, vat procedure,
+     * evaluation dimensions; the more concrete source wins: contract < customer < debitor < category). Never the
+     * description.
      */
     async takeOverFields() {
         const token = this.takeOverToken = {}
         const customer = this.fields.customer_id?.selectedRecord
         const debitor = this.record.get('debitor_id')
         const contract = this.fields.contract_id?.selectedRecord || this.fields.contract_id?.getValue()
+        const category = this.fields.document_category?.selectedRecord || this.fields.document_category?.getValue()
         const sources = {
             contract_id: contract?.id || (_.isString(contract) ? contract : null),
             customer_id: customer?.json?.original_id || customer?.get?.('original_id') || customer?.id || null,
-            debitor_id: debitor?.original_id || debitor?.id || (_.isString(debitor) ? debitor : null)
+            debitor_id: debitor?.original_id || debitor?.id || (_.isString(debitor) ? debitor : null),
+            // evaluation dimensions of the category have the highest priority
+            document_category: category?.id || (_.isString(category) ? category : null)
         }
         if (!sources.contract_id && !sources.customer_id && !sources.debitor_id) return
 

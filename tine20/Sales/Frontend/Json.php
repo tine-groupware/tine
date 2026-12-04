@@ -943,11 +943,12 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * the fields a document takes over from the chosen contract / customer / debitor or supplier (edit dialog), see
-     * Sales_Controller_Document_Abstract::getTakeOverFields()
+     * the fields a document takes over from the chosen contract / customer / debitor / category or supplier (edit
+     * dialog), see Sales_Controller_Document_Abstract::getTakeOverFields()
      *
      * @param string $documentModel e.g. Sales_Model_Document_Invoice
-     * @param array $sources ids of the original records: contract_id, customer_id, debitor_id, supplier_id
+     * @param array $sources ids of the original records: contract_id, customer_id, debitor_id, document_category,
+     *  supplier_id
      * @return array field => value, evaluation dimensions as records
      */
     public function getDocumentTakeOverFields(string $documentModel, array $sources): array
@@ -963,6 +964,7 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             $get('contract_id', Sales_Controller_Contract::getInstance()),
             $get('customer_id', Sales_Controller_Customer::getInstance()),
             $get('debitor_id', Sales_Controller_Debitor::getInstance()),
+            $get('document_category', Sales_Controller_Document_Category::getInstance()),
             $get('supplier_id', Sales_Controller_Supplier::getInstance())
         );
         foreach ($fields as $field => $value) {

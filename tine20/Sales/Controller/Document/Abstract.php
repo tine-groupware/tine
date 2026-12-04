@@ -732,18 +732,21 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
     }
 
     /**
-     * the fields a document takes over from its contract, customer and debitor (sales documents) or its supplier
-     * (purchase invoices): the edit dialog when they are chosen (Sales_Frontend_Json::getDocumentTakeOverFields), the
-     * auto invoicing and the unbooked invoices of a contract when it changes.
+     * the fields a document takes over from its contract, customer, debitor and category (sales documents) or its
+     * supplier (purchase invoices): the edit dialog when they are chosen
+     * (Sales_Frontend_Json::getDocumentTakeOverFields), the auto invoicing and the unbooked invoices of a contract when
+     * it changes.
      *
      * From the general to the concrete source: contract, customer, debitor - a later source overrides an earlier one if
-     * it has a value. Evaluation dimensions: all eval_dim_* the source and the document have. Never taken over:
-     * description, tags, notes, attachments, relations, custom fields.
+     * it has a value. The category has the highest priority (evaluation dimensions only). Evaluation dimensions: all
+     * eval_dim_* the source and the document have. Never taken over: description, tags, notes, attachments, relations,
+     * custom fields.
      *
      * @param string $documentModel
      * @param Sales_Model_Contract|null $contract
      * @param Sales_Model_Customer|null $customer
      * @param Sales_Model_Debitor|null $debitor
+     * @param Sales_Model_Document_Category|null $category
      * @param Sales_Model_Supplier|null $supplier
      * @return array<string, mixed> field => value (records as ids)
      */
@@ -752,6 +755,7 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
         ?Sales_Model_Contract $contract = null,
         ?Sales_Model_Customer $customer = null,
         ?Sales_Model_Debitor $debitor = null,
+        ?Sales_Model_Document_Category $category = null,
         ?Sales_Model_Supplier $supplier = null
     ): array {
         $documentFields = $documentModel::getConfiguration()->getFields();
@@ -792,6 +796,9 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
         if ($debitor) {
             $set($doc::FLD_BUYER_REFERENCE, $debitor->{Sales_Model_Debitor::FLD_BUYER_REFERENCE});
             $setEvalDims($debitor);
+        }
+        if ($category) {
+            $setEvalDims($category);
         }
         if ($supplier) {
             $set($doc::FLD_PAYMENT_TERMS, $supplier->credit_term);
