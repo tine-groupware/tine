@@ -9,6 +9,7 @@
 import './AbstractEditDialog';
 import DDSortPlugin from 'ux/grid/DDSortPlugin';
 import AbstractMixin from "../Model/Document/AbstractMixin";
+import { getAutoRanges, renumber, standardNumbers } from './numbering';
 
 const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     autoHeight: true,
@@ -93,6 +94,17 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         });
 
         this.stateId = this.recordClass.getMeta('appName') + '-' + this.recordClass.getMeta('recordName') + '-EditDialogGridPanel';
+
+        // back to the standard numbering (1, 2, 3 ... per group), e.g. after numbering by hand
+        this.contextMenuItems = (this.contextMenuItems || []).concat(new Ext.Action({
+            text: this.app.i18n._('Renumber Positions'),
+            iconCls: 'action_edit',
+            handler: () => {
+                this.applyNumbering();
+                this.getView().refresh();
+                this.fireEvent('change', this);
+            }
+        }));
         return AbstractGridPanel.superclass.initComponent.call(this);
     },
 
@@ -218,7 +230,7 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             }, 100);
 
             positions.forEach((pos) => { pos.commit() });
-            this.applyNumbering();
+            this.applyAutoNumbering();
 
             this.onAfterEditPosition({record: position}); // manual position from purchasing invoice
             position.commit();
@@ -230,26 +242,43 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         return this.recordClass.getDefaultUnit();
     },
 
-    onAfterManualSort() {
-        this.applyNumbering();
+    onAfterManualSort(moved) {
+        this.applyAutoNumbering(_.map(moved, 'id'));
     },
 
     applySorting: DDSortPlugin.prototype.applySorting,
 
+    /**
+     * the positions for the numbering (./numbering.js) in their order
+     */
+    getNumberingPositions() {
+        return this.store.data.items.filter((pos) => pos !== this.quickaddRecord).map((pos) => ({
+            id: pos.id,
+            pos_number: pos.get('pos_number'),
+            grouping: pos.get('grouping'),
+            parent_id: pos.get('parent_id')
+        }));
+    },
+
+    /**
+     * standard numbering of all positions ("Renumber Positions")
+     */
     applyNumbering() {
-        const counters = {};
-        this.store.each((pos) => {
-            if (pos === this.quickaddRecord) return;
-
-            const rangeKey = (pos.get('grouping') || '') + '_' + (pos.get('parent_id') || '');
-            counters[rangeKey] = (counters[rangeKey] || 0) + 1;
-
-            const groupPrefix = pos.get('grouping') ? pos.get('grouping').match(/^([a-z-A-Z0-9\[\]_]){1,4}/)[0] : '';
-            const parentPrefix = pos.get('parent_id') ? this.store.getById(pos.get('parent_id')).get('pos_number') : '';
-
-            const posNumber = (parentPrefix ? parentPrefix + '.' : (groupPrefix ? groupPrefix + ' ' : '')) + counters[rangeKey];
-            pos.data.pos_number = posNumber;
+        standardNumbers(this.getNumberingPositions()).forEach((number, id) => {
+            this.store.getById(id).data.pos_number = number;
         });
+        this.autoRanges = getAutoRanges(this.getNumberingPositions());
+    },
+
+    /**
+     * numbers after positions were added, moved or removed: ranges numbered 1, 2, 3, ... are renumbered, own numbers
+     * (e.g. of a partial follow-up document or edited by hand) stay - see ./numbering.js
+     */
+    applyAutoNumbering(movedIds = []) {
+        renumber(this.getNumberingPositions(), this.autoRanges || new Set(), new Set(movedIds)).forEach((number, id) => {
+            this.store.getById(id).data.pos_number = number;
+        });
+        this.autoRanges = getAutoRanges(this.getNumberingPositions());
     },
 
     // checks and applies if grid is grouped
@@ -270,6 +299,11 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     onBeforeEditPosition(e) {
+        // the number can be edited in all positions
+        if (e.field === 'pos_number') {
+            return;
+        }
+
         if (!e.record.isProductType() && ['title'].concat(e.record.get('type') === 'TEXT' ? 'description' : []).indexOf(e.field) < 0 ) {
             e.cancel = true;
         }
@@ -378,6 +412,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     // inline edit
     onAfterEditPosition(e) {
+        if (e.field === 'pos_number' || !e.field) {
+            // a number edited by hand: its range is no longer numbered automatically (unless it fits)
+            this.autoRanges = getAutoRanges(this.getNumberingPositions());
+        }
         this.colModel.columns.find(c => c.dataIndex === 'position_discount_sum')?.editor.field.checkState(null, e.record)
 
         e.record.computePrice();
@@ -395,6 +433,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     onRemovePosition(store, record, idx) {
         if (record !== this.quickaddRecord) {
+            this.applyAutoNumbering();
+            this.getView().refresh();
             this.fireEvent('change', this)
         }
     },
@@ -409,7 +449,7 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         this.columns = Object.keys(modelConfig.fields).reduce((columns, fieldName) => {
             const col = colMgr(fieldName, { sortable: false });
             if (col && ['id', 'document_id'].indexOf(fieldName) < 0) {
-                if (['type', 'pos_number', 'tags'].indexOf(fieldName) < 0) {
+                if (['type', 'tags'].indexOf(fieldName) < 0) {
                     col.editor = Ext.ComponentMgr.create(fieldMgr(fieldName, { selectOnFocus: true, blurOnSelect: false }));
                 }
                 columns.push(col);
@@ -482,6 +522,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     setValue: function(value) {
         this.store.loadData(value || [], false);
+        // which ranges of numbers are numbered automatically (see applyAutoNumbering)
+        this.autoRanges = getAutoRanges(this.getNumberingPositions());
         const last = this.store.getAt(this.store.getCount() -1);
         if (last) {
             this.quickaddRecord.set('sorting', last.get('sorting') + this.sortInc);

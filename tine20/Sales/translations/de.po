@@ -2797,3 +2797,6 @@ msgstr "XRechnung erstellen (XML)"
 
 msgid "The PDF contains no e-invoice data: the e-invoice could not be created."
 msgstr "Das PDF enthält keine E-Rechnungsdaten: die E-Rechnung konnte nicht erstellt werden."
+
+msgid "Renumber Positions"
+msgstr "Positionen neu nummerieren"
