@@ -529,6 +529,39 @@ EOSTR;
         $this->_assertUblXml($invoice, 5.89, round(5.89 * (1 + Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX} / 100), 2));
     }
 
+    public function testPositionWithoutPriceIsNoInvoiceLine(): void
+    {
+        $product1 = $this->_createProduct();
+
+        $positions = [
+            new SMDPI([
+                SMDPI::FLD_TITLE => 'pos with price',
+                SMDPI::FLD_PRODUCT_ID => $product1->getId(),
+                SMDPI::FLD_QUANTITY => 1,
+                SMDPI::FLD_UNIT_PRICE => 10,
+                SMDPI::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                SMDPI::FLD_SALES_TAX_RATE => Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX},
+            ], true),
+            new SMDPI([
+                SMDPI::FLD_TITLE => 'pos without price',
+                SMDPI::FLD_PRODUCT_ID => $product1->getId(),
+                SMDPI::FLD_QUANTITY => 2,
+                SMDPI::FLD_UNIT_PRICE => null,
+                SMDPI::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+            ], true),
+        ];
+        $invoice = $this->_createUblInvoice($positions);
+        $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+        $xml = $this->_assertUblXml($invoice, 10.0, round(10 * (1 + Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX} / 100), 2));
+
+        $this->assertIsArray($lines = $xml->xpath('/ubl:Invoice/cac:InvoiceLine'));
+        $this->assertCount(1, $lines);
+        $this->assertIsArray($names = $xml->xpath('/ubl:Invoice/cac:InvoiceLine/cac:Item/cbc:Name'));
+        $this->assertSame('pos with price', (string)$names[0]);
+    }
+
     public function testCustomerDebitorXROverwrite(): void
     {
         $division = $this->makeDefaultDivisonUblReady();
