@@ -48,6 +48,7 @@
 import {defineComponent, ref} from 'vue'
 import PollHeader from "./PollHeader.vue";
 import PollParticipant from "./PollParticipant.vue";
+import { isDeadlinePassed } from "./deadline";
 
 export default defineComponent({
   name: "Poll",
@@ -94,11 +95,8 @@ export default defineComponent({
   },
   computed: {
     closed: function () {
-      if (!!this.poll.deadline) {
-        let deadline = new Date(this.poll.deadline)
-        if (deadline < new Date()) {
-          return true
-        }
+      if (isDeadlinePassed(this.poll.deadline)) {
+        return true
       }
 
       return !!this.poll.id_closed

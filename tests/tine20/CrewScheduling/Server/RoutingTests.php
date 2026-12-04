@@ -73,7 +73,73 @@ class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
 
     public function testPublicPostPoll()
     {
-        $poll = CrewScheduling_ControllerTest::createPoll();
+        [$poll, $participantId, $event, $body] = $this->_createPollForPost();
+
+        Tinebase_core::setUser($this->_personas['pwulf']);
+
+        $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId() . '/' . $participantId, 'POST', $body);
+        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertTrue(json_decode($response->getBody(), true)['success']);
+
+        // verify reply was created
+        $replies = \CrewScheduling_Controller_PollReply::getInstance()->search(\Tinebase_Model_Filter_FilterGroup::getFilterForModel(\CrewScheduling_Model_PollReply::class, [
+            ['field' => 'poll_participant_id', 'operator' => 'equals', 'value' => $participantId],
+            ['field' => 'event_ref', 'operator' => 'equals', 'value' => \CrewScheduling_Model_PollReply::getEventRef($event)],
+        ]));
+        $this->assertCount(1, $replies);
+        $this->assertEquals(\Calendar_Model_Attender::STATUS_ACCEPTED, $replies->getFirstRecord()->status);
+
+        // as different user (not the participant)
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId() . '/' . $participantId, 'POST', $body);
+        $this->assertEquals(403, $response->getStatusCode());
+    }
+
+    public function testPublicPostPollDeadline()
+    {
+        $today = Tinebase_DateTime::now()->setTimezone(Tinebase_Core::getUserTimezone())->setTime(0, 0);
+
+        $cases = [
+            'deadline day' => [[CrewScheduling_Model_Poll::FLD_DEADLINE => $today->getClone()], 200],
+            'after deadline' => [[CrewScheduling_Model_Poll::FLD_DEADLINE => $today->getClone()->subDay(1)], 403],
+            'closed manually' => [[
+                CrewScheduling_Model_Poll::FLD_DEADLINE => $today->getClone()->addDay(3),
+                CrewScheduling_Model_Poll::FLD_IS_CLOSED => true,
+            ], 403],
+        ];
+        foreach ($cases as $case => [$pollData, $expectedStatus]) {
+            Tinebase_Core::setUser($this->_originalTestUser);
+            [$poll, $participantId, , $body] = $this->_createPollForPost($pollData);
+
+            Tinebase_core::setUser($this->_personas['pwulf']);
+            $url = '/CrewScheduling/Poll/' . $poll->getId() . '/' . $participantId;
+            $response = $this->sendRequest($url, 'POST', $body);
+            $this->assertEquals($expectedStatus, $response->getStatusCode(), $case);
+        }
+    }
+
+    public function testPollIsClosed()
+    {
+        $tz = Tinebase_Core::getUserTimezone();
+        $now = new Tinebase_DateTime('2026-12-05 22:30:00', $tz);
+        $poll = new CrewScheduling_Model_Poll([], true);
+
+        $poll->{CrewScheduling_Model_Poll::FLD_DEADLINE} = new Tinebase_DateTime('2026-12-06 00:00:00');
+        $this->assertFalse($poll->isClosed($now), 'day before deadline');
+        $poll->{CrewScheduling_Model_Poll::FLD_DEADLINE} = new Tinebase_DateTime('2026-12-05 00:00:00');
+        $this->assertFalse($poll->isClosed($now), 'deadline day');
+        $poll->{CrewScheduling_Model_Poll::FLD_DEADLINE} = new Tinebase_DateTime('2026-12-04 00:00:00');
+        $this->assertTrue($poll->isClosed($now), 'day after deadline');
+
+        $poll->{CrewScheduling_Model_Poll::FLD_DEADLINE} = new Tinebase_DateTime('2026-12-06 00:00:00');
+        $poll->{CrewScheduling_Model_Poll::FLD_IS_CLOSED} = true;
+        $this->assertTrue($poll->isClosed($now), 'closed manually');
+    }
+
+    protected function _createPollForPost(array $pollData = []): array
+    {
+        $uid = 'ut' . Tinebase_Record_Abstract::generateUID(6);
+        $poll = CrewScheduling_ControllerTest::createPoll(['key' => $uid, 'name' => $uid], $pollData);
         $participant = \CrewScheduling_Controller_PollParticipant::getInstance()->create(
             new \CrewScheduling_Model_PollParticipant([
                 \CrewScheduling_Model_PollParticipant::FLD_CONTACT => $this->_personas['pwulf']->contact_id,
@@ -100,24 +166,7 @@ class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
             \CrewScheduling_Model_PollReply::FLD_STATUS => \Calendar_Model_Attender::STATUS_ACCEPTED,
         ];
 
-        Tinebase_core::setUser($this->_personas['pwulf']);
-
-        $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId() . '/' . $participantId, 'POST', $body);
-        $this->assertEquals(200, $response->getStatusCode());
-        $this->assertTrue(json_decode($response->getBody(), true)['success']);
-
-        // verify reply was created
-        $replies = \CrewScheduling_Controller_PollReply::getInstance()->search(\Tinebase_Model_Filter_FilterGroup::getFilterForModel(\CrewScheduling_Model_PollReply::class, [
-            ['field' => 'poll_participant_id', 'operator' => 'equals', 'value' => $participantId],
-            ['field' => 'event_ref', 'operator' => 'equals', 'value' => \CrewScheduling_Model_PollReply::getEventRef($event)],
-        ]));
-        $this->assertCount(1, $replies);
-        $this->assertEquals(\Calendar_Model_Attender::STATUS_ACCEPTED, $replies->getFirstRecord()->status);
-
-        // as different user (not the participant)
-        Tinebase_Core::setUser($this->_personas['sclever']);
-        $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId() . '/' . $participantId, 'POST', $body);
-        $this->assertEquals(403, $response->getStatusCode());
+        return [$poll, $participantId, $event, $body];
     }
 
     protected function sendRequest($url, $method = 'GET', $body = null)
