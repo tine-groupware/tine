@@ -1263,7 +1263,7 @@ export default {
      * @param {string} [options.value] - The value to insert (regular mode only).
      * @param {string} [options.inputValue] - The text to type into the field (combo mode only).
      * @param {string} [options.itemValue] - The combo box item to click (activates combo mode when present).
-     * @param {string|null} [options.expectedValue=null] - Expected value after insertion. Defaults to `itemValue` (combo) or `value` (regular).
+     * @param {string|string[]|null} [options.expectedValue=null] - Expected value after insertion, or a list of accepted values. Defaults to `itemValue` (combo) or `value` (regular).
      * @param {number|null} [options.typingDelay=null] - Delay in ms between keystrokes (defaults to 50).
      * @param {boolean|null} [options.freezeReformat=null] - Freeze DurationSpinner reformatting (default: autodetect).
      * @returns {Promise<void>}
@@ -1377,7 +1377,7 @@ export default {
         try {
             await page.waitForFunction((sel, exp) => {
                 const el = document.querySelector(sel);
-                return !!el && el.value.trim() === exp;
+                return !!el && [].concat(exp).includes(el.value.trim());
             }, {timeout: this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, selector, expected);
         } catch (error) {
             // Debug output to help identify the issue.
@@ -1400,7 +1400,7 @@ export default {
      * @param {Object} [options]
      * @param {string} [options.selector] - The selector of the input field to insert the value into.
      * @param {string} [options.value] - The value to be inserted into the input field.
-     * @param {string|null} [options.expectedValue=null] - The expected value in the input field after insertion. If null, it defaults to the inserted value.
+     * @param {string|string[]|null} [options.expectedValue=null] - The expected value in the input field after insertion, or a list of accepted values. If null, it defaults to the inserted value.
      * @param {number|null} [options.typingDelay=null] - Increases pause between typing the letters into the field.
      * @returns {Promise<void>} A promise that resolves when the value has been inserted and updated in the input field.
      */
@@ -1417,7 +1417,7 @@ export default {
      * @param {string} [options.selector] - The selector of the input field to insert the value into.
      * @param {string} [options.inputValue] - The value to be inserted into the input field.
      * @param {string} [options.itemValue] - The combo box item to click on.
-     * @param {string|null} [options.expectedValue=null] - The expected value in the input field after insertion. If null, it defaults to the inserted value.
+     * @param {string|string[]|null} [options.expectedValue=null] - The expected value in the input field after insertion, or a list of accepted values. If null, it defaults to the inserted value.
      * @returns {Promise<void>} A promise that resolves when the value has been inserted and updated in the input field.
      */
     formFillComboField: async function (page, options) {
