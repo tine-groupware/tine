@@ -631,6 +631,10 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
             if (Sales_Model_DocumentPosition_Invoice::POS_TYPE_PRODUCT !== $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}) {
                 continue;
             }
+            // positions without price (e.g. bundle parts) are no invoice lines
+            if (null === $position->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE}) {
+                continue;
+            }
             $ublInvoice->addToInvoiceLine((new \UBL21\Common\CommonAggregateComponents\InvoiceLine)
                 ->setID(new \UBL21\Common\CommonBasicComponents\ID($position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER} ?: $linePrefix . $lineCounter))
                 //->setUUID($position->getId() ? new \UBL21\Common\CommonBasicComponents\UUID($position->getId()) : null)

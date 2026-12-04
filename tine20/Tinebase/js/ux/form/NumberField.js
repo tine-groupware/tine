@@ -59,7 +59,9 @@ Ext.ux.form.NumberField = Ext.extend(Ext.form.NumberField, {
     },
 
     selectText: function() {
-        if (!this.readOnly && this.getValue() === 0) {
+        // NOTE: nullable fields keep the 0 (selected): an empty nullable field is null, the 0 would get lost when
+        //       just tabbing through the field
+        if (!this.readOnly && this.getValue() === 0 && !this.nullable) {
             // support for third mouse button paste (moreover, select might be copy in that case...)
             this.setRawValue('');
         } else {
