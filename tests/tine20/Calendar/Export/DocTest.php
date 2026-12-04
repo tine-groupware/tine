@@ -140,6 +140,9 @@ class Calendar_Export_DocTest extends Calendar_TestCase
         $cfc = Tinebase_CustomField::getInstance()->addCustomField($cfc);
 
         $recordData = $jsonFEData['recordData'];
+        // the site of the event (the client sends the resolved contact)
+        $site = Addressbook_Controller_Contact::getInstance()->get(Tinebase_Core::getUser()->contact_id);
+        $recordData['event_site'] = $site->toArray();
         $event = new Calendar_Model_Event($recordData, true);
 
         $export = new Calendar_Export_Doc(new Calendar_Model_EventFilter(), null,
@@ -163,6 +166,7 @@ class Calendar_Export_DocTest extends Calendar_TestCase
         static::assertStringContainsString($cfc->definition->label, $plain);
         $relatedRecord = $event->relations[0]['related_record'];
         static::assertStringContainsString($relatedRecord->getTitle(), $plain);
+        static::assertStringContainsString($site->getTitle(), $plain);
     }
 
     public function testFileNameTemplate()
