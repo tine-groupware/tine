@@ -5,9 +5,11 @@
  * @subpackage  Tinebase
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2007-2008 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
+
+import {getAvailableUpdate} from "../util/versionCheck";
 
 Ext.ns('Tine.widgets');
 
@@ -33,7 +35,7 @@ Tine.widgets.VersionCheck = function() {
             return false;
         }
         
-        var availableVersion = records[0];
+        var availableVersion = records[0],
             installedVersion = Tine.Tinebase.registry.get('version');
         
         Tine.log.debug('Available Tine version:');
@@ -41,12 +43,10 @@ Tine.widgets.VersionCheck = function() {
         Tine.log.debug('Installed Tine version:');
         Tine.log.debug(installedVersion);
         
-        var local = Date.parseDate(installedVersion.releaseTime, Date.patterns.ISO8601Long);
-        var latest = Date.parseDate(availableVersion.get('releaseTime'), Date.patterns.ISO8601Long);
-        
-        if (latest > local && Tine.Tinebase.common.hasRight('run', 'Tinebase')) {
-            var versionString = availableVersion.get('codeName') + ' ' + availableVersion.get('packageString');
-            if (availableVersion.get('critical') == true) {
+        const update = getAvailableUpdate(installedVersion, availableVersion?.data);
+        if (update && Tine.Tinebase.common.hasRight('run', 'Tinebase')) {
+            var versionString = update.versionString;
+            if (update.critical) {
                 Ext.MessageBox.show({
                     title: i18n._('New version of tine available'),
                     msg: String.format(i18n._('Version "{0}" of tine is available.'), versionString) + "\n" +

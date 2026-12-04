@@ -1,5 +1,5 @@
 import pageErrors from './pageErrors.js';
-import puppeteer from 'puppeteer';
+import puppeteer, {DEFAULT_INTERCEPT_RESOLUTION_PRIORITY} from 'puppeteer';
 import fs from 'fs';
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import dotenv from 'dotenv';
@@ -39,6 +39,10 @@ const requestsInFlight = new WeakMap();
 const requestCounts = new WeakMap();
 // static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
 const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
+// the version check of tine loads a script from this server on every load of the main window, see blockVersionCheck()
+const VERSION_CHECK_HOST = 'versioncheck.tine20.net';
+const versionCheckBlockedPages = new WeakSet();
+const isVersionCheckRequest = request => URL.parse(request.url())?.hostname === VERSION_CHECK_HOST;
 
 // TODO: Verify that all waitFor.. and clickOn... functions display proper and useful error messages.
 // TODO: Add regression tests for the above functions.
@@ -668,6 +672,10 @@ export default {
             .on('console', message => {
                 const type = message.type().substr(0, 3).toUpperCase()
                 const messageText = message.text();
+                // Chrome logs the blocked version check as an error ("Failed to load resource"), see blockVersionCheck()
+                if (URL.parse(message.location()?.url ?? '')?.hostname === VERSION_CHECK_HOST) {
+                    return;
+                }
                 // Unknown types (e.g. 'LOG', 'DBG', 'TRC') are treated as INF.
                 if (logLevel >= (priorities[type] ?? priorities['INF']) && !messageText.match('sockjs-node')) {
                     const color = colors[type] || blue
@@ -701,10 +709,43 @@ export default {
             })
             .on('requestfailed', request => {
                 const url = request.url();
-                if (logLevel >= priorities['ERR'] && !url.match('sockjs-node')) {
+                // the version check is blocked on purpose, see blockVersionCheck()
+                if (logLevel >= priorities['ERR'] && !url.match('sockjs-node') && !isVersionCheckRequest(request)) {
                     simpleConsole.log(magenta(`${request.failure().errorText} ${url}`))
                 }
             })
+    },
+
+    /**
+     * Blocks the requests of the version check of tine (Tine.widgets.VersionCheck) on the page.
+     *
+     * The main window loads a script from versioncheck.tine20.net on every load (config versionCheck, on in the
+     * release branches). The tests must not depend on an external server: if it answers slowly or not at all (e.g.
+     * without internet access), the network of the page doesn't get idle and waitForAppReady() times out already at
+     * the login. Blocked, tine behaves as if the server can't be reached: no message about a new version.
+     * The request handler resolves the requests cooperatively (with a priority), so tests can add own request
+     * handlers. Idempotent.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<void>}
+     */
+    blockVersionCheck: async function (page) {
+        if (versionCheckBlockedPages.has(page)) {
+            return;
+        }
+        versionCheckBlockedPages.add(page);
+        await page.setRequestInterception(true);
+        page.on('request', request => {
+            // e.g. resolved by a request handler of a test without a priority
+            if (['disabled', 'already-handled'].includes(request.interceptResolutionState().action)) {
+                return;
+            }
+            if (isVersionCheckRequest(request)) {
+                request.abort('blockedbyclient', DEFAULT_INTERCEPT_RESOLUTION_PRIORITY);
+            } else {
+                request.continue(request.continueRequestOverrides(), DEFAULT_INTERCEPT_RESOLUTION_PRIORITY);
+            }
+        });
     },
 
     /**
@@ -885,7 +926,7 @@ export default {
 
     /**
      * Creates a new page in the browser and configures it with necessary settings.
-     * Sets up console logging, HTTP headers, viewport size, and optional authentication.
+     * Sets up console logging, blocks the version check, HTTP headers, viewport size, and optional authentication.
      *
      * @param {puppeteer.Browser} browser - The Puppeteer browser instance to create the page in.
      * @param {Object} [auth] - Optional authentication credentials for HTTP authentication.
@@ -902,6 +943,7 @@ export default {
         const connected = this.isConnectedBrowser();
         const page = connected ? await this.getConnectedPage(browser) : await browser.newPage();
         await this.proxyConsole(page);
+        await this.blockVersionCheck(page);
 
         await page.setExtraHTTPHeaders({
             'Accept-Language': 'de'
