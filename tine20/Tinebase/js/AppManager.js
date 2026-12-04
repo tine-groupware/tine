@@ -203,8 +203,12 @@ Ext.apply(Tine.Tinebase.AppManager.prototype, {
      */
     getLegacyApp: function(app) {
         app.hasMainScreen = true;
-        var appPanel = Tine[app.appName].getPanel();
         var appObj =  new Tine.Tinebase.Application(app);
+        if (! appObj.hasMainScreen) {
+            // no main screen right -> no main screen (otherwise the app could be opened via its route, e.g. #/Admin)
+            return appObj;
+        }
+        var appPanel = Tine[app.appName].getPanel();
         var mainScreen = new (Tine[app.appName].MainScreen || Tine.widgets.MainScreen)({app: appObj});
 
         Ext.apply(appObj, {
