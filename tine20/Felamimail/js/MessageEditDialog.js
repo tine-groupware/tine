@@ -661,7 +661,8 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      *
      */
     addDefaultSignature: function () {
-        if (this.draftOrTemplate) return;
+        // after saving (e.g. sending) the record is loaded again, its body has the signature already
+        if (this.draftOrTemplate || this.saving) return;
         this.updateSignature(this.record.get('account_id'), null, this.record.get('body'));
     
         const bodyContent = this.record.get('body');
@@ -2086,6 +2087,8 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.record.set('body', this.bodyCards.layout.activeItem.getValue());
 
         Tine.log.debug('Tine.Felamimail.MessageEditDialog::doApplyChanges - call parent');
+        // like the parent onApplyChanges (reset in onAfterApplyChanges / on failure)
+        this.saving = true;
         this.doApplyChanges(closeWindow);
     },
     
