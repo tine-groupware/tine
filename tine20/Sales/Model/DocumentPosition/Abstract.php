@@ -274,13 +274,11 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 self::TYPE                          => self::TYPE_KEY_FIELD,
                 self::NAME                          => Sales_Config::DOCUMENT_POSITION_TYPE,
             ],
+            // set by the client (positions grid: standard numbering, own numbers stay - Sales/js/DocumentPosition/numbering.js)
             self::FLD_POS_NUMBER                => [
                 self::LABEL                         => 'Pos.', // _('Pos.')
                 self::TYPE                          => self::TYPE_STRING,
                 self::NULLABLE                      => true,
-                self::UI_CONFIG                     => [
-                    self::READ_ONLY                     => true,
-                ],
             ],
             self::FLD_PRODUCT_ID                => [
                 self::LABEL                         => 'Product', // _('Product')
