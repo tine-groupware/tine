@@ -2048,6 +2048,9 @@ msgstr ""
 msgid "Not provided by buyer"
 msgstr ""
 
+msgid "Row"
+msgstr ""
+
 msgid "GENDER_Offer"
 msgstr ""
 
