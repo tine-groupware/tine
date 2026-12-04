@@ -752,6 +752,13 @@ class OnlyOfficeIntegrator_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             $editGrant = true;
         } catch (Tinebase_Exception $e) {}
 
+        // the controller of the record may protect an attachment, e.g. the paper slip of a booked Sales document
+        $readOnly = method_exists($ctrl, 'isAttachmentReadOnly')
+            && $ctrl->isAttachmentReadOnly($record, $attachmentNodeId);
+        if ($readOnly) {
+            $editGrant = false;
+        }
+
         $grants = new Tinebase_Model_Grants(array(
             'account_id' => Tinebase_Core::getUser()->getId(),
             'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,

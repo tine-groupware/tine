@@ -26,6 +26,17 @@ class Sales_Document_Abstract extends TestCase
         ], $data)));
     }
 
+    /**
+     * booking an invoice validates its eDocument (if the dispatch sends it) - for tests of something else
+     */
+    protected function _withoutEDocumentValidation(): Tinebase_RAII
+    {
+        $edocumentConfig = Sales_Config::getInstance()->{Sales_Config::EDOCUMENT};
+        $validationSvc = $edocumentConfig->{Sales_Config::VALIDATION_SVC};
+        $edocumentConfig->{Sales_Config::VALIDATION_SVC} = '';
+        return new Tinebase_RAII(fn() => $edocumentConfig->{Sales_Config::VALIDATION_SVC} = $validationSvc);
+    }
+
     protected function _createCustomer(array $additionalBillingData = [], array $additionalCustomerData = []): Sales_Model_Customer
     {
         $division = self::makeDefaultDivisonUblReady();
@@ -39,6 +50,9 @@ class Sales_Document_Abstract extends TestCase
             'postal' => new Sales_Model_Address([
                 'name' => 'some postal address for ' . $name,
                 'street' => 'teststreet for ' . $name,
+                // city and post code of the buyer: needed by a valid XRechnung (BR-DE-8, BR-DE-9)
+                Sales_Model_Address::FLD_POSTALCODE => '12345',
+                Sales_Model_Address::FLD_LOCALITY => 'Neu Altdorf',
                 'type' => 'postal'
             ]),
             'vatid' => 'DE0987654321',

@@ -525,6 +525,80 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
         return (new Sales_EDocument_Service_Convert())->embedZugPferd($paperSlipPdf, $this->createEInvoiceXml($record));
     }
 
+    /**
+     * the dispatch config of the debitor of the invoice sends the eDocument
+     */
+    public function dispatchesEDocument(Sales_Model_Document_Invoice $record): bool
+    {
+        $documentDebitor = $record->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID};
+        $debitorId = $documentDebitor instanceof Sales_Model_Document_Debitor
+            ? $documentDebitor->getIdFromProperty(Sales_Model_Document_Debitor::FLD_ORIGINAL_ID) : null;
+        if (!$debitorId) {
+            return false;
+        }
+        try {
+            $dispatchConfig = Sales_Controller_Debitor::getInstance()->get($debitorId)
+                ->{Sales_Model_Debitor::FLD_EDOCUMENT_DISPATCH_CONFIG};
+        } catch (Tinebase_Exception_NotFound) {
+            return false;
+        }
+        return $dispatchConfig instanceof Sales_Model_EDocument_Dispatch_Interface && in_array(
+            Sales_Config::ATTACHED_DOCUMENT_TYPES_EDOCUMENT,
+            $dispatchConfig->getRequiredDocumentTypes(),
+            true
+        );
+    }
+
+    protected function _inspectAfterSetRelatedDataCreate($createdRecord, $record)
+    {
+        parent::_inspectAfterSetRelatedDataCreate($createdRecord, $record);
+
+        /** @var Sales_Model_Document_Invoice $createdRecord */
+        if ($createdRecord->isBooked()) {
+            $this->_validateEDocumentOnBooking($createdRecord);
+        }
+    }
+
+    protected function _inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord)
+    {
+        parent::_inspectAfterSetRelatedDataUpdate($updatedRecord, $record, $currentRecord);
+
+        /**
+         * @var Sales_Model_Document_Invoice $updatedRecord
+         * @var Sales_Model_Document_Invoice $currentRecord
+         */
+        if ($updatedRecord->isBooked() && !$currentRecord->isBooked()) {
+            $this->_validateEDocumentOnBooking($updatedRecord);
+        }
+    }
+
+    /**
+     * booking an invoice whose eDocument is dispatched validates it (dry run, nothing is attached): validation errors
+     * refuse the booking - they show up while the invoice can still be changed. Not for reversals (a storno must always
+     * be possible) and only with the validation service.
+     *
+     * @throws Tinebase_Exception_HtmlReport validation errors
+     */
+    protected function _validateEDocumentOnBooking(Sales_Model_Document_Invoice $invoice): void
+    {
+        $validationSvc = Sales_Config::getInstance()->{Sales_Config::EDOCUMENT}->{Sales_Config::VALIDATION_SVC};
+        if (!$validationSvc || $invoice->{Sales_Model_Document_Invoice::FLD_REVERSAL}) {
+            return;
+        }
+        /** @var Sales_Model_Document_Invoice $invoice */
+        $invoice = $this->get($invoice->getId());
+        if (!$this->dispatchesEDocument($invoice)) {
+            return;
+        }
+        try {
+            $this->createEInvoiceXml($invoice);
+        } catch (Tinebase_Exception_Backend $teb) {
+            // a service is not available (e.g. conversion to CII) - that's no reason to refuse the booking, the
+            // eDocument is created (and validated) later anyway
+            Tinebase_Exception::log($teb);
+        }
+    }
+
     protected function _createEDocument(Sales_Model_Document_Invoice $record, ?Sales_Model_Document_Invoice $oldRecord = null): ?Sales_Model_Document_Abstract
     {
         if (!$record->isBooked() || ($oldRecord && $oldRecord->isBooked())) {
