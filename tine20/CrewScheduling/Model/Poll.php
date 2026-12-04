@@ -251,6 +251,33 @@ class CrewScheduling_Model_Poll extends Tinebase_Record_NewAbstract
                 '/' . ($participant instanceof CrewScheduling_Model_PollParticipant ? $participant->getId() : $participant)
             ) : '');
     }
+
+    /**
+     * poll is closed if closed manually or if the deadline day has passed (deadline day itself is still open)
+     *
+     * @param Tinebase_DateTime|null $now
+     * @return bool
+     */
+    public function isClosed(?Tinebase_DateTime $now = null): bool
+    {
+        if ($this->{self::FLD_IS_CLOSED}) {
+            return true;
+        }
+
+        $deadline = $this->{self::FLD_DEADLINE};
+        if (!$deadline) {
+            return false;
+        }
+        if (!$deadline instanceof DateTime) {
+            $deadline = new Tinebase_DateTime($deadline);
+        }
+
+        // deadline is a date (no time) -> compare dates in the users timezone
+        $now = $now ? clone $now : Tinebase_DateTime::now();
+        $now->setTimezone(Tinebase_Core::getUserTimezone());
+
+        return $now->format('Y-m-d') > $deadline->format('Y-m-d');
+    }
     /**
      * holds the configuration object (must be declared in the concrete class)
      *

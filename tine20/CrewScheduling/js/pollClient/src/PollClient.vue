@@ -32,6 +32,7 @@
 <script>
 import axios from 'axios'
 import { Poll } from 'Calendar/js/pollClient/src';
+import { getDeadlineEnd, isDeadlinePassed } from 'Calendar/js/pollClient/src/deadline';
 import 'bootstrap/dist/css/bootstrap.css'
 import 'bootstrap-vue-next/dist/bootstrap-vue-next.css'
 import { BAlert } from 'bootstrap-vue-next'
@@ -77,8 +78,9 @@ export default {
         return null
       }
       let data = {}
-      if (!!this.poll.deadline || !this.poll.is_closed) {
-        data.deadline_message = this.getDeadlineMessage()
+      const deadlineMessage = this.getDeadlineMessage()
+      if (deadlineMessage) {
+        data.deadline_message = deadlineMessage
       }
 
       if (!!this.poll.from && !!this.poll.until) {
@@ -181,16 +183,21 @@ export default {
     },
 
     getDeadlineMessage () {
-      let deadline = new Date(this.poll.deadline)
-      let now = new Date()
-      let diffDays = Math.floor((deadline - now) / (1000 * 60 * 60 * 24))
-
-      if (diffDays <= 0) {
+      // answers are possible until the end of the deadline day
+      const deadlineEnd = getDeadlineEnd(this.poll.deadline)
+      const now = new Date()
+      if (!!+this.poll.is_closed || isDeadlinePassed(this.poll.deadline, now)) {
         return this.formatMessage('closed')
       }
+      if (deadlineEnd === null) {
+        return null
+      }
 
+      // remaining days including today
+      const diffDays = Math.ceil((deadlineEnd - now) / (1000 * 60 * 60 * 24))
       if (diffDays > 10) {
-        let deadlineString = format_date(deadline, 'numeric')
+        const deadlineDay = new Date(deadlineEnd.getFullYear(), deadlineEnd.getMonth(), deadlineEnd.getDate() - 1)
+        let deadlineString = format_date(deadlineDay, 'numeric')
         return this.formatMessage('Answers possible until {deadline}', {deadline: deadlineString})
       } else {
         return this.formatMessage('Answers possible for {diffDays} more days', {diffDays: diffDays})

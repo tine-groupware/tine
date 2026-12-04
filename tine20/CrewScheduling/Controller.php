@@ -191,9 +191,13 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
         $pollReply = new CrewScheduling_Model_PollReply(_bypassFilters: true);
         $pollReply->setFromJsonInUsersTimezone($pollReplyJson);
 
+        /** @var CrewScheduling_Model_Poll $poll */
         $poll = CrewScheduling_Controller_Poll::getInstance()->get($pollId, _aclProtect: false);
         if (!($participant = $poll->{CrewScheduling_Model_Poll::FLD_PARTICIPANTS}->getById($participantId))) {
             throw new Tinebase_Exception_AccessDenied('not allowed');
+        }
+        if ($poll->isClosed()) {
+            throw new Tinebase_Exception_Expressive_HttpStatus('poll is closed', 403);
         }
 
         $oldDoAcl = Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(false);
