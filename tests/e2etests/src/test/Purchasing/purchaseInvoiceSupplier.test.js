@@ -11,6 +11,7 @@ const CHANGED = {description: 'Beschreibung im Original geändert', vatid: `DE${
 const LOCAL = {description: 'Beschreibung lokal geändert'};
 const QUESTION_TITLE = 'Änderungen verwerfen?';
 
+const APP = '.t-app-purchasing';
 const SUPPLIER_FIELD = 'input[name="supplier_id"]';
 const SUPPLIER_EDIT = `.x-form-field-wrap:has(${SUPPLIER_FIELD}) .action_edit`;
 const OK_BUTTON = '.x-toolbar-right-row button';
@@ -90,10 +91,14 @@ const waitForInvoiceRow = async (externalNumber) => {
     }
 };
 
+// NOTE: the CI failed with "is not shown in the grid" although the store of the grid had the invoice (storeIndex 11 of
+//       12): the rows still showed the invoices of the reload before, the last row was the invoice of the case before.
+//       The grid is filtered to the invoice and the test waits for the load with this filter, which renders the rows.
 const openExistingInvoice = async (externalNumber) => {
+    await lib.setQuickFilter(global.page, APP, externalNumber);
     await waitForInvoiceRow(externalNumber);
     const invoiceDialog = await lib.getEditDialog(externalNumber, null,
-        {selector: '.x-grid3-col-external_invoice_number', clickCount: 2, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+        {selector: `${APP} .x-grid3-col-external_invoice_number`, clickCount: 2, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
     await invoiceDialog.waitForSelector(SUPPLIER_EDIT, {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
     return invoiceDialog;
 };
@@ -381,6 +386,7 @@ describe.each(invoices)('Edit original supplier from the edit menu of the suppli
 });
 
 afterAll(async () => {
+    await lib.setQuickFilter(global.page, APP, '').catch(() => {});
     await global.page.evaluate(async (supplierIds, number) => {
         const {results} = await Tine.Sales.searchDocument_PurchaseInvoices([{field: 'external_invoice_number', operator: 'startswith', value: number}], {});
         if (results.length) {
