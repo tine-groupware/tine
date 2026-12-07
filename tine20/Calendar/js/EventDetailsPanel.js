@@ -6,7 +6,8 @@
  * @copyright   Copyright (c) 2009 Metaways Infosystems GmbH (http://www.metaways.de)
  */
  
-const {isString} = require("lodash");
+import { isString } from 'lodash';
+import { getConferences, getConferenceTitle } from './Model/conference';
 Ext.ns('Tine.Calendar');
 
 /**
@@ -64,6 +65,35 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
         return Tine.Tinebase.common.booleanRenderer(transp == 'TENTATIVE');
     },
     
+    /**
+     * online meetings of the event: a link to join each meeting, the dial-in numbers with their PIN
+     */
+    conferenceRenderer: function(value, metadata, record) {
+        const encode = Ext.util.Format.htmlEncode;
+        return getConferences(record?.data).map((conference) => {
+            const title = encode(getConferenceTitle(conference));
+            if (conference.type === 'phone') {
+                const pin = conference.pin ? ` (${encode(this.app.i18n._('PIN'))} ${encode(conference.pin)})` : '';
+                return `<a class="cal-conference-dialin" href="${encode(conference.uri)}">${title}</a>${pin}`;
+            }
+            return `<a class="cal-conference-join" href="${encode(conference.uri)}" target="_blank" rel="noopener noreferrer"`
+                + ` title="${encode(this.app.i18n._('Join online meeting'))}">${title}</a>`;
+        }).join('<br />');
+    },
+
+    /**
+     * link to join the (first) online meeting of the event - in the title line, so it's visible at any panel height
+     */
+    joinConferenceRenderer: function(record) {
+        const conference = getConferences(record?.data).find((c) => c.type !== 'phone');
+        if (!conference) {
+            return '';
+        }
+        const encode = Ext.util.Format.htmlEncode;
+        return `&nbsp;&nbsp;<a class="cal-conference-join" href="${encode(conference.uri)}" target="_blank"`
+            + ` rel="noopener noreferrer">${encode(this.app.i18n._('Join online meeting'))}</a>`;
+    },
+
     summaryRenderer: function(summary) {
         if (!this.record) {
             return '';
@@ -96,7 +126,7 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
             result += `&nbsp;&nbsp;&nbsp;(&nbsp;${metadata}&nbsp;)`;
         }
 
-        return result;
+        return result + this.joinConferenceRenderer(this.record);
     },
     
     /**
@@ -192,6 +222,30 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
                                 renderer: me.datetimeRenderer.createDelegate(me)
                             }, {
                                 xtype: 'ux.displayfield',
+                                name: 'location',
+                                linkify: true,
+                                fieldLabel: this.app.i18n._('Event Location')
+                            }, {
+                                xtype: 'ux.displayfield',
+                                name: 'conference',
+                                htmlEncode: false,
+                                fieldLabel: this.app.i18n._('Meeting'),
+                                renderer: me.conferenceRenderer.createDelegate(me),
+                                // the row is shown only for events with an online meeting
+                                setRawValue: function(value) {
+                                    const result = Ext.ux.display.DisplayField.prototype.setRawValue.call(this, value);
+                                    if (this.rendered) {
+                                        this.getEl().up('.x-form-item')?.setDisplayed(!!this.getEl().dom.innerHTML);
+                                    }
+                                    return result;
+                                }
+                            }, {
+                                xtype: 'ux.displayfield',
+                                name: 'organizer',
+                                fieldLabel: this.app.i18n._('Organizer'),
+                                renderer: Tine.Calendar.organizerRenderer
+                            }, {
+                                xtype: 'ux.displayfield',
                                 name: 'transp',
                                 fieldLabel: this.app.i18n._('Blocking'),
                                 renderer: me.transpRenderer.createDelegate(me)
@@ -200,16 +254,6 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
                                 name: 'status',
                                 fieldLabel: this.app.i18n._('Tentative'),
                                 renderer: me.statusRenderer.createDelegate(me)
-                            }, {
-                                xtype: 'ux.displayfield',
-                                name: 'location',
-                                linkify: true,
-                                fieldLabel: this.app.i18n._('Event Location')
-                            }, {
-                                xtype: 'ux.displayfield',
-                                name: 'organizer',
-                                fieldLabel: this.app.i18n._('Organizer'),
-                                renderer: Tine.Calendar.organizerRenderer
                             }]
                         }, {
                             flex: 3,

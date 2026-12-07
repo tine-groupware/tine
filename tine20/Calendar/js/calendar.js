@@ -36,6 +36,7 @@ require('./EventDetailsPanel');
 require('./MainScreenCenterPanel');
 require('./EventContextTagsItem');
 require('./EventContextAttendeesItem');
+require('./EventContextConferenceItem');
 require('./WestPanel');
 require('./EventEditDialog');
 require('./AttendeeGridPanel');

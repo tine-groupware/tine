@@ -80,6 +80,11 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
     const STATUS_CANCELED      = 'CANCELLED';
 
     const XPROPS_IMIP_PROPERTIES = 'imipProperties';
+
+    public const FLD_CONFERENCE = 'conference';
+    public const CONFERENCE_TYPE_VIDEO = 'video';
+    public const CONFERENCE_TYPE_AUDIO = 'audio';
+    public const CONFERENCE_TYPE_PHONE = 'phone';
     const XPROPS_REPLICATABLE = 'calendarReplicatable';
 
     /**
@@ -95,7 +100,7 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION       => 21,
+        self::VERSION       => 22,
         'containerName'     => 'Calendar',
         'containersName'    => 'Calendars', // ngettext('Calendar', 'Calendars', n)
         'recordName'        => self::MODEL_NAME_PART, // gettext('GENDER_Event')
@@ -436,6 +441,14 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
                 self::INPUT_FILTERS => [], // we need this to overwrite default text filter!
                 self::LENGTH        => 65535,
                 self::NULLABLE      => true,
+            ],
+            // online meetings (RFC 7986 CONFERENCE): list of [uri, label, type (video, audio, phone)]
+            self::FLD_CONFERENCE => [
+                self::TYPE          => self::TYPE_JSON,
+                self::LABEL         => 'Online Meeting', // _('Online Meeting')
+                self::INPUT_FILTERS => [], // we need this to overwrite default text filter!
+                self::NULLABLE      => true,
+                self::DEFAULT_VAL   => null,
             ],
             'uid'      => [
                 self::TYPE          => self::TYPE_STRING,

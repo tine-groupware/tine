@@ -773,6 +773,21 @@ msgstr "Blockierend"
 msgid "Event Location"
 msgstr "Termin Ort"
 
+msgid "Online Meeting"
+msgstr "Online-Besprechung"
+
+msgid "Meeting"
+msgstr "Besprechung"
+
+msgid "Join online meeting"
+msgstr "An Besprechung teilnehmen"
+
+msgid "PIN"
+msgstr "PIN"
+
+msgid "Link to the online meeting"
+msgstr "Link zur Online-Besprechung"
+
 msgid "URL"
 msgstr "URL"
 

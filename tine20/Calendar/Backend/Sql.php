@@ -122,6 +122,7 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
 
         $_record->rrule_constraints = $_record->rrule_constraints instanceof Calendar_Model_EventFilter ?
             json_encode($_record->rrule_constraints->toArray()) : NULL;
+        $_record->{Calendar_Model_Event::FLD_CONFERENCE} = $this->_conferenceToRawData($_record->{Calendar_Model_Event::FLD_CONFERENCE});
         
         $event = parent::create($_record);
         $this->_saveExdates($_record);
@@ -494,6 +495,7 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
 
         $_record->rrule_constraints = $_record->rrule_constraints instanceof Calendar_Model_EventFilter ?
             json_encode($_record->rrule_constraints->toArray()) : NULL;
+        $_record->{Calendar_Model_Event::FLD_CONFERENCE} = $this->_conferenceToRawData($_record->{Calendar_Model_Event::FLD_CONFERENCE});
         
         $event = parent::update($_record);
         $this->_saveExdates($_record);
@@ -722,6 +724,25 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
     }
     
     /**
+     * online meetings (json) of an event for the db
+     */
+    protected function _conferenceToRawData($conference): ?string
+    {
+        if (is_string($conference) && Tinebase_Helper::is_json($conference)) {
+            $conference = json_decode($conference, true);
+        }
+        return is_array($conference) && !empty($conference) ? json_encode(array_values($conference)) : null;
+    }
+
+    /**
+     * online meetings of an event from the db
+     */
+    protected function _rawDataToConference($rawData): ?array
+    {
+        return is_string($rawData) && Tinebase_Helper::is_json($rawData) ? json_decode($rawData, true) : null;
+    }
+
+    /**
      * converts raw data from adapter into a single record
      *
      * @param  array $_data
@@ -730,6 +751,7 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
     protected function _rawDataToRecord(array &$_rawData) {
         $_rawData['rrule_constraints'] = Tinebase_Helper::is_json($_rawData['rrule_constraints']) ?
             json_decode($_rawData['rrule_constraints'], true) : NULL;
+        $_rawData[Calendar_Model_Event::FLD_CONFERENCE] = $this->_rawDataToConference($_rawData[Calendar_Model_Event::FLD_CONFERENCE] ?? null);
 
         $event = parent::_rawDataToRecord($_rawData);
         
@@ -752,6 +774,7 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
         foreach ($_rawData as $rawEvent) {
             $rawEvent['rrule_constraints'] = isset($rawEvent['rrule_constraints']) && Tinebase_Helper::is_json($rawEvent['rrule_constraints']) ?
                 json_decode($rawEvent['rrule_constraints'], true) : NULL;
+            $rawEvent[Calendar_Model_Event::FLD_CONFERENCE] = $this->_rawDataToConference($rawEvent[Calendar_Model_Event::FLD_CONFERENCE] ?? null);
 
             $events->addRecord(new Calendar_Model_Event($rawEvent, true));
         }
