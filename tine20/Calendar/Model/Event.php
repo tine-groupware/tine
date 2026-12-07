@@ -1352,12 +1352,34 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
         if (isset($this->_properties['xprops']) && is_string($this->_properties['xprops'])) {
             $this->_properties['xprops'] = json_decode($this->_properties['xprops'], true);
         }
+        $this->_runModelConfigConverters(true);
     }
 
     public function runConvertToData()
     {
         if (isset($this->_properties['xprops']) && is_array($this->_properties['xprops'])) {
             $this->_properties['xprops'] = json_encode($this->_properties['xprops']);
+        }
+        $this->_runModelConfigConverters(false);
+    }
+
+    /**
+     * the converters of the modelconfig (e.g. json for TYPE_JSON) of the fields that can use them already - not
+     * of all fields like the parent: rrule is TYPE_JSON but holds an rrule string, the backend converts the legacy
+     * fields
+     */
+    protected function _runModelConfigConverters(bool $toRecord): void
+    {
+        $converters = static::getConfiguration()->getConverters();
+        foreach ([self::FLD_CONFERENCE] as $field) {
+            foreach ($converters[$field] ?? [] as $converter) {
+                if (isset($this->_properties[$field])) {
+                    /** @var Tinebase_Model_Converter_Interface $converter */
+                    $this->_properties[$field] = $toRecord
+                        ? $converter->convertToRecord($this, $field, $this->_properties[$field])
+                        : $converter->convertToData($this, $field, $this->_properties[$field]);
+                }
+            }
         }
     }
 
