@@ -2375,6 +2375,12 @@ msgstr "female"
 msgid "Overwrites"
 msgstr ""
 
+msgid "Append Supporting PDF Documents"
+msgstr "Rechnungsbegründende PDF-Unterlagen anhängen"
+
+msgid "The supporting documents in PDF format are appended to the PDF of the invoice before the e-invoice is embedded."
+msgstr "Die rechnungsbegründenden Unterlagen im PDF-Format werden an das PDF der Rechnung angehängt, bevor die E-Rechnung eingebettet wird."
+
 msgid "Reversal Invoice"
 msgstr "Storno-Rechnung"
 

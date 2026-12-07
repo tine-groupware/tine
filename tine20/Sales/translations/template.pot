@@ -2365,6 +2365,12 @@ msgstr ""
 msgid "Overwrites"
 msgstr ""
 
+msgid "Append Supporting PDF Documents"
+msgstr ""
+
+msgid "The supporting documents in PDF format are appended to the PDF of the invoice before the e-invoice is embedded."
+msgstr ""
+
 msgid "Reversal Invoice"
 msgstr ""
 

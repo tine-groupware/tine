@@ -536,12 +536,75 @@ EOSTR;
         $this->assertSame([], $validationResult['errors'], $validationResult['html']);
     }
 
-    protected function _createZugferdCustomer(bool $withElectronicAddress = true): Sales_Model_Customer
+    /**
+     * ZUGFeRD: the supporting documents in PDF format are appended to the paper slip before the e-invoice is embedded
+     * (default of the ZUGFeRD config, also for configs stored without the field), other supporting documents are not
+     */
+    public function testZugpferdAppendsSupportingPdfs(): void
     {
+        $invoice = $this->_createBookedInvoiceWithSupportingDocument($this->_createZugferdCustomer(), [
+            'tine_logo.png' => dirname(__DIR__, 2) . '/Tinebase/files/tine_logo.png',
+        ]);
+        $this->_createPaperSlip($invoice);
+
+        $pages = $this->_getZugferdPdfPageTexts($invoice);
+        $supportingPages = $this->_getPdfPageTexts(file_get_contents($this->_getSupportingDocumentPath()));
+        $this->assertGreaterThan(count($supportingPages), count($pages));
+        $this->assertStringNotContainsString('Lorem 1psum', $pages[0], 'the paper slip comes first');
+        $this->assertSame(
+            $supportingPages,
+            array_slice($pages, -count($supportingPages)),
+            'the supporting pdf is not appended to the paper slip'
+        );
+    }
+
+    public function testZugpferdWithoutAppendingSupportingPdfs(): void
+    {
+        $invoice = $this->_createBookedInvoiceWithSupportingDocument(
+            $this->_createZugferdCustomer(appendSupportingPdfs: false)
+        );
+        $this->_createPaperSlip($invoice);
+
+        $this->assertStringNotContainsString('Lorem 1psum', join(' ', $this->_getZugferdPdfPageTexts($invoice)));
+    }
+
+    /**
+     * the (whitespace normalized) texts of the pages of the ZUGFeRD pdf (the eDocument) of the invoice - checks that
+     * it is a valid ZUGFeRD
+     */
+    protected function _getZugferdPdfPageTexts(SMDI $invoice): array
+    {
+        Tinebase_Record_Expander_DataRequest::clearCache();
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $pdf = $this->_getAttachedDocumentContent($invoice, Sales_Model_Document_AttachedDocument::TYPE_EDOCUMENT);
+        $this->assertNotNull(Sales_EDocument_ZUGFeRD::isStringZugFeRD($pdf), 'result is not a ZUGFeRD pdf');
+        $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnungContent($pdf);
+        $this->assertSame([], $validationResult['errors'], $validationResult['html']);
+
+        return $this->_getPdfPageTexts($pdf);
+    }
+
+    protected function _getPdfPageTexts(string $pdf): array
+    {
+        return array_map(
+            fn(\Smalot\PdfParser\Page $page) => trim(preg_replace('/\s+/', ' ', $page->getText())),
+            (new \Smalot\PdfParser\Parser())->parseContent($pdf)->getPages()
+        );
+    }
+
+    protected function _createZugferdCustomer(
+        bool $withElectronicAddress = true,
+        bool $appendSupportingPdfs = true
+    ): Sales_Model_Customer {
         $customer = $this->_createCustomer();
         $debitor = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
         $debitor->{Sales_Model_Debitor::FLD_EINVOICE_TYPE} = Sales_Model_Einvoice_ZUGFeRD::class;
-        $debitor->{Sales_Model_Debitor::FLD_EINVOICE_CONFIG} = new Sales_Model_Einvoice_ZUGFeRD([], true);
+        // default: like a config stored before the field existed
+        $einvoiceConfig = $appendSupportingPdfs ? [] : [
+            Sales_Model_Einvoice_ZUGFeRD::FLD_APPEND_SUPPORTING_PDFS => false,
+        ];
+        $debitor->{Sales_Model_Debitor::FLD_EINVOICE_CONFIG} = new Sales_Model_Einvoice_ZUGFeRD($einvoiceConfig, true);
         if (!$withElectronicAddress) {
             // the e-invoice doesn't validate without (PEPPOL-EN16931-R010)
             $debitor->{Sales_Model_Debitor::FLD_ELECTRONIC_ADDRESS} = null;
@@ -775,10 +838,13 @@ EOSTR;
     }
 
     /**
-     * creates a booked invoice with one pdf attachment that is marked as supporting document
+     * creates a booked invoice with one pdf attachment that is marked as supporting document (and the additional
+     * supporting documents: name => path)
      */
-    protected function _createBookedInvoiceWithSupportingDocument(): SMDI
-    {
+    protected function _createBookedInvoiceWithSupportingDocument(
+        ?Sales_Model_Customer $customer = null,
+        array $additionalSupportingDocs = []
+    ): SMDI {
         $product = $this->_createProduct();
         $invoice = $this->_createUblInvoice([
             new SMDPI([
@@ -789,13 +855,20 @@ EOSTR;
                 SMDPI::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
                 SMDPI::FLD_SALES_TAX_RATE => Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX},
             ], true),
-        ]);
+        ], customer: $customer);
 
-        $fh = fopen($this->_getSupportingDocumentPath(), 'r');
-        $node = Tinebase_FileSystem_RecordAttachments::getInstance()
-            ->addRecordAttachment($invoice, self::SUPPORTING_DOC_NAME, $fh);
-        fclose($fh);
-        $this->assertSame('application/pdf', $node->contenttype);
+        $nodeIds = [];
+        $supportingDocs = [self::SUPPORTING_DOC_NAME => $this->_getSupportingDocumentPath()]
+            + $additionalSupportingDocs;
+        foreach ($supportingDocs as $name => $path) {
+            $fh = fopen($path, 'r');
+            $node = Tinebase_FileSystem_RecordAttachments::getInstance()->addRecordAttachment($invoice, $name, $fh);
+            fclose($fh);
+            if (self::SUPPORTING_DOC_NAME === $name) {
+                $this->assertSame('application/pdf', $node->contenttype);
+            }
+            $nodeIds[] = $node->getId();
+        }
 
         /** @var SMDI $invoice */
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
@@ -803,12 +876,14 @@ EOSTR;
             $invoice->{SMDI::FLD_ATTACHED_DOCUMENTS} =
                 new Tinebase_Record_RecordSet(Sales_Model_Document_AttachedDocument::class, []);
         }
-        $invoice->{SMDI::FLD_ATTACHED_DOCUMENTS}->addRecord(new Sales_Model_Document_AttachedDocument([
-            Sales_Model_Document_AttachedDocument::FLD_TYPE =>
-                Sales_Model_Document_AttachedDocument::TYPE_SUPPORTING_DOCUMENT,
-            Sales_Model_Document_AttachedDocument::FLD_NODE_ID => $node->getId(),
-            Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ => $invoice->{SMDI::FLD_DOCUMENT_SEQ},
-        ], true));
+        foreach ($nodeIds as $nodeId) {
+            $invoice->{SMDI::FLD_ATTACHED_DOCUMENTS}->addRecord(new Sales_Model_Document_AttachedDocument([
+                Sales_Model_Document_AttachedDocument::FLD_TYPE =>
+                    Sales_Model_Document_AttachedDocument::TYPE_SUPPORTING_DOCUMENT,
+                Sales_Model_Document_AttachedDocument::FLD_NODE_ID => $nodeId,
+                Sales_Model_Document_AttachedDocument::FLD_CREATED_FOR_SEQ => $invoice->{SMDI::FLD_DOCUMENT_SEQ},
+            ], true));
+        }
         $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
 
         /** @var SMDI $invoice */
