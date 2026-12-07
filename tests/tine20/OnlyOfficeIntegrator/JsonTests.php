@@ -1176,6 +1176,56 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         static::fail('expect ' . OnlyOfficeIntegrator_Exception_WaitForOOSave::class . ' to be thrown');
     }
 
+    /**
+     * the editor of an attachment was closed just now and is opened again: OnlyOffice still knows the document (cmd
+     * service info: error 0) until it reports the close (callback status 4) a few seconds later. Opening it again
+     * waits for that instead of failing with "OO has not yet saved the file".
+     */
+    public function testGetEditorConfigForAttachmentWaitsForResolution()
+    {
+        $config = $this->testGetEditorConfigForAttachment(false);
+        static::assertTrue($this->_uit->tokenSignOut($config['document']['key']), 'tokenSignOut failed');
+        $token = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(OnlyOfficeIntegrator_Model_AccessToken::class, [
+                ['field' => OnlyOfficeIntegrator_Model_AccessToken::FLDS_KEY, 'operator' => 'equals', 'value' =>
+                    $config['document']['key']],
+                ['field' => OnlyOfficeIntegrator_Model_AccessToken::FLDS_INVALIDATED, 'operator' => 'equals',
+                    'value' => 1],
+            ]), new Tinebase_Model_Pagination(['limit' => 1]))->getFirstRecord();
+        static::assertNotNull($token, 'signed out token not found');
+
+        // OnlyOffice knows the document still - and reports the close right after it was asked
+        $httpTestClient = new class extends Zend_Http_Client_Adapter_Test {
+            public ?Closure $afterRead = null;
+
+            public function read()
+            {
+                $response = parent::read();
+                if ($this->afterRead) {
+                    ($this->afterRead)();
+                    $this->afterRead = null;
+                }
+                return $response;
+            }
+        };
+        $httpTestClient->setResponse(new Zend_Http_Response(200, [], '{"error":0}'));
+        $httpTestClient->afterRead = function () use ($token) {
+            $token->{OnlyOfficeIntegrator_Model_AccessToken::FLDS_RESOLUTION} = 4;
+            OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->update($token);
+        };
+        OnlyOfficeIntegrator_Controller::getInstance()->setCmdServiceClientAdapter($httpTestClient);
+
+        // asking OnlyOffice rolls back the transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        // the attachment of testGetEditorConfigForAttachment()
+        $newConfig = $this->_uit->getEditorConfigForAttachment(Addressbook_Model_Contact::class,
+            Tinebase_Core::getUser()->contact_id, $token->{OnlyOfficeIntegrator_Model_AccessToken::FLDS_NODE_ID});
+
+        static::assertNull($httpTestClient->afterRead, 'OnlyOffice was not asked about the document');
+        static::assertNotSame($config['document']['key'], $newConfig['document']['key'],
+            'expected a new key for the document closed by OnlyOffice');
+    }
+
     public function testGetEditorConfigForAttachment($assert = true)
     {
         $contact = Addressbook_Controller_Contact::getInstance()->get(Tinebase_Core::getUser()->contact_id);
