@@ -83,6 +83,12 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             this.gridConfig.enableDragDrop = false;
         }
 
+        this.nameEditor = new Tine.Filemanager.NodeNameEditorPlugin({
+            recordClass: this.recordClass,
+            canEdit: (record) => Tine.Filemanager.nodeActionsMgr.checkConstraints('edit', record)
+        });
+        this.gridConfig.plugins = [...(this.gridConfig.plugins || []), this.nameEditor];
+
         this.dataSafeEnabled = !!Tine.Tinebase.areaLocks.getLocks(Tine.Tinebase.areaLocks.dataSafeAreaName).length;
 
         this.recordProxy = this.recordProxy || Tine.Filemanager.nodeBackend;
@@ -125,8 +131,6 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
 
         Tine.Filemanager.NodeGridPanel.superclass.initComponent.call(this);
         this.getStore().on('load', this.onLoad.createDelegate(this));
-        this.getGrid().on('beforeedit', this.onBeforeEdit, this);
-        this.getGrid().on('canceledit', this.onCancelEdit, this);
 
         this.postalSubscriptions.push(postal.subscribe({
             channel: "recordchange",
@@ -353,70 +357,6 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
     },
    
     /**
-     * check if record can be edited
-     *
-     * @param row
-     * @returns {boolean}
-     */
-    onBeforeEdit: function(row) {
-        const ed = this.grid.colModel.getCellEditor(row.column, row.row);
-        ed.field.validator = (value) => {
-            const invalidChar = Tine.Filemanager.Model.Node.checkForInvalidChars(value);
-            return invalidChar ? this.app.i18n._('Illegal character found:') + ` ${invalidChar}` : true;
-        };
-        ed.on('canceledit', this.onCancelEdit, this);
-
-        const allowed = Tine.Filemanager.nodeActionsMgr.checkConstraints('edit', row.record);
-
-        if (allowed) {
-            ed.alignment = 'l-l';
-            ed.autoSize = 'none';
-            this.renameEditor = ed;
-            ed.on('startedit', this.alignRenameEditor, this, {single: true});
-        }
-
-        return allowed;
-    },
-
-    alignRenameEditor: function() {
-        const ed = this.renameEditor;
-        const grid = this.getGrid();
-        const record = grid.getSelectionModel().getSelected();
-        if (!ed?.editing || !record) return;
-
-        const row = this.store.indexOf(record);
-        const inner = grid.getView().getCell(row, ed.col)?.firstChild; // .x-grid3-cell-inner
-        if (!inner) return;
-
-        // row dom / record instance were replaced while editing
-        Object.assign(ed, {record, row, boundEl: Ext.get(inner)});
-
-        const textEl = inner.querySelector('.filemanager-thumbnail-name') || inner;
-        const offset = Math.round(textEl.getBoundingClientRect().left - inner.getBoundingClientRect().left);
-
-        const range = document.createRange();
-        range.selectNodeContents(textEl);
-        const width = Math.min(range.getBoundingClientRect().width + 20, inner.clientWidth - offset);
-
-        ed.field.el.dom.style.setProperty('width', `${Math.round(width)}px`, 'important');
-        ed.offsets = [offset, 0];
-        ed.realign();
-    },
-
-    /**
-     * check if record can be edited
-     *
-     * @returns {boolean}
-     * @param ed
-     */
-    onCancelEdit: function(ed, newValue, oldValue) {
-        const invalidChar = Tine.Filemanager.Model.Node.checkForInvalidChars(newValue);
-        if (invalidChar) {
-            Ext.Msg.alert(i18n._('Try again?'), this.app.i18n._('Illegal character found:') + ` ${invalidChar}`);
-        }
-    },
-
-    /**
      * after grid renderd
      */
     initDragDrop: function () {
@@ -624,18 +564,8 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
         }, {
             id: 'name',
             width: 100,
-            renderer: Ext.ux.PercentRendererWithName,
-            editor: Tine.widgets.form.FieldManager.get(this.app, this.recordClass, 'name', Tine.widgets.form.FieldManager.CATEGORY_PROPERTYGRID, {
-                listeners: {
-                    show: (field) => {
-                        const record = this.selectionModel.getSelected();
-                        const value = String(field.getValue());
-                        const match = value.match(/\..*/);
-                        const end = match && record.get('type') === 'file' ? match.index : value.length;
-                        field.selectText(0, end);
-                    }
-                }
-            })
+            // the editor (inline rename) comes from this.nameEditor (Tine.Filemanager.NodeNameEditorPlugin)
+            renderer: Ext.ux.PercentRendererWithName
         },{
             id: 'hash',
             width: 40,
@@ -1150,7 +1080,7 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             textEl.className = 'filemanager-thumbnail-name';
             textEl.append(...cell.childNodes);
             cell.replaceChildren(thumbEl, textEl);
-            this.alignRenameEditor();
+            this.nameEditor.alignEditor();
         }
 
         const img = thumbEl.querySelector('img'); // folders have none

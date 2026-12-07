@@ -86,6 +86,17 @@ Tine.widgets.dialog.AttachmentsGridPanel = Ext.extend(Tine.widgets.grid.FileUplo
 
         Ext.ux.pluginRegistry.addRegisteredPlugins(this, Tine.Tinebase.CanonicalPath.getPath(this.editDialog) + '/' + this.canonicalName);
 
+        // rename inline like in the Filemanager, where the context menu has the rename action (a single attachment,
+        // not while it is uploading; not if the grid is read only - see Ext.grid.EditorGridPanel.onBeforeEdit)
+        if (Tine.Tinebase.common.hasRight('run', 'Filemanager')) {
+            this.plugins = this.plugins || [];
+            this.plugins.push(new Tine.Filemanager.NodeNameEditorPlugin({
+                recordClass: Tine.Tinebase.Model.Tree_Node,
+                canEdit: (record) => this.getSelectionModel().getCount() === 1 && record.get('status') !== 'uploading',
+                onRename: (record, name) => this.setFileName(record, name)
+            }));
+        }
+
         Tine.widgets.dialog.AttachmentsGridPanel.superclass.initComponent.call(this);
 
         this.postalSubscriptions = [];
@@ -175,7 +186,8 @@ Tine.widgets.dialog.AttachmentsGridPanel = Ext.extend(Tine.widgets.grid.FileUplo
         var selectedRows = this.getSelectionModel().getSelections(),
             rowRecord = selectedRows[0];
 
-        if (e.getKey() == e.SPACE && rowRecord.data.type == 'file') {
+        // not while typing the name in the inline editor
+        if (e.getKey() == e.SPACE && rowRecord?.data.type == 'file' && !(e.getTarget('input') || e.getTarget('textarea'))) {
             this.action_preview.execute();
         }
     },
