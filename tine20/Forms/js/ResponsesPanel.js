@@ -1,0 +1,267 @@
+/*
+ * tine Groupware
+ *
+ * @package     Forms
+ * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @author      Tonia Wulff <t.wulff@metaways.de>
+ * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ */
+
+import { t, translate } from './common'
+import './ResponsePanel'
+
+/**
+ * the responses of a form of the app (tab "Answers" of Tine.Forms.FormEditDialog): the list of the responses on the
+ * left, the answers of the selected one on the right (Tine.Forms.ResponsePanel) - users with edit grant change them,
+ * with delete grant delete them (checked by the server)
+ */
+Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
+  layout: 'border',
+  border: false,
+
+  /**
+   * @cfg {Function} getForm () => data of the stored form (with the questions) - the answers are checked against it
+   */
+  getForm: null,
+
+  /**
+   * @cfg {Number} pageSize responses per page
+   */
+  pageSize: 50,
+
+  initComponent () {
+    this.formId = null
+    this.loadedFormId = null
+    // the responses of the form page by page (Forms.searchFormResponses with paging), newest first
+    const panel = this
+    const ResponsesProxy = Ext.extend(Ext.data.DataProxy, {
+      doRequest (action, rs, params, reader, callback, scope, arg) {
+        Tine.Forms.searchFormResponses(panel.formId, { start: params.start || 0, limit: params.limit || panel.pageSize, sort: 'creation_time', dir: 'DESC' })
+          .then((result) => callback.call(scope, reader.readRecords(result), arg, true))
+          .catch((e) => {
+            callback.call(scope, null, arg, false)
+            Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+          })
+      }
+    })
+    this.store = new Ext.data.Store({
+      proxy: new ResponsesProxy({ api: { read: true } }),
+      // the fields of the model FormResponse
+      reader: new Ext.data.JsonReader({ root: 'results', totalProperty: 'totalcount', idProperty: 'id' },
+        Tine.Tinebase.data.RecordMgr.get('Forms', 'FormResponse')),
+      listeners: {
+        // reload, another page: changed answers of the selected response are discarded only after asking
+        beforeload: (store, options) => {
+          if (!this.confirmDiscard(() => store.load(options))) {
+            return false
+          }
+          store.removeAll()
+          this.responsePanel.setForm(null, {})
+          this.updateActions()
+          return true
+        }
+      }
+    })
+    this.pagingToolbar = new Ext.PagingToolbar({ pageSize: this.pageSize, store: this.store, displayInfo: false })
+    // the columns (renderers) of the model
+    const column = (name, config) => ({
+      ...Tine.widgets.grid.ColumnManager.get('Forms', 'FormResponse', name, 'mainScreen'),
+      id: name,
+      dataIndex: name,
+      ...config
+    })
+    const createdBy = column('created_by')
+
+    this.responsesGrid = new Ext.grid.GridPanel({
+      region: 'west',
+      width: 300,
+      split: true,
+      store: this.store,
+      disableOneColumnLayout: true,
+      enableHdMenu: false,
+      autoExpandColumn: 'created_by',
+      sm: new Ext.grid.RowSelectionModel({ singleSelect: true }),
+      bbar: this.pagingToolbar,
+      viewConfig: {
+        emptyText: t('No responses yet.'),
+        deferEmptyText: false
+      },
+      columns: [column('creation_time', { header: t('Received'), width: 120 }), {
+        ...createdBy,
+        header: t('From'),
+        // responses of the public link have no user
+        renderer: (value, ...args) => value
+          ? createdBy.renderer(value, ...args)
+          : Ext.util.Format.htmlEncode(t('anonymous'))
+      }]
+    })
+    const selectionModel = this.responsesGrid.getSelectionModel()
+    // another response: changed answers of the selected one are discarded only after asking
+    selectionModel.on('beforerowselect', (sm, rowIndex) => this.confirmDiscard(() => sm.selectRow(rowIndex)))
+    // buffered: selecting another row fires selectionchange for the deselect and the select - render only once
+    selectionModel.on('selectionchange', this.onSelectionChange, this, { buffer: 10 })
+
+    this.responsePanel = new Tine.Forms.ResponsePanel({ region: 'center', isFormField: false })
+    // no saving while a file is uploaded (the answer would be saved without it)
+    this.responsePanel.on('uploadingchange', this.updateActions, this)
+
+    this.actionSave = new Ext.Action({
+      text: t('Save answers'),
+      iconCls: 'action_saveAndClose',
+      disabled: true,
+      handler: this.onSave,
+      scope: this
+    })
+    this.actionDelete = new Ext.Action({
+      text: t('Delete response'),
+      iconCls: 'action_delete',
+      disabled: true,
+      handler: this.onDelete,
+      scope: this
+    })
+    this.actionReload = new Ext.Action({
+      text: t('Reload'),
+      iconCls: 'x-tbar-loading',
+      handler: () => this.loadResponses(),
+      scope: this
+    })
+    this.tbar = [this.actionSave, this.actionDelete, '->', this.actionReload]
+    this.items = [this.responsesGrid, this.responsePanel]
+
+    Tine.Forms.ResponsesPanel.superclass.initComponent.call(this)
+  },
+
+  /**
+   * the form of the responses - they are loaded when they are shown (loadIfNeeded())
+   *
+   * @param {String|null} formId the saved form (no responses for a new one)
+   */
+  setFormId (formId) {
+    if (formId !== this.formId) {
+      this.formId = formId
+      this.loadedFormId = null
+      this.store.removeAll()
+      this.responsePanel.setForm(null, {})
+      this.updateActions()
+    }
+  },
+
+  loadIfNeeded () {
+    if (this.formId && this.loadedFormId !== this.formId) {
+      this.loadResponses()
+    }
+  },
+
+  /**
+   * the first page of the responses of the form (again)
+   */
+  loadResponses () {
+    this.loadedFormId = this.formId
+    if (this.formId) {
+      // beforeload clears the list and the answers
+      this.store.load({ params: { start: 0, limit: this.pageSize } })
+    } else {
+      this.store.removeAll()
+      this.responsePanel.setForm(null, {})
+      this.updateActions()
+    }
+  },
+
+  onSelectionChange () {
+    const record = this.getSelected()
+    this.responsePanel.setForm(record ? this.getForm() : null, record ? { ...record.data } : {})
+    this.updateActions()
+  },
+
+  /**
+   * the stored form changed (e.g. saved with "Apply"): the selected response is shown with it, its changed answers
+   * stay
+   */
+  refreshForm () {
+    if (this.getSelected()) {
+      this.responsePanel.setForm(this.getForm(), null)
+    }
+  },
+
+  /**
+   * the answers of the selected response were changed and not saved yet
+   */
+  isDirty () {
+    return !!this.getSelected() && this.responsePanel.isDirty()
+  },
+
+  /**
+   * asks before changed answers of the selected response are discarded
+   *
+   * @param {Function} onDiscard called after the user agreed to discard them (they are reset before)
+   * @return {Boolean} true: nothing changed, go on - false: asked, onDiscard is called if the user agrees
+   */
+  confirmDiscard (onDiscard) {
+    if (!this.isDirty()) {
+      return true
+    }
+    Ext.MessageBox.confirm(
+      translate('Unsaved answers'),
+      translate('The changed answers have not been saved yet. Do you want to discard them?'),
+      (btn) => {
+        if (btn === 'yes') {
+          this.responsePanel.reset()
+          onDiscard()
+        }
+      }
+    )
+    return false
+  },
+
+  getSelected () {
+    return this.responsesGrid.getSelectionModel().getSelected()
+  },
+
+  updateActions () {
+    const selected = !!this.getSelected()
+    this.actionSave.setDisabled(!selected || this.responsePanel.isUploading())
+    this.actionDelete.setDisabled(!selected)
+  },
+
+  async onSave () {
+    const record = this.getSelected()
+    if (!record || this.responsePanel.isUploading()) {
+      return
+    }
+    const mask = new Ext.LoadMask(this.getEl(), { msg: t('Saving ...') })
+    mask.show()
+    try {
+      const saved = await Tine.Forms.saveFormResponse(this.responsePanel.getValue())
+      record.data = { ...record.data, ...saved }
+      record.commit()
+      this.responsePanel.setForm(this.getForm(), { ...record.data })
+    } catch (e) {
+      if (e?.data?.errors) {
+        this.responsePanel.markErrors(e.data.errors)
+      }
+      Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+    } finally {
+      mask.hide()
+    }
+  },
+
+  onDelete () {
+    const record = this.getSelected()
+    if (!record) {
+      return
+    }
+    Ext.MessageBox.confirm(t('Delete response'), t('Do you really want to delete this response?'), async (btn) => {
+      if (btn !== 'yes') {
+        return
+      }
+      try {
+        await Tine.Forms.deleteFormResponses([record.id])
+        this.store.remove(record)
+        this.responsePanel.setForm(null, {})
+        this.updateActions()
+      } catch (e) {
+        Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+      }
+    })
+  }
+})

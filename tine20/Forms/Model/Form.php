@@ -13,7 +13,9 @@ declare(strict_types=1);
  */
 
 /**
- * a form: an ordered list of items, belongs to an owner record (e.g. an event) or is a template
+ * a form: an ordered list of items, belongs to an owner record (e.g. an event) or is a form of the app Forms (in a
+ * container, with grants - also the templates). Forms of owners have no container: they are read / written through
+ * their owner only, the json api of Forms works with container grants.
  *
  * owners reference their form as dependent record, e.g.:
  *   TYPE => TYPE_RECORD, CONFIG => [APP_NAME => Forms, MODEL_NAME => Form, DEPENDENT_RECORDS => true,
@@ -32,6 +34,11 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
     public const FLD_OWNER_ID = 'owner_id';
     public const FLD_NAME = 'name';
     public const FLD_IS_TEMPLATE = 'is_template';
+    public const FLD_CONTAINER_ID = 'container_id';
+    public const FLD_DESCRIPTION = 'description';
+    public const FLD_IS_PUBLIC = 'is_public';
+    public const FLD_VALID_FROM = 'valid_from';
+    public const FLD_VALID_UNTIL = 'valid_until';
     public const FLD_ITEMS = 'items';
 
     /**
@@ -44,7 +51,10 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
         self::RECORD_NAME               => 'Form', // gettext('GENDER_Form')
         self::RECORDS_NAME              => 'Forms', // ngettext('Form', 'Forms', n)
         self::TITLE_PROPERTY            => self::FLD_NAME,
-        self::IS_DEPENDENT              => true,
+        self::CONTAINER_PROPERTY        => self::FLD_CONTAINER_ID,
+        self::HAS_PERSONAL_CONTAINER    => true,
+        self::CONTAINER_NAME            => 'Form folder',
+        self::CONTAINERS_NAME           => 'Form folders', // ngettext('Form folder', 'Form folders', n)
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,
@@ -52,10 +62,11 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
         self::HAS_ATTACHMENTS           => false,
         self::MODLOG_ACTIVE             => true,
 
-        self::CREATE_MODULE             => false,
-        // no generic api: forms are read / written through their owner (and its access rights)
+        self::CREATE_MODULE             => true,
+        // the json api only knows forms in containers (Forms_Frontend_Json, container grants) - forms of owners are
+        // read / written through their owner
         self::EXPOSE_HTTP_API           => false,
-        self::EXPOSE_JSON_API           => false,
+        self::EXPOSE_JSON_API           => true,
 
         self::APP_NAME                  => Forms_Config::APP_NAME,
         self::MODEL_NAME                => self::MODEL_NAME_PART,
@@ -108,6 +119,31 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
                 self::QUERY_FILTER              => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
+            self::FLD_DESCRIPTION           => [
+                self::LABEL                     => 'Description', // _('Description')
+                self::TYPE                      => self::TYPE_FULLTEXT,
+                self::NULLABLE                  => true,
+                self::QUERY_FILTER              => true,
+                self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
+            ],
+            // anyone with the link may fill in the form (without login), otherwise only users with read grant
+            self::FLD_IS_PUBLIC             => [
+                self::LABEL                     => 'Public link', // _('Public link')
+                self::TYPE                      => self::TYPE_BOOLEAN,
+                self::DEFAULT_VAL               => false,
+            ],
+            self::FLD_VALID_FROM            => [
+                self::LABEL                     => 'Open from', // _('Open from')
+                self::TYPE                      => self::TYPE_DATETIME,
+                self::NULLABLE                  => true,
+                self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
+            ],
+            self::FLD_VALID_UNTIL           => [
+                self::LABEL                     => 'Open until', // _('Open until')
+                self::TYPE                      => self::TYPE_DATETIME,
+                self::NULLABLE                  => true,
+                self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
+            ],
             self::FLD_IS_TEMPLATE           => [
                 self::LABEL                     => 'Is Template', // _('Is Template')
                 self::TYPE                      => self::TYPE_BOOLEAN,
@@ -138,6 +174,23 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
      * @var Tinebase_ModelConfiguration
      */
     protected static $_configurationObject = null;
+
+    /**
+     * whether the form takes responses now (open from / until)
+     */
+    public function isOpen(?Tinebase_DateTime $now = null): bool
+    {
+        $now ??= Tinebase_DateTime::now();
+        $from = $this->{self::FLD_VALID_FROM};
+        $until = $this->{self::FLD_VALID_UNTIL};
+        if ($from && !$from instanceof Tinebase_DateTime) {
+            $from = new Tinebase_DateTime($from);
+        }
+        if ($until && !$until instanceof Tinebase_DateTime) {
+            $until = new Tinebase_DateTime($until);
+        }
+        return (!$from || $from <= $now) && (!$until || $until >= $now);
+    }
 
     /**
      * Tinebase copy (Tinebase_Controller_Record_Abstract::copy()): the items and choices get their new ids here, so the

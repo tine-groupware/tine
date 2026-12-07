@@ -10,12 +10,11 @@
 Ext.ns('Tine.Forms')
 
 /**
- * Forms has no main screen: the forms are edited / filled in through their owner (e.g. the event dialog of
- * EventManager) with Tine.Forms.FormEditPanel and Tine.Forms.ResponsePanel
+ * Forms: questionnaires in folders (grid + Tine.Forms.FormEditDialog), filled in on the page /Forms/view/form/{id}.
+ * Owners (e.g. EventManager) use the editor (Tine.Forms.FormEditPanel) and the answers panel (Tine.Forms.ResponsePanel)
+ * in their own dialogs - their forms don't show up here.
  */
 Tine.Forms.Application = Ext.extend(Tine.Tinebase.Application, {
-  hasMainScreen: false,
-
   getTitle () {
     return this.i18n._('Forms')
   }

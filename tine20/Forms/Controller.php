@@ -38,13 +38,42 @@ class Forms_Controller extends Tinebase_Controller_Event
     }
 
     /**
+     * the page to fill in a form and its api (see Forms_Controller_PublicApi)
+     */
+    public static function addFastRoutes(\FastRoute\RouteCollector $r): void
+    {
+        $r->addGroup('/' . Forms_Config::APP_NAME, function (\FastRoute\RouteCollector $routeCollector) {
+            $public = [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true];
+            $user = [Tinebase_Expressive_RouteHandler::IS_PUBLIC => false];
+            $api = Forms_Controller_PublicApi::class;
+            $routes = [
+                ['get', '/view/form/{id}', 'publicApiMainScreen', $public],
+                ['get', '/public/form/{id}', 'publicApiGetForm', $public],
+                ['post', '/public/form/{id}/response', 'publicApiPostResponse', $public],
+                ['post', '/public/form/{id}/file/{item_id}', 'publicApiPostFile', $public],
+                ['get', '/public/form/{id}/file/{node_id}', 'publicApiGetFile', $public],
+                ['get', '/user/form/{id}', 'userApiGetForm', $user],
+                ['post', '/user/form/{id}/response', 'userApiPostResponse', $user],
+                ['post', '/user/form/{id}/file/{item_id}', 'userApiPostFile', $user],
+                ['get', '/user/form/{id}/file/{node_id}', 'userApiGetFile', $user],
+                ['get', '/user/response/{response_id}/file/{node_id}', 'userApiGetResponseFile', $user],
+            ];
+            foreach ($routes as [$method, $path, $function, $options]) {
+                $routeCollector->{$method}($path, (new Tinebase_Expressive_RouteHandler($api, $function, $options))
+                    ->toArray());
+            }
+        });
+    }
+    /**
      * the owner that stores the files of forms / responses with this owner model: the controller of the owner model
-     * (e.g. EventManager_Controller_Event for forms of events), if it implements Forms_Controller_FileOwnerInterface
+     * (e.g. EventManager_Controller_Event for forms of events), if it implements Forms_Controller_FileOwnerInterface;
+     * forms without owner (forms of the app, templates) and their responses: Forms_Controller_Form
      */
     public static function getFileOwner(?string $ownerModel): ?Forms_Controller_FileOwnerInterface
     {
         if (null === $ownerModel || '' === $ownerModel) {
-            return null;
+            // a form of the app Forms (or a template): Forms stores its files itself
+            return self::$_fileOwners[Forms_Model_Form::class] ?? Forms_Controller_Form::getInstance();
         }
         if (isset(self::$_fileOwners[$ownerModel])) {
             return self::$_fileOwners[$ownerModel];

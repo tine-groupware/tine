@@ -31,12 +31,23 @@ class Forms_Config extends Tinebase_Config_Abstract
     public const VISIBILITY_TYPE = 'visibilityType';
     public const RULE_MATCH = 'ruleMatch';
     public const RULE_OPERATOR = 'ruleOperator';
+    public const ALLOWED_FILE_TYPES = 'allowedFileTypes';
 
     /**
      * (non-PHPdoc)
      * @see tine20/Tinebase/Config/Definition::$_properties
      */
     protected static $_properties = [
+        self::ALLOWED_FILE_TYPES => [
+            self::LABEL                 => 'Allowed file types', //_('Allowed file types')
+            self::DESCRIPTION           => 'File extensions that may be uploaded as answer to a form of the app Forms',
+            //_('File extensions that may be uploaded as answer to a form of the app Forms')
+            self::TYPE                  => self::TYPE_ARRAY,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+            self::DEFAULT_STR           => ['.pdf', '.doc', '.docx', '.odt', '.txt', '.csv', '.xls', '.xlsx', '.ods',
+                '.png', '.jpg', '.jpeg', '.gif'],
+        ],
         self::LANGUAGES_AVAILABLE => [
             self::LABEL                 => 'Available Languages', //_('Available Languages')
             self::DESCRIPTION           => 'List of the languages in which the texts of forms are available.',

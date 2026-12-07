@@ -27,6 +27,7 @@ class Forms_Controller_Choice extends Tinebase_Controller_Record_Abstract
     /** @use Tinebase_Controller_SingletonTrait<Forms_Controller_Choice> */
     use Tinebase_Controller_SingletonTrait;
     use Forms_Controller_OwnedRecordTrait;
+    use Forms_Controller_FixedParentTrait;
 
     /**
      * the constructor
@@ -43,6 +44,14 @@ class Forms_Controller_Choice extends Tinebase_Controller_Record_Abstract
             Tinebase_Backend_Sql::MODLOG_ACTIVE => true,
         ]);
         $this->_purgeRecords = false;
+    }
+
+    /**
+     * the question of an option never changes (see Forms_Controller_FixedParentTrait)
+     */
+    protected function _getParentProperty(): string
+    {
+        return Forms_Model_Choice::FLD_ITEM_ID;
     }
 
     /**

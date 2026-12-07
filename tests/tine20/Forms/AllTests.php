@@ -24,6 +24,8 @@ class Forms_AllTests
         if (Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {
             $suite->addTestSuite(Forms_Controller_FormTest::class);
             $suite->addTestSuite(Forms_Controller_FormResponseTest::class);
+            $suite->addTestSuite(Forms_Frontend_JsonTest::class);
+            $suite->addTestSuite(Forms_Controller_PublicApiTest::class);
         }
         return $suite;
     }

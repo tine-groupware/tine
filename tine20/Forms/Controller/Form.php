@@ -15,18 +15,23 @@ declare(strict_types=1);
 /**
  * controller for forms
  *
- * the records are read / written through their owner (e.g. an event or a registration), which checks its access
- * rights - any other access gets nothing (see Forms_Controller_OwnedRecordTrait). The models expose no generic json
- * api.
+ * forms of owners (e.g. an event) are read / written through their owner, which checks its access rights - any other
+ * access gets nothing. The forms of the app (in a container, no owner) get the container acl of Tinebase (see
+ * Forms_Controller_OwnedRecordTrait).
+ *
+ * Forms stores the files of its own forms (and their responses) in the Filemanager: shared/Forms/<name (id)>.
  *
  * @package     Forms
  * @subpackage  Controller
  */
-class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract
+class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implements
+    Forms_Controller_FileOwnerInterface
 {
     /** @use Tinebase_Controller_SingletonTrait<Forms_Controller_Form> */
     use Tinebase_Controller_SingletonTrait;
     use Forms_Controller_OwnedRecordTrait;
+
+    public const FILES_FOLDER = 'Forms';
 
     /**
      * the constructor
@@ -51,6 +56,61 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract
      * @var array<string, true>
      */
     protected array $_trustedNodeIds = [];
+
+    /**
+     * the files of a form of the app and of its responses: shared/Forms/<name of the form (id)> in the Filemanager
+     */
+    public function getFormsFileFolder(
+        Forms_Model_Form|Forms_Model_FormResponse $record,
+        Forms_Model_FormItem $item
+    ): string {
+        $form = $record instanceof Forms_Model_Form
+            ? $record
+            : $this->_asOwner(
+                fn() => $this->get((string)$record->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID))
+            );
+
+        $fs = Tinebase_FileSystem::getInstance();
+        $base = $fs->getApplicationBasePath('Filemanager') . '/folders/shared/' . self::FILES_FOLDER;
+        if (!$fs->isDir($base)) {
+            // own grants node: the default grants of a shared folder
+            $fs->createAclNode('/' . Filemanager_Config::APP_NAME . '/folders/shared/' . self::FILES_FOLDER);
+        }
+
+        $name = trim(str_replace(['/', '\\'], '-', (string)$form->{Forms_Model_Form::FLD_NAME})) ?: 'form';
+        $folder = $base . '/' . $name . ' (' . substr((string)$form->getId(), 0, 6) . ')';
+        if (!$fs->isDir($folder)) {
+            $fs->mkdir($folder);
+        }
+        return $folder;
+    }
+
+    /**
+     * the grant of the current user for an action (get, update, delete, …) on a form of the app - the grants of its
+     * folder (the responses of a form have no own grants). Also while the access checks are switched off (e.g. in the
+     * public api).
+     *
+     * @throws Tinebase_Exception_AccessDenied ($throw)
+     */
+    public function checkFormGrant(Forms_Model_Form $form, string $action, bool $throw = true): bool
+    {
+        $old = $this->doContainerACLChecks(true);
+        try {
+            return (bool)$this->checkGrant($form, $action, $throw, 'No permission for this form');
+        } finally {
+            $this->doContainerACLChecks($old);
+        }
+    }
+
+    public function isFormsFileAllowed(Tinebase_Model_TempFile $tempFile, Forms_Model_FormItem $item): bool
+    {
+        $extension = '.' . strtolower(pathinfo((string)$tempFile->name, PATHINFO_EXTENSION));
+        $allowed = array_map(
+            'strtolower',
+            (array)Forms_Config::getInstance()->get(Forms_Config::ALLOWED_FILE_TYPES)
+        );
+        return in_array($extension, $allowed, true);
+    }
 
     /**
      * the form with its items, choices and localized texts (for the owner: it checked the access) - get() expands it
@@ -97,7 +157,46 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract
     protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
     {
         parent::_inspectBeforeCreate($_record);
+        $this->_assertOwnerOrContainer($_record);
+        if (!$_record->getId()) {
+            // the folder of the files of a form of the app contains the id (see getFormsFileFolder())
+            $_record->setId(Tinebase_Record_Abstract::generateUID());
+        }
         $this->_storeFiles($_record);
+    }
+
+    /**
+     * forms of owners have no container
+     */
+    protected function _increaseContainerContentSequence(Tinebase_Record_Interface $record, $action = null)
+    {
+        if ($record->getIdFromProperty(Forms_Model_Form::FLD_CONTAINER_ID)) {
+            parent::_increaseContainerContentSequence($record, $action);
+        }
+    }
+
+    /**
+     * forms of owners have no container - only forms of the app get the personal container as default
+     */
+    protected function _setContainer(Tinebase_Record_Interface $_record)
+    {
+        if ($_record->{Forms_Model_Form::FLD_OWNER_MODEL}) {
+            return;
+        }
+        parent::_setContainer($_record);
+    }
+
+    /**
+     * a form belongs to an owner or is a form of the app (in a container) - never both
+     */
+    protected function _assertOwnerOrContainer(Forms_Model_Form $form): void
+    {
+        if (
+            $form->{Forms_Model_Form::FLD_OWNER_MODEL}
+            && $form->getIdFromProperty(Forms_Model_Form::FLD_CONTAINER_ID)
+        ) {
+            throw new Tinebase_Exception_Record_Validation('A form of an owner has no container');
+        }
     }
 
     /**
@@ -106,6 +205,10 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract
     protected function _inspectBeforeUpdate($_record, $_oldRecord)
     {
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
+        // the owner of a form never changes
+        $_record->{Forms_Model_Form::FLD_OWNER_MODEL} = $_oldRecord->{Forms_Model_Form::FLD_OWNER_MODEL};
+        $_record->{Forms_Model_Form::FLD_OWNER_ID} = $_oldRecord->{Forms_Model_Form::FLD_OWNER_ID};
+        $this->_assertOwnerOrContainer($_record);
 
         if (null === $_record->{Forms_Model_Form::FLD_ITEMS}) {
             // items not set: they are not changed
@@ -189,6 +292,38 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract
                     )
                 ));
             }
+        }
+    }
+
+    /**
+     * the responses of a form of the app are deleted with the form (with their answers and files) - nobody could
+     * reach them any more. The responses to the form of an owner belong to the owner (e.g. the registrations of an
+     * event).
+     */
+    protected function _deleteLinkedObjects(Tinebase_Record_Interface $_record, bool $_purgeNow = false)
+    {
+        parent::_deleteLinkedObjects($_record, $_purgeNow);
+        if ($_record->{Forms_Model_Form::FLD_OWNER_MODEL}) {
+            return;
+        }
+
+        $restoreAcl = Forms_Controller::setAclChecks(false);
+        try {
+            $responses = Forms_Controller_FormResponse::getInstance();
+            $responseIds = $responses->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_FormResponse::class, [
+                    ['field' => Forms_Model_FormResponse::FLD_OWNER_MODEL, 'operator' => 'equals',
+                        'value' => Forms_Model_Form::class],
+                    ['field' => Forms_Model_FormResponse::FLD_OWNER_ID, 'operator' => 'equals',
+                        'value' => $_record->getId()],
+                ]),
+                _onlyIds: true
+            );
+            if (count($responseIds) > 0) {
+                $responses->delete($responseIds);
+            }
+        } finally {
+            $restoreAcl();
         }
     }
 

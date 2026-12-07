@@ -230,14 +230,18 @@ class Forms_Controller_FormTest extends TestCase
 
     public function testNoGenericJsonApi(): void
     {
-        $models = [Forms_Model_Form::class, Forms_Model_FormItem::class, Forms_Model_Choice::class,
-            Forms_Model_FormResponse::class, Forms_Model_Answer::class];
+        // the forms of the app have an own json api (Forms_Frontend_Json, container grants), the other models none
+        self::assertTrue((bool)Forms_Model_Form::getConfiguration()->exposeJsonApi);
+        $models = [Forms_Model_FormItem::class, Forms_Model_Choice::class, Forms_Model_FormResponse::class,
+            Forms_Model_Answer::class];
         foreach ($models as $model) {
             self::assertFalse((bool)$model::getConfiguration()->exposeJsonApi, $model);
         }
         $smd = Tinebase_Server_Json::getServiceMap()->toArray();
-        self::assertArrayNotHasKey('Forms.saveForm', $smd['services']);
-        self::assertArrayNotHasKey('Forms.searchFormResponses', $smd['services']);
+        self::assertArrayHasKey('Forms.saveForm', $smd['services']);
+        self::assertArrayHasKey('Forms.searchFormResponses', $smd['services']);
+        self::assertArrayNotHasKey('Forms.saveFormItem', $smd['services']);
+        self::assertArrayNotHasKey('Forms.searchAnswers', $smd['services']);
 
         // the models are delivered to the client
         $clientModels = (new Forms_Frontend_Json())->getModelsConfiguration();

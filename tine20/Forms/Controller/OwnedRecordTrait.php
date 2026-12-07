@@ -22,13 +22,15 @@ declare(strict_types=1);
  * Any other access - e.g. the generic Tinebase.autoComplete or updateMultipleRecords - gets nothing as long as the
  * access check of the controller is on (doContainerACLChecks()).
  *
+ * Records in a container (the forms of the app, they have no owner) get the container acl of Tinebase.
+ *
  * @package     Forms
  * @subpackage  Controller
  */
 trait Forms_Controller_OwnedRecordTrait
 {
     /**
-     * no records without the owner
+     * no records without the owner - records in a container: container acl
      *
      * @param Tinebase_Model_Filter_FilterGroup $_filter
      * @param string $_action get|update
@@ -36,6 +38,11 @@ trait Forms_Controller_OwnedRecordTrait
     public function checkFilterACL(Tinebase_Model_Filter_FilterGroup $_filter, $_action = self::ACTION_GET)
     {
         if (! $this->_doContainerACLChecks || $_filter->doIgnoreAcl()) {
+            return;
+        }
+        if (null !== $this->_getContainerProperty()) {
+            // the records of owners have no container: not found by the container filter
+            parent::checkFilterACL($_filter, $_action);
             return;
         }
 
@@ -48,7 +55,7 @@ trait Forms_Controller_OwnedRecordTrait
     }
 
     /**
-     * no record without the owner
+     * no record without the owner - records in a container: container acl
      *
      * @param Tinebase_Record_Interface $_record
      * @param string $_action
@@ -68,6 +75,10 @@ trait Forms_Controller_OwnedRecordTrait
         if (! $this->_doContainerACLChecks) {
             return true;
         }
+        $containerProperty = $this->_getContainerProperty();
+        if (null !== $containerProperty && $_record->getIdFromProperty($containerProperty)) {
+            return parent::_checkGrant($_record, $_action, $_throw, $_errorMessage, $_oldRecord);
+        }
         if ($_throw) {
             throw new Tinebase_Exception_AccessDenied($_errorMessage);
         }
@@ -75,7 +86,7 @@ trait Forms_Controller_OwnedRecordTrait
     }
 
     /**
-     * no records without the owner, unless $_ignoreACL
+     * no records without the owner, unless $_ignoreACL - records in a container: container acl
      *
      * @param array $_ids
      * @param bool $_ignoreACL
@@ -89,10 +100,21 @@ trait Forms_Controller_OwnedRecordTrait
         ?Tinebase_Record_Expander $_expander = null,
         $_getDeleted = false
     ) {
+        if (null !== $this->_getContainerProperty()) {
+            return parent::getMultiple($_ids, $_ignoreACL, $_expander, $_getDeleted);
+        }
         if ($this->_doContainerACLChecks && true !== $_ignoreACL) {
             return new Tinebase_Record_RecordSet($this->_modelName);
         }
         return parent::getMultiple($_ids, true, $_expander, $_getDeleted);
+    }
+
+    /**
+     * the container property of the model (e.g. the forms of the app) - null: only records of owners
+     */
+    protected function _getContainerProperty(): ?string
+    {
+        return ($this->_modelName)::getConfiguration()?->getContainerProperty() ?: null;
     }
 
     /**
