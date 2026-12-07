@@ -94,9 +94,33 @@ const openRow = async (page, text) => {
     return dialog;
 };
 
+// picks an item of a combo by its trigger
+// NOTE: a combo with blurOnSelect (e.g. the type combo of a custom config) runs its blur 100 ms after a selection, which
+//       collapses its list: a list opened again right after closed at once in the CI ("timed out ... looking for
+//       .x-combo-list-item"). The trigger is clicked again then, like a user would - but not while the list is shown,
+//       that would close it.
+const pickComboItem = async (page, fieldName, label) => {
+    const deadline = Date.now() + lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+    for (;;) {
+        // NOTE: Ext hides a collapsed list by visibility (it keeps its size and offsetParent)
+        const listShown = await page.evaluate(() => [...document.querySelectorAll('.x-combo-list')].some((list) => {
+            const style = getComputedStyle(list);
+            return style.visibility === 'visible' && style.display !== 'none' && list.getBoundingClientRect().height > 0;
+        }));
+        if (!listShown) {
+            await lib.clickOnElement(page, `${fieldWrap(fieldName)} .x-form-trigger`);
+        }
+        try {
+            await lib.clickOnElementWithLabel(page, '.x-combo-list-item', label, {timeout: Math.max(Math.min(2000, deadline - Date.now()), 1)});
+            return;
+        } catch (err) {
+            if (Date.now() >= deadline) throw err;
+        }
+    }
+};
+
 const selectDispatchType = async (debitorDialog, type, configTitle) => {
-    await lib.clickOnElement(debitorDialog, `${fieldWrap('edocument_dispatch_type')} .x-form-trigger`);
-    await lib.clickOnElementWithLabel(debitorDialog, '.x-combo-list-item', type);
+    await pickComboItem(debitorDialog, 'edocument_dispatch_type', type);
     await waitForFieldValue(debitorDialog, 'edocument_dispatch_config', configTitle);
 };
 
@@ -175,12 +199,11 @@ describe('Dispatch config of debitors', () => {
 
         // pick two transports, each one gets a row
         const customDialog = await openConfig(debitorDialog, 'edocument_dispatch_config');
-        for (const type of [TYPES.email, TYPES.manual]) {
-            await lib.clickOnElement(customDialog, `${fieldWrap('dispatch_type')} .x-form-trigger`);
-            await lib.clickOnElementWithLabel(customDialog, '.x-combo-list-item', type);
+        for (const [index, type] of [TYPES.email, TYPES.manual].entries()) {
+            await pickComboItem(customDialog, 'dispatch_type', type);
+            await customDialog.waitForFunction((count) => [...document.querySelectorAll('.x-grid3-row')].filter((row) => row.offsetParent).length === count,
+                {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, index + 1);
         }
-        await customDialog.waitForFunction(() => [...document.querySelectorAll('.x-grid3-row')].filter((row) => row.offsetParent).length === 2,
-            {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
         await expectRowsFit(customDialog);
 
         // configure each transport: row → its dialog → config dialog of the transport
@@ -226,7 +249,8 @@ describe('Dispatch config of debitors', () => {
         for (const dialog of [transportDialog, rowDialog, savedDialog, savedDebitorDialog]) {
             await lib.clickOnElementWaitPageClosed(dialog, 'button', CANCEL_BUTTON);
         }
-    });
+    // NOTE: opens 13 dialogs - 45 seconds in the CI, more than the default timeout (60 seconds) on a busy runner
+    }, 180000);
 
     test('dispatch a booked invoice with the manual config of its debitor', async () => {
         // manual dispatch with instructions and without document types
