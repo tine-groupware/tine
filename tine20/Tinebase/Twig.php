@@ -26,14 +26,23 @@ class Tinebase_Twig
     public const TWIG_AUTOESCAPE = 'autoEscape';
     public const TWIG_LOADER = 'loader';
     public const TWIG_CACHE = 'cache';
+    /**
+     * what the template renders, e.g. TEMPLATE_CONTEXT_DOCX - functions like renderMarkdown() depend on it
+     */
+    public const TWIG_TEMPLATE_CONTEXT = 'templateContext';
+
+    public const TEMPLATE_CONTEXT_DOCX = 'docx';
 
     /**
      * @var Twig_Environment
      */
     protected $_twigEnvironment = null;
 
+    protected ?string $_templateContext = null;
+
     public function __construct(protected Zend_Locale $_locale, protected Zend_Translate $_translate, array $_options = [])
     {
+        $this->_templateContext = $_options[self::TWIG_TEMPLATE_CONTEXT] ?? null;
 
         if (isset($_options[self::TWIG_LOADER])) {
             $twigLoader = $_options[self::TWIG_LOADER];
@@ -221,6 +230,24 @@ class Tinebase_Twig
         return $this->_twigEnvironment;
     }
 
+    public function getTemplateContext(): ?string
+    {
+        return $this->_templateContext;
+    }
+
+    /**
+     * twig function renderMarkdown(): markdown text for the template context - unknown context: unaltered
+     *
+     * docx: bullet lists, bold, italic, underlined (<u>) and strikethrough, see Tinebase_Export_Richtext_DocxMarkdown
+     */
+    public function renderMarkdown(?string $markdown): ?string
+    {
+        if (null === $markdown || self::TEMPLATE_CONTEXT_DOCX !== $this->_templateContext) {
+            return $markdown;
+        }
+        return Tinebase_Export_Richtext_DocxMarkdown::toMarkedText($markdown);
+    }
+
     /**
      * adds twig function to the twig environment to be used in the templates
      */
@@ -337,6 +364,10 @@ class Tinebase_Twig
             
             return implode(', ', $tags->getTitle());
         }));
+        $this->_twigEnvironment->addFunction(new \Twig\TwigFunction(
+            'renderMarkdown',
+            fn(?string $markdown) => $this->renderMarkdown($markdown)
+        ));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction('renderModel', fn($modelName) => $modelName::getConfiguration()->recordName));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction('renderTitle', function ($record, $modelName) {
             if (! $record instanceof Tinebase_Record_Interface) {
