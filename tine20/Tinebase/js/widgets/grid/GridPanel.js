@@ -1365,6 +1365,7 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
                 reader: this.recordProxy.getReader(),
                 remoteSort: this.storeRemoteSort,
                 sortInfo: this.defaultSortInfo,
+                defaultSortInfo: this.defaultSortInfo,
                 groupField: 'month',
                 listeners: {
                     scope: this,

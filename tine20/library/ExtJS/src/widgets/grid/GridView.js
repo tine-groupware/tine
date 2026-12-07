@@ -1439,6 +1439,8 @@ viewConfig: {
 
         if (!isStateIdChanged && !isModeChanged) return false;
 
+        // applyState only sets the sorting of remote sorted stores, compare with the sorting of the loaded data
+        const loadedSortInfo = this.grid?.store?.sortInfo;
         if (this.grid && currentGridStateId) {
             this.grid.stateId = this.latestGridStateId;
             if (currentGridState) {
@@ -1484,10 +1486,16 @@ viewConfig: {
             cm.setHidden(col.index, hidden, true);
 
         });
-        // handle sorting too
-        const sortInfo = currentGridState?.sort;
-        if (sortInfo && JSON.stringify(this.grid.store.sortInfo) !== JSON.stringify(sortInfo)) {
-            this.grid.store.sort(sortInfo.field, sortInfo.direction);
+        // handle sorting too (grids with a state): the one column layout has no header to sort by -> always the default
+        // sorting (no sorting of other layouts), the other layouts: their saved sorting or the default one
+        const defaultSortInfo = this.grid.store.defaultSortInfo;
+        const sortInfo = mode.name === 'oneColumn' ? defaultSortInfo : (currentGridState?.sort ?? defaultSortInfo);
+        if (currentGridStateId && sortInfo?.field) {
+            const direction = sortInfo.direction ?? 'ASC';
+            const isLoaded = loadedSortInfo?.field === sortInfo.field && loadedSortInfo?.direction === direction;
+            // no load started yet (e.g. first layout): the initial load of the grid uses the sorting, only set it
+            const isLoadStarted = !!this.grid.store.lastOptions;
+            this.grid.store[isLoaded || !isLoadStarted ? 'setDefaultSort' : 'sort'](sortInfo.field, direction);
         }
 
         if (!currentGridState && this.hasRows()) {
