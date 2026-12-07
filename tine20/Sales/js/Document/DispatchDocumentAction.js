@@ -11,7 +11,7 @@
 import getTwingEnv from "twingEnv";
 // #endif
 
-import AbstractAction from "./AbstractAction"
+import AbstractAction, { handleRequestError } from "./AbstractAction"
 import { createAttachedDocument } from "./CreatePaperSlipAction"
 import DispatchHistoryDialog from "./DispatchHistoryDialog"
 import "../Model/Document/DispatchHistory"
@@ -80,26 +80,28 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                     this.mask.show()
 
                     try {
-                        if (! await Tine.Sales.dispatchDocument(className, record.id)) {
-                            if (await Ext.MessageBox.confirm(
-                                app.formatMessage('Nothing was dispatched'),
-                                app.formatMessage('Do you want to dispatch manually by email?')
-                            ) === 'yes') {
-                                this.menu.items.get(0).handler.call(this, cmp, true)
-                            } else {
-                                Ext.ux.MessageBox.msg(app.formatMessage('Document successfully dispatched.'));
+                        try {
+                            if (! await Tine.Sales.dispatchDocument(className, record.id)) {
+                                if (await Ext.MessageBox.confirm(
+                                    app.formatMessage('Nothing was dispatched'),
+                                    app.formatMessage('Do you want to dispatch manually by email?')
+                                ) === 'yes') {
+                                    this.menu.items.get(0).handler.call(this, cmp, true)
+                                } else {
+                                    Ext.ux.MessageBox.msg(app.formatMessage('Document successfully dispatched.'));
+                                }
                             }
+
+                        } catch (e) {
+                            await handleRequestError(e, app.formatMessage('Dispatching not Possible'));
                         }
 
-                    } catch (e) {
-                        e.data.title = this.app.formatMessage('Dispatching not Possible');
-                        await Tine.Tinebase.ExceptionHandler.handleRequestException(e);
+                        record = await record.constructor.getProxy().promiseLoadRecord(record)
+                        this.editDialog ? this.editDialog.loadRecord(record, true) : null
+                    } finally {
+                        // also if the server can't be reached for the reload
+                        this.mask.hide()
                     }
-
-                    record = await record.constructor.getProxy().promiseLoadRecord(record)
-                    this.editDialog ? this.editDialog.loadRecord(record, true) : null
-
-                    this.mask.hide()
                 }
 
                 if (record.get(statusFieldName) === 'MANUAL_DISPATCH') {
