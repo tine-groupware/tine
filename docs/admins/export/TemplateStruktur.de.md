@@ -125,6 +125,33 @@ ________________________________________________________________________________
 Text: Hier erfolgt die weitere Ausgabe.
 ~~~
 
+**Tabellen: Datensatzzeile**  
+
+Steht in einer Tabelle ein Platzhalter mit `record` (z.B. `{{ record.title }}`), ist die erste Tabellenzeile mit so einem Platzhalter die *Datensatzzeile*: Der Export wiederholt sie für jeden Datensatz - mit allen Formatierungen und Zeileneigenschaften der Vorlage. Zeilen davor (z.B. die Kopfzeile mit den Spaltenüberschriften) und danach (z.B. Summen) werden einmal ausgegeben.  
+Bei gruppierten Exporten wird eine Tabellenzeile mit `${GROUP_HEADER}`, `${GROUP_FOOTER}` oder `${GROUP_SEPARATOR}` vor, nach bzw. zwischen den Gruppen ausgegeben.
+
+***Beispiel - Positionen eines Belegs:***
+~~~
+| Pos.                    | Produkt / Leistung | Menge                 |
+| {{ record.pos_number }} | {{ record.title }} | {{ record.quantity }} |
+| Summe                   |                    | {{ ... }}             |
+~~~
+Die Kopfzeile (Zeile 1) und die Summenzeile (Zeile 3) werden einmal ausgegeben, die Datensatzzeile (Zeile 2) für jede Position.
+
+**Tabellen: Seitenumbruch in einer Datensatzzeile**  
+
+Ob eine Datensatzzeile (z.B. eine Position mit langer Beschreibung) über zwei Seiten umbrechen darf, ist eine Eigenschaft der Tabellenzeile in der Vorlage. Sie wird an der Datensatzzeile eingestellt:
+
+- Microsoft Word: *Tabelleneigenschaften* → Registerkarte *Zeile* → „Zeilenwechsel auf Seiten zulassen“
+- LibreOffice Writer: *Tabelleneigenschaften* → Registerkarte *Textfluss* → „Zeilenumbruch an Seiten- und Spaltenenden zulassen“
+- OnlyOffice (ab Version 10.0): Cursor in die Datensatzzeile, rechte Seitenleiste *Tabellen-Einstellungen* → *Zeilen- und Spaltengröße* → „Zeilenumbruch über Seiten hinweg zulassen“
+
+Ist die Option ausgeschaltet, steht jede Datensatzzeile vollständig auf einer Seite: Passt sie nicht mehr auf die Seite, beginnt sie auf der nächsten. Eine Zeile, die höher als eine ganze Seite ist, wird trotzdem umbrochen.
+
+> *Hinweis:*  
+> In OnlyOffice ist *Tabelle – Erweiterte Einstellungen* → *Zelle* → „Zeilenumbruch“ der Textumbruch innerhalb einer Zelle, nicht der Seitenumbruch der Zeile. Ältere OnlyOffice-Versionen (vor 10.0) haben keine Option für den Seitenumbruch einer Zeile - dann die Vorlage in Word oder LibreOffice anpassen.  
+> „Als Überschriftenzeile wiederholen“ gehört nur an die Kopfzeile der Tabelle. An der Datensatzzeile wäre jede ausgegebene Zeile eine Überschriftenzeile - der Export entfernt die Markierung deshalb von der Datensatzzeile und den Gruppenzeilen.
+
 **Datasource Block**  
 
 Mit Hilfe von `DATASOURCE`Blöcken, können diverse Daten für den Export aufbereitet werden.  
