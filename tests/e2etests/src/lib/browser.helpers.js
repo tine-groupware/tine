@@ -295,7 +295,7 @@ export default {
      * @param {puppeteer.Page} page
      * @param {string} selector
      * @param {Object} [options] - Optional settings.
-     * @param {number} [options.timeout=5000] - this.getEnvInt('TEST_TIMEOUT_ACTIONABLE')
+     * @param {number} [options.timeout=TEST_TIMEOUT_ACTIONABLE] - Max time in ms to wait for the element to appear.
      * @param {number} [options.clickCount=1]
      * @param {string} [options.button=left]
      * @returns {Promise<void>}

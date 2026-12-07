@@ -31,9 +31,7 @@ export default {
         global.page = await helpers.createConfiguredPage(global.browser);
         const page = global.page;
 
-        await page.goto(this.getEnvStr('TEST_URL'), { waitUntil: 'domcontentloaded', timeout: this.getEnvInt('TEST_TIMEOUT_BROWSER') });
-        await expectPuppeteer(page).toMatchElement('title', { text: this.getEnvStr('TEST_BRANDING_TITLE') });
-
+        await this.gotoBrowserPage(page);
         await helpers.switchToGermanIfNeeded(page);
         await helpers.quietClientLogInFirefox(page);
 
@@ -88,9 +86,7 @@ export default {
         });
         const page = global.page;
 
-        await page.goto(this.getEnvStr('TEST_URL') + '/setup.php', {waitUntil: 'domcontentloaded', timeout: this.getEnvInt('TEST_TIMEOUT_BROWSER')});
-        await expectPuppeteer(page).toMatchElement('title', {text: this.getEnvStr('TEST_BRANDING_TITLE')});
-
+        await this.gotoBrowserPage(page, this.getEnvStr('TEST_URL') + '/setup.php');
         await helpers.switchToGermanIfNeeded(page);
         await helpers.quietClientLogInFirefox(page);
 
@@ -100,6 +96,20 @@ export default {
         });
 
         await this.waitForAppReady(page);
+    },
+
+    gotoBrowserPage: async function (page, url = this.getEnvStr('TEST_URL')) {
+        const response = await page.goto(url, {waitUntil: 'domcontentloaded', timeout: this.getEnvInt('TEST_TIMEOUT_BROWSER')});
+        if (response && !response.ok()) {
+            throw new Error(`Failed to load ${url}: HTTP ${response.status()} ${response.statusText()}`);
+        }
+        await this.waitForElement(page, 'body');
+        try {
+            await expectPuppeteer(page).toMatchElement('title', {text: this.getEnvStr('TEST_BRANDING_TITLE')});
+        } catch (error) {
+            const message = await page.$eval('.modal.vue-message-box.show', (el) => el.innerText).catch(() => null);
+            throw message ? new Error(`tine shows an error instead of the login: ${message}`) : error;
+        }
     },
 
     /**
