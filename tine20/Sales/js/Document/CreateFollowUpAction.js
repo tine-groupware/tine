@@ -3,8 +3,10 @@
  *
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2022-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2022-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
+import { getRememberedDateChange } from './rememberedDateChange'
+
 Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
     Tine.Tinebase.ApplicationStarter.isInitialised()]).then(() => {
     const app = Tine.Tinebase.appMgr.get('Sales')
@@ -99,7 +101,9 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                 if (unbooked.length) {
                     if (await Ext.MessageBox.confirm(
                         app.formatMessage('Book unbooked { sourceRecordsName }', { sourceRecordsName }),
-                        app.formatMessage('Creating followup { targetRecordsName } is allowed for booked { sourceRecordsName } only. Book selected { sourceRecordsName } now?', { sourceRecordsName, targetRecordsName })
+                        app.formatMessage('Creating followup { targetRecordsName } is allowed for booked { sourceRecordsName } only. Book selected { sourceRecordsName } now?', { sourceRecordsName, targetRecordsName }), null, null,
+                        // own state: "don't ask again" for booking is decided here, not by the status box of the edit dialog
+                        'sales-document-confirm-book-for-followup'
                     ) !== 'yes') { return false }
 
                     // @TODO: maybe we should define default booked state somehow? e.g. offer should be accepted (not only send) or let the user select?
@@ -112,17 +116,23 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                         const notToday = _.reduce(unbooked, (acc, record) => {
                             return _.concat(acc, record.get('date') && record.get('date').format('Ymd') !== new Date().format('Ymd') ? record : []);
                         }, [])
-                        !booked && notToday.length ? _.each(await Tine.widgets.dialog.MultiOptionsDialog.getOption({
-                            title: app.formatMessage('Change Document Date?'),
-                            questionText: app.formatMessage('Please select the { sourceRecordsName } where you want to change the document date to today.', { sourceRecordsName}),
-                            allowMultiple: true,
-                            allowEmpty: true,
-                            allowCancel: true,
-                            height: notToday.length * 30 + 100,
-                            options: notToday.map((source) => {
-                                return { text: source.getTitle() || ' - ' + ': ' + Tine.Tinebase.common.dateRenderer(source.get('date')), name: source.id, checked: notToday.length === 1, source }
-                            })
-                        }), (option) => { _.find(unbooked, { id: option.name }).set('date', new Date().clearTime()) }) : null;
+                        const rememberedDateChange = getRememberedDateChange()
+                        if (!booked && notToday.length && rememberedDateChange) {
+                            // same answer as remembered in the edit dialog
+                            if (rememberedDateChange === 'yes') notToday.forEach((record) => record.set('date', new Date().clearTime()))
+                        } else if (!booked && notToday.length) {
+                            _.each(await Tine.widgets.dialog.MultiOptionsDialog.getOption({
+                                title: app.formatMessage('Change Document Date?'),
+                                questionText: app.formatMessage('Please select the { sourceRecordsName } where you want to change the document date to today.', { sourceRecordsName}),
+                                allowMultiple: true,
+                                allowEmpty: true,
+                                allowCancel: true,
+                                height: notToday.length * 30 + 100,
+                                options: notToday.map((source) => {
+                                    return { text: source.getTitle() || ' - ' + ': ' + Tine.Tinebase.common.dateRenderer(source.get('date')), name: source.id, checked: notToday.length === 1, source }
+                                })
+                            }), (option) => { _.find(unbooked, { id: option.name }).set('date', new Date().clearTime()) });
+                        }
                     } catch (e) {/* USERABORT */ mask.hide(); return; }
 
                     await unbooked.asyncForEach(async (record) => {
