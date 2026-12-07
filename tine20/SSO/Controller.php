@@ -180,6 +180,17 @@ class SSO_Controller extends Tinebase_Controller_Event
             ]));
         } catch (Tinebase_Exception_NotFound) {
             return new \Laminas\Diactoros\Response(status: 401);
+        } catch (\League\OAuth2\Server\Exception\OAuthServerException $e) {
+            // missing, invalid, expired or revoked access token: error response of RFC 6750 section 3
+            // (OpenID Connect Core 1.0 section 5.3.3) instead of an uncaught exception / http 500
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' ' . $e->getMessage()
+                    . ($e->getHint() ? ' Hint: ' . $e->getHint() : ''));
+            }
+            $wwwAuthenticate = $request->hasHeader('authorization') ? 'Bearer error="invalid_token"' : 'Bearer';
+            return $e->generateHttpResponse(new \Laminas\Diactoros\Response(headers: [
+                'Cache-Control' => 'no-store',
+            ]))->withHeader('WWW-Authenticate', $wwwAuthenticate);
         }
         return $response;
     }
