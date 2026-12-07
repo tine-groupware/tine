@@ -940,12 +940,15 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
 
         $this->_transformBodyTags($config);
 
+        /** @var HTMLPurifier_URIDefinition $uri */
+        $uri = $config->getDefinition('URI');
+        // never load anything from relative uris - the browser resolves them against the tine server
+        $uri->addFilter(new Felamimail_HTMLPurifier_URIFilter_RemoveRelativeURI(), $config);
+
         // add uri filter
         // TODO could be improved by adding on demand button if loading external resources is allowed
         //   or only load uris of known recipients
         if (Felamimail_Config::getInstance()->get(Felamimail_Config::FILTER_EMAIL_URIS)) {
-            /** @var HTMLPurifier_URIDefinition $uri */
-            $uri = $config->getDefinition('URI');
             $uri->addFilter(new Felamimail_HTMLPurifier_URIFilter_TransformURI(), $config);
         }
 
