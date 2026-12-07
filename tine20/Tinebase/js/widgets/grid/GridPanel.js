@@ -1980,7 +1980,7 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
 
             // roving tabindex: the selected row becomes the tab stop of the grid
             this.focusSelectedRowOnSync = true;
-            this.scheduleRovingTabIndexSync();
+            this.syncRovingTabIndex();
         }, this);
 
         if (this.usePagingToolbar) {
@@ -2232,27 +2232,13 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
     initRovingTabIndex: function(grid) {
         const view = grid.getView();
 
-        this.rovingTabIndexTask = new Ext.util.DelayedTask(this.syncRovingTabIndex, this);
-        this.on('beforedestroy', () => this.rovingTabIndexTask.cancel());
-
         ['refresh', 'rowsinserted', 'rowupdated', 'rowremoved'].forEach((eventName) => {
-            view.on(eventName, this.scheduleRovingTabIndexSync, this);
+            view.on(eventName, this.syncRovingTabIndex, this);
         });
         view.mainBody.on('focusin', this.onGridBodyFocusIn, this);
         view.mainBody.on('focusout', this.onGridBodyFocusOut, this);
 
         this.syncRovingTabIndex();
-    },
-
-    /**
-     * (re)renders of the grid view happen in bulk, so we sync the tabindex buffered
-     *
-     * @return {void}
-     */
-    scheduleRovingTabIndexSync: function() {
-        if (this.rovingTabIndexTask) {
-            this.rovingTabIndexTask.delay(10);
-        }
     },
 
     /**
