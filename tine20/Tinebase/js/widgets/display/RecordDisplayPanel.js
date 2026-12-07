@@ -106,7 +106,8 @@ Tine.widgets.display.RecordDisplayPanel = Ext.extend(Ext.ux.display.DisplayPanel
             headlineItems.push({
                 flex: 0.5,
                 xtype: 'ux.displayfield',
-                style: 'text-align: right;',
+                // same padding as the title: the same margin on both sides of the headline
+                style: 'padding: 3px; text-align: right;',
                 cls: 'x-ux-display-header',
                 name: this.recordClass.getMeta('containerProperty'),
                 htmlEncode: false,
