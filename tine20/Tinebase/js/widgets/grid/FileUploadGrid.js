@@ -163,6 +163,22 @@ Tine.widgets.grid.FileUploadGrid = Ext.extend(Ext.grid.EditorGridPanel, {
         this.actionUpdater.updateActions(this.selModel, [_.get(this, 'record.data')]);
     },
 
+    /**
+     * renames a file of the grid - the file of the record is renamed when the record is saved
+     *
+     * @param {Ext.data.Record} record
+     * @param {String} name
+     */
+    setFileName: function (record, name) {
+        if (_.isFunction(_.get(record, 'set'))) {
+            record.set('name', name);
+            const tempFile = record.get('tempFile');
+            if (tempFile) {
+                _.set(tempFile, 'name', name);
+            }
+        }
+    },
+
     setReadOnly: function (readOnly) {
         this.readOnly = readOnly;
         this.action_add.setDisabled(readOnly);
@@ -307,15 +323,7 @@ Tine.widgets.grid.FileUploadGrid = Ext.extend(Ext.grid.EditorGridPanel, {
             this.action_rename = Tine.Filemanager.nodeActionsMgr.get('rename', {
                 initialApp: this.app,
                 sm: this.getSelectionModel(),
-                executor: function(record, text) {
-                    if (_.isFunction(_.get(record, 'set'))) {
-                        record.set('name', text);
-                        const tempFile = record.get('tempFile');
-                        if (tempFile) {
-                            _.set(tempFile, 'name', text);
-                        }
-                    }
-                }
+                executor: this.setFileName.createDelegate(this)
             });
             this.action_preview = Tine.Filemanager.nodeActionsMgr.get('preview', {
                 initialApp: this.app,
