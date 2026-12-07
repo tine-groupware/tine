@@ -591,14 +591,14 @@ class Courses_JsonTest extends TestCase
             $id . ' not member of the students group ' . print_r($newUserMemberships, TRUE));
 
         $oldValue = Courses_Config::getInstance()->{Courses_Config::TEACHER_GROUPS};
-        $raii = new Tinebase_RAII(fn() => Courses_Config::getInstance()->{Courses_Config::TEACHER_GROUPS} = $oldValue);
+        $raii = $this->_addCleanup(fn() => Courses_Config::getInstance()->{Courses_Config::TEACHER_GROUPS} = $oldValue);
         Courses_Config::getInstance()->{Courses_Config::TEACHER_GROUPS} = [
             Tinebase_Group::getInstance()->getDefaultAdminGroup()->getId(),
         ];
 
         $this->_json->resetPassword($newUser->toArray(), 'test', false);
 
-        unset($raii);
+        $raii();
     }
     
     /**

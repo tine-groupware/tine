@@ -385,10 +385,10 @@ class Calendar_Controller_EventGrantsTests extends Calendar_TestCase
 
     public function testSyncCleanUpNoResults(): void
     {
-        $preferenceRaii = new Tinebase_RAII(fn() => Tinebase_Core::getPreference(Calendar_Config::APP_NAME)->setValue(Calendar_Preference::SYNC_FREE_BUSY_EVENTS, true));
+        $preferenceRaii = $this->_addCleanup(fn() => Tinebase_Core::getPreference(Calendar_Config::APP_NAME)->setValue(Calendar_Preference::SYNC_FREE_BUSY_EVENTS, true));
         Tinebase_Core::getPreference(Calendar_Config::APP_NAME)->setValue(Calendar_Preference::SYNC_FREE_BUSY_EVENTS, false);
         $this->_assertPrivateEvent(action: 'sync', expectResult: false);
-        unset($preferenceRaii);
+        $preferenceRaii();
     }
     
     /**

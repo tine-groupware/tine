@@ -102,7 +102,7 @@ CSV
         $node = Tinebase_FileSystem::getInstance()->stat($path . '/import.csv');
 
         $oldValue = Tinebase_Config::getInstance()->{Tinebase_Config::ACCOUNT_TWIG_LOGIN};
-        $raii = new Tinebase_RAII(function() use($oldValue) {
+        $raii = $this->_addCleanup(function () use ($oldValue) {
             $oldValue ? Tinebase_Config::getInstance()->{Tinebase_Config::ACCOUNT_TWIG_LOGIN} = $oldValue :
                 Tinebase_Config::getInstance()->delete(Tinebase_Config::ACCOUNT_TWIG_LOGIN);
             Setup_Controller::getInstance()->clearCacheDir();
@@ -272,6 +272,6 @@ CSV
         self::assertNotNull($mailAccount);
         self::assertEquals('av31-b.boteng@mail.test', $mailAccount->name);
 
-        unset($raii);
+        $raii();
     }
 }

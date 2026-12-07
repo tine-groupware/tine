@@ -136,7 +136,7 @@ class EFile_EFileNodeTest extends TestCase
     public function testNoRenameConfig(): void
     {
         $newConfig = $oldConfig = EFile_Config::getInstance()->{EFile_Config::TIER_TOKEN_RENAME};
-        $raii = new Tinebase_RAII(fn() => EFile_Config::getInstance()->{EFile_Config::TIER_TOKEN_RENAME} = $oldConfig);
+        $raii = $this->_addCleanup(fn() => EFile_Config::getInstance()->{EFile_Config::TIER_TOKEN_RENAME} = $oldConfig);
 
         $newConfig[EFile_Model_EFileTierType::TIER_TYPE_FILE] = false;
         EFile_Config::getInstance()->{EFile_Config::TIER_TOKEN_RENAME} = $newConfig;
@@ -150,7 +150,7 @@ class EFile_EFileNodeTest extends TestCase
         $this->assertTrue(Tinebase_FileSystem::getInstance()->isDir($filePath . '1'));
         $this->assertTrue(Tinebase_FileSystem::getInstance()->isFile($childPath));
 
-        unset($raii);
+        $raii();
     }
 
     /**
@@ -548,7 +548,9 @@ class EFile_EFileNodeTest extends TestCase
     {
         $this->_createEFileTree();
 
-        $raii = new Tinebase_RAII(function() { Tinebase_Core::set(Tinebase_Core::REQUEST, null); });
+        $raii = $this->_addCleanup(function () {
+            Tinebase_Core::set(Tinebase_Core::REQUEST, null);
+        });
         $headerToken = str_replace('_', '-', EFile_Config::TREE_NODE_FLD_TIER_TYPE);
         $request = Tinebase_Http_Request::fromString(
             "OPTIONS /index.php HTTP/1.1\r\n".
@@ -577,7 +579,7 @@ class EFile_EFileNodeTest extends TestCase
         $this->_assertEFile($path . '/03 - A2', EFile_Model_EFileTierType::TIER_TYPE_MASTER_PLAN, '03 - A2', '//03', '03');
         $this->_assertEFile($path . '/01 - A/01 - B/000001 - C/000005 - Z', EFile_Model_EFileTierType::TIER_TYPE_DOCUMENT, '000005 - Z', '//01.01/000001-000005', '000005');
 
-        unset($raii);
+        $raii();
     }
 
     public function testCreateEFileTree($createEFileTree = true)
@@ -658,7 +660,7 @@ class EFile_EFileNodeTest extends TestCase
         // prepare test environment
         $oldFsModLog = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}
             ->{Tinebase_Config::FILESYSTEM_MODLOGACTIVE};
-        $raii = new Tinebase_RAII(function() use($oldFsModLog) {
+        $raii = $this->_addCleanup(function () use ($oldFsModLog) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}
                 ->{Tinebase_Config::FILESYSTEM_MODLOGACTIVE} = $oldFsModLog;
         });
@@ -684,7 +686,7 @@ class EFile_EFileNodeTest extends TestCase
 
         $this->testCreateEFileTree(false);
 
-        unset($raii);
+        $raii();
     }
 
     public function testMultiBasePath()
@@ -694,7 +696,7 @@ class EFile_EFileNodeTest extends TestCase
             '/shared/multi/'
         ];
 
-        $raii = new Tinebase_RAII(function() {
+        $raii = $this->_addCleanup(function () {
             EFile_Config::getInstance()->{EFile_Config::BASE_PATH} = ['/shared/'];
         });
 
@@ -728,6 +730,6 @@ class EFile_EFileNodeTest extends TestCase
 
         $this->testCreateEFileTree();
 
-        unset($raii);
+        $raii();
     }
 }

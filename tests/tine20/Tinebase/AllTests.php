@@ -39,6 +39,7 @@ class Tinebase_AllTests
         $suite->addTestSuite(Tinebase_CoreTest::class);
         $suite->addTestSuite(Tinebase_DateTimeTest::class);
         $suite->addTestSuite(Tinebase_ExceptionTest::class);
+        $suite->addTestSuite(Tinebase_TestCleanupTest::class);
         $suite->addTestSuite(Tinebase_LdapTest::class);
         $suite->addTestSuite(Tinebase_ModelConfigurationTest::class);
         $suite->addTestSuite(Tinebase_UserTest::class);

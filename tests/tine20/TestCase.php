@@ -26,6 +26,8 @@ use ParagonIE\ConstantTime\Base32;
  */
 abstract class TestCase extends \PHPUnit\Framework\TestCase
 {
+    use TestCleanupTrait;
+
     /**
      * transaction id if test is wrapped in an transaction
      * 

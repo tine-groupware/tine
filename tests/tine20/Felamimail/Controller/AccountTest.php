@@ -284,7 +284,7 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
      */
     public function testUseEmailAsLoginName()
     {
-        $raii = new Tinebase_RAII(function () {
+        $raii = $this->_addCleanup(function () {
             Tinebase_EmailUser::clearCaches();
         });
 
@@ -312,7 +312,7 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
         $this->assertEquals(Tinebase_Core::getUser()->accountEmailAddress, $this->_account->user);
 
         // for unused variable check only
-        unset($raii);
+        $raii();
     }
 
     /**
