@@ -1,5 +1,13 @@
+import fs from 'fs';
+import path from 'path';
+import {fileURLToPath} from 'url';
 import dotenv from 'dotenv';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 dotenv.config();
+
+const vendorRoot = path.resolve(__dirname, '../../../tine20/vendor/metaways');
 
 // jest silently falls back to wrong values (no tests found, CPU-based worker count) if these are missing
 for (const name of ['TEST_DIR', 'TEST_WORKER']) {
@@ -16,7 +24,7 @@ export default {
     },
     roots: [
         "<rootDir>",
-        process.env.PWD + "../../../tine20/vendor/metaways"
+        ...(fs.existsSync(vendorRoot) ? [vendorRoot] : []),
     ],
     testMatch: [
         "**/" + process.env.TEST_DIR + "/**/*.test.js",

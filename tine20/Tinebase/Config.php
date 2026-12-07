@@ -1009,6 +1009,11 @@ class Tinebase_Config extends Tinebase_Config_Abstract
     public const MONITORING_EMAILS = 'monitoringEmails';
     public const MONITORING_EMAIL_THRESHOLD = 'monitoringEmailThreshold';
 
+    public const EXTERNAL_MONITORING = 'externalMonitoring';
+    public const EXTERNAL_MONITORING_ENABLED = 'monitoringEnabled';
+    public const EXTERNAL_MONITORING_SERVER_URL = 'serverUrl';
+    public const EXTERNAL_MONITORING_REQUEST_TIMEOUT = 'requestTimeout';
+
     public const TINE20_URL = 'tine20URL';
     public const TINE20_URL_USEFORJSCLIENT = 'tine20URLUseForJSClient';
 
@@ -3872,6 +3877,55 @@ class Tinebase_Config extends Tinebase_Config_Abstract
             self::SETBYADMINMODULE => true,
             self::SETBYSETUPMODULE => true,
         ],
+
+        self::EXTERNAL_MONITORING => array(
+            //_('External Monitoring')
+            self::LABEL => 'External Monitoring',
+            //_('External Monitoring Service')
+            self::DESCRIPTION => 'External Monitoring Service',
+            self::TYPE => 'object',
+            self::CLASSNAME => Tinebase_Config_Struct::class,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE => false,
+            self::SETBYSETUPMODULE => false,
+            self::CONTENT => array(
+                self::EXTERNAL_MONITORING_ENABLED => [
+                    //_('Enable Service')
+                    self::LABEL => 'Enable Service',
+                    //_('Enables the External Monitoring Service.')
+                    self::DESCRIPTION => 'Enables the External Monitoring Service.',
+                    self::TYPE => self::TYPE_BOOL,
+                    self::CLIENTREGISTRYINCLUDE => false,
+                    self::SETBYADMINMODULE => false,
+                    self::SETBYSETUPMODULE => false,
+                    self::DEFAULT_STR => false,
+                ],
+                self::EXTERNAL_MONITORING_SERVER_URL => [
+                    //_('Server URL')
+                    self::LABEL => 'Server URL',
+                    //_('Server URL of the External Monitoring Service.')
+                    self::DESCRIPTION => 'Server URL of the External Monitoring Service.',
+                    self::TYPE => 'string',
+                    self::CLIENTREGISTRYINCLUDE => FALSE,
+                    self::SETBYADMINMODULE => FALSE,
+                    self::SETBYSETUPMODULE => FALSE,
+                    self::DEFAULT_STR => 'http://monitor:3000',
+                ],
+                self::EXTERNAL_MONITORING_REQUEST_TIMEOUT => [
+                    //_('Request Timeout')
+                    self::LABEL => 'Request Timeout',
+                    //_('External Monitoring Service Request Timeout (in Seconds).')
+                    self::DESCRIPTION => 'External Monitoring Service Request Timeout (in Seconds).',
+                    self::TYPE => 'integer',
+                    self::CLIENTREGISTRYINCLUDE => true,
+                    self::SETBYADMINMODULE => true,
+                    self::SETBYSETUPMODULE => false,
+                    self::DEFAULT_STR => 180,
+                ]
+            ),
+            self::DEFAULT_STR => array(),
+        ),
+
         self::TINE20_URL => [
             //_('Tine20 URL')
             self::LABEL => 'Tine20 URL',

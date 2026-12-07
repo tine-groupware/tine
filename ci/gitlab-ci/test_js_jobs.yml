@@ -89,7 +89,7 @@
     - if: $PIPELINE_TYPE =~ /default-tests/
     - if: $PIPELINE_TYPE =~ /mr-tests/
     - if: $PIPELINE_TYPE =~ /e2e-tests/
-    - if: $CI_COMMIT_TAG
+    - if: $PIPELINE_TYPE =~ /release(,|$)/
 js-e2e-tests-source:
   extends: .js-e2e-tests-source
   rules:
@@ -143,6 +143,37 @@ js-e2e-tests-source-php-version-matrix:
     - if: $JS_E2E_TESTS_SOURCE_TYPE != "matrix"
       when: never
     - !reference [.js-e2e-tests-source, rules]
+# E2E monitor smoke test (tests/e2etests/src/monitor/monitor.md): creates the bookmarks of
+# MONITOR_BOOKMARKS_JSON, then opens them. allow_failure: the targets are external pages.
+js-e2e-monitor-tests-source:
+  extends: .js-e2e-tests-source
+  script:
+    - export TEST_URL=http://tine:10443;
+    - while ! wget $TEST_URL; do sleep 1; done
+    - cd $TINE20ROOT/tests/e2etests
+    - node src/monitor/sync-bookmarks.mjs
+    - npm run test:monitor -- --reporters=default --reporters=./jest.reporter.monitor.mjs --reporters=jest-junit
+  after_script:
+    - cp ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/tests/e2etests/junit.xml ${CI_PROJECT_DIR}/junit.xml
+  artifacts:
+    when: always
+    paths:
+      - ${CI_PROJECT_DIR}/tine20.log
+      - ${CI_PROJECT_DIR}/tests/e2etests/src/monitor/result.json
+      - ${CI_PROJECT_DIR}/tests/e2etests/screenshots/Error/
+    expire_in: 7 day
+  allow_failure: true
+  rules:
+    - if: $RUN_NO_TESTS == "true"
+      when: never
+    - if: $JS_E2E_MONITOR_TESTS_SOURCE == "false"
+      when: never
+    - if: $JS_E2E_TESTS_SOURCE_TYPE != "sequential" && $JS_E2E_TESTS_SOURCE_TYPE != "matrix"
+      when: never
+    - if: $JS_E2E_MONITOR_TESTS_SOURCE == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $JS_E2E_MONITOR_TESTS_SOURCE_MERGE_REQUEST == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /js-e2e-monitor-tests-source/
+    - if: $PIPELINE_TYPE =~ /release(,|$)/
 
 js-unit-tests:
   image: dockerregistry.metaways.net/tine20/docker/node:26.1.0-mw1

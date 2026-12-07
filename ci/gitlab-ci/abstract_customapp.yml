@@ -29,6 +29,7 @@ variables:
   # TODO activate when it's working for customapps
   #      see #3835[gitlab][ci] CI customapps e2etest ausführen lassen
   JS_E2E_TESTS_SOURCE: "false"
+  JS_E2E_MONITOR_TESTS_SOURCE: "false"
 
 docker_build_built:
   stage: build

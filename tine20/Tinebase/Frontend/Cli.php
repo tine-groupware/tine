@@ -932,9 +932,9 @@ class Tinebase_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
         return $result;
     }
 
-    protected function _logMonitoringResult($result, $message)
+    protected function _logMonitoringResult($result, $message, $logException = true)
     {
-        if ($result > 0) {
+        if ($result > 0 && $logException) {
             try {
                 Tinebase_Exception::log(new Tinebase_Exception($message));
             } catch (Throwable) {
@@ -1640,6 +1640,122 @@ fi';
             }
         }
         return null;
+    }
+
+    /**
+     * Provides a CLI endpoint that triggers the monitoring check for the external monitoring service.
+     * For configuration details, see tine-dev repository README.md file.
+     *
+     * @return integer
+     */
+    public function monitoringCheckExternal()
+    {
+        $monitorConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::EXTERNAL_MONITORING);
+        $enabled = $monitorConfig->{Tinebase_Config::EXTERNAL_MONITORING_ENABLED};
+        $serverUrl = $monitorConfig->{Tinebase_Config::EXTERNAL_MONITORING_SERVER_URL};
+        $confTimeoutValue = $monitorConfig->{Tinebase_Config::EXTERNAL_MONITORING_REQUEST_TIMEOUT};
+        $requestTimeout = (is_numeric($confTimeoutValue) && (float)$confTimeoutValue > 0) ? (float)$confTimeoutValue : 180;
+
+        if (!$enabled) {
+            $result = 0;
+            $message = 'EXTERNAL MONITORING INACTIVE';
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
+        if (empty($serverUrl)) {
+            $result = 2;
+            $message = 'EXTERNAL MONITORING CRIT: server URL missing';
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
+        $cmd = sprintf('curl -s -S -m %d -X POST -w "\n%%{http_code}" %s/run 2>&1', $requestTimeout, $serverUrl);
+
+        $responseLines = [];
+        $responseCode = 0;
+        exec($cmd, $responseLines, $responseCode);
+
+        // stderr is merged (2>&1) so curl error messages (e.g. "Could not resolve host") are captured in $responseLines, not the console.
+        // Last line is always the HTTP status code, written by curl (-w "%{http_code}"); 0 if no response was received.
+        $httpCode = (int)array_pop($responseLines);
+
+        // Response should now be valid JSON after removing the last array element.
+        $rawResponse = implode("\n", $responseLines);
+        $jsonResponse = json_decode($rawResponse, true);
+
+        // A run is already in progress (e.g. check interval shorter than run duration).
+        if ($httpCode === 409) {
+            $result = 1;
+            $message = 'EXTERNAL MONITORING WARN: a monitor test run is already in progress';
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
+        // Invalid response: curl failed, unexpected HTTP status code, or body is not JSON.
+        if ($responseCode > 0 || $httpCode !== 200 || is_null($jsonResponse)) {
+            $result = 2;
+            // Last non-empty line (e.g. a curl error message) for diagnostics.
+            $lastLine = '';
+            foreach (array_reverse($responseLines) as $line) {
+                if ($line !== '') {
+                    $lastLine = $line;
+                    break;
+                }
+            }
+            $message = sprintf('EXTERNAL MONITORING CRIT: invalid response | responseCode=%s;httpCode=%s;lastLine=%s;', $responseCode, $httpCode, $this->_sanitizeMonitoringValue($lastLine));
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
+        $payload = (array) ($jsonResponse['payload'] ?? []);
+        $testsOk = (bool) ($jsonResponse['ok'] ?? false);
+        $testsName = $this->_sanitizeMonitoringValue($payload['name'] ?? '');
+        $testsStatus = $this->_sanitizeMonitoringValue($payload['status'] ?? '');
+        $testsFailed = $this->_sanitizeMonitoringValue($payload['failedTests'] ?? '');
+        $errorMessages = $this->_sanitizeMonitoringValue($payload['errorMessages'] ?? '');
+        $testsDuration = (float) ($jsonResponse['durationMs'] ?? 0);
+        $testsTimestamp = $this->_sanitizeMonitoringValue($payload['timestamp'] ?? '');
+
+        // Test(s) failed with errors.
+        if (!$testsOk || $testsStatus !== 'OK' || !empty($testsFailed)) {
+            $result = 1;
+            $message = 'EXTERNAL MONITORING FAIL: tests with errors';
+            $message .= sprintf(' | name=%s;status=%s;failedTests=%s;errorMessages=%s;duration=%d;timestamp=%s;', $testsName, $testsStatus, $testsFailed, $errorMessages, $testsDuration, $testsTimestamp);
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
+        // Success.
+        $result = 0;
+        $message = 'EXTERNAL MONITORING OK';
+        $message .= sprintf(' | name=%s;status=%s;duration=%d;timestamp=%s;', $testsName, $testsStatus, $testsDuration, $testsTimestamp);
+        $this->_logMonitoringResult($result, $message, false);
+        echo $message . "\n";
+        return $result;
+    }
+
+    /**
+     * Sanitize a value for inclusion in the monitoring plugin output line.
+     *
+     * @param mixed $value
+     * @param int $maxLength
+     * @return string
+     */
+    protected function _sanitizeMonitoringValue($value, $maxLength = 200): string
+    {
+        $value = (string) $value;
+        $value = str_replace(['|', ';', '=', "'", '"', ':'], '_', $value);
+        $value = (string) preg_replace('/\s+/', '_', $value);
+        if (mb_strlen($value) > $maxLength) {
+            $value = mb_substr($value, 0, $maxLength - 1) . '~';
+        }
+        return $value;
     }
 
     /**
