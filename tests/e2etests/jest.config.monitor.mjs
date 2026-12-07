@@ -1,10 +1,15 @@
+import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from "url";
+import dotenv from 'dotenv';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-import dotenv from 'dotenv';
+// Precedence: real env vars (e.g. k8s) > .env.monitor > .env (dotenv never overrides existing vars)
+dotenv.config({path: path.resolve(__dirname, '.env.monitor')});
 dotenv.config({path: path.resolve(__dirname, '.env')});
-dotenv.config({path: path.resolve(__dirname, '.env.monitor'), override: true});
+
+const vendorRoot = path.resolve(__dirname, '../../tine20/vendor/metaways');
 
 // jest silently falls back to wrong values (no tests found, CPU-based worker count) if these are missing
 for (const name of ['TEST_DIR', 'TEST_WORKER']) {
@@ -22,7 +27,7 @@ export default {
     },
     roots: [
         "<rootDir>",
-        process.env.PWD + "../../../tine20/vendor/metaways"
+        ...(fs.existsSync(vendorRoot) ? [vendorRoot] : []),
     ],
     testMatch: [
         "**/" + process.env.TEST_DIR + "/monitor/**/*.test.js"
