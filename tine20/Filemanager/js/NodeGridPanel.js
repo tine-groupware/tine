@@ -207,12 +207,19 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
     },
 
     async getThumbnailUrl(record) {
-        if ((record.get('contenttype') || '').startsWith('image/')) {
+        const contenttype = record.get('contenttype') || '';
+
+        // the node isn't on the server (yet): local record of a new document (no id) or an upload in progress
+        if (!record.get('id') || contenttype.startsWith('vnd.adobe.partial-upload')) {
+            return null;
+        }
+
+        if (contenttype.startsWith('image/')) {
             return Tine.Filemanager.Model.Node.getDownloadUrl(record, record.get('revision'), 'inline');
         }
 
         this._thumbCache = this._thumbCache || {};
-        const key = `${record.get('id') || record.get('path')}:${record.get('revision')}`;
+        const key = `${record.get('id')}:${record.get('revision')}`;
 
         if (!this._thumbCache[key]) {
             const previewUrl = Ext.urlEncode({
