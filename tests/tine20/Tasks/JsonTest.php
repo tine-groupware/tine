@@ -157,7 +157,7 @@ class Tasks_JsonTest extends TestCase
         $tempPath = Tinebase_TempFile::getTempPath();
         $tempFileId = Tinebase_TempFile::getInstance()->createTempFile($tempPath)->getId();
         file_put_contents($tempPath, 'someData');
-        $raii = new Tinebase_RAII(fn () => unlink($tempPath));
+        $raii = $this->_addCleanup(fn () => unlink($tempPath));
         $returned['attachments'] = [
             ['tempFile' => $tempFileId],
         ];
@@ -179,7 +179,7 @@ class Tasks_JsonTest extends TestCase
         $this->assertSame($ts, $returned['alarms'][0][Tinebase_Model_Alarm::FLD_SNOOZE_TIME]);
         $this->assertSame($ts, $returned['alarms'][0][Tinebase_Model_Alarm::FLD_ACK_TIME]);
 
-        unset($raii);
+        $raii();
     }
 
     public function testCreateDependentTask()

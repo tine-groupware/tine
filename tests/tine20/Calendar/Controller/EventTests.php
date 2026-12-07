@@ -311,7 +311,11 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $persistentEvent = $this->_controller->create($event);
 
         $oldNoSyncValue = $this->_controller->doNoSyncDeclinedAttendeeEvents(true);
-        $noSyncRaii = new Tinebase_RAII(fn() => $this->_controller->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue));
+        $this->_addCleanup(function () use ($oldNoSyncValue) {
+            $this->_controller->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue);
+            // the facade keeps this event controller instance, tearDown() unsets it: later tests need a new facade
+            Calendar_Controller_MSEventFacade::unsetInstance();
+        });
         Calendar_Controller_MSEventFacade::unsetInstance();
         $msEventFacade = Calendar_Controller_MSEventFacade::getInstance();
 
@@ -1192,12 +1196,12 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
             . $event->dtend->format('Ymd\THis\Z'), $body);
 
         // tine reads its own free/busy (the organizer must be a cal-address, otherwise the VFREEBUSY is skipped)
-        $testDataRaii = new Tinebase_RAII(fn() => Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = null);
+        $testDataRaii = $this->_addCleanup(fn() => Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = null);
         Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = $body;
         $result = (new Calendar_Frontend_Json())->getExternalFreeBusyInfo([
             Addressbook_Model_ExternalFreeBusyUrl::FLD_URL => 'https://',
         ]);
-        unset($testDataRaii);
+        $testDataRaii();
         $dtstart = $event->dtstart->getClone()->setTimezone(Tinebase_Core::getUserTimezone())->toString();
         $eventFb = array_values(array_filter($result, fn($fb) => $fb['dtstart'] === $dtstart));
         $this->assertCount(1, $eventFb, 'busy time of the event not found in ' . print_r($result, true));
@@ -1710,7 +1714,7 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $event1->attendee->getFirstRecord()->status = Calendar_Model_Attender::STATUS_DECLINED;
 
         $oldNoSyncValue = $this->_controller->doNoSyncDeclinedAttendeeEvents(true);
-        $raii = new Tinebase_RAII(fn() => $this->_controller->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue));
+        $raii = $this->_addCleanup(fn() => $this->_controller->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue));
         /*$event1 = */$this->_controller->create($event1);
         $event2 = $this->_controller->create($event2);
 
@@ -1720,7 +1724,7 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $this->assertSame(1, $result->count());
         $this->assertSame($event2->getId(), $result->getFirstRecord()->getId());
 
-        unset($raii);
+        $raii();
     }
 
     public function testGetChangesForRecurEventsForOneself()

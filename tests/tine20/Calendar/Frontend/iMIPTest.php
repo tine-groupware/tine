@@ -100,7 +100,7 @@ class Calendar_Frontend_iMIPTest extends TestCase
 
         $calCtrl = Calendar_Controller_Event::getInstance();
         $calCtrl->getBackend()->externalOrganizerEventsSkipAclCheck(true);
-        $raii = new Tinebase_RAII(fn() =>  $calCtrl->getBackend()->externalOrganizerEventsSkipAclCheck(false));
+        $this->_addCleanup(fn() =>  $calCtrl->getBackend()->externalOrganizerEventsSkipAclCheck(false));
         $calCtrl->sendNotifications(false);
 
         $createdEvent = $calCtrl->create($event);

@@ -98,7 +98,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
             ['id' => 'TEST', 'value' => 'test', 'system' => false, 'order' => 100, 'color' => '#FF0000']
         );
         Calendar_Config::getInstance()->{Calendar_Config::ATTENDEE_ROLES}->records->addRecord($attendeeRole);
-        $raii = new Tinebase_RAII(function() use($attendeeRole) {
+        $raii = $this->_addCleanup(function () use ($attendeeRole) {
             Calendar_Config::getInstance()->{Calendar_Config::ATTENDEE_ROLES}->records->removeRecord($attendeeRole);
         });
         $_SERVER['HTTP_USER_AGENT'] = 'CalendarStore/5.0 (1127); iCal/5.0 (1535); Mac OS X/10.7.1 (11B26)';
@@ -116,7 +116,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
         $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
         $this->assertSame('TEST', $updatedEvent->attendee->find('user_id', $this->_getTestUserContact()->getId())->role);
 
-        unset($raii);
+        $raii();
     }
 
     public function testUndeleteEventByCreate()
@@ -805,7 +805,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
 
         $calCtrl = Calendar_Controller_Event::getInstance();
         $oldAcl = $calCtrl->getBackend()->externalOrganizerEventsSkipAclCheck(true);
-        $raii = new Tinebase_RAII(fn() => $calCtrl->getBackend()->externalOrganizerEventsSkipAclCheck($oldAcl));
+        $this->_addCleanup(fn() => $calCtrl->getBackend()->externalOrganizerEventsSkipAclCheck($oldAcl));
         $record = $calCtrl->get($record->getId());
         
         $this->assertEquals('New Event', $record->summary);

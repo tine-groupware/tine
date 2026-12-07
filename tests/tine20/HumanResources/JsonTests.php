@@ -1784,7 +1784,7 @@ class HumanResources_JsonTests extends HumanResources_TestCase
         $expander[Tinebase_Record_Expander::EXPANDER_PROPERTIES]['contracts'][Tinebase_Record_Expander::EXPANDER_PROPERTIES]['employee_id'] = [];
 
         $oldRequest = Tinebase_Core::getRequest();
-        $raii = new Tinebase_RAII(fn() => Tinebase_Core::set(Tinebase_Core::REQUEST, $oldRequest));
+        $raii = $this->_addCleanup(fn() => Tinebase_Core::set(Tinebase_Core::REQUEST, $oldRequest));
         Tinebase_Core::set(Tinebase_Core::REQUEST, Tinebase_Http_Request::fromString(
             "GET / HTTP/1.1\r\n" .
             'X-TINE20-REQUEST-CONTEXT-' . Tinebase_Frontend_Json_Abstract::REQUEST_CONTEXT_EXPANDER . ': ' . json_encode($expander)
@@ -1797,7 +1797,7 @@ class HumanResources_JsonTests extends HumanResources_TestCase
         $employeeJson = $this->_json->getEmployee($employeeJson['id']);
         $this->assertIsArray($employeeJson['contracts'][0]['employee_id']);
 
-        unset($raii);
+        $raii();
         Tinebase_Record_Expander_DataRequest::clearCache();
 
         $employeeJson = $this->_json->getemployee($employeeJson['id']);

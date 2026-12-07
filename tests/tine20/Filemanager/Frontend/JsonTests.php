@@ -744,7 +744,7 @@ class Filemanager_Frontend_JsonTests extends TestCase
         $tempPath = Tinebase_TempFile::getTempPath();
         $tempFileId = Tinebase_TempFile::getInstance()->createTempFile($tempPath);
         file_put_contents($tempPath, 'someData');
-        $raii = new Tinebase_RAII(fn () => @unlink($tempPath));
+        $raii = $this->_addCleanup(fn () => @unlink($tempPath));
         $result = $this->_getUit()->createNodes([$sharedContainerNode['path'] . '/file1'],
             Tinebase_Model_Tree_FileObject::TYPE_FILE, [$tempFileId], false);
 
@@ -772,7 +772,7 @@ class Filemanager_Frontend_JsonTests extends TestCase
         $contact = $result['results'][0];
         self::assertTrue(isset($contact['attachments']) && is_array($contact['attachments']) &&
             count($contact['attachments']) === 1, 'attachments not resolved in search()');
-        unset($raii);
+        $raii();
     }
 
     public function testOverwriteFileNode()
@@ -1173,7 +1173,7 @@ class Filemanager_Frontend_JsonTests extends TestCase
         ];
         $oldCfg = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}
             ->{Tinebase_Config::FILESYSTEM_DEFAULT_GRANTS};
-        $cfgRaii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}
+        $cfgRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}
             ->{Tinebase_Config::FILESYSTEM_DEFAULT_GRANTS} = $oldCfg);
         Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}
             ->{Tinebase_Config::FILESYSTEM_DEFAULT_GRANTS} = $cfg;
@@ -1196,7 +1196,7 @@ class Filemanager_Frontend_JsonTests extends TestCase
         $this->assertFalse($result[0]['account_grants']['deleteGrant']);
         $this->assertFalse($result[0]['account_grants']['adminGrant']);
 
-        unset($cfgRaii);
+        $cfgRaii();
     }
     
     /**
