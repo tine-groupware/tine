@@ -37,6 +37,7 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
     public const FLD_BOOKED_PLACES = 'booked_places';
     public const FLD_AVAILABLE_PLACES = 'available_places';
     public const FLD_OPTIONS = 'options';
+    public const FLD_FORM = 'form';
     public const FLD_REGISTRATIONS = 'registrations';
     public const FLD_APPOINTMENTS = 'appointments';
     public const FLD_DESCRIPTION = 'description';
@@ -109,6 +110,26 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                         EventManager_Model_Registration::FLD_BOOKED_OPTIONS   => [
                             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                                 EventManager_Model_BookedOption::FLD_OPTION => []
+                            ],
+                        ],
+                        EventManager_Model_Registration::FLD_FORM_RESPONSE    => [
+                            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                                Forms_Model_FormResponse::FLD_ANSWERS => [],
+                            ],
+                        ],
+                    ],
+                ],
+                self::FLD_FORM => [
+                    Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                        Forms_Model_Form::FLD_ITEMS => [
+                            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                                Forms_Model_FormItem::FLD_LABEL         => [],
+                                Forms_Model_FormItem::FLD_DESCRIPTION   => [],
+                                Forms_Model_FormItem::FLD_CHOICES       => [
+                                    Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                                        Forms_Model_Choice::FLD_LABEL => [],
+                                    ],
+                                ],
                             ],
                         ],
                     ],
@@ -286,6 +307,8 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                 self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => true],
                 self::INPUT_FILTERS     => [Zend_Filter_Empty::class => null],
                 self::UI_CONFIG         => [
+                    // replaced by form (Forms)
+                    self::DISABLED          => true,
                     self::COLUMNS           => [
                         EventManager_Model_Option::FLD_GROUP,
                         EventManager_Model_Option::FLD_NAME_OPTION,
@@ -302,6 +325,35 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                     self::MODEL_NAME                => EventManager_Model_Option::MODEL_NAME_PART,
                 ],
             ],
+            // the questions of the registration - saved after the registrations (Tinebase saves the dependent record
+            // lists first), whose answers belong to the stored form: the registration dialog answers only the stored
+            // questions
+            self::FLD_FORM              => [
+                self::TYPE                  => self::TYPE_RECORD,
+                self::LABEL                 => 'Form', // _('Form')
+                self::NULLABLE              => true,
+                self::VALIDATORS            => [Zend_Filter_Input::ALLOW_EMPTY => true],
+                self::COPY_OMIT             => true,
+                self::CONFIG                => [
+                    self::APP_NAME                  => Forms_Config::APP_NAME,
+                    self::MODEL_NAME                => Forms_Model_Form::MODEL_NAME_PART,
+                    self::DEPENDENT_RECORDS         => true,
+                    // read / written with the event - Forms checks no access of its own
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
+                    self::REF_ID_FIELD              => Forms_Model_Form::FLD_OWNER_ID,
+                    self::ADD_FILTERS               => [
+                        ['field' => Forms_Model_Form::FLD_OWNER_MODEL, 'operator' => 'equals', 'value' => self::class],
+                    ],
+                    self::FORCE_VALUES              => [
+                        Forms_Model_Form::FLD_OWNER_MODEL => self::class,
+                    ],
+                ],
+                // edited in an own tab of the edit dialog (Forms)
+                self::UI_CONFIG             => [
+                    self::DISABLED                  => true,
+                ],
+            ],
             self::FLD_REGISTRATIONS     => [
                 self::TYPE                  => self::TYPE_RECORDS,
                 self::LABEL                 => 'Event Registrations', // _('Event Registrations')
@@ -315,7 +367,6 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                         EventManager_Model_Registration::FLD_FUNCTION,
                         EventManager_Model_Registration::FLD_STATUS,
                         EventManager_Model_Registration::FLD_SOURCE,
-                        EventManager_Model_Registration::FLD_BOOKED_OPTIONS,
                         EventManager_Model_Registration::FLD_DESCRIPTION,
                         EventManager_Model_Registration::FLD_REGISTRATION_DATE,
                     ],

@@ -48,6 +48,51 @@ class EventManager_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         $this->_applicationName = EventManager_Config::APP_NAME;
     }
 
+    /**
+     * saves an event with its form and registrations - the answers of the registrations are not checked (the
+     * admin may change everything, also book a full choice)
+     *
+     * @param array $recordData
+     * @param bool $duplicateCheck
+     * @return array
+     */
+    public function saveEvent($recordData, $duplicateCheck = true)
+    {
+        return $this->_withoutFormsValidation(fn() => $this->_save(
+            $recordData,
+            EventManager_Controller_Event::getInstance(),
+            EventManager_Model_Event::MODEL_NAME_PART,
+            'id',
+            [$duplicateCheck]
+        ));
+    }
+
+    /**
+     * @param array $recordData
+     * @param bool $duplicateCheck
+     * @return array
+     */
+    public function saveRegistration($recordData, $duplicateCheck = true)
+    {
+        return $this->_withoutFormsValidation(fn() => $this->_save(
+            $recordData,
+            EventManager_Controller_Registration::getInstance(),
+            EventManager_Model_Registration::MODEL_NAME_PART,
+            'id',
+            [$duplicateCheck]
+        ));
+    }
+
+    protected function _withoutFormsValidation(callable $fn)
+    {
+        $old = Forms_Controller_FormResponse::getInstance()->doValidation(false);
+        try {
+            return $fn();
+        } finally {
+            Forms_Controller_FormResponse::getInstance()->doValidation($old);
+        }
+    }
+
     public function getRegistryData()
     {
         $registryData = parent::getRegistryData();

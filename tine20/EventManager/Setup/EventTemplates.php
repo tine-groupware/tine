@@ -46,20 +46,12 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
      */
     protected $_models = [
         EventManager_Model_Event::MODEL_NAME_PART,
-        EventManager_Model_Option::MODEL_NAME_PART,
         EventManager_Model_Registration::MODEL_NAME_PART,
         EventManager_Model_Appointment::MODEL_NAME_PART,
         EventManager_Model_Selection::MODEL_NAME_PART,
     ];
 
     private ?array $_templateContext = null;
-
-    private const OPTION_TYPES = [
-        'checkbox'   => [EventManager_Model_CheckboxOption::class,  'setOptionConfigCheckboxDemoData'],
-        'text_input' => [EventManager_Model_TextInputOption::class, 'setOptionConfigTextInputDemoData'],
-        'text'       => [EventManager_Model_TextOption::class,      'setOptionConfigTextDemoData'],
-        'file'       => [EventManager_Model_FileOption::class,      'setOptionConfigFileDemoData'],
-    ];
 
     /**
      * the constructor
@@ -91,38 +83,6 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
             ]);
 
             return EventManager_Controller_Event::getInstance()->search($filter)->count() > 0;
-        } catch (Tinebase_Exception_NotFound) {
-            return false;
-        }
-    }
-
-    public static function hasOptionTemplatesBeenRun(): bool
-    {
-        try {
-            $containerName = EventManager_Config::getInstance()
-                ->get(EventManager_Config::EVENT_TEMPLATES_CONTAINER_NAME);
-            $container = Tinebase_Container::getInstance()->getContainerByName(
-                EventManager_Model_Event::class,
-                $containerName,
-                Tinebase_Model_Container::TYPE_SHARED
-            );
-
-            $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Event::class, [
-                ['field' => 'container_id', 'operator' => 'equals', 'value' => $container->getId()],
-            ]);
-
-            if (EventManager_Controller_Event::getInstance()->search($filter)->count() > 0) {
-                $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-                    EventManager_Model_EventLocalization::class,
-                    [
-                        ['field' => 'type', 'operator' => 'equals', 'value' => 'name'],
-                        ['field' => 'text', 'operator' => 'equals', 'value' => 'Veranstaltung für Optionsvorlagen'],
-                    ]
-                );
-                return EventManager_Controller_EventLocalization::getInstance()->search($filter)->count() > 0;
-            }
-
-            return false;
         } catch (Tinebase_Exception_NotFound) {
             return false;
         }
@@ -160,7 +120,6 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
     protected function _onCreate()
     {
         $this->createTemplates();
-        $this->createEventForOptionTemplates();
     }
 
     public function createTemplates(): void
@@ -170,56 +129,74 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
         }
         $this->_templateContext = null;
 
-        $config = EventManager_Config::getInstance();
-        $notRequired = [
-            EventManager_Model_Option::FLD_OPTION_REQUIRED =>
-                $config->get(EventManager_Config::OPTION_REQUIRED_TYPE)->records->getById('2'),
-        ];
-        $conditional = [
-            EventManager_Model_Option::FLD_OPTION_REQUIRED =>
-                $config->get(EventManager_Config::OPTION_REQUIRED_TYPE)->records->getById('3'),
-            EventManager_Model_Option::FLD_DISPLAY =>
-                $config->get(EventManager_Config::DISPLAY_TYPE)->records->getById('2'),
-        ];
-
-        $templates = [];
+        $notRequired = [Forms_Model_FormItem::FLD_REQUIRED => Forms_Model_FormItem::REQUIRED_NO];
+        $indented = [Forms_Model_FormItem::FLD_INDENTATION => 2];
+        // declarations to accept: a checkbox to tick (the default of a consent is yes / no, e.g. for the GDPR)
+        $tickToAccept = [Forms_Model_FormItem::FLD_CONFIG => [Forms_ItemType_Consent::CONFIG_YES_NO => false]];
 
         // template 1
-        $gGemeinde = 'Hier mit melde ich mein Kind zur Erstkommunionsvorbereitung in folgender Gemeinde an:';
-        $templates[] = $this->_createTemplate('Erstkommunion', [
-            $this->_opt('checkbox', 'Hl. Familie', $gGemeinde, 1),
-            $this->_opt('checkbox', 'St. Hedwig', $gGemeinde, 2),
-            $this->_opt('checkbox', 'St. Annen', $gGemeinde, 3),
-            $this->_opt('checkbox', 'Mein Kind wurde innerhalb der Pfarrei XXX getauft.', 'Taufe', 10),
-            $this->_opt('text_input', 'Taufdatum', 'Taufe', 11, [false]),
-            $this->_opt('text_input', 'Taufort', 'Taufe', 12, [false]),
-            $this->_opt('text_input', 'Taufkirche', 'Taufe', 13, [false]),
-            $this->_opt('text_input', 'Name der Mutter', 'Taufe', 14, [false]),
-            $this->_opt('text_input', 'Name des vaters', 'Taufe', 15, [false]),
-            $this->_opt('file', 'Kopie der Taufurkunde (wenn vorhanden)', 'Taufe', 16, [false]),
-            $this->_opt('text', 'Ich bin damit einverstanden, dass mein Kind:', '', 20),
-            $this->_opt('checkbox', 'mit Vornamen auf dem Liederzettel des Erstkommunionsgottesdienstes genannt wird', '', 21, extra: $notRequired),
-            $this->_opt('checkbox', 'mit Namen und Foto auf Aushängen in der Kirche zu sehen ist', '', 22),
-            $this->_opt('file', 'Datenschutzerklärung', 'Datenschutzinformation', 30, [true]),
+        $this->_createTemplate('Erstkommunion', [
+            $this->_choiceItem(
+                'Hier mit melde ich mein Kind zur Erstkommunionsvorbereitung in folgender Gemeinde an:',
+                [$this->_formChoice('Hl. Familie'), $this->_formChoice('St. Hedwig'), $this->_formChoice('St. Annen')]
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_SECTION, 'Taufe'),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'Mein Kind wurde innerhalb der Pfarrei XXX getauft.',
+                fields: $notRequired
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Taufdatum'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Taufort'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Taufkirche'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Name der Mutter'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Name des vaters'),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_FILE_UPLOAD,
+                'Kopie der Taufurkunde (wenn vorhanden)',
+                fields: $notRequired
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_TEXT, 'Ich bin damit einverstanden, dass mein Kind:'),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mit Vornamen auf dem Liederzettel des Erstkommunionsgottesdienstes genannt wird',
+                fields: $notRequired + $indented
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mit Namen und Foto auf Aushängen in der Kirche zu sehen ist',
+                fields: $indented
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_FILE_ACK, 'Datenschutzinformation', 'Datenschutzerklärung'),
         ]);
 
         // template 2
-        $gGemeinde = 'Aus welcher Gemeinde kommen Sie?';
-        $templates[] = $this->_createTemplate('Kinderbibeltag', [
-            $this->_opt('checkbox', 'Vegetarisch', 'Verpflegung', 1),
-            $this->_opt('checkbox', 'Mit Fleisch', 'Verpflegung', 2),
-            $this->_opt('text_input', 'Allergien/Unverträglichkeiten', 'Verpflegung', 3),
-            $this->_opt('checkbox', 'Heilige Familie', $gGemeinde, 10),
-            $this->_opt('checkbox', 'St. Hedwig', $gGemeinde, 11),
-            $this->_opt('checkbox', 'St. Annen', $gGemeinde, 12),
-            $this->_opt('text_input', 'Andere Gemeinde:', $gGemeinde, 13, [false]),
-            $this->_opt('text_input', '(optional)', 'Ihre Nachricht an uns', 14, extra: $notRequired),
+        $andereGemeinde = $this->_formChoice('Andere Gemeinde');
+        $gemeinde = $this->_choiceItem('Aus welcher Gemeinde kommen Sie?', [
+            $this->_formChoice('Heilige Familie'),
+            $this->_formChoice('St. Hedwig'),
+            $this->_formChoice('St. Annen'),
+            $andereGemeinde,
+        ]);
+        $this->_createTemplate('Kinderbibeltag', [
+            $this->_choiceItem('Verpflegung', [$this->_formChoice('Vegetarisch'), $this->_formChoice('Mit Fleisch')]),
+            $this->_item(Forms_Model_FormItem::TYPE_LONG_TEXT, 'Allergien/Unverträglichkeiten'),
+            $gemeinde,
+            $this->_item(
+                Forms_Model_FormItem::TYPE_SHORT_TEXT,
+                'Andere Gemeinde:',
+                fields: $indented + $this->_formVisibleIf($gemeinde, $andereGemeinde)
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_LONG_TEXT,
+                'Ihre Nachricht an uns',
+                '(optional)',
+                $notRequired
+            ),
         ], "Onkel Quentin wird uns am 19.09.2026 zwischen 10:00 und 16:00 Uhr mit auf seine Entdeckungsreise in die Geschichte von Petrus in seinem geheimnisvollen Buch nehmen. \n"
             . 'Wir freuen uns, dass Du beim Kinderbibeltag dabei sein möchtest!');
 
         // template 3
-        $gNotfall = 'Notfallkontakt in der Zeit des Zeltlagers:';
-        $gSchwimm = 'Schwimmkenntnisse des Kindes';
         $haftungIntro = 'Für uns gehört es zu einer guten Vorbereitung, auch alle rechtlichen Fragen vorher genau zu klären.
 Da unsere Leiter ehrenamtlich tätig sind, können wir ihnen keine weitgehende persönliche Haftung
 auferlegen. Unsere Haftung ist daher wie folgt auf die Versicherungsleistung beschränkt:';
@@ -236,114 +213,125 @@ Ich wurde über das Programm des Zeltlagers informiert und weiß, dass u. A. fol
 Programmpunkte durchgeführt werden: Stadttag, Nachtspiele, Sternlauf, Sauerei, Postenläufe,
 Waldspiele, Schwimmen, Küchen- & Klodienst';
 
-        $templates[] = $this->_createTemplate('Zeltlager', [
-            $this->_opt('text_input', 'Jahre', 'Alter im Zeltlager:', 1, [false]),
-            $this->_opt('text_input', 'Name', $gNotfall, 10, [false]),
-            $this->_opt('text_input', 'Telefonnummer', $gNotfall, 11, [false]),
-            $this->_opt('text_input', 'E-Mailadresse', $gNotfall, 12, [false]),
-            $this->_opt('text', 'Wir benötigen die nachfolgenden Angaben, um Ihr Kind während der Fahrt vor gesundheitlichen Gefahren bewahren und in Notfallsituationen richtig handeln zu können!', '', 20),
-            $this->_opt('checkbox', 'Unser/Mein Kind muss während der Fahrt Medikamente einnehmen', '', 21),
-            $this->_opt('text_input', 'Arzneimittel / Einnahmeturnus / Menge:', '', 22, extra: $conditional),
-            $this->_opt('checkbox', 'Es sind Allergien/Unverträglichkeiten zu beachten', '', 23),
-            $this->_opt('text_input', 'Unser/Mein Kind leidet unter folgenden Allergien/Unverträglichkeiten:', '', 24, extra: $conditional),
-            $this->_opt('text_input', 'Nahrungsgewohnheiten', '', 25),
-            $this->_opt('checkbox', 'Unser/Mein Kind ist Vergetarier/in:', '', 26),
-            $this->_opt('text', 'Ich bin damit einverstanden, dass...', '', 27),
-            $this->_opt('checkbox', 'mein Kind für bestimmte Unternehmungen und im begrenztem Umfang (z.B. Stadtbesichtigung, Einkäufe ect.) in Kleingruppen (mind. 3 Personen) ohne Aufsichtsperson unterwegs sein darf.', '', 28),
-            $this->_opt('checkbox', 'mein Kind an Badeausflügen unter Aufsicht teilnehmen kann.', '', 29),
-            $this->_opt('checkbox', 'Mein Kind ist Nichtschwimmer', $gSchwimm, 30, extra: $conditional),
-            $this->_opt('checkbox', 'Mein Kind ist Schwimmer/Schwimmerin', $gSchwimm, 31, extra: $conditional),
-            $this->_opt('text_input', 'Mein Kind hat folgendes Schwimmabzeichen', $gSchwimm, 32, extra: $conditional),
-            $this->_opt('checkbox', 'mein Kind in PKW/Kleinbus mit Leitenden als Fahrer/Fahrerin mitfahren darf.', '', 50),
-            $this->_opt('checkbox', 'mein Kind im Falle einer kleineren Verletzung (z.B. Schnitt, Schürfwunde, ect.) ein handelsübliches Pflaster erhält.', '', 51),
-            $this->_opt('checkbox', 'mein Kind bei einem Zeckenbiss die Zecke von einer Betreuungsperson entfernt bekommt.', '', 52),
-            $this->_opt('checkbox', 'mein Kind, wenn es ständig oder in einer schwerwiegenden Sache gegen die Anordnung der GruppenleiterInnen verstößt, nach Rücksprache mit Frau Ann-Kathrin Berndmeyer - pastorale Mitarbeiterin - und mir auf eigene Kosten und Verantwortung vorzeitig nach Hause geschickt oder von mir abgeholt werden kann.', '', 53),
-            $this->_opt('text_input', 'Sonstige Dinge, die beachtet werden müssen oder die Sie uns mitteilen möchten:', '', 60, extra: $notRequired),
-            $this->_opt('text', $haftungIntro, '', 70, [$haftungText]),
-            $this->_opt('checkbox', 'Hiermit erkläre ich/wir mich/uns einverstanden, dass ein geringfügiger Überschuss nicht an mich zurückgezahlt werden muss, sondern für die Zeltlager der folgenden Jahre verwendet werden darf.', 'Verzicht auf Rückerstattung Überschüsse', 80),
-            $this->_opt('file', 'Ich/Wir haben die "Belehrung für Eltern und Sonstige Sorgeberechtigte gem. §34 Abs. 5, S.2 Infektionsschutzgesetz (IfSG)" zur Kenntnis genommen.', 'Belehrung nach Infektionsschutzgesetz', 90),
-            $this->_opt('file', 'Einwilligungserklärung über die Erstellung von Foto und Videoaufnahmen meines Kindes während der Veranstaltung. (Bitte die Einwilligung ausfüllen und unterschrieben hier wieder hochladen)', 'Foto und Videoaufnahmen', 110, [false]),
-            $this->_opt('file', 'Datenschutz Information für das Zeltlager', 'Datenschutzhinweis', 200),
+        $medikamente = $this->_item(
+            Forms_Model_FormItem::TYPE_CONSENT,
+            'Unser/Mein Kind muss während der Fahrt Medikamente einnehmen',
+            fields: $notRequired
+        );
+        $allergien = $this->_item(
+            Forms_Model_FormItem::TYPE_CONSENT,
+            'Es sind Allergien/Unverträglichkeiten zu beachten',
+            fields: $notRequired
+        );
+        $baden = $this->_item(
+            Forms_Model_FormItem::TYPE_CONSENT,
+            'mein Kind an Badeausflügen unter Aufsicht teilnehmen kann.',
+            fields: $notRequired + $indented
+        );
+        $schwimmer = $this->_formChoice('Mein Kind ist Schwimmer/Schwimmerin');
+        $schwimmkenntnisse = $this->_choiceItem(
+            'Schwimmkenntnisse des Kindes',
+            [$this->_formChoice('Mein Kind ist Nichtschwimmer'), $schwimmer],
+            [Forms_Model_FormItem::FLD_INDENTATION => 3] + $this->_formVisibleIf($baden)
+        );
+
+        $this->_createTemplate('Zeltlager', [
+            $this->_item(Forms_Model_FormItem::TYPE_NUMBER, 'Alter im Zeltlager:', 'Jahre', [
+                Forms_Model_FormItem::FLD_CONFIG => [
+                    Forms_ItemType_Number::CONFIG_MIN       => 0,
+                    Forms_ItemType_Number::CONFIG_INTEGER   => true,
+                ],
+            ]),
+            $this->_item(Forms_Model_FormItem::TYPE_SECTION, 'Notfallkontakt in der Zeit des Zeltlagers:'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Name'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Telefonnummer'),
+            $this->_item(Forms_Model_FormItem::TYPE_SHORT_TEXT, 'E-Mailadresse'),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_TEXT,
+                'Wir benötigen die nachfolgenden Angaben, um Ihr Kind während der Fahrt vor gesundheitlichen Gefahren bewahren und in Notfallsituationen richtig handeln zu können!'
+            ),
+            $medikamente,
+            $this->_item(
+                Forms_Model_FormItem::TYPE_LONG_TEXT,
+                'Arzneimittel / Einnahmeturnus / Menge:',
+                fields: $indented + $this->_formVisibleIf($medikamente)
+            ),
+            $allergien,
+            $this->_item(
+                Forms_Model_FormItem::TYPE_LONG_TEXT,
+                'Unser/Mein Kind leidet unter folgenden Allergien/Unverträglichkeiten:',
+                fields: $indented + $this->_formVisibleIf($allergien)
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_LONG_TEXT, 'Nahrungsgewohnheiten'),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'Unser/Mein Kind ist Vergetarier/in:',
+                fields: $notRequired
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_TEXT, 'Ich bin damit einverstanden, dass...'),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mein Kind für bestimmte Unternehmungen und im begrenztem Umfang (z.B. Stadtbesichtigung, Einkäufe ect.) in Kleingruppen (mind. 3 Personen) ohne Aufsichtsperson unterwegs sein darf.',
+                fields: $indented + $tickToAccept
+            ),
+            $baden,
+            $schwimmkenntnisse,
+            $this->_item(
+                Forms_Model_FormItem::TYPE_SHORT_TEXT,
+                'Mein Kind hat folgendes Schwimmabzeichen',
+                fields: [Forms_Model_FormItem::FLD_INDENTATION => 3]
+                    + $this->_formVisibleIf($schwimmkenntnisse, $schwimmer)
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mein Kind in PKW/Kleinbus mit Leitenden als Fahrer/Fahrerin mitfahren darf.',
+                fields: $indented + $tickToAccept
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mein Kind im Falle einer kleineren Verletzung (z.B. Schnitt, Schürfwunde, ect.) ein handelsübliches Pflaster erhält.',
+                fields: $indented + $tickToAccept
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mein Kind bei einem Zeckenbiss die Zecke von einer Betreuungsperson entfernt bekommt.',
+                fields: $indented + $tickToAccept
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'mein Kind, wenn es ständig oder in einer schwerwiegenden Sache gegen die Anordnung der GruppenleiterInnen verstößt, nach Rücksprache mit der Leitung der Veranstaltung und mir auf eigene Kosten und Verantwortung vorzeitig nach Hause geschickt oder von mir abgeholt werden kann.',
+                fields: $indented + $tickToAccept
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_LONG_TEXT,
+                'Sonstige Dinge, die beachtet werden müssen oder die Sie uns mitteilen möchten:',
+                fields: $notRequired
+            ),
+            $this->_item(Forms_Model_FormItem::TYPE_TEXT, $haftungIntro, $haftungText),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_CONSENT,
+                'Verzicht auf Rückerstattung Überschüsse',
+                'Hiermit erkläre ich/wir mich/uns einverstanden, dass ein geringfügiger Überschuss nicht an mich zurückgezahlt werden muss, sondern für die Zeltlager der folgenden Jahre verwendet werden darf.',
+                fields: $tickToAccept
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_FILE_ACK,
+                'Belehrung nach Infektionsschutzgesetz',
+                'Ich/Wir haben die "Belehrung für Eltern und Sonstige Sorgeberechtigte gem. §34 Abs. 5, S.2 Infektionsschutzgesetz (IfSG)" zur Kenntnis genommen.'
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_FILE_UPLOAD,
+                'Foto und Videoaufnahmen',
+                'Einwilligungserklärung über die Erstellung von Foto und Videoaufnahmen meines Kindes während der Veranstaltung. (Bitte die Einwilligung ausfüllen und unterschrieben hier wieder hochladen)'
+            ),
+            $this->_item(
+                Forms_Model_FormItem::TYPE_FILE_ACK,
+                'Datenschutzhinweis',
+                'Datenschutz Information für das Zeltlager'
+            ),
         ]);
 
         Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Event Templates were created');
-
-        $this->_applyOptionRules($templates, [
-            'Arzneimittel / Einnahmeturnus / Menge:' =>
-                'Unser/Mein Kind muss während der Fahrt Medikamente einnehmen',
-            'Unser/Mein Kind leidet unter folgenden Allergien/Unverträglichkeiten:' =>
-                'Es sind Allergien/Unverträglichkeiten zu beachten',
-            'Mein Kind ist Nichtschwimmer' =>
-                'mein Kind an Badeausflügen unter Aufsicht teilnehmen kann.',
-            'Mein Kind ist Schwimmer/Schwimmerin' =>
-                'mein Kind an Badeausflügen unter Aufsicht teilnehmen kann.',
-            'Mein Kind hat folgendes Schwimmabzeichen' =>
-                'Mein Kind ist Schwimmer/Schwimmerin',
-        ]);
-    }
-
-    protected function _applyOptionRules(array $templates, array $rulesMap): void
-    {
-        foreach ($templates as $template) {
-            $byName = [];
-            foreach ($template->{EventManager_Model_Event::FLD_OPTIONS} as $opt) {
-                $byName[$opt->{EventManager_Model_Option::FLD_NAME_OPTION}] = $opt;
-            }
-
-            $changed = false;
-            foreach ($rulesMap as $dependentName => $triggerName) {
-                if (!isset($byName[$dependentName], $byName[$triggerName])) {
-                    continue;
-                }
-
-                $byName[$dependentName]->{EventManager_Model_Option::FLD_OPTION_RULE} = [
-                    $this->setOptionsRuleConfigDemoData($byName[$triggerName]->getId(), 1, ''),
-                ];
-                $changed = true;
-            }
-
-            if ($changed) {
-                EventManager_Controller_Event::getInstance()->update($template);
-            }
-        }
-    }
-
-    /**
-     * TODO should be translated
-     *
-     * @return void
-     */
-    public function createEventForOptionTemplates(): void
-    {
-        if (self::hasOptionTemplatesBeenRun()) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                Tinebase_Core::getLogger()->debug(
-                    __METHOD__ . '::' . __LINE__ . ' OptionTemplatesHasBeenRun');
-            }
-            return;
-        }
-        $this->_templateContext = null;
-
-        $options = array_map(
-            fn(array $o) => $o + [EventManager_Model_Option::FLD_IS_OPTION_TEMPLATE => true],
-            [
-                $this->_opt('checkbox', 'Konventionell', 'Verpflegung', 1),
-                $this->_opt('checkbox', 'Vegetarisch', 'Verpflegung', 2),
-                $this->_opt('checkbox', 'Vegan', 'Verpflegung', 3),
-                $this->_opt('checkbox', 'Ich nehme nicht an den Mahlzeiten teil', 'Verpflegung', 4),
-                $this->_opt('text_input', 'Allergien und Unverträglichkeiten', 'Verpflegung', 5),
-                $this->_opt('checkbox', 'Einzelzimmer', 'Unterbringung', 6),
-                $this->_opt('checkbox', 'Doppelzimmer', 'Unterbringung', 7),
-                $this->_opt('checkbox', 'Keine Übernachtung', 'Unterbringung', 8),
-                $this->_opt('text_input', 'Doppelzimmer mit...', 'Unterbringung', 9),
-                $this->_opt('file', 'Einwilligungserklärung über die Erstellung von Foto und Videoaufnahmen während der Veranstaltung. (Bitte die Einwilligung ausfüllen und unterschrieben hier wieder hochladen)', null, 20, [false]),
-                $this->_opt('file', 'Datenschutz Information', null, 30),
-            ]
-        );
-
-        $this->_createTemplate('Veranstaltung für Optionsvorlagen', $options);
-
-        Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Event for Option Templates was created');
     }
 
     protected function _getTemplateContext(): array
@@ -375,7 +363,7 @@ Waldspiele, Schwimmen, Küchen- & Klodienst';
 
     protected function _createTemplate(
         string $name,
-        array $options,
+        array $formItems,
         string $description = 'BESCHREIBUNG HIER'
     ): EventManager_Model_Event {
         $ctx = $this->_getTemplateContext();
@@ -396,32 +384,34 @@ Waldspiele, Schwimmen, Küchen- & Klodienst';
             EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS  => $ctx['contact_fields'],
             EventManager_Model_Event::FLD_REGISTRANT_CONTACT_FIELDS   => $ctx['contact_fields'],
             EventManager_Model_Event::FLD_IS_TEMPLATE                 => true,
-            EventManager_Model_Event::FLD_OPTIONS                     => $options,
+            EventManager_Model_Event::FLD_FORM                        => $this->_formData($name, $formItems),
             EventManager_Model_Event::FLD_REGISTRATIONS               => [],
             EventManager_Model_Event::FLD_APPOINTMENTS                => [],
             EventManager_Model_Event::FLD_DESCRIPTION                 => $this->_localized($description),
         ]));
     }
 
-    protected function _opt(
-        string $type,
-        string $name,
-        ?string $group,
-        int $sorting,
-        array $configArgs = [],
-        array $extra = []
-    ): array {
-        [$class, $configMethod] = self::OPTION_TYPES[$type];
-
-        $option = [
-            EventManager_Model_Option::FLD_NAME_OPTION         => $name,
-            EventManager_Model_Option::FLD_OPTION_CONFIG       => $this->$configMethod(...$configArgs),
-            EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS => $class,
-            EventManager_Model_Option::FLD_SORTING             => $sorting,
-        ];
-        if ($group !== null) {
-            $option[EventManager_Model_Option::FLD_GROUP] = $group;
+    /**
+     * a form item of a template event: files to acknowledge get the demo file
+     */
+    protected function _item(string $type, string $label, ?string $description = null, array $fields = []): array
+    {
+        if (Forms_Model_FormItem::TYPE_FILE_ACK === $type) {
+            $fields += [Forms_Model_FormItem::FLD_CONFIG => $this->_formFileAckConfig()];
         }
-        return $option + $extra;
+        return $this->_formItem($type, $label, $description, $fields);
+    }
+
+    /**
+     * a single choice item (former group of checkboxes)
+     */
+    protected function _choiceItem(string $label, array $choices, array $fields = []): array
+    {
+        return $this->_formItem(
+            Forms_Model_FormItem::TYPE_SINGLE_CHOICE,
+            $label,
+            null,
+            [Forms_Model_FormItem::FLD_CHOICES => $choices] + $fields
+        );
     }
 }

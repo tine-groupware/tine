@@ -37,11 +37,4 @@ class EventManager_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     {
         parent::_import($_opts);
     }
-
-    public function createEventForOptionTemplates(): int
-    {
-        EventManager_Setup_EventTemplates::getInstance()->createEventForOptionTemplates();
-
-        return 0;
-    }
 }

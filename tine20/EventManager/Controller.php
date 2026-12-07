@@ -26,9 +26,28 @@ class EventManager_Controller extends Tinebase_Controller_Event
 
     protected static $_defaultModel = EventManager_Model_Event::class;
 
+    /**
+     * the system custom field of Forms_Model_Form whose model config hook (formOwnerMCHookFun()) makes the events
+     * owners of forms (EventManager_Setup_Initialize::addFormOwnerCustomField())
+     */
+    public const FORM_OWNER_CUSTOM_FIELD = 'EventManagerFormOwner';
+
     protected function __construct()
     {
         $this->_applicationName = EventManager_Config::APP_NAME;
+    }
+
+    /**
+     * model config hook of Forms_Model_Form: the events are owners of forms - the form of an event has the grants of
+     * the event (delegated acl of Forms, see Forms_Model_Form)
+     */
+    public static function formOwnerMCHookFun(array &$fields, Tinebase_ModelConfiguration $mc): void
+    {
+        $models = &$fields[Forms_Model_Form::FLD_OWNER_MODEL][Tinebase_ModelConfiguration_Const::CONFIG]
+            [Tinebase_ModelConfiguration_Const::AVAILABLE_MODELS];
+        if (!in_array(EventManager_Model_Event::class, $models)) {
+            $models[] = EventManager_Model_Event::class;
+        }
     }
 
     public static function addFastRoutes(\FastRoute\RouteCollector $routeCollector): void
@@ -203,17 +222,17 @@ class EventManager_Controller extends Tinebase_Controller_Event
                         'Creates or updates a registration for an event',
                 ]
             ))->toArray());
-            $routeCollector->post('/files/{event_id}/{option_id}/{registration_id}', (
+            // a file for a question of the form, uploaded before the registration is sent
+            $routeCollector->post('/files/{event_id}/{item_id}', (
                 new Tinebase_Expressive_RouteHandler(
                     EventManager_Controller_Registration::class,
-                    'publicApiPostFileToFileManager',
+                    'publicApiPostFormFile',
                     [
                         Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
                         Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
                             [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
                         Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
-                            Tinebase_Model_Tree_Node::class => 'write',
-                            EventManager_Model_Registration::class => 'write',
+                            Tinebase_Model_TempFile::class => 'write',
                         ],
                         Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
                             Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
@@ -430,7 +449,7 @@ class EventManager_Controller extends Tinebase_Controller_Event
     public static function getEventSubFolderPath($eventId, array $folderPath): string
     {
         $eventController = EventManager_Controller_Event::getInstance();
-        $eventName = $eventController->getEventName($eventController->get($eventId));
+        $eventName = $eventController->getEventFolderName((string) $eventId);
 
         return $eventController->getEventFolderPath($eventName) . implode('', $folderPath);
     }
@@ -446,7 +465,7 @@ class EventManager_Controller extends Tinebase_Controller_Event
     {
         $fs = Tinebase_FileSystem::getInstance();
         $eventController = EventManager_Controller_Event::getInstance();
-        $eventName = $eventController->getEventName($eventController->get($eventId));
+        $eventName = $eventController->getEventFolderName((string) $eventId);
         $basePath = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_FOLDER_FILEMANAGER_PATH);
         $nodeController = Filemanager_Controller_Node::getInstance();
         $prefix = $fs->getApplicationBasePath('Filemanager') . '/folders/';

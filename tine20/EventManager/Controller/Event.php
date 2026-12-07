@@ -21,7 +21,8 @@ use Firebase\JWT\JWT;
  * @package     EventManager
  * @subpackage  Controller
  */
-class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
+class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract implements
+    Forms_Controller_FileOwnerInterface
 {
     /** @use Tinebase_Controller_SingletonTrait<EventManager_Controller_Event> */
     use Tinebase_Controller_SingletonTrait;
@@ -30,6 +31,12 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
 
     /** @var array<string, string> event id => folder name, captured before deletion */
     protected array $_eventNamesBeforeDelete = [];
+
+    /**
+     * @var array<string, string> event id => name of its folder while the event is renamed: the folder is renamed
+     *  after the dependent records (e.g. the form with its files) are saved
+     */
+    protected array $_folderNamesBeforeRename = [];
 
     /**
      * the constructor
@@ -70,15 +77,94 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
     protected function _inspectBeforeUpdate($_record, $_oldRecord)
     {
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
+        // the booked places are counted by the server (updateStatistics()), never taken from the client: its copy of
+        // the event may be older (the counters are written without the modlog that concurrent updates merge)
+        $booked = $_oldRecord->{EventManager_Model_Event::FLD_BOOKED_PLACES};
+        $_record->{EventManager_Model_Event::FLD_BOOKED_PLACES} = $booked;
+        $total = $_record->{EventManager_Model_Event::FLD_TOTAL_PLACES};
+        $_record->{EventManager_Model_Event::FLD_AVAILABLE_PLACES} = null === $total || '' === $total
+            ? $_oldRecord->{EventManager_Model_Event::FLD_AVAILABLE_PLACES}
+            : intval($total) - intval($booked);
         if ($this->getEventName($_record) !== $this->getEventName($_oldRecord)) {
             $this->_assertUniqueEventName($_record);
+            $this->_folderNamesBeforeRename[$_record->getId()] = $this->getEventName($_oldRecord);
         }
         $this->_filterContactFieldsConfig($_record);
     }
 
+    /**
+     * the files to acknowledge of the form are stored in the folder "Form" of the event
+     */
+    public function getFormsFileFolder(
+        Forms_Model_Form|Forms_Model_FormResponse $record,
+        Forms_Model_FormItem $item
+    ): string {
+        return Tinebase_FileSystem::getInstance()->getApplicationBasePath('Filemanager') . '/folders/'
+            . EventManager_Controller::ensureEventSubFolder(
+                $record->{Forms_Model_Form::FLD_OWNER_ID},
+                self::getFormFolderPath()
+            );
+    }
+
+    public function isFormsFileAllowed(Tinebase_Model_TempFile $tempFile, Forms_Model_FormItem $item): bool
+    {
+        return EventManager_Controller::checkFileType($tempFile);
+    }
+
+    /**
+     * sub folder of the event folder for the files of the form
+     */
+    public static function getFormFolderPath(): array
+    {
+        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        return ['/' . $translation->_('Form')];
+    }
+
+    /**
+     * the copy (e.g. "create event from template") gets a copy of the form: new ids, rules pointing to the copied
+     * questions, no booked places. Not saved yet - the files to acknowledge are copied when the event is saved.
+     */
+    public function copy(string $id, bool $persist): Tinebase_Record_Interface
+    {
+        $record = parent::copy($id, false);
+        // the form is copied with the event (Forms_Model_Form::prepareForCopy())
+        $form = $record->{EventManager_Model_Event::FLD_FORM};
+        if ($form instanceof Forms_Model_Form) {
+            $form->{Forms_Model_Form::FLD_OWNER_ID} = null;
+            Forms_Controller_Form::getInstance()->trustFilesOfCopy($form);
+        }
+
+        if ($persist) {
+            $record = $this->create($record);
+        }
+        return $record;
+    }
+
+    /**
+     * the form of the event with its questions, choices and texts (null: the event has no form)
+     */
+    public function getForm(string $eventId): ?Forms_Model_Form
+    {
+        $form = Forms_Controller_Form::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_Form::class, [
+                ['field' => Forms_Model_Form::FLD_OWNER_MODEL, 'operator' => 'equals',
+                    'value' => EventManager_Model_Event::class],
+                ['field' => Forms_Model_Form::FLD_OWNER_ID, 'operator' => 'equals', 'value' => $eventId],
+            ], _options: [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true])
+        )->getFirstRecord();
+
+        return $form ? Forms_Controller_Form::getInstance()->getExpandedForm($form->getId()) : null;
+    }
+
+    /**
+     * booked / available places of the event; the registration (if given) goes to the waiting list when the event is
+     * full or the registration deadline is over
+     *
+     * The registrations are counted, not loaded, and only the counters of the event are written (with modlog): the
+     * event with its registrations and their answers would be loaded several times per registration otherwise.
+     */
     public function updateStatistics(string $event_id, ?string $registration_id = null, bool $is_update = false): void
     {
-        $this->_handleDependentRecords = false;
         try {
             $cacheKey = $event_id . '|' . ($registration_id ?? '');
             if (static::$updateStatisticsCache[$cacheKey] ?? false) {
@@ -91,66 +177,121 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
             // rolled back (e.g. a database conflict, the request runs again): the next try updates the statistics
             $tm->registerOnRollbackCallback(fn() => $this->clearUpdateStatisticsCache());
 
-            $event = $this->get($event_id);
-            $registrations = $event->{EventManager_Model_Event::FLD_REGISTRATIONS};
-            $accepted_registrations = [];
-            foreach ($registrations as $registration) {
-                if (
-                    $registration->is_deleted !== 1
-                    && $registration->{EventManager_Model_Registration::FLD_STATUS} !== "3"
-                    // registrations awaiting the parent consent don't take a place (yet)
-                    && $registration->{EventManager_Model_Registration::FLD_STATUS}
-                        !== EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT
-                ) {
-                    $accepted_registrations[] = $registration;
-                }
-            }
-
-            $event->{EventManager_Model_Event::FLD_BOOKED_PLACES} = count($accepted_registrations);
-            $event->{EventManager_Model_Event::FLD_AVAILABLE_PLACES} =
-                intval($event->{EventManager_Model_Event::FLD_TOTAL_PLACES}) -
-                intval($event->{EventManager_Model_Event::FLD_BOOKED_PLACES});
+            /** @var EventManager_Model_Event $event */
+            $event = $this->get($event_id, null, false);
+            $registrationController = EventManager_Controller_Registration::getInstance();
+            $bookedPlaces = $registrationController->searchCount(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                    ['field' => EventManager_Model_Registration::FLD_EVENT_ID, 'operator' => 'equals',
+                        'value' => $event_id],
+                    // deregistered and awaiting the parent consent: no place (yet)
+                    ['field' => EventManager_Model_Registration::FLD_STATUS, 'operator' => 'notin', 'value' => [
+                        '3',
+                        EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT,
+                    ]],
+                ])
+            );
+            $availablePlaces = intval($event->{EventManager_Model_Event::FLD_TOTAL_PLACES}) - $bookedPlaces;
             $today = Tinebase_DateTime::today();
             $unlimited = (bool) $event->{EventManager_Model_Event::FLD_UNLIMITED_PLACES};
             $deadline = $event->{EventManager_Model_Event::FLD_REGISTRATION_POSSIBLE_UNTIL};
 
-            $isFull = !$unlimited
-                && $event->{EventManager_Model_Event::FLD_AVAILABLE_PLACES} < 0;
+            $isFull = !$unlimited && $availablePlaces < 0;
             $isPastDeadline = $deadline && $deadline < $today;
 
             if ($registration_id && ($isFull || $isPastDeadline)) {
-                foreach ($registrations as $registration) {
-                    if (
-                        $registration->id !== $registration_id
-                        || $registration->{EventManager_Model_Registration::FLD_STATUS} === "3"
-                        || $registration->{EventManager_Model_Registration::FLD_STATUS} === "2"
-                        || $registration->{EventManager_Model_Registration::FLD_STATUS}
-                            === EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT
-                    ) {
-                        continue;
-                    }
+                $this->_moveToWaitingList($event_id, $registration_id, $isFull, $is_update);
+            }
 
-                    if ($isFull) {
-                        $registration->{EventManager_Model_Registration::FLD_STATUS} = "2";
-                        $registration->{EventManager_Model_Registration::FLD_REASON_WAITING} = 1;
-                    } else {
-                        if (!$is_update) {
-                            $registration->{EventManager_Model_Registration::FLD_STATUS} = "2";
-                        }
-                        $registration->{EventManager_Model_Registration::FLD_REASON_WAITING} = 2;
-                    }
-                    EventManager_Controller_Registration::getInstance()->update($registration);
+            if (
+                (int) $event->{EventManager_Model_Event::FLD_BOOKED_PLACES} !== $bookedPlaces
+                || (int) $event->{EventManager_Model_Event::FLD_AVAILABLE_PLACES} !== $availablePlaces
+            ) {
+                // only the counters are written, with seq / modlog / history (update() would load the event with all
+                // registrations and their answers three times)
+                $counters = [
+                    EventManager_Model_Event::FLD_BOOKED_PLACES     => $bookedPlaces,
+                    EventManager_Model_Event::FLD_AVAILABLE_PLACES  => $availablePlaces,
+                ];
+                $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+                try {
+                    $this->_backend->updateMultiple([$event_id], $counters);
+                    $this->concurrencyManagementAndModlogMultiple([$event_id], array_intersect_key(
+                        $event->toArray(),
+                        $counters
+                    ), $counters);
+                    Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
+                } catch (Throwable $t) {
+                    Tinebase_TransactionManager::getInstance()->rollBack();
+                    throw $t;
                 }
             }
-            $this->update($event);
         } catch (Tinebase_Exception_NotFound $e) {
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
                 Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
                     . 'Record should not be found when deleted: ' . $e->getMessage());
             }
-        } finally {
-            $this->_handleDependentRecords = true;
         }
+    }
+
+    /**
+     * the registration goes to the waiting list (unless it is deregistered, on it already or awaiting the parent
+     * consent)
+     */
+    protected function _moveToWaitingList(
+        string $eventId,
+        string $registrationId,
+        bool $isFull,
+        bool $isUpdate
+    ): void {
+        $registrationController = EventManager_Controller_Registration::getInstance();
+        try {
+            $registration = $registrationController->get($registrationId);
+        } catch (Tinebase_Exception_NotFound) {
+            return;
+        }
+        $status = $registration->{EventManager_Model_Registration::FLD_STATUS};
+        if (
+            $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID) !== $eventId
+            || in_array($status, ['3', '2', EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT], true)
+        ) {
+            return;
+        }
+
+        if ($isFull) {
+            $registration->{EventManager_Model_Registration::FLD_STATUS} = "2";
+            $registration->{EventManager_Model_Registration::FLD_REASON_WAITING} = 1;
+        } else {
+            if (!$isUpdate) {
+                $registration->{EventManager_Model_Registration::FLD_STATUS} = "2";
+            }
+            $registration->{EventManager_Model_Registration::FLD_REASON_WAITING} = 2;
+        }
+        $registrationController->update($registration);
+    }
+
+    /**
+     * the event without its registrations: they (with participants and answers) are the expensive part of the
+     * JSON_EXPANDER of the model - not needed by the public pages or the folder of the event
+     *
+     * @param array<string, array>|null $properties expander properties, default: all of the JSON_EXPANDER but the
+     *  registrations
+     */
+    protected function _getWithoutRegistrations(string $id, ?array $properties = null): EventManager_Model_Event
+    {
+        /** @var EventManager_Model_Event $event */
+        $event = $this->get($id, null, false);
+        if (null === $properties) {
+            $properties = EventManager_Model_Event::getConfiguration()
+                ->jsonExpander[Tinebase_Record_Expander::EXPANDER_PROPERTIES] ?? [];
+            unset($properties[EventManager_Model_Event::FLD_REGISTRATIONS]);
+        }
+        if ($properties) {
+            (new Tinebase_Record_Expander(EventManager_Model_Event::class, [
+                Tinebase_Record_Expander::EXPANDER_PROPERTIES => $properties,
+            ]))->expand(new Tinebase_Record_RecordSet(EventManager_Model_Event::class, [$event]));
+        }
+        return $event;
     }
 
     private function clearUpdateStatisticsCache(): void
@@ -232,6 +373,16 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         }
 
         return str_replace('/', '-', reset($byLang) ?: '');
+    }
+
+    /**
+     * the name of the folder of the event - while the event is renamed the old name (see _folderNamesBeforeRename)
+     */
+    public function getEventFolderName(string $eventId): string
+    {
+        return $this->_folderNamesBeforeRename[$eventId] ?? $this->getEventName(
+            $this->_getWithoutRegistrations($eventId, [EventManager_Model_Event::FLD_NAME => []])
+        );
     }
 
     public function getEventFolderPath(string $eventName): string
@@ -469,6 +620,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
         $this->_createImageWatermarks($updatedRecord);
         $eventName = $this->getEventName($updatedRecord);
         $oldEventName = $this->getEventName($currentRecord);
+        unset($this->_folderNamesBeforeRename[$updatedRecord->getId()]);
         if ($oldEventName !== '' && $eventName !== '' && $oldEventName !== $eventName) {
             $this->_renameEventFolder($oldEventName, $eventName);
         }
@@ -684,6 +836,8 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
     {
         $locale = Tinebase_Core::getLocale();
         $jsFiles[] = "index.php?method=Tinebase.getJsTranslations&locale={$locale}&app=EventManager";
+        // the questions of the registration (Forms/js/vue/FormFill.vue)
+        $jsFiles[] = "index.php?method=Tinebase.getJsTranslations&locale={$locale}&app=Forms";
 
         $context = [
             'lang' => $locale,
@@ -801,11 +955,14 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
      * @return EventManager_Model_Event
      * @throws Tinebase_Exception_NotFound
      */
+    /**
+     * the event for the public pages (without its registrations), not found for drafts (unless allowed)
+     */
     public function getPublicEvent(string $eventId, bool $allowDraft = false): EventManager_Model_Event
     {
         // the id comes from a link or the address of the page: e.g. a deleted event - no error of tine
         try {
-            $event = $this->get($eventId);
+            $event = $this->_getWithoutRegistrations($eventId);
         } catch (Tinebase_Exception_NotFound $tenf) {
             throw EventManager_Controller::userError($tenf);
         }
@@ -863,13 +1020,13 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
             $eventArray['guardian_required_age'] = (int) EventManager_Config::getInstance()
                 ->get(EventManager_Config::GUARDIAN_REQUIRED_AGE);
 
-            if (!empty($eventArray['options'])) {
-                foreach ($eventArray['options'] as &$option) {
-                    if (!isset($option['option_config'])) {
-                        $option['option_config'] = [];
-                    }
-                }
-            }
+            // the form of the registration (Forms/js/vue/FormFill.vue) needs the types of its questions
+            unset($eventArray[EventManager_Model_Event::FLD_OPTIONS]);
+            $eventArray['form_item_types'] = array_map(
+                fn(Forms_ItemType_Abstract $type) => $type->toArray(),
+                Forms_ItemType_Abstract::getAll()
+            );
+            $eventArray['form_default_language'] = Forms_Controller::getDefaultLanguage();
 
             $eventArray['registration_communication_preference'] = EventManager_Config::getInstance()
                 ->get(EventManager_Config::REGISTRATION_COMMUNICATION_PREFERENCE)->toArray()['records'];
@@ -1031,6 +1188,9 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
 
                         $registrationArray = $registration->toArray();
                         $registrationArray['status_id'] = $statusId;
+                        // the answers to prefill the form when the registration is changed
+                        $registrationArray['answers'] = EventManager_Controller_Registration::getInstance()
+                            ->getAnswersOfRegistration($registration);
                         $registrations_data[] = $registrationArray;
                     }
                     // newest first: the form prefills a participant registered on behalf with its latest data

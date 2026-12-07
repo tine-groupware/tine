@@ -20,6 +20,56 @@ declare(strict_types=1);
 class EventManager_Setup_Initialize extends Setup_Initialize
 {
     /**
+     * the events are owners of forms - before the event templates, which have forms
+     */
+    protected function _initializeFormOwner()
+    {
+        self::addFormOwnerCustomField();
+    }
+
+    /**
+     * the system custom field of Forms_Model_Form with the model config hook that adds the events to the owner models
+     * of the forms (EventManager_Controller::formOwnerMCHookFun()): the form of an event has the grants of the event
+     */
+    public static function addFormOwnerCustomField(): void
+    {
+        // a replica gets it from its primary (the custom fields are replicated)
+        if (Tinebase_Core::isReplica()) {
+            return;
+        }
+        if (null === self::getFormOwnerCustomField()) {
+            Tinebase_CustomField::getInstance()->addCustomField(new Tinebase_Model_CustomField_Config([
+                'application_id'    => Tinebase_Application::getInstance()->getApplicationByName(
+                    Forms_Config::APP_NAME
+                )->getId(),
+                'model'             => Forms_Model_Form::class,
+                'is_system'         => true,
+                'name'              => EventManager_Controller::FORM_OWNER_CUSTOM_FIELD,
+                'definition'        => [
+                    Tinebase_Model_CustomField_Config::DEF_HOOK => [
+                        [EventManager_Controller::class, 'formOwnerMCHookFun'],
+                    ],
+                ],
+            ]));
+        }
+        Forms_Model_Form::resetConfiguration();
+    }
+
+    /**
+     * the system custom field of addFormOwnerCustomField() (null: not there - or not replicated yet on a replica)
+     */
+    public static function getFormOwnerCustomField(): ?Tinebase_Model_CustomField_Config
+    {
+        return Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
+            Tinebase_Application::getInstance()->getApplicationByName(Forms_Config::APP_NAME)->getId(),
+            EventManager_Controller::FORM_OWNER_CUSTOM_FIELD,
+            Forms_Model_Form::class,
+            true,
+            true
+        );
+    }
+
+    /**
      * initialize folders for events, options, and registrations
      */
     public function _initializeEventFolders(Tinebase_Model_Application $_application, $_options = null)
@@ -363,7 +413,6 @@ class EventManager_Setup_Initialize extends Setup_Initialize
         }
 
         EventManager_Setup_EventTemplates::getInstance()->createTemplates();
-        EventManager_Setup_EventTemplates::getInstance()->createEventForOptionTemplates();
     }
 
     /**

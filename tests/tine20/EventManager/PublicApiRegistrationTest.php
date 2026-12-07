@@ -22,6 +22,8 @@ use Firebase\JWT\Key;
  */
 class EventManager_PublicApiRegistrationTest extends TestCase
 {
+    use EventManager_FormTestTrait;
+
     protected const JWT_TEST_SECRET = 'phpunit-eventmanager-jwt-secret-0123456789abcdef';
 
     protected $_originalRequest = null;
@@ -77,7 +79,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationOnBehalfOfMinor()
     {
-        [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
 
         [$status, $data] = $this->_postRegistration($event->getId(), [
@@ -92,9 +94,15 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'adr_one_locality'   => 'Hamburg',
                 'registration_id'    => '',
             ],
-            'replies' => [
-                $checkbox->getId()  => 'true',
-                $textInput->getId() => '28.4.2024',
+            'language' => 'de',
+            'answers' => [
+                $this->_breakfastAnswer(),
+                // only the item and the value are taken from the request
+                $this->_answer('arrival', [
+                    Forms_Model_Answer::FLD_VALUE_TEXT  => '28.4.2024',
+                    Forms_Model_Answer::FLD_VALUE_LABEL => 'forged label',
+                    'id'                                => 'forged-id',
+                ]),
             ],
             'registrantDetails' => [
                 'n_given'            => 'Parent',
@@ -146,20 +154,17 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertEmpty($kidContact->email);
         self::assertSame($this->_contactEventContainer->getId(), $this->_getId($kidContact->container_id));
 
-        // booked options: checkbox + text input
-        self::assertCount(2, $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS});
-        $textBooked = null;
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} as $bo) {
-            if ($this->_getId($bo->{EventManager_Model_BookedOption::FLD_OPTION}) === $textInput->getId()) {
-                $textBooked = $bo;
-                break;
-            }
-        }
-        self::assertNotNull($textBooked);
-        self::assertSame('28.4.2024', $textBooked->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}->response);
+        // answers: choice + text, in the language of the request
+        $response = $this->_getFormResponse($data['id']);
+        self::assertSame('de', $response->{Forms_Model_FormResponse::FLD_LANGUAGE});
+        self::assertCount(2, $response->{Forms_Model_FormResponse::FLD_ANSWERS});
+        $arrival = $this->_findAnswer($data['id'], 'arrival');
+        self::assertSame('28.4.2024', $arrival->{Forms_Model_Answer::FLD_VALUE_TEXT});
+        self::assertSame('28.4.2024', $arrival->{Forms_Model_Answer::FLD_VALUE_LABEL});
+        self::assertNotSame('forged-id', $arrival->getId());
 
-        // checkbox places got booked
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        // the place of the choice got booked
+        $this->_assertBookedPlaces(1);
     }
 
     /**
@@ -167,9 +172,11 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationAsAnonymousUser()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
-        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$checkbox->getId() => 'true']);
+        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_breakfastAnswer()]);
+        // a language of the browser that Forms doesn't have
+        $body['language'] = 'xx';
 
         Tinebase_Core::setUser(Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_ANONYMOUS));
         try {
@@ -180,7 +187,11 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
         self::assertSame(200, $status, print_r($data, true));
         self::assertNotEmpty($data['id'] ?? null);
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertBookedPlaces(1);
+        self::assertSame(
+            Forms_Controller::getDefaultLanguage(),
+            $this->_getFormResponse($data['id'])->{Forms_Model_FormResponse::FLD_LANGUAGE}
+        );
         $guardianContact = Addressbook_Controller_Contact::getInstance()->getContactByEmail($guardianEmail);
         self::assertNotNull($guardianContact);
 
@@ -197,9 +208,9 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationOnBehalfReusesDependantContact()
     {
-        [$event1] = $this->_createEventWithOptions();
-        [$event2] = $this->_createEventWithOptions();
-        [$event3] = $this->_createEventWithOptions();
+        $event1 = $this->_createEventWithForm();
+        $event2 = $this->_createEventWithForm();
+        $event3 = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
 
         [$status, $data1] = $this->_postRegistration(
@@ -302,7 +313,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationAnyoneEventParticipantWithEmailIsNoDependant()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
         $body['contactDetails']['email'] = $this->_getUniqueEmail('kid');
@@ -316,7 +327,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     protected function _createDependantsEvent(): EventManager_Model_Event
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $event->{EventManager_Model_Event::FLD_REGISTER_OTHERS} = EventManager_Config::REGISTER_OTHERS_DEPENDANTS;
         return EventManager_Controller_Event::getInstance()->update($event);
     }
@@ -326,7 +337,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationOnBehalfDependantIsPerGuardian()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianA = $this->_getUniqueEmail('guardian.a');
         $guardianB = $this->_getUniqueEmail('guardian.b');
 
@@ -359,8 +370,8 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationOnBehalfSharesRegistrantPerEvent()
     {
-        [$event] = $this->_createEventWithOptions();
-        [$otherEvent] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
+        $otherEvent = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
 
         $registrationIds = [];
@@ -429,7 +440,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
 
@@ -452,7 +463,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationOnBehalfWithoutNameCreatesNoDependant()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
         $body['contactDetails']['n_given'] = '';
@@ -472,7 +483,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostRegistrationSelfRegistrationUsesTokenEmail()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('adult');
 
         [$status, $data] = $this->_postRegistration($event->getId(), $this->_getSelfRegistrationBody(
@@ -507,7 +518,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationSelfRegistrationUpdatesExistingAddressbookContact()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('existing');
 
         $existing = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
@@ -538,7 +549,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationIgnoresNotAllowedContactFields()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('allowlist');
 
         $existing = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
@@ -577,7 +588,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationIgnoresContactFieldsNotConfiguredForTheEvent()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS} = [
             'n_given'          => ['optional' => true, 'required' => true],
             'n_family'         => ['optional' => true, 'required' => true],
@@ -615,7 +626,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationSelfRegistrationKeepsAccountData()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         [$user, $contact] = $this->_getAccountAndContact();
 
         [$status, $data] = $this->_postRegistration(
@@ -642,7 +653,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationOnBehalfKeepsAccountDataOfRegistrant()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         [$user, $contact] = $this->_getAccountAndContact();
 
         $body = $this->_getOnBehalfBody($event->getId(), strtolower($user->accountEmailAddress), []);
@@ -664,7 +675,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationWithPrivateEmailOfAccount()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         [$user, $contact] = $this->_getAccountAndContact();
         $privateEmail = $this->_getUniqueEmail('private');
         $contact->email_home = $privateEmail;
@@ -689,7 +700,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationKeepsEmailOfContactFoundByEmailHome()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $businessEmail = $this->_getUniqueEmail('business');
         $privateEmail = $this->_getUniqueEmail('private');
         $existing = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
@@ -721,7 +732,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostDoubleOptInOfLoggedInUser()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         [$user] = $this->_getAccountAndContact();
 
         [$status, $data] = $this->_callPublicApi(
@@ -782,7 +793,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testEventSaveKeepsAllowedContactFieldsOnly()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $event->{EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS} = [
             'n_given' => ['optional' => true, 'required' => true],
             'note'    => ['optional' => true, 'required' => false],
@@ -804,7 +815,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiGetAccountDetailsPrefillsFromRegistrationNotAddressbook()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('prefill');
 
         [$status, $data] = $this->_postRegistration($event->getId(), $this->_getSelfRegistrationBody(
@@ -828,9 +839,9 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiGetAccountDetailsPrefersRegistrationOfTheEvent()
     {
-        [$eventA] = $this->_createEventWithOptions();
-        [$eventB] = $this->_createEventWithOptions();
-        [$eventC] = $this->_createEventWithOptions();
+        $eventA = $this->_createEventWithForm();
+        $eventB = $this->_createEventWithForm();
+        $eventC = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('prefill');
 
         [$status, $dataA] = $this->_postRegistration($eventA->getId(), $this->_getSelfRegistrationBody(
@@ -869,8 +880,8 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiGetAccountDetailsIgnoresPendingParentConsent()
     {
-        [$eventA] = $this->_createEventWithOptions();
-        [$eventB] = $this->_createEventWithOptions();
+        $eventA = $this->_createEventWithForm();
+        $eventB = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
 
         // guardian without previous registration: nothing to prefill
@@ -930,18 +941,18 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostRegistrationUpdateExistingRegistration()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
 
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$checkbox->getId() => 'true'])
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_breakfastAnswer()])
         );
         self::assertSame(200, $status, print_r($data, true));
         $registrationId = $data['id'];
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertBookedPlaces(1);
 
-        // second post with the registration id -> update, checkbox unbooked, new locality
+        // second post with the registration id -> update without the choice (place released), new locality
         $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
         $body['contactDetails']['registration_id'] = $registrationId;
         $body['contactDetails']['adr_one_locality'] = 'Bremen';
@@ -954,7 +965,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
         $participant = $this->_getRegisterContact($registrationId, 'participant');
         self::assertSame('Bremen', $participant->adr_one_locality);
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
 
         $event = EventManager_Controller_Event::getInstance()->get($event->getId());
         self::assertCount(1, $event->{EventManager_Model_Event::FLD_REGISTRATIONS});
@@ -964,7 +975,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
 
         [$status, $data] = $this->_postRegistration(
@@ -989,7 +1000,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('adult');
         $body = $this->_getSelfRegistrationBody($event->getId(), $email);
 
@@ -1011,7 +1022,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
         $body['isLegalGuardian'] = false;
@@ -1028,7 +1039,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('kid');
 
         [$status, $data] = $this->_postRegistration($event->getId(), [
@@ -1039,7 +1050,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'bday'     => $this->_getBday(10),
                 'email'    => $email,
             ],
-            'replies'           => [],
+            'answers'           => [],
             'registrantDetails' => [],
             'isOnBehalf'        => false,
             'isLegalGuardian'   => false,
@@ -1057,7 +1068,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     public function testPublicApiPostRegistrationWithoutValidTokenIsDenied()
     {
         // fails in _getEmailFromToken() before the registration transaction is started
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
 
         foreach (['', 'not-a-jwt', JWT::encode(['email' => 'x@example.org'], 'wrong-secret-0123456789abcdef', 'HS256')] as $token) {
             $body = $this->_getOnBehalfBody($event->getId(), 'x@example.org', []);
@@ -1070,7 +1081,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostRegistrationWithExpiredTokenIsDenied()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('expired');
 
         $body = $this->_getOnBehalfBody($event->getId(), $email, []);
@@ -1087,7 +1098,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicTokenLifetimeFromConfig()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $config = EventManager_Config::getInstance();
         $oldTtl = $config->{EventManager_Config::JWT_TTL};
         $restore = $this->_addCleanup(fn() => $config->setInMemory(EventManager_Config::JWT_TTL, $oldTtl));
@@ -1117,7 +1128,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostParentConsentRequest()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
 
         [$status, $data] = $this->_callPublicApi(
@@ -1127,7 +1138,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'token'          => $this->_getAccountToken($this->_getUniqueEmail('minor')),
                 'parentEmail'    => $parentEmail,
                 'contactDetails' => $this->_getMinorContactDetails(),
-                'replies'        => [$checkbox->getId() => 'true'],
+                'answers'        => [$this->_breakfastAnswer()],
             ],
             fn() => EventManager_Controller_Registration::getInstance()
                 ->publicApiPostParentConsentRequest($event->getId())
@@ -1136,13 +1147,15 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame(200, $status, print_r($data, true));
         self::assertTrue($data['success'] ?? false);
 
-        // registration awaiting the consent: no place taken, nothing in the addressbook yet
+        // registration awaiting the consent: no place of the event taken, nothing in the addressbook yet - the place
+        // of the chosen choice is kept for the minor
         $pending = $this->_getPendingRegistrations($event->getId());
         self::assertCount(1, $pending);
         $registrationId = $pending->getFirstRecord()->getId();
         self::assertSame('Kid', $this->_getRegisterContact($registrationId, 'participant')->n_given);
         self::assertSame($parentEmail, strtolower((string) $this->_getRegisterContact($registrationId, 'registrant')->email));
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(1);
+        self::assertNotNull($this->_findAnswer($registrationId, 'extras'));
         self::assertSame(0, (int) EventManager_Controller_Event::getInstance()->get($event->getId())
             ->{EventManager_Model_Event::FLD_BOOKED_PLACES});
         self::assertNull(Addressbook_Controller_Contact::getInstance()->getContactByEmail($parentEmail));
@@ -1150,7 +1163,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostParentConsentRequestRejectsInvalidInput()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $call = fn() => EventManager_Controller_Registration::getInstance()
             ->publicApiPostParentConsentRequest($event->getId());
         $uri = '/EventManager/registration/parentConsent/' . $event->getId();
@@ -1188,17 +1201,23 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostParentConsentConfirm()
     {
-        [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
-        $replies = [$checkbox->getId() => 'true', $textInput->getId() => 'Hamburg'];
+        $answers = [
+            $this->_breakfastAnswer(),
+            $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Hamburg']),
+        ];
         [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails(),
-            $replies
+            $answers
         );
+        // the place is kept for the minor
+        $this->_assertBookedPlaces(1);
 
         // body as sent by the frontend in the guardian consent flow
+        $answers[1][Forms_Model_Answer::FLD_VALUE_TEXT] = 'Bremen';
         [$status, $data] = $this->_postParentConsentConfirm($token, [
             'token'          => $this->_getAccountToken($parentEmail),
             'eventId'        => $event->getId(),
@@ -1209,7 +1228,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'email'            => 'manipulated@example.org', // must be replaced by the token's parent email
                 'adr_one_locality' => 'Hamburg',
             ],
-            'replies'                 => $replies,
+            'answers'                 => $answers,
             'isAlreadyRegistered'     => false,
             'isOnBehalf'              => true,
             'isLegalGuardian'         => true,
@@ -1222,12 +1241,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $registration = EventManager_Controller_Registration::getInstance()->get($data['id']);
         self::assertTrue((bool) $registration->{EventManager_Model_Registration::FLD_HAS_REGISTRANT});
         self::assertTrue((bool) $registration->{EventManager_Model_Registration::FLD_REGISTRANT_IS_LEGAL_GUARDIAN});
-        self::assertCount(2, $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS});
+        self::assertCount(2, $this->_getFormResponse($data['id'])->{Forms_Model_FormResponse::FLD_ANSWERS});
+        self::assertSame('Bremen', $this->_findAnswer($data['id'], 'arrival')->{Forms_Model_Answer::FLD_VALUE_TEXT});
 
         $registrant = $this->_getRegisterContact($data['id'], 'registrant');
         self::assertSame($parentEmail, strtolower(trim((string) $registrant->email)));
         self::assertSame('Kid', $this->_getRegisterContact($data['id'], 'participant')->n_given);
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        // the place of the choice is booked once
+        $this->_assertBookedPlaces(1);
 
         // guardian is linked to an addressbook contact with the verified email, the manipulated one is ignored
         $parentContact = Addressbook_Controller_Contact::getInstance()->getContactByEmail($parentEmail);
@@ -1243,7 +1264,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         // consent is given -> link can't be used twice (fails before the registration transaction)
         [$status, $data] = $this->_postParentConsentConfirm($token, [
             'contactDetails'  => $this->_getMinorContactDetails(),
-            'replies'         => [],
+            'answers'         => [],
             'isLegalGuardian' => true,
         ]);
         self::assertSame(422, $status);
@@ -1256,7 +1277,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostParentConsentConfirmTakesRegistrantOfTheEvent()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
 
         $body = $this->_getOnBehalfBody($event->getId(), $parentEmail, []);
@@ -1303,14 +1324,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiGetParentConsentData()
     {
-        [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         $contactDetails = $this->_getMinorContactDetails();
         [$token, $registrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $parentEmail,
             $contactDetails,
-            [$checkbox->getId() => 'true', $textInput->getId() => 'Hamburg']
+            [$this->_breakfastAnswer(), $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Hamburg'])]
         );
 
         // the form of the guardian is prefilled with the data of the request
@@ -1325,15 +1346,27 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame($contactDetails['n_family'], $data['contactDetails']['n_family']);
         self::assertStringStartsWith(substr($contactDetails['bday'], 0, 10), (string) $data['contactDetails']['bday']);
         self::assertArrayNotHasKey('registration_id', $data['contactDetails']);
-        self::assertSame(
-            [$checkbox->getId() => 'true', $textInput->getId() => 'Hamburg'],
-            $data['replies']
+        self::assertArrayNotHasKey('replies', $data);
+        $answers = array_column($data['answers'] ?? [], null, Forms_Model_Answer::FLD_ITEM_ID);
+        self::assertEqualsCanonicalizing(
+            [$this->_formIds['extras'], $this->_formIds['arrival']],
+            array_keys($answers),
+            print_r($data['answers'] ?? null, true)
         );
+        self::assertSame(
+            [$this->_formIds['breakfast']],
+            $answers[$this->_formIds['extras']][Forms_Model_Answer::FLD_VALUE_CHOICES]
+        );
+        self::assertSame('Hamburg', $answers[$this->_formIds['arrival']][Forms_Model_Answer::FLD_VALUE_TEXT]);
     }
 
-    public function testPendingParentConsentCancelledOrDeletedTakesNoPlace()
+    /**
+     * a registration awaiting the parent consent keeps the places of its choices - cancelling or deleting it releases
+     * them
+     */
+    public function testPendingParentConsentCancelledOrDeletedReleasesPlaces()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $controller = EventManager_Controller_Registration::getInstance();
 
         // cancelled by the organizer
@@ -1341,29 +1374,33 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             $event->getId(),
             $this->_getUniqueEmail('parent'),
             $this->_getMinorContactDetails(),
-            [$checkbox->getId() => 'true']
+            [$this->_breakfastAnswer()]
         );
+        $this->_assertBookedPlaces(1);
         $registration = $controller->get($registrationId);
         $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
         $controller->update($registration);
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
+        self::assertNull($this->_getFormResponse($registrationId));
 
         // deleted (e.g. by the cleanup of expired consents)
         [, $registrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $this->_getUniqueEmail('parent'),
             $this->_getMinorContactDetails(),
-            [$checkbox->getId() => 'true']
+            [$this->_breakfastAnswer()]
         );
+        $this->_assertBookedPlaces(1);
         $controller->delete([$registrationId]);
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
+        // no place of the event was taken
         self::assertSame(0, (int) EventManager_Controller_Event::getInstance()->get($event->getId())
             ->{EventManager_Model_Event::FLD_BOOKED_PLACES});
     }
 
     public function testExpiredParentConsentLinkOffersNewLink()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         [, $registrationId] = $this->_createPendingParentConsent(
             $event->getId(),
@@ -1408,7 +1445,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testDeleteExpiredParentConsents()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         [, $expiredId] = $this->_createPendingParentConsent(
             $event->getId(),
             $this->_getUniqueEmail('parent'),
@@ -1436,7 +1473,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
@@ -1447,7 +1484,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         [$status, $data] = $this->_postParentConsentConfirm($token, [
             'contactDetails'    => $this->_getMinorContactDetails(),
             'registrantDetails' => ['n_given' => 'Parent', 'n_family' => 'Phpunit'],
-            'replies'           => [],
+            'answers'           => [],
             'isLegalGuardian'   => false,
         ]);
 
@@ -1468,7 +1505,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testGuardianRegistrationCompletesPendingParentConsent()
     {
-        [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
@@ -1479,7 +1516,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $body = $this->_getOnBehalfBody(
             $event->getId(),
             $parentEmail,
-            [$checkbox->getId() => 'true', $textInput->getId() => 'by the guardian']
+            [$this->_breakfastAnswer(), $this->_arrivalAnswer('by the guardian')]
         );
         // the same participant: the names don't depend on case and whitespace, the other fields may differ
         $body['contactDetails']['n_given'] = 'kid';
@@ -1493,8 +1530,8 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $registration = EventManager_Controller_Registration::getInstance()->get($pendingRegistrationId);
         self::assertSame('1', (string) $registration->{EventManager_Model_Registration::FLD_STATUS});
         self::assertTrue((bool) $registration->{EventManager_Model_Registration::FLD_REGISTRANT_IS_LEGAL_GUARDIAN});
-        self::assertSame('by the guardian', $this->_getTextReply($registration, $textInput));
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        self::assertSame('by the guardian', $this->_getArrivalText($registration->getId()));
+        self::assertSame(1, $this->_getBookedPlaces());
 
         // the registrant is the guardian with the data of the form (not only the email address entered by the minor)
         $registrant = $this->_getRegisterContact($pendingRegistrationId, 'registrant');
@@ -1520,7 +1557,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testGuardianRegistrationKeepsPendingParentConsentOfOthers()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         [, $otherBdayId] = $this->_createPendingParentConsent(
             $event->getId(),
@@ -1554,13 +1591,13 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testRepeatedParentConsentRequestKeepsPendingRegistration()
     {
-        [$event, , $textInput] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails(),
-            [$textInput->getId() => 'first request']
+            [$this->_arrivalAnswer('first request')]
         );
 
         [$status, $data] = $this->_callPublicApi(
@@ -1570,7 +1607,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'eventId'        => $event->getId(),
                 'parentEmail'    => strtoupper($parentEmail),
                 'contactDetails' => ['adr_one_locality' => 'Elsewhere'] + $this->_getMinorContactDetails(),
-                'replies'        => [$textInput->getId() => 'second request'],
+                'answers'        => [$this->_arrivalAnswer('second request')],
             ],
             fn() => EventManager_Controller_Registration::getInstance()
                 ->publicApiPostParentConsentRequest($event->getId())
@@ -1583,7 +1620,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT,
             (string) $registration->{EventManager_Model_Registration::FLD_STATUS}
         );
-        self::assertSame('first request', $this->_getTextReply($registration, $textInput));
+        self::assertSame('first request', $this->_getArrivalText($registration->getId()));
         self::assertSame(
             'Hamburg',
             $this->_getRegisterContact($pendingRegistrationId, 'participant')->adr_one_locality
@@ -1593,7 +1630,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         [$status, $data] = $this->_postParentConsentConfirm($token, $this->_getOnBehalfBody(
             $event->getId(),
             $parentEmail,
-            [$textInput->getId() => 'confirmed']
+            [$this->_arrivalAnswer('confirmed')]
         ));
         self::assertSame(200, $status, print_r($data, true));
         self::assertSame($pendingRegistrationId, $data['id']);
@@ -1607,11 +1644,11 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testParentConsentConfirmOfRegisteredParticipantUpdatesExistingRegistration()
     {
-        [$event, , $textInput] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $parentEmail = $this->_getUniqueEmail('parent');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $parentEmail, [$textInput->getId() => 'by the guardian'])
+            $this->_getOnBehalfBody($event->getId(), $parentEmail, [$this->_arrivalAnswer('by the guardian')])
         );
         self::assertSame(200, $status, print_r($data, true));
         $registrationId = $data['id'];
@@ -1620,14 +1657,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails(),
-            [$textInput->getId() => 'by the minor']
+            [$this->_arrivalAnswer('by the minor')]
         );
         self::assertNotSame($registrationId, $pendingRegistrationId);
 
         [$status, $data] = $this->_postParentConsentConfirm($token, $this->_getOnBehalfBody(
             $event->getId(),
             $parentEmail,
-            [$textInput->getId() => 'confirmed']
+            [$this->_arrivalAnswer('confirmed')]
         ));
 
         self::assertSame(200, $status, print_r($data, true));
@@ -1635,7 +1672,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame([$registrationId], $this->_getRegistrationIdsOfEvent($event->getId()));
         $registration = EventManager_Controller_Registration::getInstance()->get($registrationId);
         self::assertSame('1', (string) $registration->{EventManager_Model_Registration::FLD_STATUS});
-        self::assertSame('confirmed', $this->_getTextReply($registration, $textInput));
+        self::assertSame('confirmed', $this->_getArrivalText($registration->getId()));
     }
 
     /**
@@ -1646,7 +1683,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_commitTestTransaction();
 
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $minorDetails = ['email' => $this->_getUniqueEmail('minor')] + $this->_getMinorContactDetails();
         $body = $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('mother'), []);
         $body['contactDetails'] = $minorDetails + ['registration_id' => ''];
@@ -1756,13 +1793,13 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
 
         // unknown and draft events
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $assertUserError(
             fn() => EventManager_Controller_Event::getInstance()
                 ->getPublicEvent(Tinebase_Record_Abstract::generateUID()),
             Tinebase_Exception_NotFound::class
         );
-        $draft = $this->_setEventToDraft($this->_createEventWithOptions()[0]);
+        $draft = $this->_setEventToDraft($this->_createEventWithForm());
         $assertUserError(
             fn() => EventManager_Controller_Event::getInstance()->getPublicEvent($draft->getId()),
             Tinebase_Exception_NotFound::class
@@ -1794,7 +1831,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     public function testPublicApiPostParentConsentConfirmWithInvalidToken()
     {
         // fails in _loadPendingParentConsent() before the registration transaction is started
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $key = EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET};
 
         $tokens = [
@@ -1817,7 +1854,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         foreach ($tokens as $label => $token) {
             [$status, $data] = $this->_postParentConsentConfirm($token, [
                 'contactDetails'  => $this->_getMinorContactDetails(),
-                'replies'         => [],
+                'answers'         => [],
                 'isLegalGuardian' => true,
             ]);
             self::assertSame(422, $status, $label . ': ' . print_r($data, true));
@@ -1829,14 +1866,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiPostDeregistration()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$checkbox->getId() => 'true'])
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_breakfastAnswer()])
         );
         self::assertSame(200, $status, print_r($data, true));
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertBookedPlaces(1);
 
         $token = $this->_getAccountToken($guardianEmail);
         [$status, $result] = $this->_postDeregistration($event->getId(), $token, $data['id']);
@@ -1845,12 +1882,12 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
         $registration = EventManager_Controller_Registration::getInstance()->get($data['id']);
         self::assertSame('3', $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS}));
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
 
         // deregistering an already deregistered registration changes nothing
         [$status] = $this->_postDeregistration($event->getId(), $token, $data['id']);
         self::assertSame(200, $status);
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
     }
 
     /**
@@ -1869,7 +1906,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             'adult, preference participant cc registrant' => [false, '3', 'participant', 'registrant'],
         ];
         foreach ($cases as $case => [$isMinor, $preference, $to, $cc]) {
-            [$event] = $this->_createEventWithOptions();
+            $event = $this->_createEventWithForm();
             $emails = [
                 'registrant'  => $this->_getUniqueEmail('guardian'),
                 'participant' => $this->_getUniqueEmail('participant'),
@@ -1911,18 +1948,18 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostDeregistrationAsAnonymousUserMovesFiles()
     {
-        [$event] = $this->_createEventWithOptions();
-        $fileOption = $this->_createFileOption($event->getId());
+        $event = $this->_createEventWithForm(true);
         $guardianEmail = $this->_getUniqueEmail('guardian');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [])
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_uploadAnswer(), $this->_breakfastAnswer()])
         );
         self::assertSame(200, $status, print_r($data, true));
 
-        $nodeId = $this->_attachUploadedFile($data['id'], $fileOption);
+        $nodeId = $this->_getUploadedNodeId($data['id']);
         $pathBefore = $this->_getNodePath($nodeId);
         $participantDir = dirname($pathBefore);
+        $this->_assertBookedPlaces(1);
 
         Tinebase_Core::setUser(Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_ANONYMOUS));
         try {
@@ -1941,16 +1978,19 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             . basename($participantDir) . '/' . basename($pathBefore),
             $this->_getNodePath($nodeId)
         );
+        // the answers are deleted, the place is free again
+        self::assertNull($this->_getFormResponse($data['id']));
+        $this->_assertBookedPlaces(0);
     }
 
     public function testPublicApiPostDeregistrationIsDenied()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
-        [$otherEvent] = $this->_createEventWithOptions();
+        $otherEvent = $this->_createEventWithForm();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$checkbox->getId() => 'true'])
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_breakfastAnswer()])
         );
         self::assertSame(200, $status, print_r($data, true));
         $registrationId = $data['id'];
@@ -1970,7 +2010,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
         $registration = EventManager_Controller_Registration::getInstance()->get($registrationId);
         self::assertNotSame('3', $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS}));
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertBookedPlaces(1);
     }
 
     /**
@@ -1979,21 +2019,21 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostRegistrationAfterDeregistrationReactivates()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $guardianEmail = $this->_getUniqueEmail('guardian');
-        $replies = [$checkbox->getId() => 'true'];
+        $answers = [$this->_breakfastAnswer()];
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, $replies)
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, $answers)
         );
         self::assertSame(200, $status, print_r($data, true));
         $registrationId = $data['id'];
 
         [$status] = $this->_postDeregistration($event->getId(), $this->_getAccountToken($guardianEmail), $registrationId);
         self::assertSame(200, $status);
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
 
-        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, $replies);
+        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, $answers);
         $body['contactDetails']['registration_id'] = $registrationId;
         $body['registrantDetails']['registration_id'] = $registrationId;
         $body['isAlreadyRegistered'] = true;
@@ -2007,51 +2047,245 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             $this->_getId($defaultStatus),
             $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS})
         );
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertBookedPlaces(1);
 
         $event = EventManager_Controller_Event::getInstance()->get($event->getId());
         self::assertCount(1, $event->{EventManager_Model_Event::FLD_REGISTRATIONS});
     }
 
     /**
-     * the form only sends checkbox/text replies - an update must not drop already uploaded files
+     * the form sends the stored file (value_node_id of the stored answer) back - an update keeps the uploaded file,
+     * the other answers are changed
      */
     public function testPublicApiPostRegistrationUpdateKeepsUploadedFiles()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
-        $fileOption = $this->_createFileOption($event->getId());
+        $event = $this->_createEventWithForm(true);
         $guardianEmail = $this->_getUniqueEmail('guardian');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$checkbox->getId() => 'true'])
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_breakfastAnswer(), $this->_uploadAnswer()])
         );
         self::assertSame(200, $status, print_r($data, true));
         $registrationId = $data['id'];
 
-        $nodeId = $this->_attachUploadedFile($registrationId, $fileOption);
+        $nodeId = $this->_getUploadedNodeId($registrationId);
         $pathBefore = $this->_getNodePath($nodeId);
+        $this->_assertBookedPlaces(1);
 
-        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$checkbox->getId() => 'false']);
-        $body['contactDetails']['registration_id'] = $registrationId;
-        $body['registrantDetails']['registration_id'] = $registrationId;
-        $body['isAlreadyRegistered'] = true;
-        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        // twice: the second update changes a response that was changed already
+        foreach (['Monday', 'Tuesday'] as $arrival) {
+            $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, [
+                $this->_breakfastAnswer(false),
+                $this->_uploadAnswer($nodeId),
+                $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => $arrival]),
+            ]);
+            $body['contactDetails']['registration_id'] = $registrationId;
+            $body['registrantDetails']['registration_id'] = $registrationId;
+            $body['isAlreadyRegistered'] = true;
+            [$status, $data] = $this->_postRegistration($event->getId(), $body);
+            self::assertSame(200, $status, print_r($data, true));
+
+            self::assertSame($nodeId, $this->_getUploadedNodeId($registrationId), 'uploaded file was dropped');
+            self::assertSame($pathBefore, $this->_getNodePath($nodeId));
+            self::assertSame($arrival, $this->_findAnswer($registrationId, 'arrival')->{Forms_Model_Answer::FLD_VALUE_TEXT});
+            $this->_assertBookedPlaces(0);
+        }
+
+        // the account details have the answers to prefill the form
+        [, $registrations] = $this->_getAccountDetails($guardianEmail, $event->getId());
+        $answers = array_column($registrations[0]['answers'] ?? [], null, Forms_Model_Answer::FLD_ITEM_ID);
+        self::assertSame($nodeId, $answers[$this->_formIds['upload']][Forms_Model_Answer::FLD_VALUE_NODE_ID] ?? null, print_r($registrations, true));
+        self::assertSame('Tuesday', $answers[$this->_formIds['arrival']][Forms_Model_Answer::FLD_VALUE_TEXT] ?? null);
+    }
+
+    /**
+     * the uploaded file (temp file id of the upload endpoint) is stored in the folder of the participant, the
+     * guardian (token) can download it, the public (event only) can't
+     */
+    public function testPublicApiPostRegistrationStoresUploadedFile()
+    {
+        $event = $this->_createEventWithForm(true);
+        $guardianEmail = $this->_getUniqueEmail('guardian');
+        $tempFileId = $this->_getTempFile(null, 'passport.pdf', 'application/pdf')->getId();
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_uploadAnswer($tempFileId)])
+        );
         self::assertSame(200, $status, print_r($data, true));
 
-        self::assertSame($nodeId, $this->_getUploadedNodeId($registrationId), 'uploaded file was dropped');
-        self::assertSame($pathBefore, $this->_getNodePath($nodeId));
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $nodeId = $this->_getUploadedNodeId($data['id']);
+        self::assertNotSame($tempFileId, $nodeId);
+        self::assertSame(
+            $this->_getEventSubFolderPath(EventManager_Controller_Event::getInstance()->getEventName($event), 'Registrations')
+                . '/' . EventManager_Controller_Registration::getParticipantFolderName('Phpunit, Kid', $data['id'])
+                . '/passport.pdf',
+            $this->_getNodePath($nodeId)
+        );
+
+        $oldGet = $_GET;
+        try {
+            $controller = EventManager_Controller_Registration::getInstance();
+            $_GET = [
+                'eventId'        => $event->getId(),
+                'registrationId' => $data['id'],
+                'token'          => $this->_getAccountToken($guardianEmail),
+            ];
+            self::assertSame(200, $controller->publicApiGetFile($nodeId)->getStatusCode());
+
+            $_GET['token'] = $this->_getAccountToken($this->_getUniqueEmail('attacker'));
+            self::assertSame(403, $controller->publicApiGetFile($nodeId)->getStatusCode());
+
+            // the file to acknowledge of the form is not a file of the registration
+            $_GET['token'] = $this->_getAccountToken($guardianEmail);
+            self::assertSame(403, $controller->publicApiGetFile($this->_getAckNodeId($event->getId()))->getStatusCode());
+
+            // the uploaded file is not a file of the event
+            $_GET = ['eventId' => $event->getId()];
+            self::assertSame(403, $controller->publicApiGetFile($nodeId)->getStatusCode());
+            self::assertSame(200, $controller->publicApiGetFile($this->_getAckNodeId($event->getId()))->getStatusCode());
+        } finally {
+            $_GET = $oldGet;
+        }
+    }
+
+    /**
+     * the upload endpoint accepts files for the file upload questions of the form only, with the token of a verified
+     * email address
+     *
+     * NOTE: is_uploaded_file() / move_uploaded_file() don't work in the cli - the checks of the file type are tested
+     * with the registration (see testPublicApiPostRegistrationValidationErrors)
+     */
+    public function testPublicApiPostFormFile()
+    {
+        $event = $this->_createEventWithForm(true);
+        $token = $this->_getAccountToken($this->_getUniqueEmail('upload'));
+        $path = Tinebase_TempFile::getTempPath();
+        file_put_contents($path, 'content');
+        $file = ['name' => 'passport.pdf', 'type' => 'application/pdf', 'tmp_name' => $path,
+            'error' => UPLOAD_ERR_OK, 'size' => 7];
+
+        $cases = [
+            'not a file upload question'  => [$this->_formIds['arrival'], $token, $file, 403],
+            'file to acknowledge'         => [$this->_formIds['ack'], $token, $file, 403],
+            'unknown question'            => [Tinebase_Record_Abstract::generateUID(), $token, $file, 403],
+            'invalid token'               => [$this->_formIds['upload'], 'not-a-jwt', $file, 403],
+            'no file'                     => [$this->_formIds['upload'], $token, null, 400],
+            'upload error'                => [$this->_formIds['upload'], $token,
+                ['error' => UPLOAD_ERR_PARTIAL] + $file, 400],
+            // not uploaded by http (the cli can't)
+            'not an uploaded file'        => [$this->_formIds['upload'], $token, $file, 400],
+        ];
+
+        $oldPost = $_POST;
+        $oldFiles = $_FILES;
+        try {
+            foreach ($cases as $label => [$itemId, $caseToken, $caseFile, $expectedStatus]) {
+                $_POST = ['token' => $caseToken];
+                $_FILES = null === $caseFile ? [] : ['file' => $caseFile];
+                $response = EventManager_Controller_Registration::getInstance()
+                    ->publicApiPostFormFile($event->getId(), $itemId);
+                $response->getBody()->rewind();
+                $body = $response->getBody()->getContents();
+                self::assertSame($expectedStatus, $response->getStatusCode(), $label . ': ' . $body);
+                self::assertArrayHasKey('error', json_decode($body, true) ?? [], $label . ': ' . $body);
+            }
+
+            // no uploads for draft events
+            $this->_setEventToDraft($event);
+            $_POST = ['token' => $token];
+            $_FILES = ['file' => $file];
+            $response = EventManager_Controller_Registration::getInstance()
+                ->publicApiPostFormFile($event->getId(), $this->_formIds['upload']);
+            self::assertSame(404, $response->getStatusCode());
+        } finally {
+            $_POST = $oldPost;
+            $_FILES = $oldFiles;
+            @unlink($path);
+        }
+    }
+
+    /**
+     * answers the server doesn't accept: 422 with the errors per question, nothing is saved
+     */
+    public function testPublicApiPostRegistrationValidationErrors()
+    {
+        $this->_commitTestTransaction();
+
+        $event = $this->_createEventWithForm(true, 1, true);
+        $arrival = $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Monday']);
+
+        $cases = [
+            'required question missing'   => [[$this->_breakfastAnswer()], 'arrival',
+                Tinebase_Translation::getTranslation(Forms_Config::APP_NAME)->_('Please answer this question.')],
+            'not allowed file type'       => [[$arrival, $this->_uploadAnswer(
+                $this->_getTempFile(null, 'virus.exe', 'application/octet-stream')->getId()
+            )], 'upload', Tinebase_Translation::getTranslation(Forms_Config::APP_NAME)->_('This type of file is not allowed.')],
+            'not a temp file'             => [[$arrival, $this->_uploadAnswer($this->_getAckNodeId($event->getId()))],
+                'upload', null],
+            'question of another form'    => [[$arrival, [Forms_Model_Answer::FLD_ITEM_ID => 'unknown-item',
+                Forms_Model_Answer::FLD_VALUE_TEXT => 'x']], 'unknown-item', null],
+        ];
+        foreach ($cases as $label => [$answers, $errorKey, $message]) {
+            [$status, $data] = $this->_postRegistration(
+                $event->getId(),
+                $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('guardian'), $answers)
+            );
+            self::assertSame(422, $status, $label . ': ' . print_r($data, true));
+            $itemId = $this->_formIds[$errorKey] ?? $errorKey;
+            self::assertSame([$itemId], array_keys($data['errors'] ?? []), $label . ': ' . print_r($data, true));
+            if ($message) {
+                self::assertSame($message, $data['errors'][$itemId], $label);
+            }
+            self::assertNotEmpty($data['error'] ?? null, $label);
+        }
+        $this->_assertNoRegistrations($event);
+
+        // the last place of the choice
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('guardian'), [$arrival, $this->_breakfastAnswer()])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame(1, $this->_getBookedPlaces());
+
+        // the choice is full
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('guardian'), [$arrival, $this->_breakfastAnswer()])
+        );
+        self::assertSame(422, $status, print_r($data, true));
+        self::assertSame([$this->_formIds['extras']], array_keys($data['errors'] ?? []), print_r($data, true));
+        self::assertStringContainsString('Frühstück', $data['errors'][$this->_formIds['extras']]);
+        self::assertSame(1, $this->_getBookedPlaces());
+        self::assertCount(1, EventManager_Controller_Event::getInstance()->get($event->getId())
+            ->{EventManager_Model_Event::FLD_REGISTRATIONS});
+
+        // the parent consent request is checked as well
+        [$status, $data] = $this->_callPublicApi(
+            '/EventManager/registration/parentConsent/' . $event->getId(),
+            [
+                'token'          => $this->_getAccountToken($this->_getUniqueEmail('minor')),
+                'parentEmail'    => $this->_getUniqueEmail('parent'),
+                'contactDetails' => $this->_getMinorContactDetails(),
+                'answers'        => [$this->_breakfastAnswer(false)],
+            ],
+            fn() => EventManager_Controller_Registration::getInstance()
+                ->publicApiPostParentConsentRequest($event->getId())
+        );
+        self::assertSame(400, $status, print_r($data, true));
+        self::assertSame([$this->_formIds['arrival']], array_keys($data['errors'] ?? []), print_r($data, true));
+        self::assertCount(0, $this->_getPendingRegistrations($event->getId()));
     }
 
     /************ retry on database conflicts *************/
 
     /**
-     * a registration of another event committed meanwhile: the update of the event statistics on commit fails, the
-     * registration is processed again - the second try counts it and the confirmation mail is sent once
+     * a database conflict at the update of the event statistics on commit (see _injectDbConflictOnEventStatistics()):
+     * the registration is processed again - the second try counts it and the confirmation mail is sent once
      */
     public function testPublicApiPostRegistrationRetryOnDbConflict()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $this->_commitTestTransaction();
         $email = $this->_getUniqueEmail('participant');
         self::flushMailer();
@@ -2069,21 +2303,21 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
-     * a registration of another event committed meanwhile: the deregistration is processed again - the second try
-     * updates the event statistics (not skipped by their cache of the failed try) and the deregistration mail is sent
-     * once
+     * a database conflict at the update of the event statistics on commit: the deregistration is processed again - the
+     * second try updates the event statistics (not skipped by their cache of the failed try) and the deregistration
+     * mail is sent once
      */
     public function testPublicApiPostDeregistrationRetryOnDbConflict()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $this->_commitTestTransaction();
         $email = $this->_getUniqueEmail('participant');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            ['replies' => [$checkbox->getId() => 'true']] + $this->_getSelfRegistrationBody($event->getId(), $email)
+            ['answers' => [$this->_breakfastAnswer()]] + $this->_getSelfRegistrationBody($event->getId(), $email)
         );
         self::assertSame(200, $status, print_r($data, true));
-        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertBookedPlaces(1);
         $this->_assertEventBookedPlaces($event->getId(), 1);
         self::flushMailer();
 
@@ -2099,7 +2333,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $registration = EventManager_Controller_Registration::getInstance()->get($data['id']);
         self::assertSame('3', $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS}));
         self::assertCount(1, $this->_getMessagesTo($email), 'the deregistration mail is sent once');
-        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertBookedPlaces(0);
         $this->_assertEventBookedPlaces($event->getId(), 0);
     }
 
@@ -2108,7 +2342,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostDeregistrationGivesUpOnDbConflicts()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $this->_commitTestTransaction();
         $email = $this->_getUniqueEmail('participant');
         [$status, $data] = $this->_postRegistration(
@@ -2136,32 +2370,31 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     /**
      * without snapshot isolation (MySQL 8, MariaDB < 11.6) the database raises no conflict, the booked places are
-     * counted in php: a concurrent registration of the same event must not book the option in the middle of this
+     * counted in php: a concurrent registration of the same event must not book the choice in the middle of this
      * one - its booking would get lost
      */
     public function testPublicApiPostRegistrationKeepsConcurrentBooking()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
+        $choiceId = $this->_formIds['breakfast'];
         $this->_commitTestTransaction();
         $email = $this->_getUniqueEmail('participant');
 
         $concurrentBooking = null;
         $this->_injectDbConflict(
             '/^INSERT INTO `' . SQL_TABLE_PREFIX . 'eventmanager_registration`/',
-            function (Zend_Db_Adapter_Abstract $db) use ($event, $checkbox, &$concurrentBooking) {
+            function (Zend_Db_Adapter_Abstract $db) use ($event, $choiceId, &$concurrentBooking) {
                 // a concurrent registration of the same event: locks the event like the public registration does,
-                // books the option and commits
+                // books the choice and commits
                 $db->beginTransaction();
                 try {
                     $db->query('SELECT ' . $db->quoteIdentifier('id') . ' FROM '
                         . $db->quoteIdentifier(SQL_TABLE_PREFIX . 'eventmanager_event') . ' WHERE '
                         . $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $event->getId()) . ' FOR UPDATE');
                     $db->update(
-                        SQL_TABLE_PREFIX . 'eventmanager_option',
-                        ['option_config' => new Zend_Db_Expr(
-                            "JSON_SET(option_config, '$.booked_places', 1, '$.available_places', 9)"
-                        )],
-                        $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $checkbox->getId())
+                        SQL_TABLE_PREFIX . Forms_Model_Choice::TABLE_NAME,
+                        [Forms_Model_Choice::FLD_BOOKED_PLACES => 1],
+                        $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $choiceId)
                     );
                     $db->commit();
                     $concurrentBooking = 'committed';
@@ -2175,13 +2408,13 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            ['replies' => [$checkbox->getId() => 'true']] + $this->_getSelfRegistrationBody($event->getId(), $email)
+            ['answers' => [$this->_breakfastAnswer()]] + $this->_getSelfRegistrationBody($event->getId(), $email)
         );
 
         self::assertSame(200, $status, print_r($data, true));
         $this->_assertDbConflictInjected();
         if ('committed' === $concurrentBooking) {
-            $this->_assertCheckboxBookedPlaces($checkbox, 2);
+            $this->_assertBookedPlaces(2);
         }
         self::assertSame('waits', $concurrentBooking, 'a concurrent registration of the event waits for this one');
     }
@@ -2192,16 +2425,15 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostDeregistrationRetryOnDbConflictWhileMovingFiles()
     {
-        [$event] = $this->_createEventWithOptions();
-        $fileOption = $this->_createFileOption($event->getId());
+        $event = $this->_createEventWithForm(true);
         $this->_commitTestTransaction();
         $guardianEmail = $this->_getUniqueEmail('guardian');
         [$status, $data] = $this->_postRegistration(
             $event->getId(),
-            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [])
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [$this->_uploadAnswer()])
         );
         self::assertSame(200, $status, print_r($data, true));
-        $nodeId = $this->_attachUploadedFile($data['id'], $fileOption);
+        $nodeId = $this->_getUploadedNodeId($data['id']);
         $pathBefore = $this->_getNodePath($nodeId);
         $participantDir = dirname($pathBefore);
         $folderId = Tinebase_FileSystem::getInstance()->get($nodeId)->parent_id;
@@ -2236,19 +2468,41 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     public function testPublicApiGetEventActive()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
 
         self::assertSame(200, $this->_getPublicEvent($event->getId())[0]);
         self::assertSame(200, $this->_getPublicEvent($event->getId(), 'preview')[0]);
-        self::assertSame(200, $this->_getPublicEvent(
+        [$status, $data] = $this->_getPublicEvent(
             $event->getId(),
             $this->_getAccountToken($this->_getUniqueEmail('active'))
-        )[0]);
+        );
+        self::assertSame(200, $status);
+
+        // the form with its questions for the registration form, no options any more
+        self::assertArrayNotHasKey(EventManager_Model_Event::FLD_OPTIONS, $data);
+        $form = $data[EventManager_Model_Event::FLD_FORM] ?? null;
+        self::assertEqualsCanonicalizing(
+            [$this->_formIds['extras'], $this->_formIds['arrival'], $this->_formIds['diet']],
+            array_column($form[Forms_Model_Form::FLD_ITEMS] ?? [], 'id'),
+            print_r($form, true)
+        );
+        $extras = array_column($form[Forms_Model_Form::FLD_ITEMS], null, 'id')[$this->_formIds['extras']];
+        self::assertSame($this->_formIds['breakfast'], $extras[Forms_Model_FormItem::FLD_CHOICES][0]['id'] ?? null);
+        self::assertSame(
+            'Frühstück',
+            $extras[Forms_Model_FormItem::FLD_CHOICES][0][Forms_Model_Choice::FLD_LABEL][0]['text'] ?? null
+        );
+        self::assertSame(
+            array_keys(Forms_ItemType_Abstract::TYPES),
+            array_keys($data['form_item_types'] ?? []),
+            print_r($data['form_item_types'] ?? null, true)
+        );
+        self::assertSame(Forms_Controller::getDefaultLanguage(), $data['form_default_language'] ?? null);
     }
 
     public function testPublicApiGetEventDraftIsOnlyAvailableInPreview()
     {
-        [$event] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $event = $this->_setEventToDraft($event);
 
         // event detail page
@@ -2269,7 +2523,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
      */
     public function testPublicApiPostEndpointsDeniedForDraftEvent()
     {
-        [$event, $checkbox] = $this->_createEventWithOptions();
+        $event = $this->_createEventWithForm();
         $email = $this->_getUniqueEmail('draft');
         $parentEmail = $this->_getUniqueEmail('draftparent');
         // created while the event was still active
@@ -2277,7 +2531,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             $event->getId(),
             $parentEmail,
             $this->_getMinorContactDetails(),
-            [$checkbox->getId() => 'true']
+            [$this->_breakfastAnswer()]
         );
         $event = $this->_setEventToDraft($event);
 
@@ -2303,7 +2557,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'eventId'        => $event->getId(),
                 'parentEmail'    => $parentEmail,
                 'contactDetails' => $this->_getMinorContactDetails(),
-                'replies'        => [$checkbox->getId() => 'true'],
+                'answers'        => [$this->_breakfastAnswer()],
             ],
             fn() => EventManager_Controller_Registration::getInstance()
                 ->publicApiPostParentConsentRequest($event->getId())
@@ -2315,7 +2569,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             'eventId'        => $event->getId(),
             'contactDetails' => $this->_getMinorContactDetails() + ['registration_id' => ''],
             'registrantDetails' => ['n_given' => 'Parent', 'n_family' => 'Phpunit'],
-            'replies'        => [$checkbox->getId() => 'true'],
+            'answers'        => [$this->_breakfastAnswer()],
         ]);
         self::assertSame(400, $status, 'parent consent confirm: ' . print_r($data, true));
 
@@ -2475,20 +2729,25 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
-     * a registration of another event committed meanwhile: it increased the content seq of the container of the
-     * events, the update of the statistics of this event on commit (update of the event) fails
+     * the update of the statistics of the event on commit (the write of its counters) fails with a database conflict
+     * (1020, "Record has changed since last read") - simulated: a concurrent request can't change what the statistics
+     * write. The registration locks the event first (_lockEventForRegistration()), and the statistics write only the
+     * counters of the event - not the content seq of the container of the events, which a registration of another
+     * event increased too (update() of the event)
      */
     protected function _injectDbConflictOnEventStatistics(EventManager_Model_Event $event, int $times = 1): void
     {
-        $containerId = $event->getIdFromProperty('container_id');
         $this->_injectDbConflict(
-            '/^SELECT `eventmanager_event`\.\* FROM `' . SQL_TABLE_PREFIX . 'eventmanager_event` .* FOR UPDATE/s',
-            fn(Zend_Db_Adapter_Abstract $db) => $db->update(
-                SQL_TABLE_PREFIX . 'container',
-                ['content_seq' => new Zend_Db_Expr($db->quoteIdentifier('content_seq') . ' + 1')],
-                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $containerId)
-            ),
-            true,
+            '/^UPDATE `' . SQL_TABLE_PREFIX . 'eventmanager_event` SET `' . EventManager_Model_Event::FLD_BOOKED_PLACES
+                . '` = .* WHERE .*' . preg_quote($event->getId(), '/') . '/s',
+            function () {
+                // as Zend_Db_Statement_Pdo throws it
+                $message = 'Record has changed since last read in table \'eventmanager_event\'';
+                $pdoException = new PDOException('SQLSTATE[HY000]: General error: 1020 ' . $message);
+                $pdoException->errorInfo = ['HY000', 1020, $message];
+                throw new Zend_Db_Statement_Exception($pdoException->getMessage(), 0, $pdoException);
+            },
+            false,
             $times
         );
     }
@@ -2684,7 +2943,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         string $eventId,
         string $parentEmail,
         array $contactDetails,
-        array $replies = []
+        array $answers = []
     ): array {
         $before = $this->_getPendingRegistrations($eventId)->getArrayOfIds();
         [$status, $data] = $this->_callPublicApi(
@@ -2694,7 +2953,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'eventId'        => $eventId,
                 'parentEmail'    => $parentEmail,
                 'contactDetails' => $contactDetails,
-                'replies'        => $replies,
+                'answers'        => $answers,
             ],
             fn() => EventManager_Controller_Registration::getInstance()->publicApiPostParentConsentRequest($eventId)
         );
@@ -2740,25 +2999,23 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
     }
 
-    protected function _getTextReply(
-        EventManager_Model_Registration $registration,
-        EventManager_Model_Option $textInput
-    ): ?string {
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
-            if ($this->_getId($bookedOption->{EventManager_Model_BookedOption::FLD_OPTION}) === $textInput->getId()) {
-                return $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}->response;
-            }
-        }
-        return null;
+    protected function _arrivalAnswer(string $text): array
+    {
+        return $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => $text]);
     }
 
-    protected function _getOnBehalfBody(string $eventId, string $registrantEmail, array $replies): array
+    protected function _getArrivalText(string $registrationId): ?string
+    {
+        return $this->_findAnswer($registrationId, 'arrival')?->{Forms_Model_Answer::FLD_VALUE_TEXT};
+    }
+
+    protected function _getOnBehalfBody(string $eventId, string $registrantEmail, array $answers): array
     {
         return [
             'token'             => $this->_getAccountToken($registrantEmail),
             'eventId'           => $eventId,
             'contactDetails'    => $this->_getMinorContactDetails() + ['registration_id' => ''],
-            'replies'           => $replies,
+            'answers'           => $answers,
             'registrantDetails' => [
                 'n_given'          => 'Parent',
                 'n_family'         => 'Phpunit',
@@ -2785,7 +3042,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 'adr_one_locality' => 'Hamburg',
                 'registration_id'  => '',
             ], $contactOverrides),
-            'replies'                 => [],
+            'answers'                 => [],
             'registrantDetails'       => [],
             'isAlreadyRegistered'     => false,
             'isOnBehalf'              => false,
@@ -2834,77 +3091,6 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /************ file helpers *************/
-
-    protected function _createFileOption(string $eventId): EventManager_Model_Option
-    {
-        $tempFile = $this->_getTempFile();
-        return EventManager_Controller_Option::getInstance()->create($this->_getOption(
-            $eventId,
-            'phpunit file option',
-            new EventManager_Model_FileOption([
-                'node_id'   => $tempFile->getId(),
-                'file_name' => $tempFile->name,
-                'file_type' => $tempFile->type,
-                'file_size' => $tempFile->size,
-            ]),
-            EventManager_Model_FileOption::class
-        ));
-    }
-
-    /**
-     * adds an uploaded file to the registration like publicApiPostFileToFileManager does
-     * (that endpoint needs a real http upload, is_uploaded_file() can't be faked in tests)
-     *
-     * @return string node id of the stored file
-     */
-    protected function _attachUploadedFile(string $registrationId, EventManager_Model_Option $fileOption): string
-    {
-        $controller = EventManager_Controller_Registration::getInstance();
-        $registration = $controller->get($registrationId);
-        Tinebase_Record_Expander::expandRecord($registration);
-
-        $tempFile = $this->_getTempFile();
-        $bookedOptions = $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}
-            ?: new Tinebase_Record_RecordSet(EventManager_Model_BookedOption::class, []);
-        $bookedOptions->addRecord(new EventManager_Model_BookedOption([
-            'event_id'               => $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID),
-            'option'                 => $fileOption->getId(),
-            'selection_config'       => new EventManager_Model_Selections_File([
-                'node_id'   => $tempFile->getId(),
-                'file_name' => $tempFile->name,
-                'file_type' => $tempFile->type,
-                'file_size' => $tempFile->size,
-            ], true),
-            'selection_config_class' => EventManager_Model_Selections_File::class,
-        ], true));
-        $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = $bookedOptions;
-        $controller->update($registration);
-
-        return $this->_getUploadedNodeId($registrationId);
-    }
-
-    protected function _getUploadedNodeId(string $registrationId): string
-    {
-        $registration = EventManager_Controller_Registration::getInstance()->get($registrationId);
-        Tinebase_Record_Expander::expandRecord($registration);
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
-            if (
-                $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS}
-                === EventManager_Model_Selections_File::class
-            ) {
-                $config = $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-                $nodeId = is_array($config) ? ($config['node_id'] ?? null) : $config->node_id;
-                self::assertNotEmpty($nodeId);
-                return (string) $nodeId;
-            }
-        }
-        self::fail('registration ' . $registrationId . ' has no uploaded file');
-    }
-
-    protected function _getNodePath(string $nodeId): string
-    {
-        return Tinebase_FileSystem::getInstance()->getPathOfNode($nodeId, true);
-    }
 
     protected function _getDeregisteredName(): string
     {
@@ -2999,12 +3185,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         }
     }
 
-    protected function _assertCheckboxBookedPlaces(EventManager_Model_Option $option, int $expectedBooked): void
+    /**
+     * places of the choice "breakfast" (10 places)
+     */
+    protected function _assertBookedPlaces(int $expectedBooked): void
     {
-        $config = EventManager_Controller_Option::getInstance()->get($option->getId())
-            ->{EventManager_Model_Option::FLD_OPTION_CONFIG};
-        self::assertEquals($expectedBooked, (int) $config->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES});
-        self::assertEquals(10 - $expectedBooked, (int) $config->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES});
+        $choice = $this->_getChoice();
+        self::assertEquals($expectedBooked, (int) $choice->{Forms_Model_Choice::FLD_BOOKED_PLACES});
+        self::assertEquals(10 - $expectedBooked, $choice->getAvailablePlaces());
     }
 
     protected function _assertEventBookedPlaces(string $eventId, int $expectedBooked): void
@@ -3034,38 +3222,18 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     /************ fixture helpers (same as EventManager_ControllerTest) *************/
 
     /**
-     * @return array [event, checkboxOption, textInputOption]
+     * an event with a form (see EventManager_FormTestTrait)
      */
-    protected function _createEventWithOptions(): array
-    {
-        $event = EventManager_Controller_Event::getInstance()->create($this->_getEvent());
+    protected function _createEventWithForm(
+        bool $withFiles = false,
+        ?int $breakfastPlaces = 10,
+        bool $arrivalRequired = false
+    ): EventManager_Model_Event {
+        $event = $this->_getEvent();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData($withFiles, $breakfastPlaces, $arrivalRequired);
+        $event = EventManager_Controller_Event::getInstance()->create($event);
         $this->_cleanupEventIds[] = $event->getId();
-
-        $checkbox = EventManager_Controller_Option::getInstance()->create($this->_getOption(
-            $event->getId(),
-            'phpunit checkbox option',
-            new EventManager_Model_CheckboxOption([
-                'price'            => 0,
-                'total_places'     => 10,
-                'booked_places'    => 0,
-                'available_places' => 10,
-                'description'      => 'description checkbox phpunit',
-            ]),
-            EventManager_Model_CheckboxOption::class
-        ));
-
-        $textInput = EventManager_Controller_Option::getInstance()->create($this->_getOption(
-            $event->getId(),
-            'phpunit text input option',
-            new EventManager_Model_TextInputOption([
-                'max_characters' => 100,
-                'multiple_lines' => false,
-                'only_numbers'   => false,
-            ], true),
-            EventManager_Model_TextInputOption::class
-        ));
-
-        return [$event, $checkbox, $textInput];
+        return $event;
     }
 
     protected function _getEvent(): EventManager_Model_Event
@@ -3102,7 +3270,6 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             'booked_places'    => 0,
             'available_places' => 50,
             'double_opt_in'    => false,
-            'options'          => [],
             'registrations'    => [],
             'appointments'     => [],
             'description'      => [[
@@ -3110,28 +3277,6 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                 EventManager_Model_EventLocalization::FLD_TEXT     => 'description phpunit public api event',
             ]],
             'is_live'          => true,
-        ], true);
-    }
-
-    protected function _getOption(
-        string $eventId,
-        string $name,
-        Tinebase_Record_Interface $optionConfig,
-        string $optionConfigClass
-    ): EventManager_Model_Option {
-        $config = EventManager_Config::getInstance();
-        return new EventManager_Model_Option([
-            'event_id'            => $eventId,
-            'name_option'         => $name,
-            'option_config'       => $optionConfig,
-            'option_config_class' => $optionConfigClass,
-            'display'             => $config->get(EventManager_Config::DISPLAY_TYPE)->records->getById('1'),
-            'option_required'     => $config->get(EventManager_Config::OPTION_REQUIRED_TYPE)->records->getById('2'),
-            'group'               => '',
-            'level'               => $config->get(EventManager_Config::OPTION_LEVEL)->records->getById('1'),
-            'sorting'             => 1,
-            'option_rule'         => [],
-            'rule_type'           => $config->get(EventManager_Config::RULE_TYPE)->records->getById('1'),
         ], true);
     }
 }

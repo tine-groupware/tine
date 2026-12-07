@@ -152,7 +152,7 @@ const eventDetails = ref({
   booked_places: "",
   available_places: "",
   doubleOptIn: "",
-  options: [],
+  form: null,
   registrations: [],
   appointments: [],
   description: "",
