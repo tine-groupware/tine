@@ -90,12 +90,12 @@ Defines the available MFA providers and their server-level configuration. Each r
 | `system_sms` | string | Name of an existing SMS adapter from the `sms.adapters` configuration. If empty, falls back to inline config below. |
 | `url` | string | HTTP endpoint URL for sending SMS (used when no `system_sms` is configured). |
 | `method` | string | HTTP method for the SMS request (e.g., `GET`, `POST`). |
-| `body` | string | Request body template for the SMS. Supports Twig templating with `{{ code }}` for the PIN. |
+| `body` | string | Request body template for the SMS. Supports Twig templating with {% raw %}`{{ code }}`{% endraw %} for the PIN. |
 | `headers` | array | HTTP headers to include in the SMS request. |
 | `pin_length` | integer | Length of the generated PIN code (3–10 digits). |
 | `pin_ttl` | integer | Time-to-live in seconds for the generated PIN code in the session. |
 
-- **Message template:** The SMS body defaults to `"{{ code }} is your {{ app.branding.title }} security code."` followed by `"@{{ app.websiteUrl }} {{ code }}"`. Twig filters `alnum`, `gsm7`, and `ucs2` are available.
+- **Message template:** The SMS body defaults to {% raw %}`"{{ code }} is your {{ app.branding.title }} security code."` followed by `"@{{ app.websiteUrl }} {{ code }}"`{% endraw %}. Twig filters `alnum`, `gsm7`, and `ucs2` are available.
 
 ##### Mock SMS (testing only)
 
