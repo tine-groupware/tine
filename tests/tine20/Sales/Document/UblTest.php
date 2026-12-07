@@ -414,7 +414,7 @@ EOSTR;
         // booking would refuse it already, see testBookingValidatesEDocument
         $noValidation = $this->_withoutEDocumentValidation();
         Sales_Controller_Document_Invoice::getInstance()->update($invoice);
-        unset($noValidation);
+        $noValidation();
         try {
             Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
             Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId());
@@ -713,7 +713,7 @@ EOSTR;
         // booking would refuse it already, see testBookingValidatesEDocument
         $noValidation = $this->_withoutEDocumentValidation();
         $invoice = $this->_createBookedZugferdInvoice($this->_createZugferdCustomer(withElectronicAddress: false));
-        unset($noValidation);
+        $noValidation();
 
         $this->_createPaperSlip($invoice);
         Tinebase_Record_Expander_DataRequest::clearCache();
@@ -1198,7 +1198,7 @@ EOSTR;
         $noValidation = $this->_withoutEDocumentValidation();
         /** @var SMDI $invoice */
         $invoice = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
-        unset($noValidation);
+        $noValidation();
 
         $xml = new SimpleXMLElement($invoice->toUbl());
         $xml->registerXPathNamespace('ubl', 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2');
