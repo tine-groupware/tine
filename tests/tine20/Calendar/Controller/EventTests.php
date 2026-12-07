@@ -311,7 +311,11 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $persistentEvent = $this->_controller->create($event);
 
         $oldNoSyncValue = $this->_controller->doNoSyncDeclinedAttendeeEvents(true);
-        $this->_addCleanup(fn() => $this->_controller->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue));
+        $this->_addCleanup(function () use ($oldNoSyncValue) {
+            $this->_controller->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue);
+            // the facade keeps this event controller instance, tearDown() unsets it: later tests need a new facade
+            Calendar_Controller_MSEventFacade::unsetInstance();
+        });
         Calendar_Controller_MSEventFacade::unsetInstance();
         $msEventFacade = Calendar_Controller_MSEventFacade::getInstance();
 

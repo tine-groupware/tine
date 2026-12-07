@@ -720,7 +720,11 @@ END:VCALENDAR&#13;
         // enable the exclusion (in production Tinebase_Server_WebDAV sets this from the
         // EXCLUDE_CANCELLED_EVENTS_WEBDAV preference)
         $oldFlag = $eventController->doNoSyncDeclinedAttendeeEvents(true);
-        $this->_addCleanup(fn() => $eventController->doNoSyncDeclinedAttendeeEvents($oldFlag));
+        $this->_addCleanup(function () use ($eventController, $oldFlag) {
+            $eventController->doNoSyncDeclinedAttendeeEvents($oldFlag);
+            // the facade keeps this event controller instance: later tests need a new facade
+            Calendar_Controller_MSEventFacade::unsetInstance();
+        });
         Calendar_Controller_MSEventFacade::unsetInstance();
 
         // decline the second instance with a Thunderbird-like PUT (If-Match triggers a full update)
