@@ -572,6 +572,7 @@ export default {
     formFillInputField: helpers.formFillInputField.bind(helpers),
     formFillComboField: helpers.formFillComboField.bind(helpers),
     refreshGridAndWaitForReady: helpers.refreshGridAndWaitForReady.bind(helpers),
+    setQuickFilter: helpers.setQuickFilter.bind(helpers),
     formRefreshGrid: helpers.formRefreshGrid.bind(helpers),
     ensureFilterToolbarVisible: helpers.ensureFilterToolbarVisible.bind(helpers),
 };
