@@ -726,6 +726,11 @@ class OnlyOfficeIntegrator_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         return $config;
     }
 
+    /**
+     * may wait for OnlyOffice to close the document of an editor closed just now, see getTokenForNodeId()
+     *
+     * @apiTimeout 60
+     */
     public function getEditorConfigForAttachment($model, $recordId, $attachmentNodeId)
     {
         if (!is_string($model) || empty($model) || !is_string($recordId) || empty($recordId) ||
@@ -822,7 +827,9 @@ class OnlyOfficeIntegrator_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     /**
      * get signed editor config
      * it is only possible to open one specific revision of a node at a time
+     * may wait for OnlyOffice to close the document of an editor closed just now, see getTokenForNodeId()
      *
+     * @apiTimeout 60
      * @param string $nodeId
      * @param string $revision
      * @return array
@@ -1024,8 +1031,9 @@ class OnlyOfficeIntegrator_Frontend_Json extends Tinebase_Frontend_Json_Abstract
 
         try {
             $accessToken = $this->getTokenForNode($node, $usersGrants_, $allowedExtensions, fn() => $this->getTokenForNodeId($nodeId, $usersGrants, $revision, $allowedExtensions, $mode), $mode);
-        } catch (Tinebase_Exception_AreaLocked $teal) {
-            if ($teal->getMessage() !== 'wait required') throw $teal;
+        } catch (OnlyOfficeIntegrator_Exception_WaitForOOSave $e) {
+            // OnlyOffice still has the document of a closed editor open: it reports the close (callback status 2 / 4)
+            // a few seconds after the last user left. Wait for it and try again, like getEditorConfigForTempFileId().
             $raii->release();
             do {
                 usleep(300000);
