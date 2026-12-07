@@ -1,10 +1,10 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Calendar
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2009 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2009-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  */
 
@@ -641,6 +641,38 @@ class Calendar_RruleTests extends \PHPUnit\Framework\TestCase
 
         $this->assertEquals(1, count($recurSet), 'yearly byMonthDay startDiff failed');
         $this->assertEquals('2023-01-06 16:00:00', $recurSet[0]->dtstart->get(Tinebase_Record_Abstract::ISO8601LONG));
+    }
+
+    public function testCalcYearlyByMonthDayStartDiffMultipleYears()
+    {
+        $event = new Calendar_Model_Event(array(
+            'id'            => Tinebase_Record_Abstract::generateUID(),
+            'uid'           => Tinebase_Record_Abstract::generateUID(),
+            'summary'       => 'yearly with start differing from rrule',
+            'dtstart'       => '2026-01-15 10:00:00',
+            'dtend'         => '2026-01-15 11:00:00',
+            'rrule'         => 'FREQ=YEARLY;INTERVAL=1;BYMONTH=3;BYMONTHDAY=15',
+            'originator_tz' => 'Europe/Berlin',
+            Tinebase_Model_Grants::GRANT_EDIT     => true,
+        ));
+
+        $exceptions = new Tinebase_Record_RecordSet('Calendar_Model_Event');
+
+        $from = new Tinebase_DateTime('2026-01-01 00:00:00');
+        $until = new Tinebase_DateTime('2028-12-31 23:59:59');
+
+        $recurSet = Calendar_Model_Rrule::computeRecurrenceSet($event, $exceptions, $from, $until);
+        $recurSet->sort('dtstart');
+
+        $this->assertEquals(['2026-03-15 10:00:00', '2027-03-15 10:00:00', '2028-03-15 10:00:00'],
+            array_values(array_map(fn($dt) => $dt->get(Tinebase_Record_Abstract::ISO8601LONG), $recurSet->dtstart)));
+        /** @var Calendar_Model_Event $recurEvent */
+        foreach ($recurSet as $recurEvent) {
+            $this->assertEquals($event->getId(), $recurEvent->base_event_id, 'base_event_id of instance '
+                . $recurEvent->dtstart . ' needs to be the id of the base event');
+            $this->assertEquals('fakeid' . $event->getId() . '/' . $recurEvent->dtstart->getTimestamp(),
+                $recurEvent->getId());
+        }
     }
 
     public function testCalcYearlyByDay()

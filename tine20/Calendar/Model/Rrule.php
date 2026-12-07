@@ -1,12 +1,12 @@
 <?php
 /**
- * Sql Calendar 
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Calendar
  * @subpackage  Model
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2009-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2009-2025 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -822,7 +822,9 @@ class Calendar_Model_Rrule extends Tinebase_Record_Abstract
                     // check if base event (recur instance) needs to be added to the set
                     if ($baseEvent->dtstart->isLater($_event->dtstart) && $baseEvent->dtstart->isLater($_from) && $baseEvent->dtstart->isEarlier($_until)) {
                         if (! in_array($baseEvent->setRecurId($baseEvent->getId()), $exceptionRecurIds)) {
-                            self::addRecurrence($baseEvent, $recurSet);
+                            // NOTE: add a clone - addRecurrence() sets a fakeid, but $baseEvent is the base of the
+                            //       following computation and needs to keep the id of the real base event
+                            self::addRecurrence(clone $baseEvent, $recurSet);
                         }
                     }
                 }
