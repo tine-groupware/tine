@@ -242,6 +242,29 @@ class SSO_PublicAPITest extends TestCase
         $this->assertSame($email, $jwt['email']);
     }
 
+    public function testOIUserInfoWithoutValidAccessToken(): void
+    {
+        foreach ([
+            'no Authorization header' => [null, 'Bearer'],
+            'invalid access token' => ['Bearer invalid', 'Bearer error="invalid_token"'],
+        ] as $case => [$authorization, $wwwAuthenticate]) {
+            $request = new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala', 'GET');
+            if ($authorization) {
+                $request = $request->withHeader('Authorization', $authorization);
+            }
+            Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class, $request);
+
+            $response = SSO_Controller::publicOIUserInfo();
+
+            $this->assertSame(401, $response->getStatusCode(), $case);
+            $this->assertSame($wwwAuthenticate, $response->getHeaderLine('WWW-Authenticate'), $case);
+            $this->assertSame('no-store', $response->getHeaderLine('Cache-Control'), $case);
+            $stream = $response->getBody();
+            $stream->rewind();
+            $this->assertSame('access_denied', json_decode($stream->getContents(), true)['error'] ?? null, $case);
+        }
+    }
+
     /**
      * @group needsbuild
      */
