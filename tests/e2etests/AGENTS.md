@@ -6,6 +6,7 @@ Where to find what:
 
 - `README.md` - human-readable docs: setup, configuration, all helpers, debugging
 - `.agents/skills/e2etests/SKILL.md` - deep dive for writing/refactoring/debugging tests (patterns, selector scoping, shared-browser debugging, checklist)
+- `src/monitor/monitor.md` - the special "monitor" e2e test (verifies external bookmark target pages; not part of the regular suite: own jest config, excluded from `npm test`)
 
 ## Running Tests
 
