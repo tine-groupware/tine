@@ -1,3 +1,7 @@
+---
+render_macros: false
+---
+
 Sales Document Exports
 =
 
@@ -6,7 +10,7 @@ This are the pdf exports which are executed for the "Create Paperslip" action.
 Template Lookup
 ---
 
-The template locations are configured in the corresponding export definitions named with the schema `document_<type>_pdf` (e.g. `document_incoice_pdf`) with the xml tag `template`.
+The template locations are configured in the corresponding export definitions named with the schema `document_<type>_pdf` (e.g. `document_invoice_pdf`) with the xml tag `template`.
 
 ~~~xml
 <plugin>Sales_Export_DocumentPdf</plugin>
@@ -52,6 +56,19 @@ Examples
 
 The strongest match is chosen
 
+
+Template: positions table
+---
+
+The row of the positions table with the `record` placeholders (e.g. `{{ record.title }}`, `{{ record.description }}`) is repeated for each position - with its formatting and its row properties.
+
+- **Keep a position on one page:** switch off "allow row to break across pages" on that row in the template. A position that doesn't fit on the page any more starts on the next page; a position higher than a whole page still breaks.
+    - Microsoft Word: *Table Properties* → *Row* → "Allow row to break across pages"
+    - LibreOffice Writer: *Table Properties* → *Text Flow* → "Allow row to break across pages and columns"
+- The cell option "wrap text" of OnlyOffice (*Table - Advanced Settings* → *Cell*) is the text wrap within a cell, not the page break of the row.
+- "Repeat as header row" belongs to the header row of the table only. The export removes it from the position rows.
+
+More about tables in templates: page "Template Struktur" of the export docs (German).
 
 Template: grouped positions
 ---
