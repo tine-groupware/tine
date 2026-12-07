@@ -140,7 +140,7 @@ class Tinebase_Frontend_CliTest extends TestCase
         $opts = $this->_getOpts('addressbook');
 
         $oldDataRetention = Tinebase_Config::getInstance()->{Tinebase_Config::DELETED_DATA_RETENTION_TIME};
-        $dataRetentionRAII = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::DELETED_DATA_RETENTION_TIME, $oldDataRetention));
+        $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::DELETED_DATA_RETENTION_TIME, $oldDataRetention));
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::DELETED_DATA_RETENTION_TIME, 0);
         Tinebase_Timemachine_ModificationLog::setPurgeDate();
 
@@ -168,7 +168,7 @@ class Tinebase_Frontend_CliTest extends TestCase
 
         $opts = $this->_getOpts();
         $oldDataRetention = Tinebase_Config::getInstance()->{Tinebase_Config::DELETED_DATA_RETENTION_TIME};
-        $dataRetentionRAII = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::DELETED_DATA_RETENTION_TIME, $oldDataRetention));
+        $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::DELETED_DATA_RETENTION_TIME, $oldDataRetention));
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::DELETED_DATA_RETENTION_TIME, 0);
         Tinebase_Timemachine_ModificationLog::setPurgeDate();
         if (Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_MODLOGACTIVE}) {
