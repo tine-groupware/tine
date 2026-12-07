@@ -142,6 +142,9 @@ Read `CONTRIBUTING.md` before opening PRs.
   - Link issues: `See #1234`, close with `Closes #1234`
   - Doc follow-ups: `@usermanual`, `@releasenotes`
 - **Tests:** add PHPUnit tests for PHP changes (`tests/tine20/`); add Karma/Jest tests for JS where applicable.
+- **New e2e tests** (and fixes of flaky e2e tests) are merged only after the pipeline of the merge request passed
+  4 times in a row - the agent keeps the merge request a draft until then and lists the 4 runs in its description
+  (skill `contributing`, "New e2e tests").
 - **Workflow:** target branch, local tests, merge requests and failed pipelines: skill `contributing`
   (`.agents/skills/contributing`); reviews: skill `review`.
 
