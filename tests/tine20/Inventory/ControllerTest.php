@@ -21,7 +21,7 @@ class Inventory_ControllerTest extends Inventory_TestCase
         $this->_testNeedsTransaction();
 
         $orgFsConfig = $fsConfig = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->toArray();
-        $raii = new Tinebase_RAII(function() use($orgFsConfig) {
+        $this->_addCleanup(function () use ($orgFsConfig) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::FILESYSTEM, $orgFsConfig);
             $db = Tinebase_Core::getDb();
             $db->query('TRUNCATE ' . SQL_TABLE_PREFIX . OnlyOfficeIntegrator_Model_AccessToken::TABLE_NAME);
