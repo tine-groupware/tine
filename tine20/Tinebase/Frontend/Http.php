@@ -565,6 +565,13 @@ class Tinebase_Frontend_Http extends Tinebase_Frontend_Http_Abstract
                 }
             } catch (Tinebase_Exception_NotFound) {
                 $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
+            } catch (Tinebase_Exception_InvalidArgument $tei) {
+                // invalid path (e.g. without container type) - there is no such node
+                if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                    Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                        . ' Invalid path ' . $_path . ': ' . $tei->getMessage());
+                }
+                $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
             }
         } else {
             if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
