@@ -274,6 +274,10 @@ describe('employee', () => {
     });
     describe('edit contract', () => {
         let employeeEditDialog, contractEditDialog, isMobile;
+        // the working times of Monday to Friday
+        const WEEKDAYS = ['06:00', '08:00', '03:00', '00:00', '04:00'];
+        const getWeekdays = (dialog) => dialog.evaluate((count) => [...Array(count).keys()]
+            .map((index) => document.querySelector(`input[name=weekdays_${index}]`).value), WEEKDAYS.length);
         test('edit dialog', async () => {
             // lib: page.waitForNetworkIdle() doesn't resolve in Firefox
             await lib.waitForNetworkIdle(page, {timeout: 30000});
@@ -308,16 +312,14 @@ describe('employee', () => {
             await contractEditDialog.type('input[name=feast_calendar_id]', 'Feast');
             await expectPuppeteer(contractEditDialog).toClick('.x-combo-list-item', {text: 'Feast Calendar'});
             await new Promise(r => setTimeout(r, 2000));
-            await expectPuppeteer(contractEditDialog).toFill('input[name=weekdays_0]', '06:00', {delay: 50});
-            await new Promise(r => setTimeout(r, 200));
-            await expectPuppeteer(contractEditDialog).toFill('input[name=weekdays_1]', '08:00', {delay: 50});
-            await new Promise(r => setTimeout(r, 200));
-            await expectPuppeteer(contractEditDialog).toFill('input[name=weekdays_2]', '03:00', {delay: 50});
-            await new Promise(r => setTimeout(r, 200));
-            await expectPuppeteer(contractEditDialog).toFill('input[name=weekdays_3]', '00:00', {delay: 50});
-            await new Promise(r => setTimeout(r, 200));
-            await expectPuppeteer(contractEditDialog).toFill('input[name=weekdays_4]', '04:00', {delay: 50});
-            await new Promise(r => setTimeout(r, 200));
+            // NOTE: the working times are duration spinners, they select their text 10 ms after the focus (a timer). On
+            //       a busy CI runner the timer came after the first typed characters: the rest replaced them ("06" of
+            //       "06:00" selected, ":00" typed) and Monday or Tuesday was saved with 00:00. formFillInputField() waits
+            //       for the selection before it types, and for the formatted value after it.
+            for (const [index, value] of WEEKDAYS.entries()) {
+                await lib.formFillInputField(contractEditDialog, {selector: `input[name=weekdays_${index}]`, value});
+            }
+            expect(await getWeekdays(contractEditDialog)).toEqual(WEEKDAYS);
         }, 180000);
         test('edit breaktime configs', async () => {
             if (!contractEditDialog) throw new Error('contractEditDialog missing - "open contract" failed');
@@ -334,15 +336,12 @@ describe('employee', () => {
             });
             breaktime = await breaktime;
             await new Promise(r => setTimeout(r, 2000));
-            await expectPuppeteer(breaktime).toClick('input[name=time_worked]');
-            await lib.makeScreenshot(breaktime,{path: 'screenshots/Error/test1.png'});
-            await expectPuppeteer(breaktime).toFill('input[name=time_worked]', '06:00:00', {delay: 50});
-            await lib.makeScreenshot(breaktime,{path: 'screenshots/Error/test2.png'});
-            await expectPuppeteer(breaktime).toClick('input[name=time_worked]');
-            await expectPuppeteer(breaktime).toFill('input[name=break_time]', '01:00:00', {delay: 50});
+            // NOTE: duration spinners as the working times (see "edit contract") - the CI saved a break time without a
+            //       value, the rule showed the current time ("werden 17:28 Pausenzeit automatisch abgezogen")
+            await lib.formFillInputField(breaktime, {selector: 'input[name=time_worked]', value: '06:00'});
+            await lib.formFillInputField(breaktime, {selector: 'input[name=break_time]', value: '01:00'});
             await expectPuppeteer(breaktime).toClick('button', {text: 'Ok'});
             await new Promise(r => setTimeout(r, 5000));
-            await lib.makeScreenshot(contractEditDialog,{path: 'screenshots/Error/test3.png'});
         }, 180000);
 
         test('edit workingtimeschema', async () => {
@@ -387,11 +386,7 @@ describe('employee', () => {
             await contractEditDialog.waitForSelector('.tine-viewport-waitcycle', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_MASK')});
             await contractEditDialog.waitForNetworkIdle({timeout: lib.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT'), idleTime: lib.getEnvInt('TEST_TIMEOUT_NETWORK_IDLE')});
 
-            expect(await contractEditDialog.evaluate(() => document.querySelector('input[name=weekdays_0]').value)).toEqual('06:00');
-            expect(await contractEditDialog.evaluate(() => document.querySelector('input[name=weekdays_1]').value)).toEqual('08:00');
-            expect(await contractEditDialog.evaluate(() => document.querySelector('input[name=weekdays_2]').value)).toEqual('03:00');
-            expect(await contractEditDialog.evaluate(() => document.querySelector('input[name=weekdays_3]').value)).toEqual('00:00');
-            expect(await contractEditDialog.evaluate(() => document.querySelector('input[name=weekdays_4]').value)).toEqual('04:00');
+            expect(await getWeekdays(contractEditDialog)).toEqual(WEEKDAYS);
             expect(await contractEditDialog.evaluate(() => document.querySelector('.x-grid3-body div:nth-child(1) .x-grid3-col-configRecord').textContent))
                 .toEqual(' Wenn 06:00 Arbeitszeit überschritten sind, werden 01:00 Pausenzeit automatisch abgezogen. (Pausenzeit)');
             expect(await contractEditDialog.evaluate(() => document.querySelector('.x-grid3-body div:nth-child(2) .x-grid3-col-configRecord').textContent))
