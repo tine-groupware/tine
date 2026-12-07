@@ -340,10 +340,14 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
                 showBody: function(body, messageData) {
                     body = body || '';
                     if (body) {
-                        var account = this.app.getActiveAccount();
-                        if (account && (account.get('display_format') === 'plain' ||
-                            (account.get('display_format') === 'content_type' && messageData.body_content_type === 'text/plain'))
-                        ) {
+                        const account = this.app.getActiveAccount();
+                        // resolve the display format like the body was fetched (the account may follow the user preference)
+                        const displayFormat = account ? Tine.Felamimail.messageBackend.getFormatConfig('display_format',
+                            {get: (name) => messageData[name]}, account) : null;
+                        // a text body is text, even if it contains markup (e.g. raw html in the text/plain part of a mail):
+                        // inserted as html, its images / srcsets are loaded (relative urls from tine itself)
+                        const isTextBody = messageData.body_content_type_of_body_property_of_this_record === 'text/plain';
+                        if (displayFormat === 'text/plain') {
                             var width = this.panel.body.getWidth()-25,
                                 height = this.panel.body.getHeight()-90,
                                 id = Ext.id();
@@ -356,10 +360,10 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
                             body = '<textarea ' +
                                 'style="width: ' + width + 'px; height: ' + height + 'px; " ' +
                                 'autocomplete="off" id="' + id + '" name="body" class="x-form-textarea x-form-field x-ux-display-background-border" readonly="" >' +
-                                body + '</textarea>';
-                        } else if (messageData.body_content_type !== 'text/html' || messageData.body_content_type_of_body_property_of_this_record === 'text/plain') {
+                                Ext.util.Format.htmlEncode(body) + '</textarea>';
+                        } else if (messageData.body_content_type !== 'text/html' || isTextBody) {
                             // message content is text and account format non-text
-                            body = Ext.util.Format.nl2br(Ext.util.Format.wrapEmojis(body));
+                            body = Ext.util.Format.nl2br(Ext.util.Format.wrapEmojis(isTextBody ? Ext.util.Format.htmlEncode(body) : body));
                         } else {
                             Ext.util.Format.linkSaveHtmlEncodeStepOne(body);
                             Tine.Tinebase.common.linkifyText(Ext.util.Format.wrapEmojis(body), function(linkified) {
