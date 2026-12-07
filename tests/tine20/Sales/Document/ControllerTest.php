@@ -342,9 +342,9 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         if (!($oldSvc = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL})) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
         }
-        $previewRaii = new Tinebase_RAII(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
+        $previewRaii = $this->_addCleanup(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
         Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
-        $exportPdfRaii = new Tinebase_RAII(fn () => Sales_Export_DocumentPdf::$previewService = null);
+        $exportPdfRaii = $this->_addCleanup(fn () => Sales_Export_DocumentPdf::$previewService = null);
 
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
         $app->status = Tinebase_Application::DISABLED;
@@ -356,8 +356,8 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
 
         (new Sales_Frontend_Json)->dispatchDocument(Sales_Model_Document_Invoice::class, $invoice->getId());
 
-        unset($previewRaii);
-        unset($exportPdfRaii);
+        $previewRaii();
+        $exportPdfRaii();
 
         Tinebase_Record_Expander_DataRequest::clearCache();
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
@@ -472,9 +472,9 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         if (!($oldSvc = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL})) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
         }
-        $previewRaii = new Tinebase_RAII(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
+        $previewRaii = $this->_addCleanup(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
         Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
-        $exportPdfRaii = new Tinebase_RAII(fn () => Sales_Export_DocumentPdf::$previewService = null);
+        $exportPdfRaii = $this->_addCleanup(fn () => Sales_Export_DocumentPdf::$previewService = null);
 
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
         $app->status = Tinebase_Application::DISABLED;
@@ -512,7 +512,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
 
         // test replacement of attachment
         $oldPaperReplace = Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL};
-        $oldPaperRaii = new Tinebase_RAII(fn() => Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL} = $oldPaperReplace);
+        $oldPaperRaii = $this->_addCleanup(fn() => Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL} = $oldPaperReplace);
         Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL} = '';
         (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
 
@@ -540,7 +540,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
 
         // test replacement of attachment
         $oldEDocReplace = Sales_Config::getInstance()->{Sales_Config::INVOICE_EDOCUMENT_RENAME_TMPL};
-        $oldEDocRaii = new Tinebase_RAII(fn() => Sales_Config::getInstance()->{Sales_Config::INVOICE_EDOCUMENT_RENAME_TMPL} = $oldEDocReplace);
+        $oldEDocRaii = $this->_addCleanup(fn() => Sales_Config::getInstance()->{Sales_Config::INVOICE_EDOCUMENT_RENAME_TMPL} = $oldEDocReplace);
         Sales_Config::getInstance()->{Sales_Config::INVOICE_EDOCUMENT_RENAME_TMPL} = '';
         Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId());
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
@@ -554,10 +554,10 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $this->assertSame(5, $invoice->attachments->count());
         $this->assertSame(5, $invoice->{Sales_Model_Document_Invoice::FLD_ATTACHED_DOCUMENTS}->count());
 
-        unset($previewRaii);
-        unset($exportPdfRaii);
-        unset($oldPaperRaii);
-        unset($oldEDocRaii);
+        $previewRaii();
+        $exportPdfRaii();
+        $oldPaperRaii();
+        $oldEDocRaii();
     }
 
     public function testCustomDispatchDocument(): void
@@ -605,9 +605,9 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         if (!($oldSvc = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL})) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
         }
-        $previewRaii = new Tinebase_RAII(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
+        $previewRaii = $this->_addCleanup(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
         Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
-        $exportPdfRaii = new Tinebase_RAII(fn () => Sales_Export_DocumentPdf::$previewService = null);
+        $exportPdfRaii = $this->_addCleanup(fn () => Sales_Export_DocumentPdf::$previewService = null);
 
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
         $app->status = Tinebase_Application::DISABLED;
@@ -615,8 +615,8 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
 
         (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
 
-        unset($previewRaii);
-        unset($exportPdfRaii);
+        $previewRaii();
+        $exportPdfRaii();
 
         Tinebase_Record_Expander_DataRequest::clearCache();
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
@@ -795,9 +795,9 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         if (!($oldSvc = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL})) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
         }
-        $previewRaii = new Tinebase_RAII(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
+        $previewRaii = $this->_addCleanup(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
         Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
-        $exportPdfRaii = new Tinebase_RAII(fn () => Sales_Export_DocumentPdf::$previewService = null);
+        $exportPdfRaii = $this->_addCleanup(fn () => Sales_Export_DocumentPdf::$previewService = null);
 
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
         $app->status = Tinebase_Application::DISABLED;
@@ -806,8 +806,8 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
         Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId());
 
-        unset($previewRaii);
-        unset($exportPdfRaii);
+        $previewRaii();
+        $exportPdfRaii();
 
         Tinebase_Record_Expander_DataRequest::clearCache();
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
@@ -828,7 +828,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
             ['field' => 'folder_id', 'operator' => 'equals', 'value' => $inbox->getId()],
         ]);
         $dispatchMsgs = Felamimail_Controller_Message::getInstance()->search($filter);
-        $cleanMsgsRaii = new Tinebase_RAII(function() use($dispatchMsgs, $imapBackend) {
+        $cleanMsgsRaii = $this->_addCleanup(function () use ($dispatchMsgs, $imapBackend) {
             foreach ($dispatchMsgs->messageuid as $uid) {
                 $imapBackend->removeMessage($uid);
             }
@@ -841,7 +841,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $this->assertStringStartsWith($t->_('Invoice') . ' ' . $invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_NUMBER}, $msg->subject);
         $this->assertStringContainsString($invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_NUMBER}, $msg->getPlainTextBody());
 
-        unset($cleanMsgsRaii);
+        $cleanMsgsRaii();
 
         Tinebase_TransactionManager::getInstance()->registerOnCommitCallback([static::class, 'onCommitCallback']);
         try {
@@ -887,14 +887,14 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
             ['field' => 'folder_id', 'operator' => 'equals', 'value' => $inbox->getId()],
         ]);
         $dispatchMsgs = Felamimail_Controller_Message::getInstance()->search($filter);
-        $cleanMsgsRaii = new Tinebase_RAII(function() use($dispatchMsgs, $imapBackend) {
+        $cleanMsgsRaii = $this->_addCleanup(function () use ($dispatchMsgs, $imapBackend) {
             foreach ($dispatchMsgs->messageuid as $uid) {
                 $imapBackend->removeMessage($uid);
             }
         });
 
         $this->assertTrue(Sales_Controller_Document_DispatchHistory::getInstance()->readEmailDispatchResponses());
-        unset($cleanMsgsRaii);
+        $cleanMsgsRaii();
 
         Sales_Controller_Document_DispatchHistory::clearOnCommitCallbackCache();
         Tinebase_TransactionManager::getInstance()->registerOnCommitCallback([static::class, 'onCommitCallback']);
@@ -1140,9 +1140,9 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         if (!($oldSvc = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL})) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
         }
-        $previewRaii = new Tinebase_RAII(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
+        $previewRaii = $this->_addCleanup(fn () => Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc);
         Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
-        $exportPdfRaii = new Tinebase_RAII(fn () => Sales_Export_DocumentPdf::$previewService = null);
+        $exportPdfRaii = $this->_addCleanup(fn () => Sales_Export_DocumentPdf::$previewService = null);
 
         $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
         $app->status = Tinebase_Application::DISABLED;
@@ -1151,8 +1151,8 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
         Sales_Controller_Document_Invoice::getInstance()->createEDocument($invoice->getId());
 
-        unset($previewRaii);
-        unset($exportPdfRaii);
+        $previewRaii();
+        $exportPdfRaii();
 
         Tinebase_Record_Expander_DataRequest::clearCache();
         $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
@@ -1493,7 +1493,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         ]));
 
         $oldUnitTestMode = Tinebase_Controller_BatchJob::getInstance()->setUnitTestMode(true);
-        $unitTestModeRaii = new Tinebase_RAII(fn () => Tinebase_Controller_BatchJob::getInstance()->setUnitTestMode($oldUnitTestMode));
+        $unitTestModeRaii = $this->_addCleanup(fn () => Tinebase_Controller_BatchJob::getInstance()->setUnitTestMode($oldUnitTestMode));
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
 
         $batchJob = (new Sales_Frontend_Json())->createBatchJob([
@@ -1509,7 +1509,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $progress = Tinebase_Controller_BatchJob::getInstance()->getBackend()->getProgress($batchJob['id']);
         $this->assertSame($progress[Tinebase_Model_BatchJob::FLD_EXPECTED_TICKS], $progress[Tinebase_Model_BatchJob::FLD_TICKS_FAILED]);
 
-        unset($unitTestModeRaii);
+        $unitTestModeRaii();
     }
 
     public function testBatchJobSucceed()
@@ -1535,7 +1535,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         ]));
 
         $oldUnitTestMode = Tinebase_Controller_BatchJob::getInstance()->setUnitTestMode(true);
-        $unitTestModeRaii = new Tinebase_RAII(fn () => Tinebase_Controller_BatchJob::getInstance()->setUnitTestMode($oldUnitTestMode));
+        $unitTestModeRaii = $this->_addCleanup(fn () => Tinebase_Controller_BatchJob::getInstance()->setUnitTestMode($oldUnitTestMode));
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
 
         $batchJob = (new Sales_Frontend_Json())->createBatchJob([
@@ -1553,7 +1553,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $progress = Tinebase_Controller_BatchJob::getInstance()->getBackend()->getProgress($batchJob['id']);
         $this->assertSame($progress[Tinebase_Model_BatchJob::FLD_EXPECTED_TICKS], $progress[Tinebase_Model_BatchJob::FLD_TICKS_SUCCEEDED]);
 
-        unset($unitTestModeRaii);
+        $unitTestModeRaii();
     }
 
     public function testPurchaseInvoiceDuplicate(): void

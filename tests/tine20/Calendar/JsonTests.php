@@ -1100,7 +1100,7 @@ class Calendar_JsonTests extends Calendar_TestCase
 
     public function testGetExternalFreeBusyInfo()
     {
-        $testDataRaii = new Tinebase_RAII(fn() => Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = null);
+        $testDataRaii = $this->_addCleanup(fn() => Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = null);
         Calendar_Frontend_Json::$getExternalFreeBusyInfoTestData = 'BEGIN:VCALENDAR
 BEGIN:VFREEBUSY
 UID:19970901T082949Z-FA43EF@example.com
@@ -1117,7 +1117,7 @@ END:VCALENDAR';
 
         $this->assertSame(3, count($result));
 
-        unset($testDataRaii);
+        $testDataRaii();
     }
 
     /**

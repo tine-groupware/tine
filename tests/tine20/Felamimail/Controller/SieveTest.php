@@ -122,7 +122,7 @@ redirect :copy "' . Tinebase_Core::getUser()->accountEmailAddress . '";
 
         $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
         
-        $raii = new Tinebase_RAII(function() use($sclever) {
+        $raii = $this->_addCleanup(function () use ($sclever) {
             $sclever->visibility = Tinebase_Model_User::VISIBILITY_DISPLAYED;
             Tinebase_User::getInstance()->updateUserInSqlBackend($sclever);
         });
@@ -140,7 +140,7 @@ redirect :copy "' . Tinebase_Core::getUser()->accountEmailAddress . '";
         self::assertStringContainsString(Tinebase_Translation::getTranslation(Felamimail_Config::APP_NAME)
             ->_('Only internal senders can send emails to this address: ') . $mailinglist->email, $sieveScript);
         
-        unset($raii);
+        $raii();
     }
 
     public function testAdbMailinglistSieveRuleForwardOnlyEnabledMembers()
@@ -155,7 +155,7 @@ redirect :copy "' . Tinebase_Core::getUser()->accountEmailAddress . '";
         ]);
 
         $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
-        $raii = new Tinebase_RAII(function() use($sclever) {
+        $raii = $this->_addCleanup(function () use ($sclever) {
             Addressbook_Config::getInstance()->set(Addressbook_Config::CONTACT_HIDDEN_CRITERIA, 'disabled');
             $sclever->accountStatus = Tinebase_Model_FullUser::ACCOUNT_STATUS_ENABLED;
             Tinebase_User::getInstance()->updateUserInSqlBackend($sclever);
@@ -172,7 +172,7 @@ redirect :copy "' . Tinebase_Core::getUser()->accountEmailAddress . '";
         self::assertStringContainsString(Tinebase_Translation::getTranslation(Felamimail_Config::APP_NAME)
             ->_('Your email has been rejected'), $sieve);
         
-        unset($raii);
+        $raii();
     }
 
     public function testSetSieveOfSharedAccount()

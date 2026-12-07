@@ -110,7 +110,7 @@ class SSO_PublicAPITest extends TestCase
             ],
         ], true));
 
-        $raii = new Tinebase_RAII(function() {
+        $raii = $this->_addCleanup(function () {
             Tinebase_Auth_Factory::$unitTestInject = null;
             unset(Tinebase_Session::getSessionNamespace()->sso_idp);
             Admin_Controller_User::getInstance()->setRequestContext([]);
@@ -151,7 +151,7 @@ class SSO_PublicAPITest extends TestCase
         $user = Tinebase_User::getInstance()->getUserByLoginName('unittestpreferred', Tinebase_Model_FullUser::class);
         $this->assertSame(Tinebase_Model_User::ACCOUNT_STATUS_ENABLED, $user->accountStatus);
 
-        unset($raii);
+        $raii();
     }
 
     /**

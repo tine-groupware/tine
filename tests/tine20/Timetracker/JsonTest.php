@@ -164,7 +164,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
         Tinebase_TransactionManager::getInstance()->resetTransactions();
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_TransactionManager::getInstance()->unitTestAddTransactionable(Tinebase_Core::getDb());
-        $transactionReset = new Tinebase_RAII(function () {
+        $transactionReset = $this->_addCleanup(function () {
             Tinebase_TransactionManager::getInstance()->unitTestAddTransactionId($this->_transactionId);
         });
         Tinebase_TransactionManager::getInstance()->registerOnCommitCallback(fn() => Tinebase_TransactionManager::getInstance()->registerOnCommitCallback(
@@ -184,7 +184,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
             ['start_date' => $ts->start_date->getClone()->addDay(1), 'duration' => 24 * 60],
             ['start_date' => $ts->start_date->getClone()->addDay(2), 'duration' => 6 * 60],
         ]);
-        unset($transactionReset);
+        $transactionReset();
     }
 
     public function testCorrelationUpdateLast(): void
@@ -194,7 +194,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
         Tinebase_TransactionManager::getInstance()->resetTransactions();
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_TransactionManager::getInstance()->unitTestAddTransactionable(Tinebase_Core::getDb());
-        $transactionReset = new Tinebase_RAII(function () {
+        $transactionReset = $this->_addCleanup(function () {
             Tinebase_TransactionManager::getInstance()->unitTestAddTransactionId($this->_transactionId);
         });
         Tinebase_TransactionManager::getInstance()->registerOnCommitCallback(fn() => Tinebase_TransactionManager::getInstance()->registerOnCommitCallback(
@@ -215,7 +215,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
             ['start_date' => $ts->start_date->getClone()->addDay(1), 'duration' => 24 * 60],
             ['start_date' => $ts->start_date->getClone()->addDay(2), 'duration' => 11 * 60],
         ]);
-        unset($transactionReset);
+        $transactionReset();
     }
 
     public function testCorrelationUpdateMiddleTimeFail(): void
@@ -225,7 +225,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
         Tinebase_TransactionManager::getInstance()->resetTransactions();
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_TransactionManager::getInstance()->unitTestAddTransactionable(Tinebase_Core::getDb());
-        $transactionReset = new Tinebase_RAII(function () {
+        $transactionReset = $this->_addCleanup(function () {
             Tinebase_TransactionManager::getInstance()->unitTestAddTransactionId($this->_transactionId);
         });
 
@@ -243,7 +243,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
             ['start_date' => $ts->start_date->getClone()->addDay(1), 'duration' => 11 * 60],
             ['start_date' => $ts->start_date->getClone()->addDay(2), 'duration' =>  6 * 60],
         ]);
-        unset($transactionReset);
+        $transactionReset();
     }
 
     public function testCorrelationDateGapFailFront(): void
@@ -253,7 +253,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
         Tinebase_TransactionManager::getInstance()->resetTransactions();
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_TransactionManager::getInstance()->unitTestAddTransactionable(Tinebase_Core::getDb());
-        $transactionReset = new Tinebase_RAII(function () {
+        $transactionReset = $this->_addCleanup(function () {
             Tinebase_TransactionManager::getInstance()->unitTestAddTransactionId($this->_transactionId);
         });
 
@@ -271,7 +271,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
             ['start_date' => $ts->start_date->getClone()->addDay(2), 'duration' => 24 * 60],
             ['start_date' => $ts->start_date->getClone()->addDay(3), 'duration' =>  6 * 60],
         ]);
-        unset($transactionReset);
+        $transactionReset();
     }
 
     public function testCorrelationDateGapFailFront1(): void
@@ -281,7 +281,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
         Tinebase_TransactionManager::getInstance()->resetTransactions();
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_TransactionManager::getInstance()->unitTestAddTransactionable(Tinebase_Core::getDb());
-        $transactionReset = new Tinebase_RAII(function () {
+        $transactionReset = $this->_addCleanup(function () {
             Tinebase_TransactionManager::getInstance()->unitTestAddTransactionId($this->_transactionId);
         });
 
@@ -299,7 +299,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
             ['start_date' => $ts->start_date->getClone()->subDay(3), 'duration' =>  6 * 60],
             ['start_date' => $ts->start_date, 'duration' => 12 * 60],
         ]);
-        unset($transactionReset);
+        $transactionReset();
     }
 
     public function testCorrelationDateGapFailEnd(): void
@@ -309,7 +309,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
         Tinebase_TransactionManager::getInstance()->resetTransactions();
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_TransactionManager::getInstance()->unitTestAddTransactionable(Tinebase_Core::getDb());
-        $transactionReset = new Tinebase_RAII(function () {
+        $transactionReset = $this->_addCleanup(function () {
             Tinebase_TransactionManager::getInstance()->unitTestAddTransactionId($this->_transactionId);
         });
 
@@ -327,7 +327,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
             ['start_date' => $ts->start_date->getClone()->addDay(1), 'duration' => 24 * 60],
             ['start_date' => $ts->start_date->getClone()->addDay(3), 'duration' =>  6 * 60],
         ]);
-        unset($transactionReset);
+        $transactionReset();
     }
 
     /**

@@ -546,7 +546,7 @@ class Timetracker_ControllerTest extends TestCase
         Timetracker_Controller_Timeaccount::getInstance()->update($this->_objects['timeaccount']);
 
         $orgDelegator = Timetracker_Config::getInstance()->{Timetracker_Config::TS_CLEARED_AMOUNT_DELEGATOR};
-        $raii = new Tinebase_RAII(fn() => Timetracker_Config::getInstance()->{Timetracker_Config::TS_CLEARED_AMOUNT_DELEGATOR} = $orgDelegator);
+        $raii = $this->_addCleanup(fn() => Timetracker_Config::getInstance()->{Timetracker_Config::TS_CLEARED_AMOUNT_DELEGATOR} = $orgDelegator);
         Timetracker_Config::getInstance()->{Timetracker_Config::TS_CLEARED_AMOUNT_DELEGATOR} = [];
 
         $this->_objects['timesheet']->is_cleared = true;
@@ -563,7 +563,7 @@ class Timetracker_ControllerTest extends TestCase
         $ts = Timetracker_Controller_Timesheet::getInstance()->update($this->_objects['timesheet']);
         $this->assertSame(42.43, $ts->{Timetracker_Model_Timesheet::FLD_CLEARED_AMOUNT});
 
-        unset($raii);
+        $raii();
     }
 
     public static function tsDelegatorTestFunc(Timetracker_Model_Timesheet $record, Timetracker_Model_Timesheet $oldRecord): void

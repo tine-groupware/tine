@@ -162,7 +162,7 @@ class Tinebase_FileSystemTest extends TestCase
     public function testFlySystemWebDav()
     {
         $oldClientClass = Tinebase_Model_Tree_FlySystem_AdapterConfig_WebDAV::$clientClass;
-        $raii = new Tinebase_RAII(fn() => Tinebase_Model_Tree_FlySystem_AdapterConfig_WebDAV::$clientClass = $oldClientClass);
+        $raii = $this->_addCleanup(fn() => Tinebase_Model_Tree_FlySystem_AdapterConfig_WebDAV::$clientClass = $oldClientClass);
         Tinebase_Model_Tree_FlySystem_AdapterConfig_WebDAV::$clientClass = Tinebase_FileSystem_FlySystem_SabreDavClientMock::class;
 
         Tinebase_FileSystem_FlySystem_SabreDavClientMock::$callBack = function() {
@@ -278,7 +278,7 @@ class Tinebase_FileSystemTest extends TestCase
         $unchangedFileNode = $this->_controller->stat($this->_basePath . '/flysystem/test.txt');
         $this->assertSame($fileNode->seq, $unchangedFileNode->seq);
 
-        unset($raii);
+        $raii();
     }
 
     public static function setupFlySystemLocal(): string

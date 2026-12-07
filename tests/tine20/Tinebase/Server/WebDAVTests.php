@@ -570,7 +570,7 @@ EOS
     public function testRateLimit()
     {
         $oldConfigs = Tinebase_Config::getInstance()->get(Tinebase_Config::RATE_LIMITS)->toArray();
-        $raii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->set(Tinebase_Config::RATE_LIMITS, $oldConfigs));
+        $this->_addCleanup(fn() => Tinebase_Config::getInstance()->set(Tinebase_Config::RATE_LIMITS, $oldConfigs));
         $configs = $oldConfigs;
         $configs[Tinebase_Config::RATE_LIMITS_FRONTENDS][Tinebase_Server_WebDAV::class] = [
             [

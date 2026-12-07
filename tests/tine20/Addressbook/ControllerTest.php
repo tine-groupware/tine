@@ -581,7 +581,7 @@ class Addressbook_ControllerTest extends TestCase
 
     public function testContactPropertyDefinitionReplication()
     {
-        $raii = new Tinebase_RAII(function() {
+        $raii = $this->_addCleanup(function () {
             Addressbook_Model_ContactProperties_Definition::$doNotApplyToContactModel = false;
         });
 
@@ -620,7 +620,7 @@ class Addressbook_ControllerTest extends TestCase
 
         $cfc = $cfCtrl->getCustomFieldByNameAndApplication($appId, $name, Addressbook_Model_Contact::class, true);
         $this->assertNull($cfc);
-        unset($raii);
+        $raii();
         Tinebase_TransactionManager::getInstance()->rollBack();
         Addressbook_Model_Contact::resetConfiguration();
     }
