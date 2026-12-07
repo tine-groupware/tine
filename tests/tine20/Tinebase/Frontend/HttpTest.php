@@ -47,4 +47,22 @@ class Tinebase_Frontend_HttpTest extends \PHPUnit\Framework\TestCase
         self::assertEquals(200, $response->getStatusCode());
         self::assertGreaterThan(100, strlen($response->getBody()));
     }
+
+    public function testDownloadPreviewInvalidPath(): void
+    {
+        $uit = new class extends Tinebase_Frontend_Http {
+            protected function _handleFailure($code = Tinebase_Server_Abstract::HTTP_ERROR_CODE_INTERNAL_SERVER_ERROR)
+            {
+                // the original sends the header and dies
+                throw new LogicException('request failed', $code);
+            }
+        };
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionCode(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
+
+        // path without container type (personal / shared), e.g. "undefined" + file name of a client bug
+        $appId = Tinebase_Application::getInstance()->getApplicationByName(Filemanager_Config::APP_NAME)->getId();
+        $uit->downloadPreview('undefinedfile.docx', $appId, 'thumbnail');
+    }
 }
