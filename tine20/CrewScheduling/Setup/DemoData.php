@@ -22,7 +22,7 @@ declare(strict_types=1);
  * All dates are relative to the day the demo data is created (rolling window, starting on monday two weeks ago), so
  * the data looks the same whenever it is created:
  *  - closed polls for the first period (2 weeks back, 3 weeks ahead), its events are staffed according to the replies:
- *    events up to 7 days ahead fully, later ones partly
+ *    events up to 7 days ahead fully (as far as enough people are available), later ones partly
  *  - open polls for the following period (4 weeks) with replies of most participants, no crews yet
  *
  * The number of people needed per role and event type: see CREW_SIZES
@@ -120,6 +120,8 @@ class CrewScheduling_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
     protected array $_events = [];
     /** @var array<string, array<string, string>> "<role key>" => [contact id . event id => status] of closed polls */
     protected array $_closedPollReplies = [];
+    /** the time the demo data is created for (see _getNow) */
+    protected ?Tinebase_DateTime $_now = null;
     /** first days (00:00, Europe/Berlin) of the periods of the closed polls and of the open polls, end of the window */
     protected ?Tinebase_DateTime $_closedPeriodStart = null;
     protected ?Tinebase_DateTime $_openPeriodStart = null;
@@ -157,12 +159,21 @@ class CrewScheduling_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
     }
 
     /**
+     * all dates of the demo data are relative to this time (tests override it to create the data for other days)
+     */
+    protected function _getNow(): Tinebase_DateTime
+    {
+        return Tinebase_DateTime::now();
+    }
+
+    /**
      * rolling window: starts on monday WEEKS_BACK weeks ago, then the periods of the closed and of the open polls
      */
     protected function _initPeriods(): void
     {
+        $this->_now = $this->_getNow();
         // NOTE: modify() steps calendar days, addDay() adds 86400s and shifts the time at DST changes
-        $this->_closedPeriodStart = new Tinebase_DateTime('monday this week', self::TZ);
+        $this->_closedPeriodStart = $this->_now->getClone()->setTimezone(self::TZ)->modify('monday this week');
         $this->_closedPeriodStart->setTime(0, 0)->modify('-' . (7 * self::WEEKS_BACK) . ' days');
         $this->_openPeriodStart = $this->_closedPeriodStart->getClone()->modify('+' . (7 * self::CLOSED_POLL_WEEKS) . ' days');
         $this->_windowEnd = $this->_openPeriodStart->getClone()->modify('+' . (7 * self::OPEN_POLL_WEEKS) . ' days');
@@ -766,7 +777,7 @@ class CrewScheduling_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
         $role = $this->_schedulingRoles[$roleKey];
         // closed polls: deadline was a week before the period, open polls: deadline in a week (before the period)
         $deadline = $closed ? $from->getClone()->modify('-7 days')
-            : Tinebase_DateTime::now()->setTimezone(self::TZ)->setTime(0, 0)->modify('+7 days');
+            : $this->_now->getClone()->setTimezone(self::TZ)->setTime(0, 0)->modify('+7 days');
         $period = static::_t(
             $from->format('d.m.') . ' – ' . $until->format('d.m.Y'),
             $from->format('m/d') . ' – ' . $until->format('m/d/Y')
@@ -837,12 +848,12 @@ class CrewScheduling_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
     }
 
     /**
-     * assigns the crews of the period of the closed polls: past events and events of the next 7 days are fully
-     * staffed, later ones partly (the shift lead is always planned)
+     * assigns the crews of the period of the closed polls: past events and events of the next 7 days get the full crew
+     * as far as enough people are available, later ones partly (the shift lead is always planned)
      */
     protected function _assignCrews(): void
     {
-        $fullyStaffedUntil = Tinebase_DateTime::now()->addDay(7);
+        $fullyStaffedUntil = $this->_now->getClone()->addDay(7);
         $eventController = Calendar_Controller_Event::getInstance();
 
         foreach ($this->_events as $event) {
