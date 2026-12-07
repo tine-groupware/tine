@@ -56,9 +56,10 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
     protected function _getConference(\Sabre\VObject\Property $property): array
     {
         $uri = trim((string)$property->getValue());
-        $features = isset($property['FEATURE'])
+        $features = $property['FEATURE'] instanceof \Sabre\VObject\Parameter
             ? array_map('strtoupper', $property['FEATURE']->getParts())
             : [];
+        $label = $property['LABEL'] instanceof \Sabre\VObject\Parameter ? $property['LABEL']->getValue() : null;
         if (in_array('VIDEO', $features)) {
             $type = Calendar_Model_Event::CONFERENCE_TYPE_VIDEO;
         } elseif (in_array('PHONE', $features) || 0 === stripos($uri, 'tel:')) {
@@ -71,7 +72,7 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
 
         return [
             'uri' => $uri,
-            'label' => isset($property['LABEL']) ? (string)$property['LABEL'] : null,
+            'label' => null !== $label ? (string)$label : null,
             'type' => $type,
         ];
     }
