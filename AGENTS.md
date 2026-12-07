@@ -6,7 +6,7 @@ see https://agents.md/
 
 ## Project overview
 
-**tine** is open-source groupware and CRM (calendar, contacts, mail, tasks, CRM, and more). The server is primarily **PHP**; the web UI uses **JavaScript** (ExtJS legacy, Vue components, webpack). License is mainly **AGPLv3** — customizations must remain AGPL-compatible unless you have a separate license agreement.
+**tine** is open-source groupware and CRM (calendar, contacts, mail, tasks, CRM, and more). The server is primarily **PHP** (Zend Framework 1 legacy plus modern Symfony components); the web UI uses **JavaScript** (ExtJS legacy, Vue components, webpack). License is mainly **AGPLv3** — customizations must remain AGPL-compatible unless you have a separate license agreement.
 
 | Resource | URL |
 |----------|-----|
@@ -25,12 +25,12 @@ see https://agents.md/
 | `tests/e2etests/` | End-to-end tests (Jest + Puppeteer) |
 | `docs/` | MkDocs documentation (developers, operators, admins) |
 | `scripts/` | Packaging, Ansible, git hooks, utilities |
-| `ci/` | GitLab CI definitions |
+| `ci/` | GitLab CI definitions (split into `ci/gitlab-ci/*.yml`) |
 | `.github/workflows/` | GitHub Actions (PHPUnit on PRs) |
 
 PHP class naming follows `{App}_{Layer}_{Name}` (e.g. `Calendar_Controller_Event`, `Addressbook_Model_Contact`). Tests use the same prefix with a `Test` suffix (e.g. `Admin_Controller_SchedulerTaskTest`).
 
-Apps: Addressbook, Calendar, Felamimail, Tasks, Timetracker, Projects, Crm, Filemanager, Bookmarks, SSO, GDPR, Admin, CoreData, EFile, ExampleApplication, HumanResources, Inventory, MatrixSynapseIntegrator, OnlyOfficeIntegrator, Poll, Purchasing, Sales, Scheduler, SaasInstance, SimpleFAQ, Setup, Tasks, Tinebase, Courses, CrewScheduling, ActiveSync, EventManager, DFCom.
+Apps: ActiveSync, Addressbook, Admin, Bookmarks, Calendar, CoreData, Courses, CrewScheduling, Crm, DFCom, EFile, EventManager, ExampleApplication, Felamimail, Filemanager, GDPR, HumanResources, Inventory, MatrixSynapseIntegrator, OnlyOfficeIntegrator, Poll, Projects, Purchasing, SSO, SaasInstance, Sales, Setup, SimpleFAQ, Tasks, Timetracker, Tinebase.
 
 ## Development environment
 
@@ -42,7 +42,7 @@ Set the path to your tine-dev checkout:
 export TINE_DOCKER_PATH=/path/to/your/tine-dev
 ```
 
-On this sandbox, the path is `/tine-dev` when that repo is present.
+On the CI/agent sandbox the path is `/tine-dev` when that repo is present; locally it is your tine-dev checkout.
 
 ### Build from source (summary)
 
@@ -90,7 +90,7 @@ cd $TINE_DOCKER_PATH
 - Run from `$TINE_DOCKER_PATH`.
 - `tine:test` wraps PHPUnit.
 
-**CI (without Docker):** GitHub Actions installs tine in `tine20/`, then runs `tests/tine20/../../tine20/vendor/bin/phpunit --color GithubTests.php` (see `.github/workflows/php-unit-test.yml`). CI runs on PHP 8.3 and 8.4. `GithubTests.php` is a curated subset, not the full suite.
+**CI (without Docker):** GitHub Actions installs tine in `tine20/`, then runs `../../tine20/vendor/bin/phpunit --color GithubTests.php` from `tests/tine20/` (see `.github/workflows/php-unit-test.yml`). CI runs on PHP 8.3 and 8.4. `GithubTests.php` is a curated subset, not the full suite.
 
 From `tine20/` you can also use Composer scripts: `composer test` / `composer phpunit` (phing-based, runs `phpunit-prepare phpunit-exec` which cleans, prepares, then executes).
 
@@ -115,11 +115,11 @@ Jest config is at `/usr/share/tests/js/jest/jest.config.js` inside the Docker co
 
 ### E2E
 
-See `tests/e2etests/README.md` for setup and usage. See `tests/e2etests/AGENTS.md` for agent-specific guidance on writing and refactoring tests.
+Jest + Puppeteer tests that drive the real UI; require a running tine instance (config via `tests/e2etests/.env`: `TEST_URL`, `TEST_USERNAME`, `TEST_PASSWORD`, ...).
 
-Requires a running tine instance. Config via `.env` file or env variables (`TEST_URL`, `TEST_USERNAME`, `TEST_PASSWORD`, `TEST_TIMEOUT_*`).
-
-Jest config: `tests/e2etests/jest.config.mjs`
+- `tests/e2etests/README.md` - human docs: setup, configuration, all helpers, debugging
+- `tests/e2etests/AGENTS.md` - agent guidance, loaded automatically when working in that directory
+- Skill `e2etests` (`.agents/skills/e2etests`) - deep dive for writing/refactoring/debugging tests, auto-invoked for such tasks
 
 ## Code quality
 
@@ -165,7 +165,7 @@ Read `CONTRIBUTING.md` before opening PRs.
 | Build | `docs/developers/build.md` |
 | Translations | `docs/developers/translations_doku.md` |
 | ADRs | `docs/developers/adr/` |
-| E2E tests | `tests/e2etests/README.md`, `tests/e2etests/AGENTS.md` |
+| E2E tests | `tests/e2etests/README.md`, `tests/e2etests/AGENTS.md`, `.agents/skills/e2etests/SKILL.md` |
 | Operator / Docker | `docs/operators/docker/` |
 
 Published docs: https://docs.tine-groupware.de/
