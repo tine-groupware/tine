@@ -11,7 +11,7 @@ Promise.all([
         const action = baseAction.initialConfig;
         const filteredContainers = action.filteredContainers;
         const path = await action.getPath(baseAction, type);
-        const name = _.isFunction(action.getName) ? await action.getName(baseAction, type) : null;
+        const name = _.isFunction(action.getName) ? await action.getName(baseAction, type, path) : null;
         if (!name) return;
         const createNewPromise = Tine.OnlyOfficeIntegrator.createNew(type, path, name);
         const win = Tine.OnlyOfficeIntegrator.OnlyOfficeEditDialog.openWindow({
@@ -76,7 +76,7 @@ Promise.all([
             const action = baseAction.initialConfig;
             return _.get(baseAction, 'filteredContainers[0].path') || _.get(action, 'filteredContainers[0].path');
         },
-        getName: async function (baseAction, type) {
+        getName: async function (baseAction, type, folderPath) {
             return new Promise((resolve) => {
                 const nameMap = {
                     'text': ['New Document', '.docx'],
@@ -95,8 +95,8 @@ Promise.all([
                 }));
                 grid.newInlineRecord(localDocument, 'name', async (localDocument) => {
                     const name = String(localDocument.get('name')).replace(new RegExp(nameMap[type][1] + '$'), '');
-                    const folderPath = _.get(baseAction, 'filteredContainers[0].path');
-
+                    // NOTE: folderPath is the folder of getPath() - baseAction.filteredContainers may be unset by now,
+                    //       e.g. when the edit is completed by clicking a folder in the tree
                     localDocument.data.path = `${folderPath}${name}${nameMap[type][1]}`;
                     
                     resolve(name);
