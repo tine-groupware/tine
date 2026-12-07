@@ -20,6 +20,8 @@ class Tinebase_Export_Doc extends Tinebase_Export_Abstract implements Tinebase_R
 {
     use Tinebase_Export_Convertible_PreviewServicePdf;
 
+    protected ?string $_twigTemplateContext = Tinebase_Twig::TEMPLATE_CONTEXT_DOCX;
+
     /**
      * the document
      *
@@ -118,6 +120,7 @@ class Tinebase_Export_Doc extends Tinebase_Export_Abstract implements Tinebase_R
         if (null !== $this->_docTemplate) {
             $this->_docTemplate->replaceTine20ImagePaths();
             $this->_docTemplate->postProcessMarkers();
+            $this->_docTemplate->postProcessMarkdown();
         }
     }
 
