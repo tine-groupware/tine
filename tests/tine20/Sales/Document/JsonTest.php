@@ -773,7 +773,7 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
             [Sales_Config::getInstance(), Sales_Config::UNSTRUCTURED_DOCUMENT_PARSER_LLM],
         ];
         $old = array_map(fn ($c) => $c[0]->{$c[1]}, $configs);
-        $restore = new Tinebase_RAII(function () use ($configs, $old) {
+        $restore = $this->_addCleanup(function () use ($configs, $old) {
             foreach ($configs as $i => [$config, $name]) {
                 $config->setInMemory($name, $old[$i]);
             }
@@ -804,7 +804,7 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
                 $name . ' empty: ' . $current());
             $config->setInMemory($name, 'https://configured.test');
         }
-        unset($restore);
+        $restore();
     }
 
     public function testOfferBoilerplates()

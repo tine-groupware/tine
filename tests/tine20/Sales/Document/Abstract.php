@@ -27,14 +27,15 @@ class Sales_Document_Abstract extends TestCase
     }
 
     /**
-     * booking an invoice validates its eDocument (if the dispatch sends it) - for tests of something else
+     * booking an invoice validates its eDocument (if the dispatch sends it) - for tests of something else: returns the
+     * closure that switches the validation on again (at the latest at the end of the test)
      */
-    protected function _withoutEDocumentValidation(): Tinebase_RAII
+    protected function _withoutEDocumentValidation(): Closure
     {
         $edocumentConfig = Sales_Config::getInstance()->{Sales_Config::EDOCUMENT};
         $validationSvc = $edocumentConfig->{Sales_Config::VALIDATION_SVC};
         $edocumentConfig->{Sales_Config::VALIDATION_SVC} = '';
-        return new Tinebase_RAII(fn() => $edocumentConfig->{Sales_Config::VALIDATION_SVC} = $validationSvc);
+        return $this->_addCleanup(fn() => $edocumentConfig->{Sales_Config::VALIDATION_SVC} = $validationSvc);
     }
 
     protected function _createCustomer(array $additionalBillingData = [], array $additionalCustomerData = []): Sales_Model_Customer
