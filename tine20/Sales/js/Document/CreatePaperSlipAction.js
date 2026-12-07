@@ -80,6 +80,31 @@ const createAttachedDocument = async (config) => {
     return { record, attachedDocument }
 };
 
+/**
+ * shows the attached document in the preview (Filemanager.QuickLookPanel): the window opens at once with a mask, the
+ * document when it is created. For a pdf with e-invoice data (ZUGFeRD) the preview switches between the pdf and the
+ * eDocument view.
+ * @param config see createAttachedDocument
+ */
+const previewAttachedDocument = (config) => {
+    Tine.Filemanager.QuickLookPanel.openWindow({
+        id: config.record.id,
+        requiredGrant: false,
+        contentPanelConstructorInterceptor: async (windowConfig) => {
+            const isPopupWindow = windowConfig.window.popup
+            const win = isPopupWindow ? windowConfig.window.popup : window
+            const mainCardPanel = isPopupWindow ? win.Tine.Tinebase.viewport.tineViewportMaincardpanel : await windowConfig.window.afterIsRendered()
+            isPopupWindow ? mainCardPanel.get(0).hide() : null;
+
+            const { attachedDocument } = await createAttachedDocument(Object.assign(config, { win, maskEl: mainCardPanel.el }))
+            Object.assign(windowConfig, {
+                record: Tine.Tinebase.data.Record.setFromJson(attachedDocument, 'Filemanager.Node'),
+                id: attachedDocument.id
+            });
+        }
+    })
+};
+
 Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
     Tine.Tinebase.ApplicationStarter.isInitialised()]).then(() => {
     const app = Tine.Tinebase.appMgr.get('Sales')
@@ -172,7 +197,11 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
 
                 const paperSlipConfig = { record, recordClass, editDialog, type: 'paperslip' }
                 paperSlipConfig.force = e.ctrlKey || e.altKey || e.shiftKey
-                if (Tine.OnlyOfficeIntegrator) {
+                if (record.isZugferd?.() && record.isBooked?.()) {
+                    // ZUGFeRD: the paper slip of a booked invoice is the eDocument - OnlyOffice shows only the pdf,
+                    // the preview the pdf and the e-invoice data
+                    previewAttachedDocument(paperSlipConfig)
+                } else if (Tine.OnlyOfficeIntegrator) {
                     Tine.OnlyOfficeIntegrator.OnlyOfficeEditDialog.openWindow({
                         id: record.id,
                         contentPanelConstructorInterceptor: async (config) => {
@@ -221,22 +250,7 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                         let record = this.selections = [...this.initialConfig.selections][0]
                         const paperSlipConfig = { record, recordClass, editDialog: cmp.editDialog, type: 'edocument' }
                         paperSlipConfig.force = e.ctrlKey || e.altKey
-                        Tine.Filemanager.QuickLookPanel.openWindow({
-                            id: record.id,
-                            requiredGrant: false,
-                            contentPanelConstructorInterceptor: async (config) => {
-                                const isPopupWindow = config.window.popup
-                                const win = isPopupWindow ? config.window.popup : window
-                                const mainCardPanel = isPopupWindow ? win.Tine.Tinebase.viewport.tineViewportMaincardpanel : await config.window.afterIsRendered()
-                                isPopupWindow ? mainCardPanel.get(0).hide() : null;
-
-                                const {record, attachedDocument } = await createAttachedDocument(Object.assign(paperSlipConfig, { win, maskEl: mainCardPanel.el }))
-                                Object.assign(config, {
-                                    record: Tine.Tinebase.data.Record.setFromJson(attachedDocument, 'Filemanager.Node'),
-                                    id: attachedDocument.id
-                                });
-                            }
-                        })
+                        previewAttachedDocument(paperSlipConfig)
                     }
                 })
             ]
