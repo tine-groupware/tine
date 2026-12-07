@@ -516,13 +516,70 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
     }
 
     /**
-     * the paper slip pdf with the e-invoice (CII) embedded - ZUGFeRD
+     * the paper slip pdf with the e-invoice (CII) embedded - ZUGFeRD. The supporting documents in PDF format are
+     * appended to the paper slip first, if the ZUGFeRD config of the debitor says so (default).
      *
      * @throws Tinebase_Exception_HtmlReport validation errors
      */
     public function createZugferdPdf(Sales_Model_Document_Invoice $record, string $paperSlipPdf): string
     {
-        return (new Sales_EDocument_Service_Convert())->embedZugPferd($paperSlipPdf, $this->createEInvoiceXml($record));
+        $cii = $this->createEInvoiceXml($record);
+        return (new Sales_EDocument_Service_Convert())->embedZugPferd(
+            $this->_appendSupportingPdfs($record, $paperSlipPdf),
+            $cii
+        );
+    }
+
+    /**
+     * appends the supporting documents in PDF format (in the order they were uploaded) to the pdf, merged by the
+     * preview service - unless the ZUGFeRD config of the debitor of the invoice switches it off
+     *
+     * @throws Tinebase_Exception preview service not available / failed
+     */
+    protected function _appendSupportingPdfs(Sales_Model_Document_Invoice $record, string $pdf): string
+    {
+        $debitor = $record->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID};
+        $einvoiceConfig = $debitor instanceof Sales_Model_Debitor
+            ? $debitor->{Sales_Model_Debitor::FLD_EINVOICE_CONFIG} : null;
+        if ($einvoiceConfig instanceof Sales_Model_Einvoice_ZUGFeRD && !$einvoiceConfig->appendsSupportingPdfs()) {
+            return $pdf;
+        }
+
+        $fs = Tinebase_FileSystem::getInstance();
+        $pdfNodes = [];
+        /** @var Sales_Model_Document_AttachedDocument $attachedDoc */
+        foreach ($record->{Sales_Model_Document_Abstract::FLD_ATTACHED_DOCUMENTS} ?? [] as $attachedDoc) {
+            $type = $attachedDoc->{Sales_Model_Document_AttachedDocument::FLD_TYPE};
+            if (Sales_Model_Document_AttachedDocument::TYPE_SUPPORTING_DOCUMENT !== $type) {
+                continue;
+            }
+            $node = $fs->get($attachedDoc->getIdFromProperty(Sales_Model_Document_AttachedDocument::FLD_NODE_ID));
+            if ('application/pdf' === strtolower((string)$node->contenttype)) {
+                $pdfNodes[] = $node;
+            }
+        }
+        if (empty($pdfNodes)) {
+            return $pdf;
+        }
+        usort($pdfNodes, fn(Tinebase_Model_Tree_Node $a, Tinebase_Model_Tree_Node $b) =>
+            [$a->creation_time?->getTimestamp(), $a->name] <=> [$b->creation_time?->getTimestamp(), $b->name]);
+
+        $filePaths = [];
+        try {
+            $contents = array_merge([$pdf], array_map(fn($node) => $fs->getNodeContents($node->getId()), $pdfNodes));
+            foreach ($contents as $content) {
+                // the preview service checks the file extension
+                $filePaths[] = $filePath = Tinebase_TempFile::getTempPath() . '.pdf';
+                if (false === file_put_contents($filePath, $content)) {
+                    throw new Tinebase_Exception('could not write temp file ' . $filePath);
+                }
+            }
+            return Tinebase_Core::getPreviewService()->mergePdfFiles($filePaths, true);
+        } finally {
+            foreach ($filePaths as $filePath) {
+                @unlink($filePath);
+            }
+        }
     }
 
     /**

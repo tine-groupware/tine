@@ -2359,6 +2359,12 @@ msgstr "GENDER_XRechnung"
 msgid "Overwrites"
 msgstr "Overwrites"
 
+msgid "Append Supporting PDF Documents"
+msgstr "Append Supporting PDF Documents"
+
+msgid "The supporting documents in PDF format are appended to the PDF of the invoice before the e-invoice is embedded."
+msgstr "The supporting documents in PDF format are appended to the PDF of the invoice before the e-invoice is embedded."
+
 msgid "Reversal Invoice"
 msgstr "Reversal Invoice"
 
