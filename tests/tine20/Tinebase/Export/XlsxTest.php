@@ -483,14 +483,16 @@ class Tinebase_Export_XlsxTest extends TestCase
         Tinebase_Core::setContainer($container);
         Tinebase_Core::unsetUser();
         unset(Tinebase_Session::getSessionNamespace()->currentAccount);
-        $sessionRaii = new Tinebase_RAII(function() { unset(Tinebase_Session::getSessionNamespace()->{Tinebase_Model_AppPassword::class}); });
+        $sessionRaii = $this->_addCleanup(function () {
+            unset(Tinebase_Session::getSessionNamespace()->{Tinebase_Model_AppPassword::class});
+        });
 
         $server->handle($tRequest);
 
         $this->assertSame(200, $emitter->response->getStatusCode());
 
         $tmpFile = Tinebase_TempFile::getTempPath();
-        $raii = new Tinebase_RAII(function() use($tmpFile) {
+        $raii = $this->_addCleanup(function () use ($tmpFile) {
             unlink($tmpFile);
         });
         file_put_contents($tmpFile, (string)$emitter->response->getBody());
@@ -505,8 +507,8 @@ class Tinebase_Export_XlsxTest extends TestCase
         $this->assertArrayHasKey($testContact->n_given, $flippedArrayData, $msg);
         $this->assertArrayHasKey($testContact->n_family, $flippedArrayData, $msg);
 
-        unset($raii);
-        unset($sessionRaii);
+        $raii();
+        $sessionRaii();
     }
 
     /**
@@ -554,7 +556,7 @@ class Tinebase_Export_XlsxTest extends TestCase
         $this->assertSame(200, $emitter->response->getStatusCode());
 
         $tmpFile = Tinebase_TempFile::getTempPath();
-        $raii = new Tinebase_RAII(function() use($tmpFile) {
+        $raii = $this->_addCleanup(function () use ($tmpFile) {
             unlink($tmpFile);
         });
         file_put_contents($tmpFile, (string)$emitter->response->getBody());
@@ -569,6 +571,6 @@ class Tinebase_Export_XlsxTest extends TestCase
         $this->assertArrayHasKey($testContact->n_given, $flippedArrayData, $msg);
         $this->assertArrayHasKey($testContact->n_family, $flippedArrayData, $msg);
 
-        unset($raii);
+        $raii();
     }
 }

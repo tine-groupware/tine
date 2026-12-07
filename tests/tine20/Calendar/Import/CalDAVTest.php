@@ -70,7 +70,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
 
     public function testSyncContainerCreateLocal(): void
     {
-        $calDavClientRaii = new Tinebase_RAII(fn() => Tinebase_Model_CloudAccount_CalDAV::$_unittestCalDavClient = null);
+        $calDavClientRaii = $this->_addCleanup(fn() => Tinebase_Model_CloudAccount_CalDAV::$_unittestCalDavClient = null);
         Tinebase_Model_CloudAccount_CalDAV::$_unittestCalDavClient = $mockClient = new Calendar_Backend_CalDav_GenericClientMock([
             'baseUri' => '/',
             Calendar_Backend_CalDav_Client::OPT_DISABLE_EXTERNAL_ORGANIZER_CALENDAR => true,
@@ -192,7 +192,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
         $this->assertSame($syncedEvent->external_id, $updatedEvent->external_id);
         $this->assertNotSame($syncedEvent->getId(), $updatedEvent->getId());
 
-        unset($calDavClientRaii);
+        $calDavClientRaii();
     }
 
     public function testVTodoImportCreateSharedContainer(): void
@@ -244,7 +244,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
 
         $oldImapValue = Tinebase_Config::getInstance()->{Tinebase_Config::IMAP}->{Tinebase_Config::IMAP_USE_SYSTEM_ACCOUNT};
         Tinebase_Config::getInstance()->{Tinebase_Config::IMAP}->{Tinebase_Config::IMAP_USE_SYSTEM_ACCOUNT} = false;
-        $imapRaii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->{Tinebase_Config::IMAP}->{Tinebase_Config::IMAP_USE_SYSTEM_ACCOUNT} = $oldImapValue);
+        $imapRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->{Tinebase_Config::IMAP}->{Tinebase_Config::IMAP_USE_SYSTEM_ACCOUNT} = $oldImapValue);
 
         $group = Admin_Controller_Group::getInstance()->create(new Tinebase_Model_Group([
             'name' => 'unittest',
@@ -254,7 +254,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
         Admin_Controller_Group::getInstance()->addGroupMember($group->getId(), $this->_personas['sclever']);
         Admin_Controller_Group::getInstance()->addGroupMember($group->getId(), $this->_personas['jmcblack']);
 
-        unset($imapRaii);
+        $imapRaii();
 
         $this->setUit([
             Calendar_Backend_CalDav_Client::OPT_SKIP_INTERNAL_OTHER_ORGANIZER => true,
@@ -300,7 +300,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
             Calendar_Import_Abstract::OPTION_MATCH_ORGANIZER => true,
             Calendar_Import_Abstract::OPTION_MATCH_ATTENDEES => true,
         ]);
-        $uitRaii = new Tinebase_RAII(fn() => $this->_uit = null);
+        $uitRaii = $this->_addCleanup(fn() => $this->_uit = null);
 
         $importCalendar = $this->_getTestContainer('Calendar', Calendar_Model_Event::class, true);
 
@@ -318,7 +318,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
             '"bcc36c611f0b60bfee64b4d42e44aa1d"',
         ], $etags);
 
-        unset($uitRaii);
+        $uitRaii();
     }
 
     public function testImportSkipInternalOtherOrganizerWithStatusUpdate(): void
@@ -330,7 +330,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
             Calendar_Import_Abstract::OPTION_MATCH_ORGANIZER => true,
             Calendar_Import_Abstract::OPTION_MATCH_ATTENDEES => true,
         ]);
-        $uitRaii = new Tinebase_RAII(fn() => $this->_uit = null);
+        $uitRaii = $this->_addCleanup(fn() => $this->_uit = null);
 
         Tinebase_Core::setUser($this->_personas['sclever']);
         $event = $this->_getEvent();
@@ -361,7 +361,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
         $updatedEvent = $calCtrl->get($createdEvent->getId());
         $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED, Calendar_Model_Attender::getOwnAttender($updatedEvent->attendee)->status);
 
-        unset($uitRaii);
+        $uitRaii();
     }
 
     public function testImportSkipInternalOtherOrganizerWithPartyCrush(): void
@@ -374,7 +374,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
             Calendar_Import_Abstract::OPTION_MATCH_ORGANIZER => true,
             Calendar_Import_Abstract::OPTION_MATCH_ATTENDEES => true,
         ]);
-        $uitRaii = new Tinebase_RAII(fn() => $this->_uit = null);
+        $uitRaii = $this->_addCleanup(fn() => $this->_uit = null);
 
         Tinebase_Core::setUser($this->_personas['sclever']);
         $event = $this->_getEvent();
@@ -406,7 +406,7 @@ class Calendar_Import_CalDAVTest extends Calendar_TestCase
         $updatedEvent = $calCtrl->get($createdEvent->getId());
         $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED, Calendar_Model_Attender::getOwnAttender($updatedEvent->attendee)->status);
 
-        unset($uitRaii);
+        $uitRaii();
     }
 
     /**

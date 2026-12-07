@@ -49,7 +49,7 @@ class Setup_CliTest extends TestCase
     {
         $oldCfg = SSO_Config::getInstance()->{SSO_Config::OAUTH2}->{SSO_Config::OAUTH2_KEYS};
         $resetCfg = fn() => SSO_Config::getInstance()->{SSO_Config::OAUTH2}->{SSO_Config::OAUTH2_KEYS} = $oldCfg;
-        $raii = new Tinebase_RAII($resetCfg);
+        $raii = $this->_addCleanup($resetCfg);
         $file = dirname(__DIR__) . '/files/importConfigToDb.php';
         $fileContents = @include $file;
         $this->assertNotSame($oldCfg, $fileContents[SSO_Config::APP_NAME][SSO_Config::OAUTH2][SSO_Config::OAUTH2_KEYS]);
@@ -116,7 +116,7 @@ class Setup_CliTest extends TestCase
         $isValue[0] = $sort;
         $this->assertSame($expectedValue, $isValue);
 
-        unset($raii);
+        $raii();
     }
 
     /**

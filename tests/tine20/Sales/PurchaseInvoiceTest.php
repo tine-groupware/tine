@@ -180,7 +180,7 @@ class Sales_PurchaseInvoiceTest extends TestCase
             ]);
 
         $xlsPath = Tinebase_TempFile::getTempPath();
-        $unlinkRaii = new Tinebase_RAII(function() use ($xlsPath) {
+        $unlinkRaii = $this->_addCleanup(function () use ($xlsPath) {
             @unlink($xlsPath);
         });
         $export->generate();
@@ -198,7 +198,7 @@ class Sales_PurchaseInvoiceTest extends TestCase
         $this->assertSame($date->toString(Zend_Locale_Format::getDateFormat(Tinebase_Core::getLocale()), Tinebase_Core::getLocale()),
             $arrayData[1][$offset]);
 
-        unset($unlinkRaii);
+        $unlinkRaii();
     }
 
     /**

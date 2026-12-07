@@ -374,14 +374,14 @@ END:VCALENDAR&#13;
     {
         $prefs = Tinebase_Core::getPreference(Calendar_Config::APP_NAME);
         $prefs->setValue(Calendar_Preference::EXCLUDE_CANCELLED_EVENTS_WEBDAV, true);
-        $prefRaii = new Tinebase_RAII(fn() => $prefs->resetAppPrefsCache());
+        $prefRaii = $this->_addCleanup(fn() => $prefs->resetAppPrefsCache());
         $this->assertTrue((bool)$prefs->getValueForUser(
             Calendar_Preference::EXCLUDE_CANCELLED_EVENTS_WEBDAV,
             Tinebase_Core::getUser()->getId()
         ), 'preference is not set');
 
         $oldUserAgent = $_SERVER['HTTP_USER_AGENT'] ?? null;
-        $userAgentRaii = new Tinebase_RAII(function () use ($oldUserAgent) {
+        $userAgentRaii = $this->_addCleanup(function () use ($oldUserAgent) {
             if (null === $oldUserAgent) {
                 unset($_SERVER['HTTP_USER_AGENT']);
             } else {
@@ -397,7 +397,7 @@ END:VCALENDAR&#13;
 
         $calCtrl = Calendar_Controller_Event::getInstance();
         $oldSendNotifications = $calCtrl->sendNotifications(false);
-        $notificationRaii = new Tinebase_RAII(fn() => $calCtrl->sendNotifications($oldSendNotifications));
+        $notificationRaii = $this->_addCleanup(fn() => $calCtrl->sendNotifications($oldSendNotifications));
 
         $series = $calCtrl->create(new Calendar_Model_Event([
             'summary'           => 'external organizer series',
@@ -546,9 +546,9 @@ END:VCALENDAR&#13;
             'declined instance must be excluded from the series: ' . $syncedVCalendar->serialize()
         );
 
-        unset($notificationRaii);
-        unset($userAgentRaii);
-        unset($prefRaii);
+        $notificationRaii();
+        $userAgentRaii();
+        $prefRaii();
     }
 
     /**
@@ -564,7 +564,7 @@ END:VCALENDAR&#13;
         // same as Tinebase_Server_WebDAV::handle(): use the user preference for declined events
         $calCtrl = Calendar_Controller_Event::getInstance();
         $oldNoSyncValue = $calCtrl->doNoSyncDeclinedAttendeeEvents(false);
-        $noSyncRaii = new Tinebase_RAII(fn() => $calCtrl->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue));
+        $noSyncRaii = $this->_addCleanup(fn() => $calCtrl->doNoSyncDeclinedAttendeeEvents($oldNoSyncValue));
         $excludeDeclined = Tinebase_Core::getPreference(Calendar_Config::APP_NAME)->getValueForUser(
             Calendar_Preference::EXCLUDE_CANCELLED_EVENTS_WEBDAV,
             Tinebase_Core::getUser()->getId()
@@ -579,7 +579,7 @@ END:VCALENDAR&#13;
             $ifMatchHeader = new Zend\Http\Header\IfMatch($request->getHeader('If-Match'));
             Tinebase_Core::getRequest()->getHeaders()->addHeader($ifMatchHeader);
         }
-        $ifMatchRaii = new Tinebase_RAII(function () use ($ifMatchHeader) {
+        $ifMatchRaii = $this->_addCleanup(function () use ($ifMatchHeader) {
             if (null !== $ifMatchHeader) {
                 Tinebase_Core::getRequest()->getHeaders()->removeHeader($ifMatchHeader);
             }
@@ -597,8 +597,8 @@ END:VCALENDAR&#13;
         $server->httpResponse = $response;
         $server->exec();
 
-        unset($ifMatchRaii);
-        unset($noSyncRaii);
+        $ifMatchRaii();
+        $noSyncRaii();
 
         return $response;
     }
@@ -720,7 +720,7 @@ END:VCALENDAR&#13;
         // enable the exclusion (in production Tinebase_Server_WebDAV sets this from the
         // EXCLUDE_CANCELLED_EVENTS_WEBDAV preference)
         $oldFlag = $eventController->doNoSyncDeclinedAttendeeEvents(true);
-        $noSyncRaii = new Tinebase_RAII(fn() => $eventController->doNoSyncDeclinedAttendeeEvents($oldFlag));
+        $this->_addCleanup(fn() => $eventController->doNoSyncDeclinedAttendeeEvents($oldFlag));
         Calendar_Controller_MSEventFacade::unsetInstance();
 
         // decline the second instance with a Thunderbird-like PUT (If-Match triggers a full update)

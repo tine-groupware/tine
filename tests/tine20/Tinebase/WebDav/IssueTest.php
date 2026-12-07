@@ -45,7 +45,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         // Use setInMemory() to avoid triggering a config save that writes to the logger
         // (which fails in the test process with php://stdout)
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
+        $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
         $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
@@ -81,7 +81,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         list($throwable, ) = explode(' ', $result->getFirstRecord()->{Tinebase_Model_WebDavIssue::FLD_EXCEPTION}, 2);
         $this->assertSame(Sabre\DAV\Exception\Forbidden::class, $throwable);
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -102,7 +102,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $oldfolderNameConf = Tinebase_Config::getInstance()->{Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME};
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, true);
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(function() use($reportWebDav, $oldfolderNameConf) {
+        $configRaii = $this->_addCleanup(function () use ($reportWebDav, $oldfolderNameConf) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
@@ -153,7 +153,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         // should be forbidden always, but if all tests are running, there is a quota artefact I cant get rid of, so pragmatic solution... which more or less skips this test in ci though...
         $this->assertTrue(Sabre\DAV\Exception\Forbidden::class === $throwable || Sabre\DAV\Exception\InsufficientStorage::class === $throwable);
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -172,7 +172,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $credentials = TestServer::getInstance()->getTestCredentials();
 
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
+        $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
         $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
@@ -209,7 +209,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         list($throwable, ) = explode(' ', $result->getFirstRecord()->{Tinebase_Model_WebDavIssue::FLD_EXCEPTION}, 2);
         $this->assertSame(Sabre\DAV\Exception\Forbidden::class, $throwable);
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -228,7 +228,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $credentials = TestServer::getInstance()->getTestCredentials();
 
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
+        $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
         $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
@@ -301,7 +301,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             }
         }
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -320,7 +320,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $oldfolderNameConf = Tinebase_Config::getInstance()->{Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME};
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, true);
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(function() use($reportWebDav, $oldfolderNameConf) {
+        $configRaii = $this->_addCleanup(function () use ($reportWebDav, $oldfolderNameConf) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
@@ -397,7 +397,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Acl_Roles::unsetInstance();
         }
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -416,7 +416,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $oldfolderNameConf = Tinebase_Config::getInstance()->{Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME};
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, true);
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(function() use($reportWebDav, $oldfolderNameConf) {
+        $configRaii = $this->_addCleanup(function () use ($reportWebDav, $oldfolderNameConf) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
@@ -495,7 +495,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Acl_Roles::unsetInstance();
         }
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -514,7 +514,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $oldfolderNameConf = Tinebase_Config::getInstance()->{Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME};
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, true);
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(function() use($reportWebDav, $oldfolderNameConf) {
+        $configRaii = $this->_addCleanup(function () use ($reportWebDav, $oldfolderNameConf) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
@@ -588,7 +588,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Acl_Roles::unsetInstance();
         }
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -609,7 +609,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $oldfolderNameConf = Tinebase_Config::getInstance()->{Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME};
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, true);
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(function() use($reportWebDav, $oldfolderNameConf) {
+        $configRaii = $this->_addCleanup(function () use ($reportWebDav, $oldfolderNameConf) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
@@ -651,7 +651,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         list($throwable, ) = explode(' ', $result->getFirstRecord()->{Tinebase_Model_WebDavIssue::FLD_EXCEPTION}, 2);
         $this->assertSame(Sabre\DAV\Exception\Forbidden::class, $throwable);
 
-        unset($configRaii);
+        $configRaii();
     }
 
     /**
@@ -672,7 +672,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $oldfolderNameConf = Tinebase_Config::getInstance()->{Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME};
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, true);
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
-        $configRaii = new Tinebase_RAII(function() use($reportWebDav, $oldfolderNameConf) {
+        $configRaii = $this->_addCleanup(function () use ($reportWebDav, $oldfolderNameConf) {
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
@@ -711,6 +711,6 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $this->assertSame(Sabre\DAV\Exception\Forbidden::class, $throwable);
         
 
-        unset($configRaii);
+        $configRaii();
     }
 }
