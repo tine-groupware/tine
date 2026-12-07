@@ -65,7 +65,8 @@ The row of the positions table with the `record` placeholders (e.g. `{{ record.t
 - **Keep a position on one page:** switch off "allow row to break across pages" on that row in the template. A position that doesn't fit on the page any more starts on the next page; a position higher than a whole page still breaks.
     - Microsoft Word: *Table Properties* → *Row* → "Allow row to break across pages"
     - LibreOffice Writer: *Table Properties* → *Text Flow* → "Allow row to break across pages and columns"
-- The cell option "wrap text" of OnlyOffice (*Table - Advanced Settings* → *Cell*) is the text wrap within a cell, not the page break of the row.
+    - ONLYOFFICE Docs 10.0 or later: cursor in the row, right sidebar *Table settings* → *Rows & columns size* → "Allow row to break across pages"
+- The cell option "wrap text" of ONLYOFFICE (*Table - Advanced Settings* → *Cell*) is the text wrap within a cell, not the page break of the row. ONLYOFFICE before 10.0 has no option for the page break of a row: change the template in Word or LibreOffice then.
 - "Repeat as header row" belongs to the header row of the table only. The export removes it from the position rows.
 
 More about tables in templates: page "Template Struktur" of the export docs (German).

@@ -144,11 +144,12 @@ Ob eine Datensatzzeile (z.B. eine Position mit langer Beschreibung) über zwei S
 
 - Microsoft Word: *Tabelleneigenschaften* → Registerkarte *Zeile* → „Zeilenwechsel auf Seiten zulassen“
 - LibreOffice Writer: *Tabelleneigenschaften* → Registerkarte *Textfluss* → „Zeilenumbruch an Seiten- und Spaltenenden zulassen“
+- OnlyOffice (ab Version 10.0): Cursor in die Datensatzzeile, rechte Seitenleiste *Tabellen-Einstellungen* → *Zeilen- und Spaltengröße* → „Zeilenumbruch über Seiten hinweg zulassen“
 
 Ist die Option ausgeschaltet, steht jede Datensatzzeile vollständig auf einer Seite: Passt sie nicht mehr auf die Seite, beginnt sie auf der nächsten. Eine Zeile, die höher als eine ganze Seite ist, wird trotzdem umbrochen.
 
 > *Hinweis:*  
-> In OnlyOffice ist *Tabelle – Erweiterte Einstellungen* → *Zelle* → „Zeilenumbruch“ der Textumbruch innerhalb einer Zelle, nicht der Seitenumbruch der Zeile.  
+> In OnlyOffice ist *Tabelle – Erweiterte Einstellungen* → *Zelle* → „Zeilenumbruch“ der Textumbruch innerhalb einer Zelle, nicht der Seitenumbruch der Zeile. Ältere OnlyOffice-Versionen (vor 10.0) haben keine Option für den Seitenumbruch einer Zeile - dann die Vorlage in Word oder LibreOffice anpassen.  
 > „Als Überschriftenzeile wiederholen“ gehört nur an die Kopfzeile der Tabelle. An der Datensatzzeile wäre jede ausgegebene Zeile eine Überschriftenzeile - der Export entfernt die Markierung deshalb von der Datensatzzeile und den Gruppenzeilen.
 
 **Datasource Block**  
