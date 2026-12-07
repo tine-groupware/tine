@@ -428,10 +428,11 @@ span.tw-containerselect-trigger2 img.tw-containerselect-trigger2-bg {
 }
 
 // the button to join the online meeting of an event, on the right of the headline of the preview panel - like the
-// "join" button of the Apple calendar. Floats right of the calendar of the event (a block).
+// "join" button of the Apple calendar. Floats right of the calendar of the event (a block). It is 4px higher than
+// the text of the headline: the negative margin centers it on the line of the title and the calendar.
 .cal-conference-join-button {
     float: right;
-    margin-left: 12px;
+    margin: -2px 0 0 12px;
     padding: 1px 12px;
     border-radius: 999px;
     background-color: #0062a7; // $primary of Tinebase/styles/variables.scss
