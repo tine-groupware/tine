@@ -36,14 +36,42 @@ class Sales_EDocument_Service_Convert
             $client->setAdapter(static::$zendHttpClientAdapter);
         }
 
-        $client->setRawData(preg_replace('/<cac:PartyIdentification>\s*<cbc:ID schemeID="SEPA">/', '<cac:PartyIdentification><cbc:ID>', $ubl));
+        $client->setRawData($ubl);
         $response = $client->request(Zend_Http_Client::POST);
 
         if ($response->getStatus() !== 200) {
             throw new Tinebase_Exception_Backend('edocument ublCii service failed with: ' . $response->getStatus());
         }
 
-        return $response->getBody();
+        return $this->_removeSepaSchemeIdentifiers($response->getBody());
+    }
+
+    /**
+     * the SEPA creditor identifier (BT-90, UBL: party identification with schemeID SEPA) becomes
+     * ram:CreditorReferenceID only for a direct debit (cac:PaymentMandate). Otherwise the conversion keeps it as
+     * identifier of the seller (or payee) with schemeID SEPA, which is no ISO 6523 ICD (BR-CL-10). Without direct debit
+     * BT-90 has no place in EN 16931 (it belongs to BG-19 DIRECT DEBIT): it is removed.
+     */
+    protected function _removeSepaSchemeIdentifiers(string $cii): string
+    {
+        $doc = new DOMDocument();
+        if (!$doc->loadXML($cii)) {
+            throw new Tinebase_Exception_Backend('edocument ublCii service returned no valid xml');
+        }
+        $xpath = new DOMXPath($doc);
+        $xpath->registerNamespace(
+            'ram',
+            'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100'
+        );
+        $nodes = iterator_to_array($xpath->query('//ram:SellerTradeParty/ram:GlobalID[@schemeID="SEPA"]'
+            . ' | //ram:PayeeTradeParty/ram:GlobalID[@schemeID="SEPA"]'));
+        if (!$nodes) {
+            return $cii;
+        }
+        foreach ($nodes as $node) {
+            $node->parentNode->removeChild($node);
+        }
+        return $doc->saveXML();
     }
 
     public function convertUbl(string $ubl): string

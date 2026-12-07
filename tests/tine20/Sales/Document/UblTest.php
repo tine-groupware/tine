@@ -21,6 +21,9 @@ class Sales_Document_UblTest extends Sales_Document_Abstract
 
     protected $oldEDocSvc = null;
 
+    // a valid SEPA creditor identifier (EN-SEPA-01)
+    protected const SEPA_CREDITOR_ID = 'DE98ZZZ09999999999';
+
     public function setUp(): void
     {
         parent::setUp();
@@ -908,7 +911,7 @@ EOSTR;
 
         $fsConfig = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM};
         $oldFsCfg = $fsConfig->toArray();
-        $fsCfgRaii = new Tinebase_RAII(function() use($oldFsCfg) {
+        $fsCfgRaii = $this->_addCleanup(function() use($oldFsCfg) {
             Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM} = $oldFsCfg;
             Tinebase_FileSystem_Previews::destroyInstance();
         });
@@ -921,7 +924,7 @@ EOSTR;
             // the external (test) preview service is not always available / working
             $this->markTestSkipped("preview service not available: " . $teuv->getMessage());
         } finally {
-            unset($fsCfgRaii);
+            $fsCfgRaii();
         }
     }
 
@@ -1797,6 +1800,88 @@ EOSTR;
 
         $this->assertIsArray($customerPartyName = $xml->xpath('/ubl:Invoice/cac:AccountingCustomerParty/cac:Party/cac:Contact/cbc:Name'));
         $this->assertSame('pre3' . PHP_EOL . 'pre2', (string)$customerPartyName[0]);
+    }
+
+    /**
+     * direct debit: the SEPA creditor identifier of the division (BT-90) is ram:CreditorReferenceID in the CII
+     */
+    public function testCiiSepaCreditorIdentifierDirectDebit(): void
+    {
+        $cii = $this->_getCiiOfInvoiceWithSepaCreditorIdentifier([
+            SMDI::FLD_PAYMENT_MEANS => new Tinebase_Record_RecordSet(Sales_Model_PaymentMeans::class, [
+                new Sales_Model_PaymentMeans([
+                    Sales_Model_PaymentMeans::FLD_PAYMENT_MEANS_CODE =>
+                        Sales_Controller_EDocument_PaymentMeansCode::getInstance()->getAll()
+                            ->find(Sales_Model_EDocument_PaymentMeansCode::FLD_CODE, '59')->getId(),
+                    Sales_Model_PaymentMeans::FLD_DEFAULT => true,
+                    Sales_Model_PaymentMeans::FLD_CONFIG_CLASS => Sales_Model_EDocument_PMC_PaymentMandate::class,
+                    Sales_Model_PaymentMeans::FLD_CONFIG => new Sales_Model_EDocument_PMC_PaymentMandate([
+                        Sales_Model_EDocument_PMC_PaymentMandate::FLD_MANDATE_ID => 'mandate 1',
+                        Sales_Model_EDocument_PMC_PaymentMandate::FLD_PAYER_IBAN => 'DE02500105170137075030',
+                    ]),
+                ]),
+            ]),
+        ]);
+
+        $this->assertSame([self::SEPA_CREDITOR_ID], array_map('strval', $cii->xpath(
+            '/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement'
+            . '/ram:CreditorReferenceID'
+        )));
+        $this->assertSame([], $cii->xpath('//ram:SellerTradeParty/*[. = "' . self::SEPA_CREDITOR_ID . '"]'));
+    }
+
+    /**
+     * other payment means (credit transfer): no SEPA creditor identifier in the CII - as seller identifier with the
+     * scheme SEPA it would be invalid (BR-CL-10: not an ISO 6523 ICD)
+     */
+    public function testCiiSepaCreditorIdentifierCreditTransfer(): void
+    {
+        $cii = $this->_getCiiOfInvoiceWithSepaCreditorIdentifier();
+
+        $this->assertSame([], $cii->xpath('//*[@schemeID = "SEPA"]'));
+        $this->assertSame([], $cii->xpath('//*[. = "' . self::SEPA_CREDITOR_ID . '"]'));
+    }
+
+    /**
+     * the CII (converted from the UBL) of a booked invoice of a division with a SEPA creditor identifier - validated
+     */
+    protected function _getCiiOfInvoiceWithSepaCreditorIdentifier(array $invoiceData = []): SimpleXMLElement
+    {
+        $division = Sales_Controller_Division::getInstance()->get(
+            Sales_Config::getInstance()->{Sales_Config::DEFAULT_DIVISION}
+        );
+        $division->{Sales_Model_Division::FLD_SEPA_CREDITOR_ID} = self::SEPA_CREDITOR_ID;
+        Sales_Controller_Division::getInstance()->update($division);
+
+        $invoice = $this->_createUblInvoice([
+            new SMDPI([
+                SMDPI::FLD_TITLE => 'pos 1',
+                SMDPI::FLD_PRODUCT_ID => $this->_createProduct()->getId(),
+                SMDPI::FLD_QUANTITY => 1,
+                SMDPI::FLD_UNIT_PRICE => 10,
+                SMDPI::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                SMDPI::FLD_SALES_TAX_RATE => Tinebase_Config::getInstance()->{Tinebase_Config::SALES_TAX},
+            ], true),
+        ], $invoiceData);
+        $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
+        Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+        /** @var SMDI $invoice */
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+
+        $ubl = $invoice->toUbl();
+        $this->assertStringContainsString('<cbc:ID schemeID="SEPA"><![CDATA[' . self::SEPA_CREDITOR_ID . ']]>', $ubl);
+        $cii = (new Sales_EDocument_Service_Convert())->convertUblToCii($ubl);
+
+        $validationResult = (new Sales_EDocument_Service_Validate())->validateXRechnungContent($cii);
+        $this->assertSame([], $validationResult['errors'], $validationResult['html']);
+
+        $xml = new SimpleXMLElement($cii);
+        $xml->registerXPathNamespace('rsm', 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100');
+        $xml->registerXPathNamespace(
+            'ram',
+            'urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100'
+        );
+        return $xml;
     }
 
     public function testZugferdView(): void

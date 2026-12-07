@@ -845,7 +845,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         [$event] = $this->_createEventWithOptions();
         $config = EventManager_Config::getInstance();
         $oldTtl = $config->{EventManager_Config::JWT_TTL};
-        $restore = new Tinebase_RAII(fn() => $config->setInMemory(EventManager_Config::JWT_TTL, $oldTtl));
+        $restore = $this->_addCleanup(fn() => $config->setInMemory(EventManager_Config::JWT_TTL, $oldTtl));
         $config->setInMemory(EventManager_Config::JWT_TTL, 120);
 
         [$token] = $this->_createPendingParentConsent(
@@ -865,7 +865,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
         self::assertGreaterThan(time() + 100, $decoded->exp);
         self::assertLessThanOrEqual(time() + 120, $decoded->exp);
-        unset($restore);
+        $restore();
     }
 
     /************ parent consent *************/
