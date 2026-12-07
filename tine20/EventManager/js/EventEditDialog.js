@@ -86,6 +86,38 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.toggleUnlimitedPlacesFields();
     },
 
+    /**
+     * marks the end field invalid if the event ends before it starts
+     *
+     * @return {Boolean}
+     */
+    validateEnd: function () {
+        const startField = this.form.findField('start');
+        const endField = this.form.findField('end');
+        if (!startField || !endField) {
+            return true;
+        }
+        const start = startField.getValue();
+        const end = endField.getValue();
+
+        if (Ext.isDate(start) && Ext.isDate(end) && end.getTime() < start.getTime()) {
+            endField.markInvalid(this.app.i18n._('The event should end after the start date'));
+            return false;
+        }
+        endField.clearInvalid();
+        return true;
+    },
+
+    isValid: function () {
+        const isValid = this.supr().isValid.apply(this, arguments);
+        // NOTE: the form validation clears the mark of the end field -> validate it afterwards
+        if (!this.validateEnd()) {
+            isValid.catch(() => {});
+            return Promise.reject(this.getValidationErrorMessage());
+        }
+        return isValid;
+    },
+
     toggleTemplateLockedFields: function () {
         const isTemplate = !!this.form.findField('is_template')?.getValue();
         const templateLockedFields = ['start', 'end', 'status', 'fee', 'registration_possible_until'];
@@ -271,16 +303,9 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                     [
                                         fieldManager('start'),
                                         fieldManager('end', {
+                                            // NOTE: only mark the field - the time of the end might not be entered yet
                                             checkState: function () {
-                                                if (me.form.findField('end').getValue() && (me.form.findField('start').getValue() > me.form.findField('end').getValue())) {
-                                                    this.setValue('');
-                                                    Ext.MessageBox.show({
-                                                        buttons: Ext.Msg.OK,
-                                                        icon: Ext.MessageBox.WARNING,
-                                                        title: me.app.i18n._('Registration'),
-                                                        msg: me.app.i18n._('The event should end after the start date')
-                                                    });
-                                                }
+                                                me.validateEnd();
                                             }
                                         }),
                                     ],
