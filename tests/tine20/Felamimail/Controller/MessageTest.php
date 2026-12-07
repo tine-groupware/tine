@@ -1621,6 +1621,42 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     }
 
     /**
+     * relative uris are resolved against the tine server by the browser - they are always removed, also when the
+     * uri filter (Felamimail_Config::FILTER_EMAIL_URIS) is switched off
+     */
+    public function testPurifyRemovesRelativeUris()
+    {
+        $html = '<p>text</p>'
+            . '<img src="./lib/assets/wordmark.light.png?raw=true" alt="relative">'
+            . '<img src="/root-relative.png" alt="root relative">'
+            . '<div style="background-image: url(relative-bg.png)">bg</div>'
+            . '<a href="relative/link.html">relative link</a>'
+            . '<a href="#anchor">anchor</a>'
+            . '<img src="https://example.org/external.png" alt="external">';
+
+        $config = Felamimail_Config::getInstance();
+        $filterEmailUris = $config->get(Felamimail_Config::FILTER_EMAIL_URIS);
+        try {
+            foreach ([true, false] as $filter) {
+                $config->set(Felamimail_Config::FILTER_EMAIL_URIS, $filter);
+                $body = $this->_getController()->purifyBodyContent($html);
+
+                $this->assertStringContainsString('<p>text</p>', $body);
+                foreach (['wordmark', 'root-relative.png', 'relative-bg.png', 'relative/link.html'] as $relative) {
+                    $this->assertStringNotContainsString($relative, $body, 'filter ' . var_export($filter, true));
+                }
+                if (! $filter) {
+                    // without the uri filter external resources and anchors are kept
+                    $this->assertStringContainsString('src="https://example.org/external.png"', $body);
+                    $this->assertStringContainsString('href="#anchor"', $body);
+                }
+            }
+        } finally {
+            $config->set(Felamimail_Config::FILTER_EMAIL_URIS, $filterEmailUris);
+        }
+    }
+
+    /**
      * testNewsletterMultipartRelated
      * 
      * this tests if cid scheme src urls are replaced with Felamimail.getResource...
