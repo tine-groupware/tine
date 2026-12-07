@@ -204,6 +204,11 @@ abstract class Tinebase_Export_Abstract implements Tinebase_Record_IteratableInt
     protected mixed $_twigAutoescape = 'json';
 
     /**
+     * what the twig templates render (Tinebase_Twig::TWIG_TEMPLATE_CONTEXT), e.g. docx
+     */
+    protected ?string $_twigTemplateContext = null;
+
+    /**
      * @var string
      */
     protected $_templateFileName = null;
@@ -928,6 +933,7 @@ abstract class Tinebase_Export_Abstract implements Tinebase_Record_IteratableInt
             // to cache the templates, we need to cache $this->_twigMapping too!
             Tinebase_Twig::TWIG_CACHE       => false,
             Tinebase_Twig::TWIG_AUTOESCAPE  => $this->_twigAutoescape,
+            Tinebase_Twig::TWIG_TEMPLATE_CONTEXT => $this->_twigTemplateContext,
             Tinebase_Twig::TWIG_LOADER      => new Twig\Loader\ChainLoader(array(
                 new Tinebase_Twig_CallBackLoader($this->_templateFileName, $this->_getLastModifiedTimeStamp(),
                     $this->_getTwigSource(...))))

@@ -237,6 +237,17 @@ class Tinebase_Export_Richtext_TemplateProcessor extends \PhpOffice\PhpWord\Temp
         }
     }
 
+    /**
+     * turns the markers of the twig function renderMarkdown() into formatted runs, see
+     * Tinebase_Export_Richtext_DocxMarkdown
+     */
+    public function postProcessMarkdown(): void
+    {
+        $this->forEachDocument(function (&$xml) {
+            $xml = Tinebase_Export_Richtext_DocxMarkdown::applyMarkers($xml);
+        });
+    }
+
     protected function callPostProcessor(&$data, $offset, &$callStack, $callMap)
     {
         $key = array_shift($callStack);
