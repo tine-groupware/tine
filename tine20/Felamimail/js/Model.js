@@ -196,13 +196,16 @@ Tine.Felamimail.Model.Message = Tine.Tinebase.data.Record.create([
      *       But the server transforms the original type into the requested format/display_format.
      */
     getBodyType: function() {
-        //fixme: when BE throws not found error from external messages with html body type, the body_content_type_of_body_property_of_this_record is still text/plain
-        //, so we need to detect the body_content_type_of_body_property_of_this_record type in FE, is there a better solution ?
-        const htmlRegex = /<\s*([a-zA-Z]+)(\s+[^>]+)?>/;
-        if (this.bodyIsFetched()) {
+        // the server sets the type of the body it returned (also for messages from files, see
+        // Felamimail_Model_Message::createFromMime) - a text body stays text, even if it contains markup (e.g. raw
+        // html in the text/plain part of a mail): treated as html, its images would be loaded from relative urls
+        const bodyType = this.get('body_content_type_of_body_property_of_this_record');
+        if (! bodyType && this.bodyIsFetched()) {
+            // no type known (e.g. records created in the client): guess it
+            const htmlRegex = /<\s*([a-zA-Z]+)(\s+[^>]+)?>/;
             if (htmlRegex.test(this.get('body'))) return 'text/html';
         }
-        return this.get('body_content_type_of_body_property_of_this_record');
+        return bodyType;
     }
 });
 
