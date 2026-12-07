@@ -426,3 +426,30 @@ span.tw-containerselect-trigger2 img.tw-containerselect-trigger2-bg {
         padding-left: 0 !important;
     }
 }
+
+// the button to join the online meeting of an event, on the right of the headline of the preview panel - like the
+// "join" button of the Apple calendar. Floats right of the calendar of the event (a block).
+.cal-conference-join-button {
+    float: right;
+    margin-left: 12px;
+    padding: 1px 12px;
+    border-radius: 999px;
+    background-color: #0062a7; // $primary of Tinebase/styles/variables.scss
+    color: #ffffff !important;
+    font-weight: bold;
+    line-height: 18px;
+    text-decoration: none !important;
+    white-space: nowrap;
+    vertical-align: middle;
+
+    &:hover {
+        filter: brightness(1.15);
+    }
+}
+
+// the calendar next to the join button: shortened instead of wrapped below it
+.cal-conference-join-button + .x-tree-node-leaf {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

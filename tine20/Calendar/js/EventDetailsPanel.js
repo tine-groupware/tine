@@ -7,7 +7,7 @@
  */
  
 import { isString } from 'lodash';
-import { getConferences, getConferenceTitle } from './Model/conference';
+import { getConferences, getConferenceTitle, findDialIns } from './Model/conference';
 Ext.ns('Tine.Calendar');
 
 /**
@@ -74,7 +74,8 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
             const title = encode(getConferenceTitle(conference));
             if (conference.type === 'phone') {
                 const pin = conference.pin ? ` (${encode(this.app.i18n._('PIN'))} ${encode(conference.pin)})` : '';
-                return `<a class="cal-conference-dialin" href="${encode(conference.uri)}">${title}</a>${pin}`;
+                // like the phone numbers in the address book
+                return `<a class="tinebase-phone-link cal-conference-dialin" href="${encode(conference.uri)}">${title}</a>${pin}`;
             }
             return `<a class="cal-conference-join" href="${encode(conference.uri)}" target="_blank" rel="noopener noreferrer"`
                 + ` title="${encode(this.app.i18n._('Join online meeting'))}">${title}</a>`;
@@ -82,7 +83,8 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
     },
 
     /**
-     * link to join the (first) online meeting of the event - in the title line, so it's visible at any panel height
+     * button to join the (first) online meeting of the event - on the right of the headline, so it's visible at any
+     * panel height (like the "join" button of the Apple calendar)
      */
     joinConferenceRenderer: function(record) {
         const conference = getConferences(record?.data).find((c) => c.type !== 'phone');
@@ -90,8 +92,46 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
             return '';
         }
         const encode = Ext.util.Format.htmlEncode;
-        return `&nbsp;&nbsp;<a class="cal-conference-join" href="${encode(conference.uri)}" target="_blank"`
-            + ` rel="noopener noreferrer">${encode(this.app.i18n._('Join online meeting'))}</a>`;
+        return `<a class="cal-conference-join-button" href="${encode(conference.uri)}" target="_blank"`
+            + ` rel="noopener noreferrer" title="${encode(getConferenceTitle(conference))}">`
+            + `${encode(this.app.i18n._('Join online meeting'))}</a>`;
+    },
+
+    /**
+     * the dial-in numbers in the description as tel links - like the phone numbers in the address book
+     *
+     * @param {HTMLElement} dom of the description (its links are made clickable already)
+     * @param {String} description
+     */
+    linkifyDialIns: function(dom, description) {
+        const numbers = findDialIns(description).map((dialIn) => dialIn.label);
+        if (!numbers.length || !dom) {
+            return;
+        }
+        const doc = dom.ownerDocument;
+        const pattern = new RegExp('(' + numbers.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')');
+        const walker = doc.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
+        const textNodes = [];
+        while (walker.nextNode()) {
+            if (!walker.currentNode.parentElement.closest('a') && pattern.test(walker.currentNode.nodeValue)) {
+                textNodes.push(walker.currentNode);
+            }
+        }
+        textNodes.forEach((node) => {
+            const fragment = doc.createDocumentFragment();
+            node.nodeValue.split(pattern).forEach((part, idx) => {
+                if (idx % 2) {
+                    const link = doc.createElement('a');
+                    link.className = 'tinebase-phone-link';
+                    link.href = 'tel:' + part.replace(/^00/, '+').replace(/[^\d+]/g, '');
+                    link.textContent = part;
+                    fragment.appendChild(link);
+                } else if (part) {
+                    fragment.appendChild(doc.createTextNode(part));
+                }
+            });
+            node.parentNode.replaceChild(fragment, node);
+        });
     },
 
     summaryRenderer: function(summary) {
@@ -126,7 +166,7 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
             result += `&nbsp;&nbsp;&nbsp;(&nbsp;${metadata}&nbsp;)`;
         }
 
-        return result + this.joinConferenceRenderer(this.record);
+        return result;
     },
     
     /**
@@ -190,6 +230,12 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
             this.singleRecordPanel = new Tine.widgets.display.RecordDisplayPanel({
                 recordClass: Tine.Calendar.Model.Event,
                 titleRenderer: this.summaryRenderer.createDelegate(this),
+                // the button to join the online meeting on the right of the headline, next to the calendar
+                containerRenderer: function(container, metadata, record) {
+                    const renderer = Tine.widgets.grid.RendererManager.get('Calendar', 'Event', 'container_id',
+                        Tine.widgets.grid.RendererManager.CATEGORY_DISPLAYPANEL);
+                    return me.joinConferenceRenderer(record) + renderer.apply(this, arguments);
+                },
                 getBodyItems: function() {
                     return [{
                         layout: 'hbox',
@@ -287,7 +333,8 @@ Tine.Calendar.EventDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, {
                             },{
                                 cls: 'x-ux-display-background-border',
                                 xtype: 'ux.displaytextarea',
-                                name: 'description'
+                                name: 'description',
+                                afterUpdate: (el, value) => me.linkifyDialIns(el?.dom, value)
                             }]
                         }],
                     }];
