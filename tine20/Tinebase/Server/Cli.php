@@ -34,6 +34,7 @@ class Tinebase_Server_Cli extends Tinebase_Server_Abstract implements Tinebase_S
         'Tinebase.monitoringCheckPreviewService',
         'Tinebase.monitoringCheckDiskUsage',
         'Tinebase.monitoringMaintenanceMode',
+        'Tinebase.monitoringCheckExternal'
     );
 
     /**

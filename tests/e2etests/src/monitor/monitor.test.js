@@ -1,8 +1,17 @@
 import {expect, expect as expectPuppeteer} from 'expect-puppeteer';
 import lib from '../lib/browser.js';
 
+let timeoutPopupOpen;
+let timeoutNetworkTimeout;
+let timeoutNetworkIdle;
+let targetPage;
+
 beforeAll(async () => {
     await lib.getBrowser('Lesezeichen');
+
+    timeoutPopupOpen = lib.getEnvInt('MONITOR_TIMEOUT_POPUP_OPEN', {skipValidation: true, defaultValue: 30000});
+    timeoutNetworkTimeout = lib.getEnvInt('MONITOR_TIMEOUT_NETWORK_TIMEOUT', {skipValidation: true, defaultValue: 30000});
+    timeoutNetworkIdle = lib.getEnvInt('MONITOR_TIMEOUT_NETWORK_IDLE', {skipValidation: true, defaultValue: 3000});
 });
 
 describe('monitor bookmark targets', () => {
@@ -16,7 +25,8 @@ describe('monitor bookmark targets', () => {
 
         test(`open bookmark: ${target.name}`, async () => {
 
-            const targetPage = await findAndOpenBookmarkPage(target.name, target.timeout);
+            await findAndOpenBookmarkPage(target.name, target.timeout);
+
             let pageURL;
             let pageTitle;
             let pageBody;
@@ -28,7 +38,7 @@ describe('monitor bookmark targets', () => {
                     const startsWithEscaped = escapeRegExp(target.urlStartsWith);
                     expectPuppeteer(pageURL).toMatch(new RegExp(`^${startsWithEscaped}`));
                 } catch (error) {
-                    throw new Error(`Error: Invalid URL | Bookmark: ${target.name} | URL: ${pageURL} | Expected URL: ${target.urlStartsWith}`);
+                    throw new Error(`Error: Target Page Invalid URL | Bookmark: ${target.name} | URL: ${pageURL} | Expected URL (starts with): ${target.urlStartsWith}`);
                 }
             }
 
@@ -37,7 +47,7 @@ describe('monitor bookmark targets', () => {
                 pageTitle = await targetPage.title();
                 expectPuppeteer(pageTitle).not.toEqual('');
             } catch (error) {
-                throw new Error(`Error: Empty Title | Bookmark: ${target.name} | URL: ${pageURL}`);
+                throw new Error(`Error: Target Page Empty Title | Bookmark: ${target.name} | URL: ${pageURL}`);
             }
 
             // Check if body is present.
@@ -48,21 +58,26 @@ describe('monitor bookmark targets', () => {
                 });
                 expectPuppeteer(pageBody).not.toEqual('');
             } catch (error) {
-                throw new Error(`Error: Empty Body | Bookmark: ${target.name} | URL: ${pageURL}`);
+                throw new Error(`Error: Target Page Empty Body | Bookmark: ${target.name} | URL: ${pageURL}`);
             }
 
             // Compare selector on target page.
-            if (target.selector) {
+            if (target.targetPageSelector) {
                 try {
-                    await targetPage.waitForSelector(target.selector, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
+                    await targetPage.waitForSelector(target.targetPageSelector, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
                 } catch (error) {
-                    throw new Error(`Error: Selector Not Found | Bookmark: ${target.name} | URL: ${pageURL} | Selector: ${target.selector}`);
+                    throw new Error(`Error: Target Page Selector Not Found | Bookmark: ${target.name} | URL: ${pageURL} | Selector: ${target.targetPageSelector}`);
                 }
             }
-
-            await targetPage.close();
         });
     });
+});
+
+afterEach(async () => {
+    if (targetPage && !targetPage.isClosed()) {
+        await targetPage.close().catch(() => {});
+    }
+    targetPage = null;
 });
 
 /**
@@ -84,26 +99,28 @@ async function findAndOpenBookmarkPage(name, timeout) {
 
     // Double-click on found item and wait for the target page to be loaded.
     // Note: Don't use lib.getEditDialog() because it expects a tine popup.
-    const openWindowTimeout = lib.getEnvInt('MONITOR_TIMEOUT_POPUP_OPEN', {defaultValue: lib.getEnvInt('TEST_TIMEOUT_POPUP_OPEN')});
-    const targetPagePromise = lib.getNewWindow(openWindowTimeout);
+    const targetPagePromise = lib.getNewWindow(timeoutPopupOpen);
     targetPagePromise.catch(() => {});
 
     // Record the start time before clicking the bookmark link.
     const clickTime = Date.now();
-    await lib.clickOnElementWithLabel(global.page, gridItemSelector, name, {clickCount: 2});
-    const targetPage = await targetPagePromise;
+    try {
+        await lib.clickOnElementWithLabel(global.page, gridItemSelector, name, {clickCount: 2});
+    } catch {
+        throw new Error(`Error: Bookmark Link Not Found | Bookmark: ${name}`);
+    }
+    const page = await targetPagePromise;
+    targetPage = page;
 
-    const networkTimeout = lib.getEnvInt('MONITOR_TIMEOUT_NETWORK_TIMEOUT', {defaultValue: lib.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT')});
-    const networkIdle = lib.getEnvInt('MONITOR_TIMEOUT_NETWORK_IDLE', {defaultValue: lib.getEnvInt('TEST_TIMEOUT_NETWORK_IDLE')});
-    await targetPage.waitForNetworkIdle({timeout: networkTimeout, idleTime: networkIdle});
+    await page.waitForNetworkIdle({timeout: timeoutNetworkTimeout, idleTime: timeoutNetworkIdle});
 
     // Check if loading exceeded the configured timeout.
     const loadTime = Date.now() - clickTime;
     if (timeout > 0 && loadTime > timeout) {
-        throw new Error(`Error: Timeout Loading Page | Bookmark: ${name} | URL: ${targetPage.url()} | Load Time: ${loadTime}ms | Timeout: ${timeout}ms`);
+        throw new Error(`Error: Timeout Loading Target Page | Bookmark: ${name} | URL: ${page.url()} | Load Time: ${loadTime}ms | Timeout: ${timeout}ms`);
     }
 
-    return targetPage;
+    return page;
 }
 
 function escapeRegExp(string) {

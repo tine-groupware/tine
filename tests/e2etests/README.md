@@ -79,6 +79,16 @@ npx puppeteer browsers install chrome
 npx puppeteer browsers install chrome-headless-shell
 ```
 
+When using the monitor container of the [tine-dev](https://github.com/tine-groupware/tine-dev)
+Docker setup (`monitor` in pullup.json), the Chrome version is baked into the
+`tine-dev-monitor:local` image from `package-lock.json`. Rebuild it after upgrading or
+downgrading puppeteer (from the tine-dev repo root):
+
+```bash
+cd $TINE_DOCKER_PATH
+./console docker:buildmonitor
+```
+
 ### List npm packages and versions
 
 ```bash
@@ -304,6 +314,20 @@ Error: clickOnElementWithLabel: timed out after 10000ms looking for
        ".t-app-timetracker div.x-grid3-col-description" with exact text "test description 12345"
     Cause: TimeoutError: Waiting failed: 10000ms exceeded
 ```
+
+## Monitor (E2E Monitoring Tests)
+
+`src/monitor/` contains a special test that is not part of the regular e2e
+suite (it is excluded in `jest.config.mjs`): it opens the Bookmarks defined in
+`MONITOR_BOOKMARKS_JSON` (`.env.monitor`) and verifies that the external
+target pages still load. It runs standalone with its own jest config
+(`jest.config.monitor.mjs`):
+
+```bash
+npm run test:monitor
+```
+
+See [src/monitor/monitor.md](src/monitor/monitor.md) for details.
 
 ## Directory Structure
 
