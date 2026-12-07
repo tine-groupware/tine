@@ -50,4 +50,24 @@ const abstractAction = Ext.extend(Ext.Action, {
     }
 });
 
+/**
+ * shows the error of a json api request of an action with the title of the action. The api rejects transport errors
+ * (http status != 200, timeout, connection lost) with a message only (see Ext.ux.direct.JsonRpcProvider) - they have
+ * no data of the server. Other errors (of the code) are thrown again.
+ *
+ * @param {Object|String|Error} error
+ * @param {String} title
+ * @return {Promise}
+ */
+export const handleRequestError = async (error, title) => {
+    if (error?.data) {
+        error.data.title = title
+        return Tine.Tinebase.ExceptionHandler.handleRequestException(error)
+    }
+    if (typeof error === 'string') {
+        return Ext.MessageBox.alert(title, i18n._('Sorry, the Server did not respond with any data. Please reload your browser, try again or contact your administrator.'))
+    }
+    throw error
+}
+
 export default abstractAction

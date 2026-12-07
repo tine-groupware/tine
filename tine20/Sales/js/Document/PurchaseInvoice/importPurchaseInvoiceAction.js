@@ -9,6 +9,7 @@
 import PurchaseInvoice from '../../Model/Document/PurchaseInvoice'
 import PurchaseInvoicePosition from '../../Model/DocumentPosition/PurchaseInvoice'
 import { get } from 'lodash'
+import { handleRequestError } from '../AbstractAction'
 
 Promise.all([Tine.Tinebase.appMgr.isInitialised('Purchasing'),
     Tine.Tinebase.appMgr.isInitialised('Sales'),
@@ -46,7 +47,7 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Purchasing'),
 
                 } catch (e) {
                     mask.hide()
-                    if (e.data.code === 920) {
+                    if (e?.data?.code === 920) {
                         if (await Ext.MessageBox.confirm(
                             e.data.title,
                             e.data.message + '<br /><br />' +
@@ -55,8 +56,7 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Purchasing'),
 
                         return cmp.handler(cmp, e, true, fileLocation)
                     } else {
-                        e.data.title = app.formatMessage('Importing purchase invoice not Possible');
-                        await Tine.Tinebase.ExceptionHandler.handleRequestException(e);
+                        await handleRequestError(e, app.formatMessage('Importing purchase invoice not Possible'));
                     }
                 }
 
