@@ -1,10 +1,10 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Tinebase
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2014-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2014-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -115,6 +115,52 @@ class Tinebase_License_BusinessEditionTest extends TestCase
         $this->assertEquals(2, count($certData['policies'][101]), 'not all policies were found: ' . print_r($certData['policies'], true));
         $this->assertTrue(isset($certData['policies'][103]), 'not all policies were found: ' . print_r($certData['policies'], true));
         $this->assertEquals('limitedUserTime', $certData['policies'][103][1], 'license type mismatch');
+    }
+
+    /**
+     * a license created from utf-8 input without telling openssl (e.g. "openssl req -subj" without -utf8) contains
+     * the organization encoded as utf-8 twice ("MÃ¼ller") - it is shown repaired, correct ones are kept
+     */
+    public function testLicenseOrganizationEncoding()
+    {
+        foreach ([
+            'MÃ¼ller & SÃ¶hne GmbH' => 'Müller & Söhne GmbH',
+            'Müller & Söhne GmbH' => 'Müller & Söhne GmbH',
+            'Max Mustermann GmbH' => 'Max Mustermann GmbH',
+            // utf-8 bytes of "Мир" as latin-1 chars (incl. c1 control chars)
+            "Ð\u{9c}Ð¸Ñ\u{80}" => 'Мир',
+            'Мир GmbH' => 'Мир GmbH',
+        ] as $subjectOrganization => $expected) {
+            $licenseFile = $this->_createLicenseFile($subjectOrganization);
+            try {
+                $this->_uit->setLicenseFile($licenseFile);
+                $this->assertSame($expected, $this->_uit->getCertDatafromLicenseString()['organization'],
+                    'organization of the subject: ' . $subjectOrganization);
+            } finally {
+                unlink($licenseFile);
+            }
+        }
+    }
+
+    /**
+     * creates a self signed certificate like a license (not signed by the CA, only for reading its data)
+     */
+    protected function _createLicenseFile(string $organization): string
+    {
+        $config = Tinebase_TempFile::getTempPath();
+        file_put_contents($config, "[req]\ndistinguished_name = dn\n[dn]\n[ext]\ncertificatePolicies = 1.5.6.79.1\n");
+        $options = ['config' => $config, 'digest_alg' => 'sha256', 'x509_extensions' => 'ext'];
+        try {
+            $key = openssl_pkey_new(['private_key_bits' => 2048, 'config' => $config]);
+            $csr = openssl_csr_new(['commonName' => 'V-encoding', 'organizationName' => $organization], $key, $options);
+            openssl_x509_export(openssl_csr_sign($csr, null, $key, 1, $options), $pem);
+        } finally {
+            unlink($config);
+        }
+
+        $licenseFile = Tinebase_TempFile::getTempPath();
+        file_put_contents($licenseFile, $pem);
+        return $licenseFile;
     }
 
     public function testLicensePropertiesVonDemand()
