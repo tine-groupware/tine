@@ -18,6 +18,8 @@
  */
 abstract class ServerTestCase extends \PHPUnit\Framework\TestCase
 {
+    use TestCleanupTrait;
+
     protected $preserveGlobalState = false;
     protected $runTestInSeparateProcess = true;
     
