@@ -56,7 +56,13 @@ Tine.Admin.CustomfieldEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      * @type {Array}
      */
     fieldsWithStore: ['record', 'keyField',  'recordList'],
-    
+
+    /**
+     * types of field with a length (max length of the value, for numbers also the width of the input box)
+     * @type {Array}
+     */
+    fieldsWithLength: ['string', 'integer'],
+
     /**
      * currently selected field type
      * @type 
@@ -159,7 +165,7 @@ Tine.Admin.CustomfieldEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     onTypeComboSelect: function (combo, record, index) {
         this.fieldType = combo.getValue();
         
-        this.getForm().findField('length').setDisabled(this.fieldType !== 'string');
+        this.getForm().findField('length').setDisabled(this.fieldsWithLength.indexOf(this.fieldType) === -1);
         this.getForm().findField('value_search').setValue(this.fieldType === 'searchcombo' ? 1 : 0);
         this.configureStoreBtn.setDisabled(this.fieldsWithStore.indexOf(this.fieldType) === -1);
     },
@@ -509,7 +515,7 @@ Tine.Admin.CustomfieldEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                     xtype: 'numberfield',
                     fieldLabel: this.app.i18n._('Length'),
                     name: 'length',
-                    disabled: this.record.id == 0 || this.record.get('definition').type !== 'string'
+                    disabled: this.record.id == 0 || this.fieldsWithLength.indexOf(this.record.get('definition').type) === -1
                 }, {
                     xtype: 'checkbox',
                     fieldLabel: this.app.i18n._('Required'),
