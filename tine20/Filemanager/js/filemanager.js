@@ -22,6 +22,7 @@ import './SearchCombo';
 import './NodeTreePanel';
 import './PathFilterPlugin';
 import './NodeEditDialog';
+import './NodeNameEditorPlugin';
 import './NodeGridPanel';
 import './DownloadLinkDialog';
 import './DownloadLinkGridPanel';
