@@ -60,13 +60,14 @@
 
     <div id="tine-viewport-app"></div>
 
-    {% block jsIncludes -%}
-        {%- include 'Tinebase/views/partials/jsInclude.html.twig' -%}
-    {%- endblock %}
-
+    {# before the js: the app reads it when it is mounted (e.g. header / footer without auto fetch) #}
     {% if initialData is defined -%}
     <script type="text/javascript">window.initialData={{ initialData | raw }};</script>
     {% endif %}
+
+    {% block jsIncludes -%}
+        {%- include 'Tinebase/views/partials/jsInclude.html.twig' -%}
+    {%- endblock %}
     
     {% if not noLoadingAnnimation -%}
     <noscript><p>You need to enable javascript to use <a target="_blank" href="{{ config(constant('Tinebase_Config::BRANDING_WEBURL')) }}" title="{{ config(constant('Tinebase_Config::BRANDING_DESCRIPTION')) }}">{{ config(constant('Tinebase_Config::BRANDING_TITLE')) }}</a></p></noscript>
