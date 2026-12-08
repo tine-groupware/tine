@@ -80,6 +80,11 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
     const STATUS_CANCELED      = 'CANCELLED';
 
     const XPROPS_IMIP_PROPERTIES = 'imipProperties';
+
+    public const FLD_CONFERENCE = 'conference';
+    public const CONFERENCE_TYPE_VIDEO = 'video';
+    public const CONFERENCE_TYPE_AUDIO = 'audio';
+    public const CONFERENCE_TYPE_PHONE = 'phone';
     const XPROPS_REPLICATABLE = 'calendarReplicatable';
 
     /**
@@ -95,7 +100,7 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION       => 21,
+        self::VERSION       => 22,
         'containerName'     => 'Calendar',
         'containersName'    => 'Calendars', // ngettext('Calendar', 'Calendars', n)
         'recordName'        => self::MODEL_NAME_PART, // gettext('GENDER_Event')
@@ -436,6 +441,14 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
                 self::INPUT_FILTERS => [], // we need this to overwrite default text filter!
                 self::LENGTH        => 65535,
                 self::NULLABLE      => true,
+            ],
+            // online meetings (RFC 7986 CONFERENCE): list of [uri, label, type (video, audio, phone)]
+            self::FLD_CONFERENCE => [
+                self::TYPE          => self::TYPE_JSON,
+                self::LABEL         => 'Online Meeting', // _('Online Meeting')
+                self::INPUT_FILTERS => [], // we need this to overwrite default text filter!
+                self::NULLABLE      => true,
+                self::DEFAULT_VAL   => null,
             ],
             'uid'      => [
                 self::TYPE          => self::TYPE_STRING,
@@ -1339,12 +1352,34 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
         if (isset($this->_properties['xprops']) && is_string($this->_properties['xprops'])) {
             $this->_properties['xprops'] = json_decode($this->_properties['xprops'], true);
         }
+        $this->_runModelConfigConverters(true);
     }
 
     public function runConvertToData()
     {
         if (isset($this->_properties['xprops']) && is_array($this->_properties['xprops'])) {
             $this->_properties['xprops'] = json_encode($this->_properties['xprops']);
+        }
+        $this->_runModelConfigConverters(false);
+    }
+
+    /**
+     * the converters of the modelconfig (e.g. json for TYPE_JSON) of the fields that can use them already - not
+     * of all fields like the parent: rrule is TYPE_JSON but holds an rrule string, the backend converts the legacy
+     * fields
+     */
+    protected function _runModelConfigConverters(bool $toRecord): void
+    {
+        $converters = static::getConfiguration()->getConverters();
+        foreach ([self::FLD_CONFERENCE] as $field) {
+            foreach ($converters[$field] ?? [] as $converter) {
+                if (isset($this->_properties[$field])) {
+                    /** @var Tinebase_Model_Converter_Interface $converter */
+                    $this->_properties[$field] = $toRecord
+                        ? $converter->convertToRecord($this, $field, $this->_properties[$field])
+                        : $converter->convertToData($this, $field, $this->_properties[$field]);
+                }
+            }
         }
     }
 

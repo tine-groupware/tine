@@ -406,6 +406,11 @@ input.x-form-invalid, textarea.x-form-invalid{
 
 .x-form-display-field{
     padding-top: 2px;
+}
+
+// headers of display panels (e.g. title and container in the headline of the details panel) are box items: they
+// need the width of their box layout, otherwise their text-align (container on the right) has no effect
+.x-form-display-field:not(.x-ux-display-header){
     width: auto !important;
 }
 

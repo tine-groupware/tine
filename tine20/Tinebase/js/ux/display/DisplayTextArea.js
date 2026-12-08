@@ -20,6 +20,12 @@ Ext.ux.display.DisplayTextArea = Ext.extend(Ext.Container, {
     nl2br: true,
     linkify: true,
 
+    /**
+     * @cfg {Function} afterUpdate (optional) called with the element and the value each time the text is shown - also
+     * after its links were made clickable (async), e.g. to make more parts of the text clickable
+     */
+    afterUpdate: null,
+
     autoScroll: true,
 
     layout: 'fit',
@@ -104,10 +110,12 @@ Ext.ux.display.DisplayTextArea = Ext.extend(Ext.Container, {
         }
 
         this.getEl().update(v);
+        this.afterUpdate?.(this.getEl(), value);
 
         if (this.linkify) {
             Tine.Tinebase.common.linkifyText(v, (l)=>{
                 this.getEl().update(this.htmlEncode ? Ext.util.Format.linkSaveHtmlEncodeStepTwo(l) : l);
+                this.afterUpdate?.(this.getEl(), value);
             });
         }
 
