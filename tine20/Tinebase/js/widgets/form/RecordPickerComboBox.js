@@ -383,7 +383,8 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
 
         const record = new this.recordClass({}, 'typed-text-' + Ext.id());
         record.typedText = text;
-        record.typedTextTitle = title;
+        // NOTE: looks different from the records (Tinebase.scss)
+        record.typedTextTitle = '<span class="tb-typed-text-entry">' + title + '</span>';
         this.store.insert(0, [record]);
     },
 
