@@ -221,9 +221,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
             let row = this.store.indexOf(position);
             this.selModel.selectRow(row);
+            // the next position: the focus goes back to the add row (fluent add, like the quickadd grid does)
+            // NOTE: the title editor of the new position took the focus here - the next title typed went into it
             _.delay(() => {
-                const col = this.colModel.columns.indexOf(this.colModel.columns.find((c) => c.dataIndex === 'title'));
-                this.startEditing(row, col);
+                this.getProductPicker().focus();
             }, 100);
 
             positions.forEach((pos) => { pos.commit() });

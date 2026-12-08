@@ -141,4 +141,17 @@ describe('Quick add row of the positions grid', () => {
         await waitForTitles([PRODUCT]);
     });
 
+    test('after an add, the next title goes into the add row', async () => {
+        const field = await getQuickaddField();
+        await field.type(TYPED_TITLE);
+        await field.press('Enter');
+        await waitForTitles([TYPED_TITLE]);
+        // the add row gets the focus back - the grid started editing the title of the new position before, so the
+        // next title typed went into that title
+        await dialog.waitForFunction((input) => document.activeElement === input, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, field);
+        await dialog.keyboard.type(`second ${suffix}`);
+        await waitForQueryDone(field, `second ${suffix}`);
+        await dialog.keyboard.press('Enter');
+        await waitForTitles([TYPED_TITLE, `second ${suffix}`]);
+    });
 });
