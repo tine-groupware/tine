@@ -77,6 +77,7 @@ class Forms_Config extends Tinebase_Config_Abstract
                     ['id' => Forms_Model_FormItem::TYPE_SHORT_TEXT,    'value' => 'Short answer'], //_('Short answer')
                     ['id' => Forms_Model_FormItem::TYPE_LONG_TEXT,     'value' => 'Paragraph'], //_('Paragraph')
                     ['id' => Forms_Model_FormItem::TYPE_NUMBER,        'value' => 'Number'], //_('Number')
+                    ['id' => Forms_Model_FormItem::TYPE_DATE,          'value' => 'Date'], //_('Date')
                     ['id' => Forms_Model_FormItem::TYPE_SINGLE_CHOICE, 'value' => 'Single choice'], //_('Single choice')
                     ['id' => Forms_Model_FormItem::TYPE_MULTI_CHOICE,  'value' => 'Multiple choice'],
                     //_('Multiple choice')

@@ -61,6 +61,18 @@
         />
       </template>
 
+      <!-- date (answer "YYYY-MM-DD" / "YYYY-MM-DD HH:MM", the input of date and time wants a "T") -->
+      <template v-else-if="item.type === 'date'">
+        <BFormInput
+          :model-value="String(state[item.id].value_text || '').replace(' ', 'T')"
+          :type="item.config?.with_time ? 'datetime-local' : 'date'"
+          class="forms-fill-date"
+          :disabled="disabled"
+          :state="hasError(item) ? false : null"
+          @update:model-value="(value) => { state[item.id].value_text = String(value || '').replace('T', ' '); onChange(item) }"
+        />
+      </template>
+
       <!-- choices -->
       <template v-else-if="item.type === 'single_choice' || item.type === 'multi_choice'">
         <div v-for="choice in getChoices(item)" :key="choice.id" class="form-check">

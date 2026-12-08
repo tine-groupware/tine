@@ -107,6 +107,22 @@ export const toAnswers = (form, state, itemTypes) => {
   return answers
 }
 
+/**
+ * "YYYY-MM-DD" (with time: "YYYY-MM-DD HH:MM", also "T" and seconds) of a real date
+ */
+export const isValidDate = (value, withTime) => {
+  const m = withTime
+    ? /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(:\d{2})?$/.exec(value)
+    : /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m) {
+    return false
+  }
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  const dateOk = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  return dateOk && (!withTime || (Number(m[4]) <= 23 && Number(m[5]) <= 59))
+}
+
 const isNumber = (value) => String(value).trim() !== '' && isFinite(Number(value))
 
 /**
@@ -149,6 +165,14 @@ export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds 
           errors[item.id] = formatMessage('Please enter a number of at least {min}.', { min: config.min })
         } else if (isNumber(config.max ?? '') && Number(value) > Number(config.max)) {
           errors[item.id] = formatMessage('Please enter a number of at most {max}.', { max: config.max })
+        }
+        break
+      }
+      case 'date': {
+        // like Forms_ItemType_Date: "YYYY-MM-DD" / "YYYY-MM-DD HH:MM", a real date
+        const withTime = !!config.with_time
+        if (!isValidDate(String(values.value_text).trim(), withTime)) {
+          errors[item.id] = withTime ? formatMessage('Please enter a date and a time.') : formatMessage('Please enter a date.')
         }
         break
       }

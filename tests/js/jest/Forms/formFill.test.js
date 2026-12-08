@@ -1,5 +1,5 @@
 import {
-  createAnswerState, getVisibleItems, toAnswers, validate, isChoiceFull, getStoredChoiceIds
+  createAnswerState, getVisibleItems, toAnswers, validate, isChoiceFull, getStoredChoiceIds, isValidDate
 } from 'Forms/vue/formFill'
 
 const itemTypes = {
@@ -9,7 +9,8 @@ const itemTypes = {
   single_choice: { expectsAnswer: true, hasChoices: true, valueField: 'value_choices' },
   multi_choice: { expectsAnswer: true, hasChoices: true, valueField: 'value_choices' },
   consent: { expectsAnswer: true, hasChoices: false, valueField: 'value_bool' },
-  file_upload: { expectsAnswer: true, hasChoices: false, valueField: 'value_node_id' }
+  file_upload: { expectsAnswer: true, hasChoices: false, valueField: 'value_node_id' },
+  date: { expectsAnswer: true, hasChoices: false, valueField: 'value_text' }
 }
 
 const form = {
@@ -114,5 +115,38 @@ describe('Forms public form', () => {
     state.consent.value_bool = true
     expect(validate(form, state, itemTypes, t).room).toBe('There are no places left for this answer.')
     expect(validate(form, state, itemTypes, t, getStoredChoiceIds(stored)).room).toBeUndefined()
+  })
+
+  it('checks dates like the server', () => {
+    expect(isValidDate('2026-12-24', false)).toBe(true)
+    expect(isValidDate('2026-02-30', false)).toBe(false)
+    expect(isValidDate('24.12.2026', false)).toBe(false)
+    expect(isValidDate('2026-12-24 18:30', true)).toBe(true)
+    expect(isValidDate('2026-12-24T18:30', true)).toBe(true)
+    expect(isValidDate('2026-12-24 24:00', true)).toBe(false)
+    expect(isValidDate('2026-12-24', true)).toBe(false)
+
+    const dateForm = {
+      id: 'dates',
+      items: [
+        { id: 'day', type: 'date', required: 'yes', sorting: 1 },
+        { id: 'start', type: 'date', config: { with_time: true }, sorting: 2 }
+      ]
+    }
+    const state = createAnswerState(dateForm, [], itemTypes)
+    expect(validate(dateForm, state, itemTypes, t)).toEqual({ day: 'Please answer this question.' })
+    state.day.value_text = '2026-02-30'
+    state.start.value_text = '2026-12-24'
+    expect(validate(dateForm, state, itemTypes, t)).toEqual({
+      day: 'Please enter a date.',
+      start: 'Please enter a date and a time.'
+    })
+    state.day.value_text = '2026-12-24'
+    state.start.value_text = '2026-12-24 18:30'
+    expect(validate(dateForm, state, itemTypes, t)).toEqual({})
+    expect(toAnswers(dateForm, state, itemTypes)).toEqual([
+      { item_id: 'day', value_text: '2026-12-24' },
+      { item_id: 'start', value_text: '2026-12-24 18:30' }
+    ])
   })
 })

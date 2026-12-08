@@ -22,7 +22,8 @@ const getConfigLabels = () => ({
   integer: translate('Whole numbers only'),
   min_choices: translate('Minimum number of answers'),
   max_choices: translate('Maximum number of answers'),
-  node_id: translate('File')
+  node_id: translate('File'),
+  with_time: translate('With time')
 })
 
 const localCombo = (config, data) => new Ext.form.ComboBox({

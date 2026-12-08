@@ -42,6 +42,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
     public const TYPE_SHORT_TEXT = 'short_text';
     public const TYPE_LONG_TEXT = 'long_text';
     public const TYPE_NUMBER = 'number';
+    public const TYPE_DATE = 'date';
     public const TYPE_SINGLE_CHOICE = 'single_choice';
     public const TYPE_MULTI_CHOICE = 'multi_choice';
     public const TYPE_DROPDOWN = 'dropdown';

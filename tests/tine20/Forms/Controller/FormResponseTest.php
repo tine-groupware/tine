@@ -516,6 +516,53 @@ class Forms_Controller_FormResponseTest extends TestCase
         self::assertArrayHasKey('max_length', $registry['itemTypes'][Forms_Model_FormItem::TYPE_SHORT_TEXT]['config']);
     }
 
+    public function testDateQuestions(): void
+    {
+        $this->_ids['day'] = Tinebase_Record_Abstract::generateUID();
+        $this->_ids['start'] = Tinebase_Record_Abstract::generateUID();
+        $form = Forms_Controller_Form::getInstance()->create(new Forms_Model_Form([
+            Forms_Model_Form::FLD_OWNER_MODEL   => 'Forms_Test_Owner',
+            Forms_Model_Form::FLD_OWNER_ID      => Tinebase_Record_Abstract::generateUID(),
+            Forms_Model_Form::FLD_ITEMS         => [[
+                'id' => $this->_ids['day'], Forms_Model_FormItem::FLD_SORTING => 1,
+                Forms_Model_FormItem::FLD_TYPE => Forms_Model_FormItem::TYPE_DATE,
+                Forms_Model_FormItem::FLD_LABEL => [['language' => 'de', 'text' => 'Tag']],
+                Forms_Model_FormItem::FLD_REQUIRED => Forms_Model_FormItem::REQUIRED_YES,
+            ], [
+                'id' => $this->_ids['start'], Forms_Model_FormItem::FLD_SORTING => 2,
+                Forms_Model_FormItem::FLD_TYPE => Forms_Model_FormItem::TYPE_DATE,
+                Forms_Model_FormItem::FLD_LABEL => [['language' => 'de', 'text' => 'Beginn']],
+                Forms_Model_FormItem::FLD_CONFIG => [Forms_ItemType_Date::CONFIG_WITH_TIME => true],
+            ]],
+        ]));
+
+        $translate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
+        self::assertSame([$this->_ids['day'] => $translate->_('Please answer this question.')],
+            $this->_getValidationErrors($form, []));
+        self::assertSame([
+            $this->_ids['day'] => $translate->_('Please enter a date.'),
+            $this->_ids['start'] => $translate->_('Please enter a date and a time.'),
+        ], $this->_getValidationErrors($form, [
+            'day' => [Forms_Model_Answer::FLD_VALUE_TEXT => '2026-02-30'],
+            'start' => [Forms_Model_Answer::FLD_VALUE_TEXT => '2026-12-24'],
+        ]));
+
+        // stored normalized, the text in the language of the response
+        $response = $this->_createResponse($form, [
+            'day' => [Forms_Model_Answer::FLD_VALUE_TEXT => '2026-12-24'],
+            'start' => [Forms_Model_Answer::FLD_VALUE_TEXT => '2026-12-24T18:30:00'],
+        ]);
+        self::assertSame('2026-12-24 18:30', $this->_getAnswer($response, 'start')->{Forms_Model_Answer::FLD_VALUE_TEXT});
+        self::assertSame('24.12.2026', $this->_getAnswer($response, 'day')->{Forms_Model_Answer::FLD_VALUE_LABEL});
+        self::assertSame(
+            '24.12.2026 18:30',
+            $this->_getAnswer($response, 'start')->{Forms_Model_Answer::FLD_VALUE_LABEL}
+        );
+        // in another language: the date / short time format of the language
+        $list = Forms_Controller_FormResponse::getInstance()->getAnswerList($response, 'en');
+        self::assertSame(['Dec 24, 2026', 'Dec 24, 2026 6:30 PM'], array_column($list, 'value'));
+    }
+
     /**
      * items: name (required, max 5), nights (number 1-10, integer), room (single choice, required: single with 1
      * place, double), extras (multi choice, max 1: breakfast, dinner), car (shown / required if double room),

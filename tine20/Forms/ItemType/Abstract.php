@@ -31,6 +31,7 @@ abstract class Forms_ItemType_Abstract
         Forms_Model_FormItem::TYPE_SHORT_TEXT    => Forms_ItemType_ShortText::class,
         Forms_Model_FormItem::TYPE_LONG_TEXT     => Forms_ItemType_LongText::class,
         Forms_Model_FormItem::TYPE_NUMBER        => Forms_ItemType_Number::class,
+        Forms_Model_FormItem::TYPE_DATE          => Forms_ItemType_Date::class,
         Forms_Model_FormItem::TYPE_SINGLE_CHOICE => Forms_ItemType_SingleChoice::class,
         Forms_Model_FormItem::TYPE_MULTI_CHOICE  => Forms_ItemType_MultiChoice::class,
         Forms_Model_FormItem::TYPE_DROPDOWN      => Forms_ItemType_Dropdown::class,
