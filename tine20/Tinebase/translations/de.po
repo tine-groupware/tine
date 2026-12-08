@@ -1043,6 +1043,30 @@ msgstr ""
 msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
 msgstr ""
 
+msgid "External Monitoring"
+msgstr ""
+
+msgid "External Monitoring Service"
+msgstr ""
+
+msgid "Enable Service"
+msgstr ""
+
+msgid "Enables the External Monitoring Service."
+msgstr ""
+
+msgid "Server URL"
+msgstr ""
+
+msgid "Server URL of the External Monitoring Service."
+msgstr ""
+
+msgid "Request Timeout"
+msgstr ""
+
+msgid "External Monitoring Service Request Timeout (in Seconds)."
+msgstr ""
+
 msgid "Tine20 URL"
 msgstr "Tine20 URL"
 
@@ -1162,6 +1186,10 @@ msgstr "Persönlicher Ordner"
 msgid "%s's personal container"
 msgstr "%s's persönlicher Ordner"
 
+#, php-format
+msgid "%1$s's personal %2$s"
+msgstr "%2$s von %1$s"
+
 msgid "You are not allowed to delete your default container!"
 msgstr "Sie dürfen Ihren Standard Container nicht löschen!"
 
@@ -1189,6 +1217,12 @@ msgstr "Maximale Anzahl von Benutzer*innen erreicht."
 
 msgid "The new password must be different from the old one."
 msgstr "Das neue Passwort muss sich vom alten unterscheiden."
+
+msgid "Shared folders"
+msgstr "Gemeinsame Ordner"
+
+msgid "My folders"
+msgstr "Meine Ordner"
 
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
@@ -1522,12 +1556,6 @@ msgstr ""
 
 msgid "Select a { collectionName }..."
 msgstr ""
-
-msgid "Usage:&#160;"
-msgstr "Verwendung:&#160;"
-
-msgid "personal"
-msgstr "Persönlich"
 
 msgid "No Information"
 msgstr "Keine Information"
@@ -2427,6 +2455,12 @@ msgstr "Bitte nach „{0}“ sortieren"
 #, python-brace-format
 msgid "To use manual sorting, you need to sort by column \"{0}\""
 msgstr "Für manuelle Sortierung muss nach Spalte „{0}“ sortiert werden"
+
+msgid "oneColumn"
+msgstr ""
+
+msgid "Layout"
+msgstr ""
 
 msgid "Choose more column categories."
 msgstr "Wählen Sie weitere Spalten-Kategorien aus."
@@ -3422,6 +3456,12 @@ msgstr ""
 msgid "Cleartext/Hidden"
 msgstr "Klartext/Versteckt"
 
+msgid "Reveal Password?"
+msgstr ""
+
+msgid "You are about to reveal the password. This action will be logged. Proceed?"
+msgstr ""
+
 msgid "No record"
 msgstr "Kein Datensatz"
 
@@ -4073,6 +4113,12 @@ msgstr "Tag(s) entfernen"
 msgid "Select Tag(s) to detach"
 msgstr "Bitte wählen Sie die Tags, die entfernt werden sollen"
 
+msgid "Unpin tag"
+msgstr "Tag lösen"
+
+msgid "Pin tag"
+msgstr "Tag anpinnen"
+
 msgid "No Tags to display"
 msgstr "Keine Tags vorhanden"
 
@@ -4131,6 +4177,9 @@ msgstr "Konnte Tag(s) nicht löschen."
 
 msgid "Could not update tag."
 msgstr "Konnte Tag nicht aktualisieren."
+
+msgid "personal"
+msgstr "Persönlich"
 
 msgid "Detach Tags"
 msgstr "Tags entfernen"
@@ -4917,36 +4966,6 @@ msgstr "Danke"
 msgid "Your %1$s Team"
 msgstr "Ihr %1$s Team"
 
-msgid "Terms of Service"
-msgstr "Nutzungsbedingungen"
-
-msgid "Contact Us"
-msgstr "Kontakt"
-
-msgid "Imprint"
-msgstr "Impressum"
-
-msgid "Shared folders"
-msgstr "Gemeinsame Ordner"
-
-msgid "redirecting..."
-msgstr ""
-
-msgid "Right side columns fractional"
-msgstr "Rechte Spalten anteilig"
-
-msgid "Neighbours only"
-msgstr "Nur Nachbarn"
-
-msgid "Unpin tag"
-msgstr "Tag lösen"
-
-msgid "Pin tag"
-msgstr "Tag anpinnen"
-
-msgid "My folders"
-msgstr "Meine Ordner"
-
 msgid "No permission to add or change files"
 msgstr "Keine Berechtigung zum Hinzufügen oder Ändern von Dateien"
 
@@ -4997,3 +5016,24 @@ msgstr "Versuche"
 
 msgid "Last attempt"
 msgstr "Letzter Versuch"
+
+msgid "Terms of Service"
+msgstr "Nutzungsbedingungen"
+
+msgid "Contact Us"
+msgstr "Kontakt"
+
+msgid "Imprint"
+msgstr "Impressum"
+
+msgid "redirecting..."
+msgstr ""
+
+msgid "Right side columns fractional"
+msgstr "Rechte Spalten anteilig"
+
+msgid "Neighbours only"
+msgstr "Nur Nachbarn"
+
+#~ msgid "Usage:&#160;"
+#~ msgstr "Verwendung:&#160;"

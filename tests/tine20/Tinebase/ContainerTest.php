@@ -14,6 +14,8 @@
  */
 class Tinebase_ContainerTest extends TestCase
 {
+    use GetProtectedMethodTrait;
+
     /**
      * unit under test (UIT)
      * @var Tinebase_Container
@@ -877,5 +879,51 @@ class Tinebase_ContainerTest extends TestCase
         // internal contact records should not be removed
         self::assertGreaterThan(0, count(Tinebase_Container::getInstance()->getContentHistory(
             Addressbook_Controller::getDefaultInternalAddressbook())));
+    }
+
+    public static function defaultContainerNameProvider(): array
+    {
+        return [
+            'container name of the model' => ['en', Projects_Model_Project::class, 'Projects',
+                "%s's personal Project list"],
+            'translated' => ['de', Projects_Model_Project::class, 'Projects', 'Projektliste von %s'],
+            'translated by its app' => ['de', Crm_Model_Lead::class, 'Crm', 'Leadliste von %s'],
+            'model without configuration' => ['en', SimpleFAQ_Model_Faq::class, 'SimpleFAQ',
+                "%s's personal container"],
+        ];
+    }
+
+    /**
+     * @dataProvider defaultContainerNameProvider
+     */
+    public function testDefaultContainerName(string $locale, string $model, string $app, string $expected): void
+    {
+        $user = Tinebase_Core::getUser();
+        $method = $this->getProtectedMethod(Tinebase_Container::class, '_getDefaultContainerName');
+
+        $name = $this->_withLocale($locale, fn() => $method->invoke($this->_instance, $model, $app, $user));
+
+        self::assertSame(sprintf($expected, $user->accountFullName), $name);
+    }
+
+    public function testPersonalContainerNameOfNewUser(): void
+    {
+        $user = $this->_withLocale('de', fn() => $this->_createTestUser());
+
+        $containers = $this->_withLocale('de', fn() => $this->_instance->getPersonalContainer(
+            $user, Projects_Model_Project::class, $user, Tinebase_Model_Grants::GRANT_ADMIN));
+
+        self::assertSame(['Projektliste von ' . $user->accountFullName], $containers->name);
+    }
+
+    protected function _withLocale(string $locale, callable $fn)
+    {
+        $oldLocale = Tinebase_Core::getLocale();
+        Tinebase_Core::setLocale($locale);
+        try {
+            return $fn();
+        } finally {
+            Tinebase_Core::setLocale($oldLocale);
+        }
     }
 }
