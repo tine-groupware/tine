@@ -134,6 +134,17 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
 
     getLineTitle: null,
 
+    /**
+     * @cfg {Boolean|Function} typedTextEntry
+     * free text (forceSelection: false): the list starts with an entry for the text typed, and it is selected - so
+     * enter takes the text typed, a record of the list is taken with the arrow keys or the mouse. Enter also keeps the
+     * text typed while the list still shows the result of another text (e.g. all records after a click on the
+     * trigger), because the query for the text typed is still to come (queryDelay) or running.
+     * A function gets the text typed and returns the title (html) of the entry, or false for no entry (e.g. not a valid
+     * value); true: the text typed in quotes. (defaults to false)
+     */
+    typedTextEntry: false,
+
     initComponent: function () {
         // allow to initialize with string
         this.recordClass = Tine.Tinebase.data.RecordMgr.get(this.recordClass);
@@ -258,6 +269,9 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
 
     getTitle(id) {
         const record = this.getStore().getById(id)
+        if (record?.typedTextTitle) {
+            return record.typedTextTitle;
+        }
 
         const options = {}
         if (this.ownLangPicker) {
@@ -334,12 +348,83 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
      * @param {Object} options
      */
     onBeforeLoad: function (store, options) {
+        this.isQueryRunning = true;
         Tine.Tinebase.widgets.form.RecordPickerComboBox.superclass.onBeforeLoad.call(this, store, options);
 
         Ext.apply(options.params, {
             sort: (this.sortBy) ? this.sortBy : this.displayField,
             dir: this.sortDir
         });
+    },
+
+    onLoad: function () {
+        this.isQueryRunning = false;
+        if (this.hasTypedTextEntry()) {
+            this.addTypedTextEntry();
+        }
+        return Tine.Tinebase.widgets.form.RecordPickerComboBox.superclass.onLoad.apply(this, arguments);
+    },
+
+    hasTypedTextEntry: function () {
+        return !!this.typedTextEntry && !this.forceSelection;
+    },
+
+    /**
+     * the entry for the text typed: first in the list (the combo selects the first one), see typedTextEntry
+     */
+    addTypedTextEntry: function () {
+        const text = this.getRawValue();
+        // NOTE: not for the list of all records (trigger), only for the result of the text typed
+        if (!String(text).trim() || text !== this.lastQuery) return;
+
+        const title = _.isFunction(this.typedTextEntry) ? this.typedTextEntry(text)
+            : '"' + Ext.util.Format.htmlEncode(text) + '"';
+        if (false === title) return;
+
+        const record = new this.recordClass({}, 'typed-text-' + Ext.id());
+        record.typedText = text;
+        // NOTE: looks different from the records (Tinebase.scss)
+        record.typedTextTitle = '<span class="tb-typed-text-entry">' + title + '</span>';
+        this.store.insert(0, [record]);
+    },
+
+    initEvents: function () {
+        Tine.Tinebase.widgets.form.RecordPickerComboBox.superclass.initEvents.apply(this, arguments);
+
+        if (this.hasTypedTextEntry()) {
+            const enter = this.keyNav.enter;
+            this.keyNav.enter = (e) => {
+                const selected = this.store.getAt(this.view?.getSelectedIndexes()[0]);
+                if (selected?.typedTextTitle || (!this.inKeyMode && this.isListOutdated())) {
+                    // the text typed, like a text without list: the specialkey event follows (Ext.form.ComboBox keyNav
+                    // doRelay) - e.g. the quickadd row of a grid adds the text typed
+                    // NOTE: not via onViewClick / onSelect - onViewClick focuses the field again (deferred), after the
+                    //       quickadd row has blurred it on specialkey
+                    this.dqTask.cancel();
+                    this.collapse();
+                    return;
+                }
+                return enter.call(this, e);
+            };
+        }
+    },
+
+    /**
+     * the list doesn't show the result for the text typed (yet)
+     *
+     * @return {Boolean}
+     */
+    isListOutdated: function () {
+        return !!this.isQueryRunning || this.getRawValue() !== this.lastQuery;
+    },
+
+    onKeyUp: function (e) {
+        const key = e.getKey();
+        if (this.hasTypedTextEntry() && (key === e.BACKSPACE || !e.isSpecialKey())) {
+            // NOTE: an item selected with the arrow keys belongs to the text before
+            this.inKeyMode = false;
+        }
+        return Tine.Tinebase.widgets.form.RecordPickerComboBox.superclass.onKeyUp.apply(this, arguments);
     },
 
     /**
@@ -403,6 +488,15 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
      * @param {Number} index
      */
     onSelect: function (record, index) {
+        if (record?.typedTextTitle) {
+            // the entry for the text typed: the text as it is, no record (see typedTextEntry)
+            this.selectedRecord = null;
+            this.collapse();
+            this.setRawValue(record.typedText);
+            this.value = this.lastSelectionText = record.typedText;
+            this.fireEvent('select', this, null, index);
+            return;
+        }
         this.setSelectedRecord(record);
         return Tine.Tinebase.widgets.form.RecordPickerComboBox.superclass.onSelect.apply(this, arguments);
     },

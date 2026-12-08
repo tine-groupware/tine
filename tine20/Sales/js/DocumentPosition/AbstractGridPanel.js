@@ -241,9 +241,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
             let row = this.store.indexOf(position);
             this.selModel.selectRow(row);
+            // the next position: the focus goes back to the add row (fluent add, like the quickadd grid does)
+            // NOTE: the title editor of the new position took the focus here - the next title typed went into it
             _.delay(() => {
-                const col = this.colModel.columns.indexOf(this.colModel.columns.find((c) => c.dataIndex === 'title'));
-                this.startEditing(row, col);
+                this.getProductPicker().focus();
             }, 100);
 
             positions.forEach((pos) => { pos.commit() });
@@ -610,6 +611,12 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             minListWidth: 500,
             resizable: true,
             forceSelection: false,
+            // the list starts with the title typed (selected): enter adds a position without product, a product is
+            // taken with the arrow keys or the mouse
+            typedTextEntry: (text) => Ext.util.Format.htmlEncode(this.app.formatMessage('"{title}"', { title: text }))
+                + ' <span class="tb-typed-text-entry-hint">' + Ext.util.Format.htmlEncode(this.app.i18n._('(without product)')) + '</span>',
+            // the products with a product icon (Sales.scss)
+            listClass: 'sales-product-picker-list',
         }))
         return this.productPicker
     },

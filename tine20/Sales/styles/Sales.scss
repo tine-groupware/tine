@@ -218,3 +218,21 @@
 .SalesInvoiceFromFile {
     background-image:url(../../Tinebase/js/node_modules/@tabler/icons/icons/outline/file-import.svg) !important;
 }
+
+// the product picker of the add row of the positions grid: a product icon for the products, the entry for the title
+// typed (typedTextEntry, without product) has its own (text) icon
+.sales-product-picker-list .x-combo-list-item {
+    &::before {
+        content: "";
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        margin-right: 5px;
+        vertical-align: -2px;
+        background: url(../../images/icon-set/icon_products.svg) no-repeat center / contain;
+    }
+
+    &:has(> .tb-typed-text-entry)::before {
+        content: none;
+    }
+}

@@ -1598,6 +1598,31 @@ div.x-btn-wait,
     display: block;
 }
 
+/* the entry for the text typed of a record picker (typedTextEntry): no record - a text icon, a line below; a hint in
+   the title (e.g. "(without product)") is italic */
+.x-combo-list-item:has(> .tb-typed-text-entry) {
+    // NOTE: a shadow, the border of the selected item replaces a border
+    box-shadow: inset 0 -1px 0 #a0a0a0;
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+}
+
+.tb-typed-text-entry {
+    &::before {
+        content: "";
+        display: inline-block;
+        width: 13px;
+        height: 13px;
+        margin-right: 5px;
+        vertical-align: -2px;
+        background: url(../../images/icon-set/icon_email_text_left.svg) no-repeat center / contain;
+    }
+}
+
+.tb-typed-text-entry-hint {
+    font-style: italic;
+}
+
 /* Models */
 .TinebaseCostCenter {
     background-image:url(../../images/icon-set/icon_calculator.svg) !important;
