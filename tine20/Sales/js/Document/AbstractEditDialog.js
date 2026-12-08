@@ -197,6 +197,9 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
             // reformat sales_tax_by_rate
             if (record.get('positions').length) {
                 sales_tax_by_rate = Object.keys(sums['sales_tax_by_rate']).reduce((a, rate) => {
+                    // like the server (Sales_Model_Document_Abstract::calculatePrices): no line for a rate without net
+                    // amount, e.g. of positions without price (texts, headings, price or quantity removed)
+                    if (!sums['net_sum_by_tax_rate'][rate]) return a
                     const oldRate = _.find( record.get('sales_tax_by_rate') || [], {tax_rate: Number(rate)}) ||
                         Tine.Sales.Model.Document_SalesTax.setFromJson({}).data
 

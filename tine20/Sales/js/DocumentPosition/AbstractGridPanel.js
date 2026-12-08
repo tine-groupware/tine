@@ -60,6 +60,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             this.descriptionEditor?.destroy();
         });
         this.on('update', this.onUpdatePosition, this);
+        this.on('beforeupdaterecord', this.onBeforeUpdatePosition, this);
+        // ids of positions whose number was removed in this dialog (see hasNoNumber)
+        this.noNumberIds = new Set();
         this.on('beforeaddrecord', this.onNewProduct, this);
         this.on('beforeeditrecord', (r) => { return r !== this.quickaddRecord}, this);
         this.on('beforeremoverecord', this.onBeforeRemovePosition, this);
@@ -247,8 +250,36 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             id: pos.id,
             pos_number: pos.get('pos_number'),
             grouping: pos.get('grouping'),
-            parent_id: pos.get('parent_id')
+            parent_id: pos.get('parent_id'),
+            noNumber: this.hasNoNumber(pos)
         }));
+    },
+
+    /**
+     * the number of the position was removed on purpose (e.g. a heading entered as normal position): it stays empty and
+     * isn't counted (./numbering.js) - an empty number of a saved position (positions are numbered when they are added)
+     * or a number removed in this dialog. A new position without number gets one.
+     */
+    hasNoNumber(pos) {
+        const number = pos.get('pos_number');
+        const empty = [null, undefined].indexOf(number) >= 0 || String(number).trim() === '';
+        return empty && (this.noNumberIds.has(pos.id) || !!pos.get('creation_time'));
+    },
+
+    /**
+     * the number of a position was edited (inline or in the position dialog): empty = removed on purpose
+     */
+    onPosNumberEdited(id, number) {
+        const empty = [null, undefined].indexOf(number) >= 0 || String(number).trim() === '';
+        this.noNumberIds[empty ? 'add' : 'delete'](id);
+    },
+
+    // position dialog: the updated position replaces the one in the grid
+    onBeforeUpdatePosition(updatedPosition) {
+        const position = this.store.getById(updatedPosition.id);
+        if (position && String(position.get('pos_number') ?? '') !== String(updatedPosition.get('pos_number') ?? '')) {
+            this.onPosNumberEdited(updatedPosition.id, updatedPosition.get('pos_number'));
+        }
     },
 
     /**
@@ -393,7 +424,15 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     // inline edit
     onAfterEditPosition(e) {
-        if (e.field === 'pos_number' || !e.field) {
+        if (e.field === 'pos_number') {
+            this.onPosNumberEdited(e.record.id, e.value);
+        }
+        if ((e.field === 'pos_number' || !e.field) && this.hasNoNumber(e.record)) {
+            // a number removed on purpose (e.g. a heading entered as normal position) stays empty - like for a removed
+            // position, an automatic range closes the gap (the ranges are still the ones of before the edit)
+            this.applyAutoNumbering();
+            this.getView().refresh();
+        } else if (e.field === 'pos_number' || !e.field) {
             // a number edited by hand: its range is no longer numbered automatically (unless it fits)
             this.autoRanges = getAutoRanges(this.getNumberingPositions());
         }

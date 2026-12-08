@@ -93,4 +93,33 @@ describe('Sales position numbering', () => {
     test('a new document is numbered with the standard scheme', () => {
         expect(after([], P([['a', null], ['b', null]]))).toEqual([['a', '1'], ['b', '2']])
     })
+
+    test('a number removed on purpose stays empty and is not counted', () => {
+        // h: heading entered as a normal position, its number removed by the user
+        const noNumber = (positions, ids) => positions.map((p) => ({ ...p, noNumber: ids.includes(p.id) }))
+        const before = noNumber(P([['a', '1'], ['h', ''], ['b', '2'], ['c', '3']]), ['h'])
+        // added, moved, removed: h stays empty, the others are numbered around it
+        expect(after(before, noNumber(P([['a', '1'], ['h', ''], ['b', '2'], ['c', '3'], ['n', null]]), ['h'])))
+            .toEqual([['a', '1'], ['h', ''], ['b', '2'], ['c', '3'], ['n', '4']])
+        expect(after(before, noNumber(P([['h', ''], ['a', '1'], ['b', '2'], ['c', '3']]), ['h']), ['h']))
+            .toEqual([['h', ''], ['a', '1'], ['b', '2'], ['c', '3']])
+        expect(after(before, noNumber(P([['a', '1'], ['h', ''], ['c', '3']]), ['h'])))
+            .toEqual([['a', '1'], ['h', ''], ['c', '2']])
+        // a new position below it gets the number after the position above h
+        expect(after(before, noNumber(P([['a', '1'], ['h', ''], ['n', null], ['b', '2'], ['c', '3']]), ['h'])))
+            .toEqual([['a', '1'], ['h', ''], ['n', '2'], ['b', '3'], ['c', '4']])
+        // the number removed in an automatic range (1, 2, 3): the gap is closed like for a removed position
+        expect(after(P([['a', '1'], ['h', '2'], ['b', '3']]), noNumber(P([['a', '1'], ['h', ''], ['b', '3']]), ['h'])))
+            .toEqual([['a', '1'], ['h', ''], ['b', '2']])
+        // without noNumber an empty number is a new position (added in the dialog, not saved yet)
+        expect(after(before, P([['a', '1'], ['h', ''], ['b', '2'], ['c', '3']])))
+            .toEqual([['a', '1'], ['h', '2'], ['b', '3'], ['c', '4']])
+
+        // standard scheme ("Renumber Positions"): not counted either, its sub positions have no prefix
+        const numbers = standardNumbers(noNumber(P([
+            ['h', 'X', '', null], ['a', null, '', null], ['s', null, '', null], ['s1', null, '', 's'],
+            ['h2', null, '', null], ['s2', null, '', 'h2'], ['b', null, '', null],
+        ]), ['h', 'h2']))
+        expect([...numbers.entries()]).toEqual([['h', ''], ['a', '1'], ['s', '2'], ['s1', '2.1'], ['h2', ''], ['s2', '1'], ['b', '3']])
+    })
 })

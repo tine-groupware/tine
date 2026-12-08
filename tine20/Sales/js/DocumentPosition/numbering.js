@@ -8,7 +8,10 @@
 
 /**
  * numbers ("Pos.") of document positions - pure functions, the positions are plain objects in the order of the
- * document: { id, pos_number, grouping, parent_id }
+ * document: { id, pos_number, grouping, parent_id, noNumber }
+ *
+ * noNumber: the number was removed on purpose (e.g. a heading entered as a normal position) - the position keeps an
+ * empty number and isn't counted, also by the standard scheme.
  *
  * Standard scheme (standardNumbers): 1, 2, 3, ... per grouping and parent, prefixed with the number of the parent
  * ("3.1") or the beginning of the grouping ("A 1").
@@ -62,7 +65,9 @@ const isEmpty = (number) => number === null || number === undefined || String(nu
  */
 const standardPrefix = (position, numbers) => {
     if (position.parent_id) {
-        return `${numbers.get(position.parent_id) || ''}.`
+        // a parent without number: no prefix (not ".1")
+        const parentNumber = numbers.get(position.parent_id)
+        return parentNumber ? `${parentNumber}.` : ''
     }
     const m = String(position.grouping || '').match(/^([a-z-A-Z0-9[\]_]){1,4}/)
     return m ? `${m[0]} ` : ''
@@ -78,6 +83,10 @@ const standardNumbers = (positions) => {
     const counters = {}
     const numbers = new Map()
     positions.forEach((position) => {
+        if (position.noNumber) {
+            numbers.set(position.id, '')
+            return
+        }
         const key = levelKey(position)
         counters[key] = (counters[key] || 0) + 1
         numbers.set(position.id, standardPrefix(position, numbers) + counters[key])
@@ -118,6 +127,7 @@ const getAutoRanges = (positions) => {
  *   digits / letters), if that range is numbered automatically: C3 moved between A1 and A2 becomes A2, A2 becomes A3
  * - a new position (without number) joins the range of the position above it (or below it, if it's the first of its
  *   level), the first position of an empty level starts the standard scheme
+ * - a position whose number was removed on purpose (noNumber) keeps its empty number and isn't counted
  * - in other ranges the numbers stay, a new position gets the number after the one above it if that one is free
  * - sub positions follow the new number of their parent ("3.1" -> "4.1")
  *
@@ -178,7 +188,7 @@ const renumber = (positions, autoRangesBefore, moved = new Set()) => {
         })
         // new positions: the range of the position above (or below), else the standard scheme
         level.forEach((position, idx) => {
-            if (ranges[idx]) return
+            if (ranges[idx] || position.noNumber) return
             const neighbourIdx = ranges.slice(0, idx).map((r, i) => (r ? i : -1)).filter((i) => i >= 0).pop()
                 ?? ranges.findIndex((r, i) => r && i > idx)
             if (neighbourIdx !== undefined && neighbourIdx >= 0 && ranges[neighbourIdx]) {
@@ -194,6 +204,8 @@ const renumber = (positions, autoRangesBefore, moved = new Set()) => {
         // number the ranges
         const rangeMembers = new Map()
         ranges.forEach((key, idx) => {
+            // no number on purpose
+            if (!key) return
             if (!rangeMembers.has(key)) rangeMembers.set(key, [])
             rangeMembers.get(key).push(idx)
         })
