@@ -692,6 +692,13 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
         if ($onlyProductType && $this->{self::FLD_TYPE} && self::POS_TYPE_PRODUCT !== $this->{self::FLD_TYPE}) {
             return;
         }
+        // no quantity (e.g. cleared for a heading or text entered as product position): no unit and no unit price
+        // either - and so no prices (below)
+        if (null === $this->{self::FLD_QUANTITY} || '' === $this->{self::FLD_QUANTITY}) {
+            $this->{self::FLD_QUANTITY} = null;
+            $this->{self::FLD_UNIT} = null;
+            $this->{self::FLD_UNIT_PRICE} = null;
+        }
         // no unit price (e.g. cleared, or a part of a bundle): no prices at all - nothing to print, nothing to sum up
         if (null === $this->{self::FLD_UNIT_PRICE}) {
             $priceFields = [self::FLD_POSITION_PRICE, self::FLD_POSITION_DISCOUNT_SUM,

@@ -128,9 +128,11 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         });
         if (isProductType) {
             this.record.computePrice();
-            // NOTE: without unit price the discount and the tax rate are empty too (see computePrice)
+            // NOTE: without unit price the discount and the tax rate are empty too, without quantity also the unit and
+            //       the price (see computePrice)
             ['position_price', 'net_price', 'sales_tax', 'gross_price'].concat(
-                this.record.get('unit_price') === null ? ['position_discount_sum', 'sales_tax_rate'] : []
+                this.record.get('unit_price') === null ? ['position_discount_sum', 'sales_tax_rate'] : [],
+                this.record.get('quantity') === null ? ['quantity', 'unit', 'unit_price'] : []
             ).forEach((fieldName) => {
                 this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName), this.record);
             });
