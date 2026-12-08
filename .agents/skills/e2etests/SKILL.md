@@ -21,7 +21,12 @@ Signatures of all helpers: `tests/e2etests/README.md` "Core Library".
 
 - **Waiting:** wait for a condition with the `TEST_TIMEOUT_*` env vars. Check the lib before writing your own `waitForFunction` (e.g. `waitForElement`, `waitForAppReady`, `answerMessageBox`). `waitForElement` with `{hidden: true}` waits until gone, with `{visible: true}` until shown. Start timeouts high, then reduce.
 - **Forms:** `formFillInputField` for text inputs and textareas, `formFillComboField` for combo boxes (types, picks the dropdown item and waits until the field shows the expected value).
-- **Dialogs:** `getEditDialog` (with a scoped `selector`) for popup windows; `answerMessageBox` for message boxes (waits until the modal and its backdrop are gone).
+- **Dialogs:** `getEditDialog` (with a scoped `selector`) for popup windows; `answerMessageBox` for message boxes (waits until the modal and its backdrop are gone). Pass `title`, so a different box (e.g. an error) isn't answered by mistake; `pageCloses: true` when the answer closes the popup.
+- **Grid reloads:** saving a record in a dialog re-sorts the main grid at once and reloads it shortly after
+  (`GridPanel.onUpdateRecord`); refresh and quick filter reload it too. A click on a row during the reload
+  gets lost (no popup, empty selection). Start waiting for the grid store's `load` before the action that
+  triggers it (see `refreshGridAndWaitForReady`). A check for a visible row isn't enough: it can pass on the
+  rows from before the reload.
 - **Assertions:** prefer `waitForSelector` + `page.evaluate` text extraction (trim, collapse whitespace) over `toMatchElement`.
 - **Simplify:** prefer minimal, readable waiting logic over over-engineered helpers.
 
