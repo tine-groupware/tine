@@ -395,9 +395,10 @@ import lib from '../../lib/browser.js';
 | `isElementUnblocked(page, selector)` | True if the element is on top at its center (not covered by a modal/mask). |
 | `closeModalDialogs(page, timeoutOverall, timeoutDialogClosed)` | Close any open modal dialogs (used to unblock the app menu). |
 | `openAppMenu(page, attempts)` | Robustly open the application menu, retrying while a modal blocks it. |
-| `answerMessageBox(page, button, {title, timeout, closeTimeout})` | Wait for a message box (optionally with a specific title), click `yes`/`no`/`ok`/`cancel`, and wait until the box and its backdrop are gone. Returns the normalized `{title, message}`. |
+| `answerMessageBox(page, button, {title, timeout, closeTimeout, pageCloses})` | Wait for a message box (optionally with a specific title), click `yes`/`no`/`ok`/`cancel`, and wait until the box and its backdrop are gone. With `pageCloses: true` wait until the page is closed instead (e.g. "Seite verlassen?" of a popup with unsaved changes). Returns the normalized `{title, message}`. |
 | `formFillInputField(page, {selector, value, expectedValue, typingDelay})` | Type into an `<input>`/`<textarea>` with a human-like delay and wait until the field shows the expected value. |
 | `formFillComboField(page, {selector, inputValue, itemValue, expectedValue, typingDelay})` | Type into a combo field, click the matching dropdown item, and wait until the field shows the expected value. |
+| `assertFormInputValue(page, selector, expectedValue, {timeout})` | Wait until an `<input>`/`<textarea>` shows exactly the expected string (trimmed), fail with the actual value otherwise. |
 | `makeScreenshot(page, {path, ...})` | Take a screenshot; with `TEST_ALL_SCREENSHOT=true` both light and dark mode are captured. |
 
 Notes:

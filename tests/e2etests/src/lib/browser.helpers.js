@@ -175,7 +175,7 @@ export default {
                         };
                         return masks.every((sel) => !isSelectorVisible(sel));
                     },
-                    { masksTimeout },
+                    {timeout: masksTimeout},
                     maskSelectors
                 );
 
@@ -513,7 +513,10 @@ export default {
      * @param {Object} [options] - Optional settings.
      * @param {string} [options.title] - Expected title of the message box, waits for a message box with this title.
      * @param {number} [options.timeout=TEST_TIMEOUT_CONTENT_READY] - Max time in ms to wait for the message box to appear.
-     * @param {number} [options.closeTimeout=TEST_TIMEOUT_ACTIONABLE] - Max time in ms to wait for the message box to close.
+     * @param {number} [options.closeTimeout=TEST_TIMEOUT_ACTIONABLE] - Max time in ms to wait for the message box to close
+     *        (with `pageCloses`: for the page to close, default TEST_TIMEOUT_POPUP_CLOSE).
+     * @param {boolean} [options.pageCloses=false] - The answer closes the page itself (e.g. "Seite verlassen?" of a popup
+     *        with unsaved changes): wait for the page to close instead of the message box.
      * @returns {Promise<{title: string, message: string}>} Whitespace-normalized title and message of the answered message box.
      */
     answerMessageBox: async function (page, button, options = {}) {
@@ -541,6 +544,38 @@ export default {
             const box = document.querySelector(sel);
             return {title: normalize(box.querySelector('.modal-title')), message: normalize(box.querySelector('.modal-body'))};
         }, selector);
+
+        if (options.pageCloses) {
+            // The page is gone after the click, waiting for the message box to disappear would fail.
+            const pageCloseTimeout = options.closeTimeout || this.getEnvInt('TEST_TIMEOUT_POPUP_CLOSE');
+            let onClose = null;
+            const pageClosed = new Promise((resolve) => {
+                onClose = resolve;
+                page.once('close', onClose);
+            });
+            // NOTE: the click itself can fail because the page closes while it runs (the connection to the page is
+            //       gone before puppeteer marks the page as closed). The error only counts if the page doesn't close.
+            let clickError = null;
+            try {
+                await this.clickOnElement(page, `${selector} .modal-footer button.${button}-button`);
+            } catch (err) {
+                clickError = err;
+            }
+            let timer = null;
+            try {
+                await Promise.race([pageClosed, new Promise((resolve, reject) => {
+                    timer = setTimeout(() => {
+                        const error = new Error(`answerMessageBox: page did not close within ${pageCloseTimeout}ms${clickError ? ` (click failed: ${clickError.message})` : ''}`);
+                        if (clickError) error.cause = clickError;
+                        reject(error);
+                    }, pageCloseTimeout);
+                })]);
+            } finally {
+                clearTimeout(timer);
+                page.off('close', onClose);
+            }
+            return content;
+        }
 
         await this.clickOnElement(page, `${selector} .modal-footer button.${button}-button`);
 
@@ -1678,6 +1713,44 @@ export default {
                 error.cause = err;
                 throw error;
             }
+        }
+    },
+
+    /**
+     * Asserts that an <input> or <textarea> field shows the expected value (whitespace-trimmed).
+     * Waits for the value, because ExtJS fills and reformats fields asynchronously (e.g. after loading a record
+     * or on blur).
+     *
+     * @param {puppeteer.Page} page
+     * @param {string} selector - Selector of the field, the first match is checked.
+     * @param {string} expectedValue - Expected value.
+     * @param {Object} [options] - Optional settings.
+     * @param {number} [options.timeout=TEST_TIMEOUT_FORM_VALUE_CHANGED] - Max time in ms to wait for the value.
+     * @returns {Promise<void>}
+     */
+    assertFormInputValue: async function (page, selector, expectedValue, options = {}) {
+        this.assertNotAborted('assertFormInputValue');
+        if (typeof expectedValue !== 'string') {
+            throw new TypeError(`assertFormInputValue: expectedValue must be a string, got ${typeof expectedValue}`);
+        }
+
+        const timeout = options.timeout || this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED');
+
+        try {
+            await page.waitForFunction((sel, exp) => {
+                const el = document.querySelector(sel);
+                return !!el && el.value.trim() === exp;
+            }, {timeout}, selector, expectedValue);
+        } catch (err) {
+            const actual = await page.evaluate((sel) => {
+                const el = document.querySelector(sel);
+                return el ? el.value.trim() : null;
+            }, selector).catch(() => null);
+            const error = new Error(actual === null
+                ? `assertFormInputValue: no element matches "${selector}" (waited ${timeout}ms)`
+                : `assertFormInputValue: expected "${expectedValue}" in "${selector}", but got "${actual}" (waited ${timeout}ms)`);
+            error.cause = err;
+            throw error;
         }
     },
 };
