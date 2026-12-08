@@ -99,6 +99,8 @@ class Sales_Model_EDocument_Dispatch_Email extends Sales_Model_EDocument_Dispatc
             } else {
                 $body = 'see document attached';
             }
+            // the boilerplates are markdown, the mail gets it as html (and as plain text)
+            $body = Tinebase_Export_Richtext_DocxMarkdown::toHtml($body);
 
 
             $msg = new Felamimail_Model_Message([
@@ -107,6 +109,7 @@ class Sales_Model_EDocument_Dispatch_Email extends Sales_Model_EDocument_Dispatc
                     . (($title = $document->getTitle()) ? ': ' . $title : '') . ' ' . Tinebase_DateTime::now()->setTimezone(Tinebase_Core::getUserTimezone())->toString(),
                 'to' => $email,
                 'body' => $body,
+                'content_type' => Felamimail_Model_Message::CONTENT_TYPE_HTML,
                 'attachments' => $attachments,
             ], true);
             Felamimail_Controller_Message_Send::getInstance()->doContainerACLChecks(false);

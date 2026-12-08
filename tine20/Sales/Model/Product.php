@@ -158,6 +158,7 @@ class Sales_Model_Product extends Tinebase_Record_NewAbstract
             ],
             self::FLD_DESCRIPTION => [
                 self::TYPE => self::TYPE_LOCALIZED_STRING,
+                self::SPECIAL_TYPE => self::SPECIAL_TYPE_MARKDOWN,
                 self::CONFIG => [
                     self::TYPE => self::TYPE_FULLTEXT,
                 ],

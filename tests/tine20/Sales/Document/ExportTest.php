@@ -262,6 +262,85 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         $this->assertStringContainsString('0,00', substr($text, strpos($text, 'pos free')));
     }
 
+    /**
+     * the position descriptions and the boilerplates are markdown: formatted, a blank line starts a new paragraph
+     *
+     * @dataProvider headerReferencesProvider
+     */
+    public function testExportMarkdown(string $model, string $definitionName, string $template): void
+    {
+        $customerData = $this->_createCustomer()->toArray();
+        $save = 'saveDocument_' . str_replace('Sales_Model_Document_', '', $model);
+        $boilerplate = fn(string $name, string $text) => [
+            Sales_Model_Boilerplate::FLD_NAME => $name,
+            Sales_Model_Boilerplate::FLD_BOILERPLATE => $text,
+            Sales_Model_Boilerplate::FLD_MODEL => $model,
+            Sales_Model_Boilerplate::FLD_LANGUAGE => 'de',
+        ];
+        $document = (new Sales_Frontend_Json())->$save([
+            Sales_Model_Document_Abstract::FLD_DOCUMENT_LANGUAGE => 'de',
+            Sales_Model_Document_Abstract::FLD_CUSTOMER_ID => $customerData,
+            Sales_Model_Document_Abstract::FLD_RECIPIENT_ID => $customerData['postal'],
+            Sales_Model_Document_Abstract::FLD_BOILERPLATES => [
+                $boilerplate('Pretext', "Dear **pre** customer,\n\npre paragraph"),
+                $boilerplate('Posttext', '*post* regards'),
+            ],
+            Sales_Model_Document_Abstract::FLD_POSITIONS => [[
+                Sales_Model_DocumentPosition_Abstract::FLD_TITLE => 'md title',
+                Sales_Model_DocumentPosition_Abstract::FLD_DESCRIPTION =>
+                    "**desc bold** text\n- item a\n- item b\n\ndesc paragraph",
+                Sales_Model_DocumentPosition_Abstract::FLD_SORTING => 1,
+                Sales_Model_DocumentPosition_Abstract::FLD_TYPE => Sales_Model_DocumentPosition_Abstract::POS_TYPE_TEXT,
+            ]],
+        ]);
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel($model, [
+            ['field' => 'id', 'operator' => 'equals', 'value' => $document['id']]
+        ]);
+        $definition = Tinebase_ImportExportDefinition::getInstance()->getByName($definitionName);
+        $doc = new Sales_Export_Document($filter, null, ['definitionId' => $definition->getId()]);
+        // the shipped template (the installed copy in the file system is updated by setup --update)
+        (new ReflectionProperty($doc, '_templateFileName'))->setValue(
+            $doc,
+            dirname(__DIR__, 4) . '/tine20/Sales/Export/templates/' . $template
+        );
+        $tempfile = tempnam(Tinebase_Core::getTempDir(), __METHOD__ . '_') . '.docx';
+        try {
+            $doc->generate();
+            $doc->save($tempfile);
+            $xml = file_get_contents('zip://' . $tempfile . '#word/document.xml');
+        } finally {
+            @unlink($tempfile);
+        }
+
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FD}]/u', $xml, 'markers left');
+        $dom = new DOMDocument();
+        $this->assertTrue($dom->loadXML($xml), 'document.xml is no valid xml');
+        $xpath = new DOMXPath($dom);
+        $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+        $text = $dom->documentElement->textContent;
+        foreach (['**', '*post*', '- item'] as $markdown) {
+            $this->assertStringNotContainsString($markdown, $text);
+        }
+
+        // formatted runs
+        $run = fn(string $text, string $property) => $xpath->query(
+            '//w:r[w:t = "' . $text . '"][w:rPr/w:' . $property . ']'
+        )->length;
+        $this->assertSame(1, $run('pre', 'b'), 'pretext');
+        $this->assertSame(1, $run('desc bold', 'b'), 'description');
+        $this->assertSame(1, $run('post', 'i'), 'posttext');
+        $this->assertStringContainsString(Tinebase_Export_Richtext_DocxMarkdown::BULLET . 'item a', $text);
+
+        // the blank lines: own paragraphs, the one before with 4pt spacing after (the templates have none)
+        $paragraph = fn(string $text) => $xpath->query('//w:p[contains(., "' . $text . '")]')->item(0);
+        foreach ([['Dear', 'pre paragraph'], ['desc bold', 'desc paragraph']] as [$first, $second]) {
+            $this->assertNotNull($paragraph($first), $first);
+            $this->assertNotNull($paragraph($second), $second);
+            $this->assertNotSame($paragraph($first), $paragraph($second), $first);
+            $this->assertSame('80', $xpath->evaluate('string(w:pPr/w:spacing/@w:after)', $paragraph($first)), $first);
+        }
+    }
+
     public static function headerReferencesProvider(): array
     {
         return [
