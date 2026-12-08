@@ -1136,6 +1136,10 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         /** @var Sales_Model_Document_Abstract $document */
         $document = $docCtrl->get($documentId);
         Tinebase_Record_Expander::expandRecord($document);
+        // the name templates may use the contract, e.g. document.contract_id.number
+        (new Tinebase_Record_Expander($model, [
+            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [Sales_Model_Document_Abstract::FLD_CONTRACT_ID => []],
+        ]))->expand(new Tinebase_Record_RecordSet($model, [$document]));
         if ($preExportDocument->seq < $document->seq) {
             throw new Tinebase_Exception_ConcurrencyConflict('document seq increase during export, please try again');
         }

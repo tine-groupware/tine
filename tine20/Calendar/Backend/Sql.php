@@ -753,7 +753,10 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
             $rawEvent['rrule_constraints'] = isset($rawEvent['rrule_constraints']) && Tinebase_Helper::is_json($rawEvent['rrule_constraints']) ?
                 json_decode($rawEvent['rrule_constraints'], true) : NULL;
 
-            $events->addRecord(new Calendar_Model_Event($rawEvent, true));
+            // like the parent: the converters of the record (e.g. of json fields) run
+            $event = new Calendar_Model_Event(null, true);
+            $event->hydrateFromBackend($rawEvent);
+            $events->addRecord($event);
         }
         
         $this->appendForeignRecordSetToRecordSet($events, 'attendee', 'id', Calendar_Backend_Sql_Attendee::FOREIGNKEY_EVENT, $this->_attendeeBackend);

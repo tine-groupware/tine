@@ -242,6 +242,45 @@ class Calendar_JsonTests extends Calendar_TestCase
         return $updatedEventData;
     }
 
+    /**
+     * online meetings of an event: saved, loaded and changed (e.g. the link in the edit dialog, the dial-in stays)
+     */
+    public function testEventConference()
+    {
+        $eventData = $this->_getEvent()->toArray();
+        $eventData[Calendar_Model_Event::FLD_CONFERENCE] = [
+            ['uri' => 'https://meet.example.org/room', 'label' => 'Join', 'type' => 'video'],
+            ['uri' => 'tel:+4940123456', 'label' => 'Dial-in', 'type' => 'phone'],
+        ];
+
+        $savedEventData = $this->_uit->saveEvent($eventData);
+        $this->assertSame($eventData[Calendar_Model_Event::FLD_CONFERENCE],
+            $this->_uit->getEvent($savedEventData['id'])[Calendar_Model_Event::FLD_CONFERENCE]);
+
+        $savedEventData[Calendar_Model_Event::FLD_CONFERENCE][0] =
+            ['uri' => 'https://meet.example.org/other', 'label' => null, 'type' => 'video'];
+        $updatedEventData = $this->_uit->saveEvent($savedEventData);
+        $this->assertSame([
+            ['uri' => 'https://meet.example.org/other', 'label' => null, 'type' => 'video'],
+            ['uri' => 'tel:+4940123456', 'label' => 'Dial-in', 'type' => 'phone'],
+        ], $this->_uit->getEvent($updatedEventData['id'])[Calendar_Model_Event::FLD_CONFERENCE]);
+
+        // the events of a period (calendar views)
+        $dtstart = new Tinebase_DateTime($savedEventData['dtstart']);
+        $found = array_filter($this->_uit->searchEvents([
+            ['field' => 'period', 'operator' => 'within', 'value' => [
+                'from' => $dtstart->getClone()->subDay(1)->toString(),
+                'until' => $dtstart->getClone()->addDay(1)->toString(),
+            ]],
+        ], [])['results'], fn($e) => $e['id'] === $savedEventData['id']);
+        $this->assertCount(1, $found);
+        $this->assertSame('https://meet.example.org/other',
+            current($found)[Calendar_Model_Event::FLD_CONFERENCE][0]['uri'] ?? null, print_r(current($found), true));
+
+        $updatedEventData[Calendar_Model_Event::FLD_CONFERENCE] = null;
+        $this->assertNull($this->_uit->saveEvent($updatedEventData)[Calendar_Model_Event::FLD_CONFERENCE]);
+    }
+
     public function testUpdateEventWithExceptions()
     {
         $this->_testNeedsTransaction();

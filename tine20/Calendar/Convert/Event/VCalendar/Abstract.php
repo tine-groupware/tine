@@ -290,6 +290,28 @@ class Calendar_Convert_Event_VCalendar_Abstract extends Tinebase_Convert_VCalend
             }
         }
 
+        // online meetings, RFC 7986
+        $features = [
+            Calendar_Model_Event::CONFERENCE_TYPE_VIDEO => 'VIDEO',
+            Calendar_Model_Event::CONFERENCE_TYPE_AUDIO => 'AUDIO',
+            Calendar_Model_Event::CONFERENCE_TYPE_PHONE => 'PHONE',
+        ];
+        $hasConferences = false;
+        foreach ((array)$event->{Calendar_Model_Event::FLD_CONFERENCE} as $conference) {
+            if (!is_array($conference) || empty($conference['uri'])) {
+                continue;
+            }
+            $hasConferences = true;
+            $parameters = ['VALUE' => 'URI'];
+            if (isset($features[$conference['type'] ?? null])) {
+                $parameters['FEATURE'] = $features[$conference['type']];
+            }
+            if (!empty($conference['label'])) {
+                $parameters['LABEL'] = $conference['label'];
+            }
+            $vevent->add('CONFERENCE', $conference['uri'], $parameters);
+        }
+
         $class = $event->class == Calendar_Model_Event::CLASS_PUBLIC ? 'PUBLIC' : 'CONFIDENTIAL';
         $vevent->add('X-CALENDARSERVER-ACCESS', $class);
         if (! $_mainEvent && $vcalendar->__get('X-CALENDARSERVER-ACCESS') === null) {
@@ -396,7 +418,11 @@ class Calendar_Convert_Event_VCalendar_Abstract extends Tinebase_Convert_VCalend
 
         if (isset($event->xprops()[Calendar_Model_Event::XPROPS_IMIP_PROPERTIES])) {
             $sabrePropertyParser = new Calendar_Convert_Event_VCalendar_SabrePropertyParser($vcalendar);
-            foreach ($event->xprops()[Calendar_Model_Event::XPROPS_IMIP_PROPERTIES] as $prop) {
+            foreach ($event->xprops()[Calendar_Model_Event::XPROPS_IMIP_PROPERTIES] as $name => $prop) {
+                // an unmapped CONFERENCE of an event imported before the field existed
+                if ($hasConferences && 'CONFERENCE' === $name) {
+                    continue;
+                }
                 try {
                     $propArr = explode("\r\n", $prop);
                     $prop = array_shift($propArr);

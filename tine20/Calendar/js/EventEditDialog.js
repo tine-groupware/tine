@@ -10,6 +10,7 @@
  
 import OrganizerCombo from "./OrganizerCombo";
 import formatAddress from "util/postalAddressFormater";
+import { getMeetingUri, setMeetingUri } from "./Model/conference";
 
 Ext.ns('Tine.Calendar');
 
@@ -248,6 +249,15 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                         growAppend: '',
                                         requiredGrant: 'editGrant',
                                         maxLength: 255
+                                }], [{
+                                    // the link of the online meeting in the field conference, see onAfterRecordLoad /
+                                    // onRecordUpdate
+                                    columnWidth: 1,
+                                    xtype: 'urlfield',
+                                    fieldLabel: this.app.i18n._('Meeting'),
+                                    name: 'conference_uri',
+                                    emptyText: this.app.i18n._('Link to the online meeting'),
+                                    requiredGrant: 'editGrant'
                                 }], [{
                                     xtype: 'datetimefield',
                                     fieldLabel: this.app.i18n._('Start Time'),
@@ -819,6 +829,7 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.attendeeGridPanel.onRecordLoad(this.record);
         this.rrulePanel.onRecordLoad(this.record);
         this.alarmPanel.onRecordLoad(this.record);
+        this.getForm().findField('conference_uri').setValue(getMeetingUri(this.record.get('conference')));
 
         this.perspectiveCombo.loadPerspective();
         // disable container selection combo if user has no right to edit
@@ -858,6 +869,8 @@ Tine.Calendar.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
     onRecordUpdate: function() {
         Tine.Calendar.EventEditDialog.superclass.onRecordUpdate.apply(this, arguments);
+        this.record.set('conference', setMeetingUri(this.record.get('conference'),
+            this.getForm().findField('conference_uri').getValue()));
         this.attendeeGridPanel.onRecordUpdate(this.record);
         this.rrulePanel.onRecordUpdate(this.record);
         this.alarmPanel.onRecordUpdate(this.record);

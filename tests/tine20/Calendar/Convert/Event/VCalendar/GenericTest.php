@@ -797,4 +797,87 @@ class Calendar_Convert_Event_VCalendar_GenericTest extends \PHPUnit\Framework\Te
         $event = $this->_convertHelper(__DIR__ . '/../../../Frontend/files/external_invitation_seq_before_organizer.ics');
         $this->assertEquals(2, $event->external_seq);
     }
+
+    /**
+     * online meetings of an invitation: CONFERENCE (RFC 7986) and the meeting link of Teams invitations
+     */
+    public function testConvertConferenceToTine20Model(): Calendar_Model_Event
+    {
+        $ics = implode("\r\n", [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//tine//conference test//EN',
+            'BEGIN:VEVENT',
+            'UID:conference-test-' . Tinebase_Record_Abstract::generateUID(8),
+            'DTSTAMP:20261207T100000Z',
+            'DTSTART:20261208T100000Z',
+            'DTEND:20261208T110000Z',
+            'SUMMARY:online meeting',
+            'CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Join meeting:https://meet.example.org/abc-defg-hij',
+            'CONFERENCE;VALUE=URI;FEATURE=PHONE,AUDIO;LABEL=Dial-in:tel:+49-40-123456',
+            // the same link twice: only once
+            'CONFERENCE;VALUE=URI;FEATURE=VIDEO:https://meet.example.org/abc-defg-hij',
+            'X-MICROSOFT-SKYPETEAMSMEETINGURL:https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc/0',
+            'END:VEVENT',
+            'END:VCALENDAR',
+            '',
+        ]);
+        $this->_converter = Calendar_Convert_Event_VCalendar_Factory::factory(
+            Calendar_Convert_Event_VCalendar_Factory::CLIENT_GENERIC);
+        $event = $this->_converter->toTine20Model($ics);
+
+        $this->assertSame([
+            ['uri' => 'https://meet.example.org/abc-defg-hij', 'label' => 'Join meeting', 'type' => 'video'],
+            ['uri' => 'tel:+49-40-123456', 'label' => 'Dial-in', 'type' => 'phone'],
+            ['uri' => 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc/0', 'label' => 'Microsoft Teams',
+                'type' => 'video'],
+        ], $event->{Calendar_Model_Event::FLD_CONFERENCE});
+
+        return $event;
+    }
+
+    public function testConvertConferenceFromTine20Model(): void
+    {
+        $event = $this->testConvertConferenceToTine20Model();
+        $event->creation_time = new Tinebase_DateTime('2026-12-07 10:00', 'UTC');
+        $event->last_modified_time = new Tinebase_DateTime('2026-12-07 10:00', 'UTC');
+        $event->attendee = new Tinebase_Record_RecordSet(Calendar_Model_Attender::class);
+
+        $vevent = $this->_converter->fromTine20Model($event)->serialize();
+        // unfold the lines
+        $vevent = str_replace("\r\n ", '', $vevent);
+
+        $this->assertStringContainsString(
+            'CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Join meeting:https://meet.example.org/abc-defg-hij', $vevent);
+        $this->assertStringContainsString('CONFERENCE;VALUE=URI;FEATURE=PHONE;LABEL=Dial-in:tel:+49-40-123456', $vevent);
+        $this->assertStringContainsString('CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Microsoft Teams:'
+            . 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc/0', $vevent);
+        $this->assertSame(3, substr_count($vevent, 'CONFERENCE;'), $vevent);
+        // the property of the invitation is kept (iMIP reply)
+        $this->assertSame(1, substr_count($vevent, 'X-MICROSOFT-SKYPETEAMSMEETINGURL:'), $vevent);
+    }
+
+    public function testConvertConferenceKeptWithoutConferenceProperty(): void
+    {
+        $event = $this->testConvertConferenceToTine20Model();
+        // e.g. a CalDAV client without CONFERENCE support sends the event back
+        $ics = implode("\r\n", [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'PRODID:-//tine//conference test//EN',
+            'BEGIN:VEVENT',
+            'UID:' . $event->uid,
+            'DTSTAMP:20261207T100000Z',
+            'DTSTART:20261208T100000Z',
+            'DTEND:20261208T110000Z',
+            'SUMMARY:online meeting',
+            'END:VEVENT',
+            'END:VCALENDAR',
+            '',
+        ]);
+        $updated = $this->_converter->toTine20Model($ics, clone $event);
+
+        $this->assertSame($event->{Calendar_Model_Event::FLD_CONFERENCE},
+            $updated->{Calendar_Model_Event::FLD_CONFERENCE});
+    }
 }

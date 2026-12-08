@@ -50,6 +50,47 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
         return !isset($this->_options[$key]) ? null : $this->_options[$key];
     }
 
+    /**
+     * online meeting of a CONFERENCE property (RFC 7986): uri, label and type (by its FEATURE parameter)
+     */
+    protected function _getConference(\Sabre\VObject\Property $property): array
+    {
+        $uri = trim((string)$property->getValue());
+        $features = $property['FEATURE'] instanceof \Sabre\VObject\Parameter
+            ? array_map('strtoupper', $property['FEATURE']->getParts())
+            : [];
+        $label = $property['LABEL'] instanceof \Sabre\VObject\Parameter ? $property['LABEL']->getValue() : null;
+        if (in_array('VIDEO', $features)) {
+            $type = Calendar_Model_Event::CONFERENCE_TYPE_VIDEO;
+        } elseif (in_array('PHONE', $features) || 0 === stripos($uri, 'tel:')) {
+            $type = Calendar_Model_Event::CONFERENCE_TYPE_PHONE;
+        } elseif (in_array('AUDIO', $features)) {
+            $type = Calendar_Model_Event::CONFERENCE_TYPE_AUDIO;
+        } else {
+            $type = Calendar_Model_Event::CONFERENCE_TYPE_VIDEO;
+        }
+
+        return [
+            'uri' => $uri,
+            'label' => null !== $label ? (string)$label : null,
+            'type' => $type,
+        ];
+    }
+
+    /**
+     * online meetings without empty ones, each uri once
+     */
+    protected function _uniqueConferences(array $conferences): array
+    {
+        $result = [];
+        foreach ($conferences as $conference) {
+            if (!empty($conference['uri']) && !isset($result[$conference['uri']])) {
+                $result[$conference['uri']] = $conference;
+            }
+        }
+        return array_values($result);
+    }
+
     protected function _getAttendee(\Sabre\VObject\Property\ICalendar\CalAddress $calAddress): ?array
     {
         if (Tinebase_Core::isLogLevel(Zend_Log::TRACE))
@@ -172,6 +213,7 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
         $currentClass = $event->class;
 
         $imipProps = [];
+        $conferences = [];
 
         /** @var \Sabre\VObject\Property $property */
         foreach ($vevent->children() as $property) {
@@ -465,6 +507,21 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
                 case 'URL':
                     $event->url = $property->getValue();
                     break;
+                case 'CONFERENCE':
+                    // online meeting, RFC 7986
+                    $conferences[] = $this->_getConference($property);
+                    break;
+                case 'X-MICROSOFT-SKYPETEAMSMEETINGURL':
+                case 'X-GOOGLE-CONFERENCE':
+                    // the meeting link of Outlook / Teams and Google invitations without CONFERENCE - the property
+                    // itself is kept for the iMIP reply
+                    $conferences[] = [
+                        'uri' => trim((string)$property->getValue()),
+                        'label' => 'X-GOOGLE-CONFERENCE' === $property->name ? 'Google Meet' : 'Microsoft Teams',
+                        'type' => Calendar_Model_Event::CONFERENCE_TYPE_VIDEO,
+                    ];
+                    $imipProps[$property->name] = trim($property->serialize());
+                    break;
                 default:
                     // thunderbird saves snooze time for recurring event occurrences in properties with names like this -
                     // we just assume that the event/recur series has only one snooze time
@@ -477,6 +534,10 @@ trait Calendar_Convert_Event_VCalendar_AbstractTrait
                     }
                     break;
             }
+        }
+        // only set by an event with online meetings: clients without CONFERENCE support don't remove them
+        if (!empty($conferences = $this->_uniqueConferences($conferences))) {
+            $event->{Calendar_Model_Event::FLD_CONFERENCE} = $conferences;
         }
         if ($event->exdate instanceof Tinebase_Record_RecordSet) {
             $event->exdate->uid = $event->uid;

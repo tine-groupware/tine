@@ -860,6 +860,47 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
             $document[Sales_Model_Document_Abstract::FLD_BOILERPLATES][0][Sales_Model_Boilerplate::FLD_BOILERPLATE]);
     }
 
+    public function testInvoicePaperSlipNameWithContractNumber(): void
+    {
+        $customer = $this->_createCustomer();
+        $contract = Sales_Controller_Contract::getInstance()->create(new Sales_Model_Contract([
+            'title' => 'paperslip name contract',
+        ], true));
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->create(new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
+            Sales_Model_Document_Invoice::FLD_INVOICE_STATUS => Sales_Model_Document_Invoice::STATUS_PROFORMA,
+            Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => $customer->postal,
+            Sales_Model_Document_Invoice::FLD_CONTRACT_ID => $contract->getId(),
+        ]));
+
+        $oldTmpl = Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_NAME_TMPL};
+        $oldSvc = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL};
+        try {
+            // the name template may use the contract of the document
+            Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_NAME_TMPL} =
+                '{{ sanitizeFileName("Proforma-" ~ document.document_proforma_number ~ "-" ~ document.contract_id.number) }}.pdf';
+            if (!$oldSvc) {
+                Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = 'http://here.there/path';
+            }
+            Sales_Export_DocumentPdf::$previewService = new Tinebase_FileSystem_TestPreviewService();
+            $app = Tinebase_Application::getInstance()->getApplicationByName(OnlyOfficeIntegrator_Config::APP_NAME);
+            $app->status = Tinebase_Application::DISABLED;
+            Tinebase_Application::getInstance()->updateApplication($app);
+
+            $this->_instance->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
+        } finally {
+            Sales_Export_DocumentPdf::$previewService = null;
+            Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL} = $oldSvc;
+            Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_NAME_TMPL} = $oldTmpl;
+        }
+
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        $this->assertSame(1, $invoice->attachments->count());
+        $this->assertSame('Proforma-' . $invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_PROFORMA_NUMBER} . '-'
+            . $contract->number . '.pdf', $invoice->attachments->getFirstRecord()->name);
+        $this->assertSame($contract->getId(), $invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_CONTRACT_ID));
+    }
+
     public function testOfferDocumentModLog()
     {
         $customer = $this->_createCustomer();
