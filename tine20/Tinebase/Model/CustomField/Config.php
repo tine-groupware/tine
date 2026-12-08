@@ -1,11 +1,11 @@
 <?php
 /**
- * Tine 2.0
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Tinebase
  * @subpackage  Record
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2007-2018 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schuele <p.schuele@metaways.de>
  */
 
@@ -91,7 +91,17 @@ class Tinebase_Model_CustomField_Config extends Tinebase_Record_Abstract
         
         return $result;
     }
-    
+
+    /**
+     * the custom field was disabled in the admin (definition.uiconfig.disabled): the ui hides it, exports leave it out
+     *
+     * @return bool
+     */
+    public function isDisabled(): bool
+    {
+        return !empty($this->definition['uiconfig']['disabled']);
+    }
+
     /**
      * @see tine20/Tinebase/Record/Abstract.php::setFromArray()
      * @param array $_data

@@ -1,10 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2016 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Export
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -87,5 +88,21 @@ class Addressbook_Export_XlsTest extends TestCase
         $this->assertNotSame(false, $positionIndex = array_search('unittest_non_system_cf', $arrayData[2], true));
         $this->assertSame('nscf', $arrayData[3][$positionIndex]);
         $this->assertSame('nscf', $arrayData[109][$positionIndex]);
+    }
+
+    public function testDisabledCustomFieldNotExported()
+    {
+        $contact = $this->_createContactWithDisabledCustomField();
+
+        $doc = $this->_doXlsExport(filter: new Addressbook_Model_ContactFilter([
+            ['field' => 'id', 'operator' => 'equals', 'value' => $contact->getId()],
+        ]));
+
+        $arrayData = $doc->getActiveSheet()->rangeToArray('A1:DD4');
+        $positionIndex = array_search('unittest_enabled_cf', $arrayData[2], true);
+        $this->assertNotFalse($positionIndex, print_r($arrayData[2], true));
+        $this->assertSame('enabled value', $arrayData[3][$positionIndex]);
+        $this->assertNotContains('unittest_disabled_cf', $arrayData[2]);
+        $this->assertNotContains('disabled value', $arrayData[3]);
     }
 }

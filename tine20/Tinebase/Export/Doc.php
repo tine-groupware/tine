@@ -1,13 +1,13 @@
 <?php
 
 /**
- * Tinebase Doc/Docx generation class
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Tinebase
  * @subpackage  Export
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2017-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2017-2021 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -433,10 +433,12 @@ class Tinebase_Export_Doc extends Tinebase_Export_Abstract implements Tinebase_R
                 return;
             }
             if (($record = reset($recordSet)) instanceof Tinebase_Record_Interface) {
-                if (null !== $disallowedKeys) {
+                if ('customfields' === $property) {
+                    // custom fields of the customfieldBlackList and disabled custom fields are left out
                     $realRecordSet = new Tinebase_Record_RecordSet(get_class($record));
-                    foreach($recordSet as $key => $value) {
-                        if (in_array($key, $disallowedKeys)) {
+                    foreach ($recordSet as $key => $value) {
+                        $isDisabled = $value instanceof Tinebase_Model_CustomField_Config && $value->isDisabled();
+                        if ($isDisabled || in_array($key, $disallowedKeys ?? [])) {
                             continue;
                         }
                         $realRecordSet->addRecord($value);

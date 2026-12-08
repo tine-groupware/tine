@@ -1,14 +1,13 @@
 <?php
 
 /**
- * Tinebase Abstract export class
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Tinebase
  * @subpackage  Export
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2017-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2017-2025 Metaways Infosystems GmbH (http://www.metaways.de)
- *
  */
 
 use Psr\Http\Message\RequestInterface;
@@ -484,9 +483,10 @@ abstract class Tinebase_Export_Abstract implements Tinebase_Record_IteratableInt
             $disallowedKeys = Tinebase_Helper_ZendConfig::getChildrenStrings($this->_config->customfieldBlackList,
                 'name');
 
+            // custom fields of the customfieldBlackList and disabled custom fields get no column
             /** @var Tinebase_Model_CustomField_Config $cfConfig */
             foreach ($customFieldConfigs as $cfConfig) {
-                if (isset($disallowedKeys[$cfConfig->name])) {
+                if (in_array($cfConfig->name, $disallowedKeys) || $cfConfig->isDisabled()) {
                     continue;
                 }
                 $this->_expandCustomFields[$cfConfig->name] = empty($cfConfig?->definition->label) ? $cfConfig->name :
