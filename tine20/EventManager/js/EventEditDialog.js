@@ -43,6 +43,27 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         });
     },
 
+    /**
+     * "Copy event": the generic copy omits the form - the copied questions come from the server (new ids, rules point
+     * to the copied questions, no booked places), like "create event from template"
+     */
+    doCopyRecord: function () {
+        const sourceId = this.record.id;
+        this.supr().doCopyRecord.apply(this, arguments);
+        this.on('load', (dialog, record, ticketFn) => {
+            const ticket = ticketFn();
+            Tine.EventManager.copyEvent(sourceId, false)
+                .then((copy) => record.set('form', copy.form || null))
+                .catch(() => {
+                    Ext.MessageBox.alert(
+                        this.app.i18n._('Failed'),
+                        this.app.i18n._('The questions of the form could not be copied.')
+                    );
+                })
+                .finally(ticket);
+        }, this, { single: true });
+    },
+
     initButtons: function () {
         this.supr().initButtons.apply(this, arguments);
 
