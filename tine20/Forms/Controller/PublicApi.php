@@ -23,7 +23,7 @@ use Psr\Http\Message\ResponseInterface;
  *   response per user, it can be changed as long as the form is open.
  * The page tries the user variant first and falls back to the public one.
  *
- * Only forms of the app (in a container, no owner) can be filled in here, templates not, and only while they are open
+ * Only forms of the app (in a container, no owner) can be filled in here, and only while they are open
  * (open from / until).
  *
  * The api checks the access itself (public form, read grant, own response): it reads and writes the forms and
@@ -236,16 +236,13 @@ class Forms_Controller_PublicApi
     }
 
     /**
-     * a form that may be filled in: public (or read grant of the user), no template
+     * a form that may be filled in: public (or read grant of the user)
      *
      * @param bool $asUser the logged in user (user routes) - otherwise anonymous (public routes)
      */
     protected function _getFillableForm(string $id, bool $asUser): Forms_Model_Form
     {
         $form = $this->_getAppForm($id);
-        if ($form->{Forms_Model_Form::FLD_IS_TEMPLATE}) {
-            throw new Tinebase_Exception_NotFound('Form not found');
-        }
         $allowed = $form->{Forms_Model_Form::FLD_IS_PUBLIC} || ($asUser && Forms_Controller_Form::getInstance()
             ->checkFormGrant($form, Tinebase_Controller_Record_Abstract::ACTION_GET, false));
         if (!$allowed) {

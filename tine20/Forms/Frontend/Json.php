@@ -114,7 +114,7 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * a copy of the form (e.g. from a template) - not saved: new ids, rules pointing to the copied questions
+     * a copy of the form (not saved unless $persist): new ids, rules pointing to the copied questions
      *
      * @param string $id
      * @param bool $persist
@@ -127,7 +127,6 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         // the Tinebase copy (Forms_Model_Form::prepareForCopy()): all fields of the form, in its folder
         /** @var Forms_Model_Form $copy */
         $copy = $controller->copy($form->getId(), false);
-        $copy->{Forms_Model_Form::FLD_IS_TEMPLATE} = false;
         if ($persist) {
             $copy = $controller->create($copy);
             return $this->_recordToJson($copy);

@@ -12,7 +12,7 @@ import { openFormPage } from './FormEditDialog'
 
 /**
  * the forms of the app (default grid of the model) with the action "Fill in": the page to fill in the selected form
- * in a new tab (templates can't be filled in)
+ * in a new tab
  */
 Tine.Forms.FormGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
   /**
@@ -33,7 +33,7 @@ Tine.Forms.FormGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
           }
         },
         actionUpdater: (action, grants, records) => {
-          action.setDisabled(!records || records.length !== 1 || !!records[0].get('is_template'))
+          action.setDisabled(!records || records.length !== 1)
         }
       })
       this.actionUpdater.addActions([this.action_fillIn])

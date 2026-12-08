@@ -26,7 +26,7 @@ export const openFormPage = (formId) => {
 
 /**
  * edit dialog of a form of the app Forms: the default dialog of the model (record form: name, public link, open from
- * / until, template; description in the east panel) with the tabs "Questions" (Tine.Forms.FormEditPanel) and
+ * / until; description in the east panel) with the tabs "Questions" (Tine.Forms.FormEditPanel) and
  * "Answers" (Tine.Forms.ResponsesPanel), and the actions "Fill in" / "Copy link" for the page to fill in the form
  */
 Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
@@ -103,7 +103,7 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   onAfterRecordLoad () {
     Tine.Forms.FormEditDialog.superclass.onAfterRecordLoad.apply(this, arguments)
     const saved = !!this.record.id && !this.record.phantom
-    this.action_fillIn.setDisabled(!saved || !!this.record.get('is_template'))
+    this.action_fillIn.setDisabled(!saved)
     this.action_copyLink.setDisabled(!saved)
     this.formEditPanel.setValue(this.record.data)
     // a copy: the editor and the record change, this one stays as loaded

@@ -370,14 +370,12 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
     public function copyForm(
         $form,
         ?string $ownerModel,
-        ?string $ownerId,
-        bool $isTemplate = false
+        ?string $ownerId
     ): Forms_Model_Form {
         /** @var Forms_Model_Form $copy */
         $copy = $this->copy(is_string($form) ? $form : $form->getId(), false);
         $copy->{Forms_Model_Form::FLD_OWNER_MODEL} = $ownerModel;
         $copy->{Forms_Model_Form::FLD_OWNER_ID} = $ownerId;
-        $copy->{Forms_Model_Form::FLD_IS_TEMPLATE} = $isTemplate;
         return $this->_asOwner(fn() => $this->create($copy));
     }
 

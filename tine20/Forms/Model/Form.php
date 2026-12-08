@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 /**
  * a form: an ordered list of items, belongs to an owner record (e.g. an event) or is a form of the app Forms (in a
- * container, with grants - also the templates). Forms of owners have no container: they are read / written through
+ * container, with grants). Forms of owners have no container: they are read / written through
  * their owner only, the json api of Forms works with container grants.
  *
  * owners reference their form as dependent record, e.g.:
@@ -33,7 +33,6 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
     public const FLD_OWNER_MODEL = 'owner_model';
     public const FLD_OWNER_ID = 'owner_id';
     public const FLD_NAME = 'name';
-    public const FLD_IS_TEMPLATE = 'is_template';
     public const FLD_CONTAINER_ID = 'container_id';
     public const FLD_DESCRIPTION = 'description';
     public const FLD_IS_PUBLIC = 'is_public';
@@ -143,11 +142,6 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
                 self::TYPE                      => self::TYPE_DATETIME,
                 self::NULLABLE                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
-            ],
-            self::FLD_IS_TEMPLATE           => [
-                self::LABEL                     => 'Template', // _('Template')
-                self::TYPE                      => self::TYPE_BOOLEAN,
-                self::DEFAULT_VAL               => false,
             ],
             self::FLD_ITEMS                 => [
                 // edited in the tab "Questions" of the edit dialog (Tine.Forms.FormEditPanel)

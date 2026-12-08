@@ -296,22 +296,6 @@ class Forms_Controller_PublicApiTest extends TestCase
         self::assertCount(0, $this->_getResponses($form));
     }
 
-    public function testTemplateIsNotFound(): void
-    {
-        $form = $this->_createAppForm(null, [
-            Forms_Model_Form::FLD_IS_PUBLIC     => true,
-            Forms_Model_Form::FLD_IS_TEMPLATE   => true,
-        ]);
-        foreach ([false, true] as $asUser) {
-            [$status] = $this->_call(fn($api) => $asUser
-                ? $api->userApiGetForm($form->getId())
-                : $api->publicApiGetForm($form->getId()));
-            self::assertSame(404, $status);
-            [$status] = $this->_postResponse($form, $this->_getAnswersData(), $asUser);
-            self::assertSame(404, $status);
-        }
-    }
-
     /**
      * NOTE: is_uploaded_file() / move_uploaded_file() don't work in the cli - only the checks before are tested
      */

@@ -67,12 +67,12 @@ class Forms_Controller extends Tinebase_Controller_Event
     /**
      * the owner that stores the files of forms / responses with this owner model: the controller of the owner model
      * (e.g. EventManager_Controller_Event for forms of events), if it implements Forms_Controller_FileOwnerInterface;
-     * forms without owner (forms of the app, templates) and their responses: Forms_Controller_Form
+     * forms without owner (forms of the app) and their responses: Forms_Controller_Form
      */
     public static function getFileOwner(?string $ownerModel): ?Forms_Controller_FileOwnerInterface
     {
         if (null === $ownerModel || '' === $ownerModel) {
-            // a form of the app Forms (or a template): Forms stores its files itself
+            // a form of the app Forms: Forms stores its files itself
             return self::$_fileOwners[Forms_Model_Form::class] ?? Forms_Controller_Form::getInstance();
         }
         if (isset(self::$_fileOwners[$ownerModel])) {
