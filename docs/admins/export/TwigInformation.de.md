@@ -94,13 +94,16 @@ Neben den im Twig Standard enthaltenen [Funktionen](https://twig.symfony.com/doc
 * `relationTranslateModel($model)` 
 
 * `renderMarkdown($text)` gibt Text mit Markdown formatiert aus, z.B. ein Markdown-Feld wie die Beschreibung. Formatiert wird nur in Word-Exporten (docx), sonst wird der Text unverändert ausgegeben. Unterstützt werden nur:
+    * Überschriften: eine Zeile, unterstrichen mit `===` (Ebene 1) oder `---` (Ebene 2) - fett und größer als der Text des Platzhalters
     * Aufzählungen: Zeilen, die mit `- `, `* ` oder `+ ` beginnen, eingerückt für Unterpunkte
+    * nummerierte Listen: Zeilen, die mit `1. ` oder `1) ` beginnen, eingerückt für Unterpunkte; gezählt wird ab der Nummer des ersten Punkts
+    * Zitate: Zeilen, die mit `>` beginnen, werden mit einem Tabulator eingerückt (`>>` doppelt); darin können auch Listen stehen
     * fett: `**Text**` oder `__Text__`
     * kursiv: `*Text*` oder `_Text_`
     * unterstrichen: `<u>Text</u>`
     * durchgestrichen: `~~Text~~`
 
-    Alles andere (Überschriften, Links, nummerierte Listen …) bleibt Text. Zeilenumbrüche bleiben erhalten, eine Leerzeile bleibt eine Leerzeile. Schrift und Größe des Platzhalters im Template bleiben erhalten.
+    Alles andere (Überschriften mit `#`, Links, Tabellen, Code …) bleibt Text. Zeilenumbrüche bleiben erhalten, eine Leerzeile bleibt eine Leerzeile. Schrift und Größe des Platzhalters im Template bleiben erhalten.
 
     Beispiel:  
     ~~~

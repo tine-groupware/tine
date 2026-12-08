@@ -373,7 +373,17 @@ class Tinebase_Export_DocTest extends TestCase
      */
     public function testRenderMarkdownInline(string $markdown, string $expected): void
     {
-        $this->assertSame($expected, strtr(Tinebase_Export_Richtext_DocxMarkdown::toMarkedText($markdown), [
+        $this->assertSame($expected, $this->_readableMarkers(
+            Tinebase_Export_Richtext_DocxMarkdown::toMarkedText($markdown)
+        ));
+    }
+
+    /**
+     * the markers as tags, the tab marker as \t
+     */
+    protected function _readableMarkers(string $markedText): string
+    {
+        return strtr($markedText, [
             Tinebase_Export_Richtext_DocxMarkdown::BOLD_ON          => '<b>',
             Tinebase_Export_Richtext_DocxMarkdown::BOLD_OFF         => '</b>',
             Tinebase_Export_Richtext_DocxMarkdown::ITALIC_ON        => '<i>',
@@ -382,7 +392,12 @@ class Tinebase_Export_DocTest extends TestCase
             Tinebase_Export_Richtext_DocxMarkdown::UNDERLINE_OFF    => '</u>',
             Tinebase_Export_Richtext_DocxMarkdown::STRIKE_ON        => '<s>',
             Tinebase_Export_Richtext_DocxMarkdown::STRIKE_OFF       => '</s>',
-        ]));
+            Tinebase_Export_Richtext_DocxMarkdown::HEADING1_ON      => '<h1>',
+            Tinebase_Export_Richtext_DocxMarkdown::HEADING1_OFF     => '</h1>',
+            Tinebase_Export_Richtext_DocxMarkdown::HEADING2_ON      => '<h2>',
+            Tinebase_Export_Richtext_DocxMarkdown::HEADING2_OFF     => '</h2>',
+            Tinebase_Export_Richtext_DocxMarkdown::TAB              => "\t",
+        ]);
     }
 
     public static function renderMarkdownInlineProvider(): array
@@ -405,6 +420,100 @@ class Tinebase_Export_DocTest extends TestCase
             'tilde not 2' => ['~single~ ~~~three~~~', '~single~ ~~~three~~~'],
             'html stays text' => ['<b>no html</b> <U>up</U> <u>open only', '<b>no html</b> <u>up</u> <u>open only'],
         ];
+    }
+
+    /**
+     * the blocks: headings, bullet / numbered lists, block quotes
+     *
+     * @dataProvider renderMarkdownBlocksProvider
+     */
+    public function testRenderMarkdownBlocks(string $markdown, string $expected): void
+    {
+        $this->assertSame($expected, $this->_readableMarkers(
+            Tinebase_Export_Richtext_DocxMarkdown::toMarkedText($markdown)
+        ));
+    }
+
+    public static function renderMarkdownBlocksProvider(): array
+    {
+        return [
+            'headings' => ["Title\n=====\nSub\n---\ntext", "<h1>Title</h1>\n<h2>Sub</h2>\ntext"],
+            'heading of two lines' => ["a\nb\n==", "<h1>a\nb</h1>"],
+            'heading formatted' => ["**Bold** title\n===", "<h1><b>Bold</b> title</h1>"],
+            'no heading after a blank line' => ["text\n\n---", "text\n\n---"],
+            'bullet list' => ["- a\n- b\n  - sub\n\nafter", "•\ta\n•\tb\n\t•\tsub\n\nafter"],
+            'numbered list' => ["1. a\n2. b\n3. c", "1.\ta\n2.\tb\n3.\tc"],
+            'numbered from the first number' => ["1. a\n1. b\n1. c", "1.\ta\n2.\tb\n3.\tc"],
+            'numbered with start and )' => ["3) a\n7) b", "3.\ta\n4.\tb"],
+            'nested lists' => [
+                "1. a\n   - x\n   - y\n2. b\n   1. z",
+                "1.\ta\n\t•\tx\n\t•\ty\n2.\tb\n\t1.\tz",
+            ],
+            'numbered over a blank line' => ["1. a\n\n2. b", "1.\ta\n\n2.\tb"],
+            'numbered again after a paragraph' => ["1. a\n\ntext\n\n1. b", "1.\ta\n\ntext\n\n1.\tb"],
+            'only 1 interrupts a paragraph' => [
+                "in the year\n2026. it was\n1. first",
+                "in the year\n2026. it was\n1.\tfirst",
+            ],
+            'bullet and numbered lists alternate' => ["- a\n1. b\n- c", "•\ta\n1.\tb\n•\tc"],
+            'line break in an item' => ["1. a\nb", "1.\ta\n\tb"],
+            'quote' => ["> quoted\n> text\nlazy\n\nafter", "\tquoted\n\ttext\n\tlazy\n\nafter"],
+            'nested quotes' => ["> a\n>> b\n> > c", "\ta\n\t\tb\n\t\tc"],
+            'blocks in a quote' => ["> Title\n> ---\n> - x\n> 1. y", "\t<h2>Title</h2>\n\t•\tx\n\t1.\ty"],
+            'paragraphs in a quote' => ["> a\n>\n> b", "\ta\n\n\tb"],
+            'formatted quote, list after' => ["> **bold** quote\n- after", "\t<b>bold</b> quote\n•\tafter"],
+            'quote interrupts a paragraph' => ["text\n> quote", "text\n\tquote"],
+            'stays text' => ["a > b\n# no heading\n[no link](x)", "a > b\n# no heading\n[no link](x)"],
+        ];
+    }
+
+    /**
+     * headings, numbered lists and block quotes in a docx export
+     */
+    public function testRenderMarkdownDocBlocks(): void
+    {
+        $template = $this->_createMarkdownDocxTemplate('${twig:renderMarkdown(record.note)}');
+        try {
+            $export = Tinebase_Export::factory(new Addressbook_Model_ContactFilter(), [
+                'format'             => 'doc',
+                'definitionFilename' => dirname(__DIR__, 4) . '/tine20/Addressbook/Export/definitions/adb_doc.xml',
+                'template'           => $template,
+                'recordData'         => [
+                    'n_given'   => 'markdown',
+                    'n_family'  => 'test',
+                    'note'      => "Title\n=====\nSub *title*\n---\n1. one\n1. two\n\n> quoted **bold**",
+                ],
+            ], Addressbook_Controller_Contact::getInstance());
+            $docXml = $this->_generateDocumentXml($export);
+        } finally {
+            unlink($template);
+        }
+
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FC}]/u', $docXml, 'markers left');
+        $dom = new DOMDocument();
+        $this->assertTrue($dom->loadXML($docXml), 'document.xml is no valid xml');
+        $xpath = new DOMXPath($dom);
+        $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+        $paragraph = $xpath->query('//w:p[contains(., "Note:")]')->item(0);
+        $this->assertNotNull($paragraph, $docXml);
+        $rPr = fn(string $text) => array_map(
+            fn(DOMElement $n) => $n->nodeName . $n->getAttribute('w:val'),
+            iterator_to_array($xpath->query('w:r[w:t = "' . $text . '"]/w:rPr/*', $paragraph))
+        );
+
+        // headings: bold, the font size of the template (9pt) * 1.5 resp. * 1.25
+        $this->assertSame(['w:b', 'w:sz27', 'w:szCs27'], $rPr('Title'));
+        $this->assertSame(['w:b', 'w:sz23', 'w:szCs23'], $rPr('Sub '));
+        $this->assertSame(['w:b', 'w:i', 'w:sz23', 'w:szCs23'], $rPr('title'));
+        // the text after the headings keeps the size of the template
+        $this->assertSame(['w:sz18'], $rPr('quoted '));
+        $this->assertSame(['w:b', 'w:sz18'], $rPr('bold'));
+
+        $text = $paragraph->textContent;
+        $this->assertStringContainsString('1.one', $text);
+        $this->assertStringContainsString('2.two', $text);
+        // a tab after each number, one before the quote
+        $this->assertSame(3, $xpath->query('w:r/w:tab', $paragraph)->length);
     }
 
     /**
@@ -444,7 +553,7 @@ class Tinebase_Export_DocTest extends TestCase
 
     protected function _assertMarkdownDocx(string $docXml): void
     {
-        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8F8}]/u', $docXml, 'markers left');
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FC}]/u', $docXml, 'markers left');
 
         $dom = new DOMDocument();
         $this->assertTrue($dom->loadXML($docXml), 'document.xml is no valid xml');
