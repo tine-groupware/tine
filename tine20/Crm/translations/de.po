@@ -282,6 +282,9 @@ msgstr "Rolle auswählen"
 msgid "Adding {0} contacts to lead"
 msgstr "Füge {0} Kontakte zum Lead hinzu"
 
+msgid "New Lead"
+msgstr "Neuer Lead"
+
 msgid "Change type to Customer"
 msgstr "Kontakttyp auf Kunde setzen"
 
@@ -311,9 +314,6 @@ msgstr "Telefon"
 
 msgid "Cellphone"
 msgstr "Telefon (Mobil)"
-
-msgid "New Lead"
-msgstr "Neuer Lead"
 
 msgid "Notifications are enabled"
 msgstr "Benachrichtigungen werden nicht unterdrückt"
@@ -365,6 +365,21 @@ msgstr "Fax"
 
 msgid "Web"
 msgstr "Webseite"
+
+msgid "timeframe"
+msgstr ""
+
+msgid "summary"
+msgstr ""
+
+msgid "Total Leads"
+msgstr ""
+
+msgid "Total Turnover"
+msgstr ""
+
+msgid "Total Probable Turnover"
+msgstr ""
 
 msgid "Status"
 msgstr "Status"
@@ -462,6 +477,11 @@ msgstr "Prozent"
 
 msgid "Organizer"
 msgstr "Organisator"
+
+msgid "Lead list"
+msgid_plural "Leads lists"
+msgstr[0] "Leadliste"
+msgstr[1] "Leadlisten"
 
 msgid "GENDER_Lead"
 msgstr ""
