@@ -247,7 +247,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             id: pos.id,
             pos_number: pos.get('pos_number'),
             grouping: pos.get('grouping'),
-            parent_id: pos.get('parent_id')
+            parent_id: pos.get('parent_id'),
+            noNumber: pos.hasNoPosNumber()
         }));
     },
 
@@ -393,7 +394,15 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     // inline edit
     onAfterEditPosition(e) {
-        if (e.field === 'pos_number' || !e.field) {
+        if (e.field === 'pos_number') {
+            e.record.onPosNumberEdited(e.value);
+        }
+        if ((e.field === 'pos_number' || !e.field) && e.record.hasNoPosNumber()) {
+            // a number removed on purpose (e.g. a heading entered as normal position) stays empty - like for a removed
+            // position, an automatic range closes the gap (the ranges are still the ones of before the edit)
+            this.applyAutoNumbering();
+            this.getView().refresh();
+        } else if (e.field === 'pos_number' || !e.field) {
             // a number edited by hand: its range is no longer numbered automatically (unless it fits)
             this.autoRanges = getAutoRanges(this.getNumberingPositions());
         }

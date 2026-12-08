@@ -1530,6 +1530,68 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $this->assertSame(1.9, round($invoice->{Sales_Model_Document_Invoice::FLD_SALES_TAX}, 2));
     }
 
+    public function testSharedInvoiceKeepsNumbersRemovedOnPurpose(): void
+    {
+        $customer = $this->_createCustomer();
+        $product = $this->_createProduct();
+        $billing = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord()
+            ->{Sales_Model_Debitor::FLD_BILLING}->getFirstRecord();
+        $createOrder = function (array $positions) use ($customer, $billing): Sales_Model_Document_Order {
+            return Sales_Controller_Document_Order::getInstance()->create(new Sales_Model_Document_Order([
+                Sales_Model_Document_Order::FLD_CUSTOMER_ID => $customer,
+                Sales_Model_Document_Order::FLD_ORDER_STATUS => Sales_Model_Document_Order::STATUS_ACCEPTED,
+                Sales_Model_Document_Order::FLD_RECIPIENT_ID => $billing,
+                Sales_Model_Document_Order::FLD_INVOICE_RECIPIENT_ID => $billing,
+                Sales_Model_Document_Order::FLD_SHARED_INVOICE => true,
+                Sales_Model_Document_Order::FLD_POSITIONS => $positions,
+            ]));
+        };
+        $productPosition = fn(string $title, string $number) => new Sales_Model_DocumentPosition_Order([
+            Sales_Model_DocumentPosition_Order::FLD_TITLE => $title,
+            Sales_Model_DocumentPosition_Order::FLD_POS_NUMBER => $number,
+            Sales_Model_DocumentPosition_Order::FLD_PRODUCT_ID => $product->getId(),
+            Sales_Model_DocumentPosition_Order::FLD_QUANTITY => 1,
+            Sales_Model_DocumentPosition_Order::FLD_UNIT_PRICE => 1,
+            Sales_Model_DocumentPosition_Order::FLD_SALES_TAX_RATE => 19,
+        ], true);
+
+        $order1 = $createOrder([
+            new Sales_Model_DocumentPosition_Order([
+                Sales_Model_DocumentPosition_Order::FLD_TITLE => 'heading',
+                Sales_Model_DocumentPosition_Order::FLD_TYPE => Sales_Model_DocumentPosition_Order::POS_TYPE_PRODUCT,
+                'xprops' => [Sales_Model_DocumentPosition_Abstract::XPROP_NO_POS_NUMBER => true],
+            ], true),
+            $productPosition('pos 1', '1'),
+        ]);
+        $order2 = $createOrder([$productPosition('pos 2', '1')]);
+
+        $invoice = Sales_Controller_Document_Abstract::executeTransition(new Sales_Model_Document_Transition([
+            Sales_Model_Document_Transition::FLD_TARGET_DOCUMENT_TYPE => Sales_Model_Document_Invoice::class,
+            Sales_Model_Document_Transition::FLD_SOURCE_DOCUMENTS => array_map(
+                fn($order) => new Sales_Model_Document_TransitionSource([
+                    Sales_Model_Document_TransitionSource::FLD_SOURCE_DOCUMENT_MODEL =>
+                        Sales_Model_Document_Order::class,
+                    Sales_Model_Document_TransitionSource::FLD_SOURCE_DOCUMENT => $order,
+                    Sales_Model_Document_TransitionSource::FLD_SOURCE_POSITIONS => null,
+                ]),
+                [$order1, $order2]
+            ),
+        ]));
+
+        $numbers = [];
+        foreach ($invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS} as $position) {
+            $numbers[$position->{Sales_Model_DocumentPosition_Invoice::FLD_TITLE}] =
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER};
+        }
+        ksort($numbers);
+        // the heading stays without number and isn't counted, the others are numbered again (two orders)
+        $this->assertSame(['heading' => null, 'pos 1' => '1', 'pos 2' => '2'], $numbers);
+        $this->assertTrue($invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS}->find(
+            Sales_Model_DocumentPosition_Invoice::FLD_TITLE,
+            'heading'
+        )->xprops()[Sales_Model_DocumentPosition_Abstract::XPROP_NO_POS_NUMBER] ?? false, 'taken over');
+    }
+
     public function testBatchJobFail()
     {
         $customer = $this->_createCustomer();

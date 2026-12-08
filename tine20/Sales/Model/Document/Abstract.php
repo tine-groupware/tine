@@ -927,6 +927,11 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
             if ($transition->{Sales_Model_Document_Transition::FLD_SOURCE_DOCUMENTS}->count() > 1) {
                 $counters = [];
                 foreach ($this->{self::FLD_POSITIONS} as $position) {
+                    // the number was removed on purpose (e.g. a heading): it stays empty and isn't counted
+                    if (!empty($position->xprops()[Sales_Model_DocumentPosition_Abstract::XPROP_NO_POS_NUMBER])) {
+                        $position->{Sales_Model_DocumentPosition_Abstract::FLD_POS_NUMBER} = null;
+                        continue;
+                    }
                     $counterKey = $position->{Sales_Model_DocumentPosition_Abstract::FLD_GROUPING} . '_'
                         . ($parentId = $position->getIdFromProperty(Sales_Model_DocumentPosition_Abstract::FLD_PARENT_ID));
                     if (!($counters[$counterKey] ?? false)) {
@@ -938,7 +943,10 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
                         $groupPrefix = $m[0];
                     }
                     $parentPrefix = $parentId ? $this->{self::FLD_POSITIONS}->getById($parentId)->{Sales_Model_DocumentPosition_Abstract::FLD_POS_NUMBER} : null;
-                    $position->{Sales_Model_DocumentPosition_Abstract::FLD_POS_NUMBER} = (null !== $parentPrefix ? $parentPrefix . '.' : (null !== $groupPrefix ? $groupPrefix . ' ' : '')) . $counter;
+                    // a parent without number: no prefix
+                    $prefix = $parentId ? ((string)$parentPrefix !== '' ? $parentPrefix . '.' : '')
+                        : (null !== $groupPrefix ? $groupPrefix . ' ' : '');
+                    $position->{Sales_Model_DocumentPosition_Abstract::FLD_POS_NUMBER} = $prefix . $counter;
                 }
             }
 

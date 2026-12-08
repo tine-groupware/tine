@@ -31,6 +31,10 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
     const FLD_PRECURSOR_POSITION = 'precursor_position'; // z.B. angebotsposition bei auftragsposition (virtual, link?)
 
     const FLD_POS_NUMBER = 'pos_number';
+    /**
+     * the number was removed on purpose (set by the client): it stays empty and isn't counted when numbering
+     */
+    public const XPROP_NO_POS_NUMBER = 'noPosNumber';
     const FLD_PRODUCT_ID = 'product_id';  // optional, es gibt auch textonlypositionen
 
     const FLD_TITLE = 'title'; // einzeiler/überschrift(fett) aus product übernommen sind änderbar
