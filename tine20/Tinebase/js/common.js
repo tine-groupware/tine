@@ -372,6 +372,8 @@ const common = {
         parsePurified(v).then(html => {
             const element = document.getElementById(cellId);
             if (element) {
+                // rendered: no loading style any more
+                element.classList.remove('tb-markdown-loading');
                 if (maxHeight === 'none') {
                     element.style.maxHeight = 'none';
                     element.style.overflow = 'visible';
