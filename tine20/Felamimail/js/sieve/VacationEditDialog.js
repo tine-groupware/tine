@@ -78,15 +78,9 @@ Tine.Felamimail.sieve.VacationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
         await this.afterIsRendered();
         const hasRight = Tine.Felamimail.AccountEditDialog.prototype.checkAccountEditRight(this.account);
         this.action_saveAndClose.setDisabled(!hasRight);
-        
-        // mime type is always multipart/alternative
-        this.record.set('mime', 'multipart/alternative');
-        if (this.account && this.account.get('signature')) {
-            this.record.set('signature', this.account.get('signature'));
-        }
-
         this.getForm().loadRecord(this.record);
-        
+        await this.vacationPanel.loadRecord(this.record);
+
         var title = String.format(this.app.i18n._('Vacation Message for {0}'), Ext.util.Format.htmlEncode(this.account.get('name')));
         this.window.setTitle(title);
         
@@ -132,33 +126,8 @@ Tine.Felamimail.sieve.VacationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
      */
     onRecordUpdate: async function () {
         Tine.Felamimail.sieve.VacationEditDialog.superclass.onRecordUpdate.call(this);
-        
-        const contactIds = [];
-        Ext.each(['contact_id1', 'contact_id2'], function (field) {
-            if (this.getForm().findField(field) && this.getForm().findField(field).getValue() !== '') {
-                contactIds.push(this.getForm().findField(field).getValue());
-            }
-        }, this);
-        
-        this.record.set('contact_ids', contactIds);
-        
-        const templateField = this.getForm().findField('template_id');
-        
-        if (templateField) {
-            const templateValue = templateField.getValue();
-            this.record.set('template_id', templateValue);
-            if (templateValue !== '') {
-                try {
-                    let response = await Tine.Felamimail.getVacationMessage(this.record.data);
-                    this.vacationPanel.reasonEditor.setValue(response.message);
-                } catch (e) {
-                    Tine.Felamimail.handleRequestException(e);
-                }
-            }
-        }
-        
         this.getForm().updateRecord(this.record);
-        
+        this.vacationPanel.onRecordUpdate();
         this.checkStates();
     },
 

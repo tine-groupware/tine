@@ -88,11 +88,63 @@ class Felamimail_Sieve_Vacation
     protected const MIME_TYPE_TEXT_PLAIN = 'text/plain';
 
     /**
+     * vacation templates must be located below this path
+     */
+    public const TEMPLATE_PATH_PREFIX = 'Felamimail/views/emails/vacation/';
+
+    /**
+     * template id of a custom (user defined) vacation message
+     */
+    public const TEMPLATE_ID_CUSTOM = 'custom';
+
+    /**
      * the subject for the vacation message
      *
      * @var ?string
      */
     protected ?string $_subject = null;
+
+    /**
+     * the subject for the vacation message
+     *
+     * @var ?string
+     */
+    protected ?string $_template_id = null;
+
+    /**
+     * email addresses which belong to the recipient
+     *
+     * @var array
+     */
+    protected array $_contact_ids = [];
+
+    /**
+     * vacation accountId
+     *
+     * @var ?string
+     */
+    protected ?string $_account_id = null;
+
+    /**
+     * vacation signature
+     *
+     * @var ?string
+     */
+    protected ?string $_signature = null;
+
+
+    /**
+     * set from
+     *
+     * @param $account_id
+     * @return  Felamimail_Sieve_Vacation
+     */
+    public function setAccountId($account_id)
+    {
+        $this->_account_id = $account_id;
+
+        return $this;
+    }
 
     /**
      * set from
@@ -116,6 +168,19 @@ class Felamimail_Sieve_Vacation
     public function setSubject($subject)
     {
         $this->_subject = $subject;
+
+        return $this;
+    }
+
+    /**
+     * set signature
+     *
+     * @param $signature
+     * @return  Felamimail_Sieve_Vacation
+     */
+    public function setSignature($signature)
+    {
+        $this->_signature = $signature;
 
         return $this;
     }
@@ -165,9 +230,35 @@ class Felamimail_Sieve_Vacation
     }
 
     /**
+     * set contactIds
+     *
+     * @param $contactIds
+     * @return  Felamimail_Sieve_Vacation
+     */
+    public function setContacts($contactIds)
+    {
+        $this->_contact_ids = is_array($contactIds) ? $contactIds : [];
+
+        return $this;
+    }
+
+    /**
+     * set templateId
+     *
+     * @param $templateId
+     * @return  Felamimail_Sieve_Vacation
+     */
+    public function setTemplateId($templateId)
+    {
+        $this->_template_id = $templateId;
+
+        return $this;
+    }
+
+    /**
      * set mime type
      *
-     * @param   string  $reason     the mime type of the message
+     * @param $mime
      * @return  Felamimail_Sieve_Vacation
      */
     public function setMime($mime)
@@ -269,7 +360,7 @@ class Felamimail_Sieve_Vacation
             $subject = null;
         }
 
-        $reason = $this->_reason;
+        $reason = $this->_getReason();
         $plaintextReason = $this->_getPlaintext($reason);
         $formattedHTMLBody = $this->_getFormattedHTMLBody($reason);
 
@@ -298,6 +389,9 @@ class Felamimail_Sieve_Vacation
             $contentType = null;
             $reason = $plaintextReason;
         }
+
+        // a line with a single dot would end the text: dot-stuffing (RFC 5228)
+        $reason = preg_replace('/^\./m', '..', $reason);
 
         $vacation = sprintf(
             "vacation %s%s%s%s%stext:\r\n%s%s\r\n.\r\n;",
@@ -355,6 +449,112 @@ class Felamimail_Sieve_Vacation
     }
 
     /**
+     * returns the vacation message with the placeholders replaced
+     *
+     * - a selected (valid) vacation template is rendered first, it returns the message containing the placeholders,
+     *   they are rendered with the normal twig environment (the template comes from the server)
+     * - the placeholders of a user defined text are rendered in a restricted twig sandbox, a text that can't be
+     *   rendered (e.g. contains "{{" or "{%") is used as it is
+     *
+     * @return string
+     */
+    protected function _getReason(): string
+    {
+        $message = $this->_reason ?? '';
+        $locale = Tinebase_Core::getLocale();
+        $translation = Tinebase_Translation::getTranslation(Felamimail_Config::APP_NAME);
+        $templateTwig = null;
+
+        if (Tinebase_Twig::isValidTemplatePath($this->_template_id, self::TEMPLATE_PATH_PREFIX)) {
+            if (str_ends_with($this->_template_id, '.text.twig')) {
+                $this->setMime(self::MIME_TYPE_TEXT_PLAIN);
+            }
+            $templateTwig = new Tinebase_Twig($locale, $translation);
+            $message = $templateTwig->load($this->_template_id, $locale)->render();
+        } elseif (!empty($this->_template_id) && self::TEMPLATE_ID_CUSTOM !== $this->_template_id) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::'
+                . __LINE__ . ' Invalid vacation template id "' . $this->_template_id . '" - using the custom message');
+        }
+
+        // context: plain data only
+        $contactData = fn(Addressbook_Model_Contact $contact): array =>
+            array_filter($contact->toArray(false), fn($value) => is_scalar($value) || null === $value);
+
+        $representatives = [];
+        if (!empty($this->_contact_ids)) {
+            try {
+                $contacts = Addressbook_Controller_Contact::getInstance()->getMultiple($this->_contact_ids);
+                // keep the order of the contact ids
+                foreach ($this->_contact_ids as $id) {
+                    if ($contact = $contacts->getById($id)) {
+                        $representatives[] = $contactData($contact);
+                    }
+                }
+            } catch (Exception $e) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::'
+                    . __LINE__ . ' Could not get representatives: ' . $e->getMessage());
+            }
+        }
+
+        $account = null;
+        try {
+            $account = empty($this->_account_id)
+                ? Felamimail_Controller_Account::getInstance()->getSystemAccount()
+                : Felamimail_Controller_Account::getInstance()->get($this->_account_id);
+        } catch (Exception $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::'
+                . __LINE__ . ' Could not get account: ' . $e->getMessage());
+        }
+
+        $ownContact = null;
+        if ($account instanceof Felamimail_Model_Account) {
+            if (!empty($account->user_id)) {
+                try {
+                    $ownContact = $contactData(
+                        Addressbook_Controller_Contact::getInstance()->getContactByUserId($account->user_id));
+                } catch (Exception $e) {
+                    if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__
+                        . '::' . __LINE__ . ' Could not get own contact: ' . $e->getMessage());
+                }
+            }
+
+            if (empty($this->_signature) && $account->signatures instanceof Tinebase_Record_RecordSet) {
+                $defaultSignature = $account->signatures->find(fn($signature) => (bool)$signature->is_default, null);
+                if ($defaultSignature) {
+                    $this->_signature = $defaultSignature->signature;
+                }
+            }
+        }
+
+        $context = [
+            'ownContact'      => $ownContact,
+            'representative1' => $representatives[0] ?? '',
+            'representative2' => $representatives[1] ?? '',
+            // Y-m-d, format them in the template, e.g. dateFormat(startDate, 'date')
+            'startDate'       => $this->_startdate,
+            'endDate'         => $this->_enddate,
+            'signature'       => !empty($this->_signature) ? Felamimail_Model_Message::convertHTMLToPlainTextWithQuotes(
+                preg_replace("/\\r|\\n/", '', $this->_signature)) : null,
+        ];
+
+        try {
+            if ($templateTwig) {
+                $message = $templateTwig->getEnvironment()->createTemplate($message)->render($context);
+                // the reason is html (like the messages of the editor): keep the line breaks of text templates
+                return str_ends_with($this->_template_id, '.text.twig')
+                    ? Tinebase_Mail::convertFromTextToHTML($message) : $message;
+            }
+            // user defined text: restricted sandbox, no globals - see Tinebase_Twig::renderUserTemplate()
+            return Tinebase_Twig::renderUserTemplate($message, $context, $locale, $translation);
+        } catch (\Twig\Error\Error $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ . '::'
+                . __LINE__ . ' Could not render placeholders of vacation message, using it as it is: '
+                . $e->getMessage());
+            return $message;
+        }
+    }
+
+    /**
      * quote string for usage in Sieve script
      *
      * @todo generalize this
@@ -405,7 +605,9 @@ class Felamimail_Sieve_Vacation
             'mime'                  => $this->_mime,
             'start_date'            => $this->_startdate,
             'end_date'              => $this->_enddate,
-            'date_enabled'          => $this->_dateEnabled
+            'date_enabled'          => $this->_dateEnabled,
+            'contact_ids'           => $this->_contact_ids,
+            'template_id'           => $this->_template_id,
         );
     }
 }
