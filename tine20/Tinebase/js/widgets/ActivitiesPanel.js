@@ -11,6 +11,10 @@
 
 Ext.ns('Tine.widgets', 'Tine.widgets.activities');
 
+const tagStyle = require('./tags/tagStyle');
+const tagHistory = require('./tags/tagHistory');
+const { getTagsCache } = require('./tags/TagsCache');
+
 
 /************************* tab panel *********************************/
 
@@ -160,6 +164,11 @@ Tine.widgets.activities.ActivitiesTabPanel = Ext.extend(Ext.Panel, {
                     renderer = Tine.widgets.grid.RendererManager.get(appName, recordClass, field.name, Tine.widgets.grid.RendererManager.CATEGORY_GRIDPANEL),
                     isRecordField = ['record', 'records'].indexOf(_.get(field, 'fieldDefinition.type')) >= 0;
 
+                if (field.name === 'tags' || _.get(field, 'fieldDefinition.type') === 'tag') {
+                    note = this.renderTagChanges(note, field, encodedLabel, record, protect);
+                    return;
+                }
+
                 if (regexp.test(note)) {
                     note = note.replace(regexp, (all, label, oldValue, arrow, newValue) => {
                         if (! isRecordField) {
@@ -182,6 +191,67 @@ Tine.widgets.activities.ActivitiesTabPanel = Ext.extend(Ext.Panel, {
         }
 
         return note.replace(/\u0000(\d+)\u0000/g, (match, idx) => htmlParts[idx]);
+    },
+
+    /**
+     * render the tag changes of a note as tags (the note contains the ids or the names of the tags)
+     *
+     * @param {String} note html encoded note
+     * @param {Object} field definition of the tags field
+     * @param {String} encodedLabel
+     * @param {Tine.Tinebase.data.Record|Object} record of the edit dialog
+     * @param {Function} protect see noteRenderer
+     * @return {String} note
+     */
+    renderTagChanges: function(note, field, encodedLabel, record, protect) {
+        const _ = window.lodash;
+        const decode = Ext.util.Format.htmlDecode;
+        const encode = Ext.util.Format.htmlEncode;
+        const label = field.label ? encodedLabel : encode(window.i18n._('Tags'));
+        const fieldRegExp = `(${_.escapeRegExp(field.name)}|${_.escapeRegExp(encodedLabel)})`;
+        // NOTE: the server writes the actions in the language of the user who changed the record
+        const actions = _.fromPairs(['added', 'removed', 'modified'].map((action) => [action, window.i18n._hidden(action)]));
+
+        // the tags of the record and the tags the user may use
+        const knownTags = [].concat(_.get(record, 'data.tags') || [], getTagsCache().getData() || [])
+            .map((tag) => (tag && _.isFunction(tag.beginEdit) ? tag.data : tag))
+            .filter((tag) => tag && tag.id);
+        const renderTag = (tag, name) => {
+            if (tag) {
+                return tagStyle.label(tag);
+            }
+            // unknown tag (e.g. deleted or a personal tag of another user) -> neutral color
+            return name ? tagStyle.label({ name }, { state: 'none' })
+                : tagStyle.label({ name: window.i18n._('No Information') }, { state: 'none', qtip: false });
+        };
+        const renderChange = (action, count, tagsHtml) => `${count} ${encode(actions[action])}: ${tagsHtml}`;
+
+        // ids of the old and the new tags
+        note = note.replace(new RegExp(` ${fieldRegExp} \\(([^\u0000]*?) -&gt; ([^)\u0000]*)\\)`), (all, l, oldValue, newValue) => {
+            const oldIds = tagHistory.parseIds(decode(oldValue));
+            const newIds = tagHistory.parseIds(decode(newValue));
+            if (!oldIds || !newIds) return all;
+
+            const { added, removed } = tagHistory.diffIds(oldIds, newIds);
+            const changes = [['added', added], ['removed', removed]].filter(([, ids]) => ids.length).map(([action, ids]) => {
+                return renderChange(action, ids.length, ids.map((id) => renderTag(_.find(knownTags, { id }))).join(' '));
+            });
+            return changes.length ? protect(`${label} (${changes.join(' - ')})`) : all;
+        });
+
+        // added / removed tags by name
+        note = note.replace(new RegExp(` ${fieldRegExp} \\(([^)\u0000]+)\\)`), (all, l, value) => {
+            const changes = tagHistory.parseChanges(decode(value), actions);
+            if (!changes) return all;
+
+            return protect(`${label} (${changes.map(({ action, count, text, names }) => {
+                return renderChange(action, count, names && action !== 'modified'
+                    ? names.map((name) => renderTag(_.find(knownTags, { name }), name)).join(' ')
+                    : encode(text));
+            }).join(' - ')})`);
+        });
+
+        return note;
     },
 
     /**
