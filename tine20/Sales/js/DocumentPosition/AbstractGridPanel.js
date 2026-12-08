@@ -75,7 +75,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         this.store.on('update', this.checkGroupingState, this, { buffer: 100 });
         this.store.on('remove', this.checkGroupingState, this, { buffer: 100 });
 
-        this.store.on('remove', this.onRemovePosition, this);
+        // NOTE: delayed - the view removes the row of the record after us (its listener comes later): a refresh before
+        //       that removed the row of the next record too. And a position replaced by its version of the position
+        //       dialog (removed and inserted again, see onEditDialogRecordUpdate) is in the store again then
+        this.store.on('remove', this.onRemovePosition, this, { delay: 1 });
 
         this.enableDragDrop = true;
         this.ddGroup = this.recordClass.getRecordName();
@@ -456,6 +459,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     onRemovePosition(store, record, idx) {
+        // replaced by its updated version (position dialog), not removed
+        if (this.isDestroyed || this.store.getById(record.id)) return;
         if (record !== this.quickaddRecord) {
             this.applyAutoNumbering();
             this.getView().refresh();
