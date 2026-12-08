@@ -26,7 +26,8 @@ Signatures of all helpers: `tests/e2etests/README.md` "Core Library".
   (`GridPanel.onUpdateRecord`); refresh and quick filter reload it too. A click on a row during the reload
   gets lost (no popup, empty selection). Start waiting for the grid store's `load` before the action that
   triggers it (see `refreshGridAndWaitForReady`). A check for a visible row isn't enough: it can pass on the
-  rows from before the reload.
+  rows from before the reload. To open or select the row of a record of the test, filter the grid to it with
+  `setQuickFilter` first: it waits for the load of its search, and the record may not be on the first page.
 - **Assertions:** prefer `waitForSelector` + `page.evaluate` text extraction (trim, collapse whitespace) over `toMatchElement`.
 - **Simplify:** prefer minimal, readable waiting logic over over-engineered helpers.
 
