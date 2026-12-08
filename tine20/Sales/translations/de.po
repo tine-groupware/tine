@@ -2857,3 +2857,15 @@ msgstr "MwSt.-Betrag"
 
 msgid "Total (gross)"
 msgstr "Gesamtpreis brutto"
+
+msgid "Invoice Pos."
+msgstr "Rechnungspos."
+
+msgid "Quota"
+msgstr "Kontingent"
+
+msgid "Auto invoices: the position with this number gets the billed quantity of the product"
+msgstr "Automatische Rechnungen: die Position mit dieser Nummer erhält die abgerechnete Menge des Produkts"
+
+msgid "Auto invoices: subtracted from the billed quantity of the invoice position, in its unit"
+msgstr "Automatische Rechnungen: wird von der abgerechneten Menge der Rechnungsposition abgezogen, in deren Einheit"

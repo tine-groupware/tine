@@ -172,6 +172,269 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         $this->assertNotNull($positions->find('quantity', 3.0));
     }
 
+    /**
+     * the position a product of the contract points to (invoice_position_number) gets the hours of the timesheets of
+     * the invoice: in the unit of the position (minutes), minus the quota of the product. It gets the tag 'auto filled',
+     * its other tags stay.
+     */
+    public function testProductAggregateFillsInvoicePosition(): void
+    {
+        $invoiceId = $this->_createProductAggregateInvoiceFixtures();
+        $this->_assertInvoicePositions($invoiceId, ['1' => [1.0, []], '2' => [150.0, ['auto fill test', 'auto filled']]]);
+    }
+
+    /**
+     * the billables of an unbooked auto invoice changed: the check for updates fills the position again
+     *
+     * NOTE: needs the invoice positions of document invoices (document_id), like the other checkForUpdate() tests
+     */
+    public function testProductAggregateFillsInvoicePositionOnUpdate(): void
+    {
+        $invoiceId = $this->_createProductAggregateInvoiceFixtures();
+        $this->_commitFixtures();
+        try {
+            $tsDate = $this->_referenceDate->getClone()->addDay(6);
+            $this->_timesheetController->create(new Timetracker_Model_Timesheet([
+                'account_id' => Tinebase_Core::getUser()->getId(),
+                'timeaccount_id' => $this->_timeaccountRecords->getByIndex(2)->getId(),
+                'start_date' => $tsDate,
+                'duration' => 15,
+                'description' => 'ts from ' . $tsDate,
+            ]));
+            $this->assertSame([$invoiceId], $this->_invoiceController->checkForUpdate($invoiceId));
+            // 195 minutes - 30 minutes quota, the tags of the position stay
+            $this->_assertInvoicePositions($invoiceId,
+                ['1' => [1.0, []], '2' => [165.0, ['auto fill test', 'auto filled']]]);
+        } finally {
+            Tinebase_Tags::getInstance()->deleteTags([$this->_positionTag->getId()], true);
+        }
+    }
+
+    protected ?Tinebase_Model_Tag $_positionTag = null;
+
+    /**
+     * a contract with the product 'Hours' pointing to position 2 (quota 30), its first auto invoice gets positions
+     * 1 (piece) and 2 (minutes, with a shared tag), then a timesheet of 180 minutes and the second auto invoice
+     *
+     * @return string id of the second invoice
+     */
+    protected function _createProductAggregateInvoiceFixtures(): string
+    {
+        $this->_createCostCenters();
+        $this->_createProducts();
+        $this->_createCustomers();
+        $this->_timesheetController = Timetracker_Controller_Timesheet::getInstance();
+        $this->_createTimeaccounts();
+        $timeaccountId = $this->_timeaccountRecords->getByIndex(2)->getId();
+        $tsDate = $this->_referenceDate->getClone()->subMonth(1)->addDay(5);
+        $this->_timesheetController->create(new Timetracker_Model_Timesheet([
+            'account_id' => Tinebase_Core::getUser()->getId(),
+            'timeaccount_id' => $timeaccountId,
+            'start_date' => $tsDate,
+            'duration' => 105,
+            'description' => 'ts from ' . $tsDate,
+        ]));
+
+        $startDate = $this->_referenceDate->getClone()->subMonth(1);
+        $hoursId = $this->_productRecords->find(fn($product) => null !== $product->name->find('text', 'Hours'), null)
+            ->getId();
+        $this->_createContracts([[], [], [
+            'number'       => 1,
+            'title'        => Tinebase_Record_Abstract::generateUID(),
+            'description'  => 'unittest invoice position number',
+            'container_id' => $this->_sharedContractsContainerId,
+            'billing_address_id' => $this->_addressRecords->filter(
+                Sales_Model_Address::FLD_DEBITOR_ID, $this->_customerRecords->filter('name', 'Customer3')
+                    ->getFirstRecord()->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord()->getId())
+                ->filter('type', 'billing')->getFirstRecord()->getId(),
+            'start_date' => clone $startDate,
+            'end_date' => null,
+            'products' => [[
+                'start_date' => $startDate, 'end_date' => null, 'quantity' => 1, 'interval' => 1,
+                'billing_point' => 'begin', 'product_id' => $hoursId,
+                Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER => '2',
+                Sales_Model_ProductAggregate::FLD_QUOTA => 30,
+            ]],
+        ]]);
+
+        // the first invoice has no previous invoice to take the positions from
+        $result = $this->_invoiceController->createAutoInvoices($this->_referenceDate);
+        $this->assertSame(1, $result['created_count'], print_r($result, true));
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $invoice = $invoiceController->get($result['created'][0]);
+        $units = Sales_Controller_EDocument_UnitOfMeasure::getInstance();
+        $minute = $units->getAll()->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, 'MIN');
+        $piece = $units->getAll()->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, 'H87');
+        $this->_positionTag = $this->_createSharedTag(['name' => 'auto fill test']);
+        $support = $this->_getInvoicePosition('2', 'Support', 99, $minute->getId());
+        $support->tags = new Tinebase_Record_RecordSet(Tinebase_Model_Tag::class, [$this->_positionTag]);
+        $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS} = new Tinebase_Record_RecordSet(
+            Sales_Model_DocumentPosition_Invoice::class, [
+                $this->_getInvoicePosition('1', 'Flat rate', 1, $piece->getId()),
+                $support,
+            ]);
+        $invoiceController->update($invoice);
+
+        // 180 minutes - 30 minutes quota
+        $tsDate = $this->_referenceDate->getClone()->addDay(5);
+        $this->_timesheetController->create(new Timetracker_Model_Timesheet([
+            'account_id' => Tinebase_Core::getUser()->getId(),
+            'timeaccount_id' => $timeaccountId,
+            'start_date' => $tsDate,
+            'duration' => 180,
+            'description' => 'ts from ' . $tsDate,
+        ]));
+        $result = $this->_invoiceController->createAutoInvoices($this->_referenceDate->getClone()->addMonth(1));
+        $this->assertSame(1, $result['created_count'], print_r($result, true));
+        return $result['created'][0];
+    }
+
+    protected function _getInvoicePosition(string $posNumber, string $title, float $quantity, string $unitId): Sales_Model_DocumentPosition_Invoice
+    {
+        return new Sales_Model_DocumentPosition_Invoice([
+            Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER => $posNumber,
+            Sales_Model_DocumentPosition_Invoice::FLD_TITLE => $title,
+            Sales_Model_DocumentPosition_Invoice::FLD_TYPE => Sales_Model_DocumentPosition_Invoice::POS_TYPE_PRODUCT,
+            Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY => $quantity,
+            Sales_Model_DocumentPosition_Invoice::FLD_UNIT => $unitId,
+            Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE => 2,
+            Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+            Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE => 19,
+        ], true);
+    }
+
+    /**
+     * @param array $expected pos number => [quantity, sorted tag names]
+     */
+    protected function _assertInvoicePositions(string $invoiceId, array $expected): void
+    {
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoiceId);
+        Tinebase_Record_Expander::expandRecord($invoice);
+        $positions = $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS};
+        Tinebase_Tags::getInstance()->getMultipleTagsOfRecords($positions);
+        $actual = [];
+        $prices = [];
+        foreach ($positions as $position) {
+            $posNumber = $position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER};
+            $tagNames = $position->tags->name;
+            sort($tagNames);
+            $actual[$posNumber] = [(float) $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY}, $tagNames];
+            $prices[$posNumber] = (float) $position->{Sales_Model_DocumentPosition_Invoice::FLD_POSITION_PRICE};
+        }
+        ksort($actual);
+        $this->assertSame($expected, $actual);
+        // the price follows the quantity
+        foreach ($expected as $posNumber => [$quantity]) {
+            $this->assertEqualsWithDelta($quantity * 2, $prices[$posNumber], 0.001);
+        }
+    }
+
+    /**
+     * units (also those of other apps), quota, not below 0, several product aggregates for one position, units that
+     * can't be converted
+     */
+    public function testFillPositionQuantitiesOfProductAggregates(): void
+    {
+        $units = Sales_Controller_EDocument_UnitOfMeasure::getInstance()->getAll();
+        $unitId = fn($code) => $units->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, $code)->getId();
+        $positions = new Tinebase_Record_RecordSet(Sales_Model_DocumentPosition_Invoice::class, [
+            $this->_getInvoicePosition('1', 'hours', 9, $unitId('HUR')),
+            $this->_getInvoicePosition('2', 'quota exceeds hours', 9, $unitId('HUR')),
+            $this->_getInvoicePosition('3', 'two products in minutes', 9, $unitId('MIN')),
+            $this->_getInvoicePosition('4', 'days', 9, $unitId('DAY')),
+            $this->_getInvoicePosition('5', 'pieces', 9, $unitId('C62')),
+            $this->_getInvoicePosition('6', 'nothing billed', 9, $unitId('HUR')),
+            $this->_getInvoicePosition('7', 'not pointed to', 9, $unitId('HUR')),
+            $this->_getInvoicePosition('8', 'data volume in GB', 9, $unitId('E34')),
+            $this->_getInvoicePosition('9', 'data volume in GiB', 9, $unitId('E62')),
+            $this->_getInvoicePosition('10', 'certificates and domains', 9, $unitId('C62')),
+            $this->_getInvoicePosition('11', 'vCPU hours', 9, $unitId('HUR')),
+            $this->_getInvoicePosition('12', 'memory MB hours', 9, $unitId('HUR')),
+            $this->_getInvoicePosition('13', 'storage in GB', 9, $unitId('E34')),
+        ]);
+        $productAggregates = new Tinebase_Record_RecordSet(Sales_Model_ProductAggregate::class);
+        $billableAccountables = [];
+        $addProductAggregate = function (string $posNumber, ?float $quota, array $invoicePositions)
+                use ($productAggregates, &$billableAccountables) {
+            $productAggregate = new Sales_Model_ProductAggregate([
+                'id' => Tinebase_Record_Abstract::generateUID(),
+                Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER => $posNumber,
+                Sales_Model_ProductAggregate::FLD_QUOTA => $quota,
+            ], true);
+            $productAggregates->addRecord($productAggregate);
+            $billableAccountables[] = [
+                'pa' => $productAggregate,
+                'partOfInvoice' => !empty($invoicePositions),
+                'invoicePositions' => new Tinebase_Record_RecordSet(Sales_Model_InvoicePosition::class, array_map(
+                    fn($ip) => ['quantity' => $ip[0], 'unit' => $ip[1], 'model' => $ip[2] ?? null], $invoicePositions)),
+            ];
+        };
+        $addProductAggregate('1', 0.5, [[1.75, 'hour'], [2.0, 'hour']]);
+        $addProductAggregate('2', 5, [[1.75, 'hour']]);
+        $addProductAggregate('3', 30, [[1.5, 'hour']]);
+        $addProductAggregate('3', null, [[0.25, 'hour']]);
+        $addProductAggregate('4', null, [[8, 'hour']]);
+        $addProductAggregate('5', 1, [[3, 'Piece']]);
+        $addProductAggregate('6', null, []);
+        $addProductAggregate('99', null, [[1, 'hour']]);
+        // units of other apps: data volume in bytes, pieces, Proxmox vCPU hours (MB hours can't be converted)
+        $addProductAggregate('8', null, [[3e9, 'Data Volume']]);
+        $addProductAggregate('9', 1, [[2 ** 31, 'Data Volume'], [2 ** 30, 'Data Volume']]);
+        $addProductAggregate('10', null, [[2, 'SSL Certificate'], [1, 'Domain Name Registration']]);
+        $addProductAggregate('11', null, [[5, 'Exceeding CPU time in vCPU hour']]);
+        $addProductAggregate('12', null, [[100, 'Total Memory time in MB hour']]);
+        // the data volume of storage paths is in MB
+        $addProductAggregate('13', null, [[1500, 'Data Volume', 'WebAccounting_Model_StoragePath']]);
+        $checkTag = new Tinebase_Model_Tag(['id' => Tinebase_Record_Abstract::generateUID(), 'name' => 'check']);
+
+        $this->getProtectedMethod(Sales_Controller_Invoice::class, '_fillPositionQuantitiesOfProductAggregates')
+            ->invoke($this->_invoiceController, $positions, $productAggregates, $billableAccountables, $checkTag);
+
+        $quantities = [];
+        foreach ($positions as $position) {
+            $quantities[$position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER}] =
+                (float) $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY};
+        }
+        $this->assertSame([
+            '1' => 3.25,
+            '2' => 0.0,
+            '3' => 75.0,
+            '4' => 9.0, // hours can't be converted to days: kept
+            '5' => 2.0,
+            '6' => 0.0,
+            '7' => 9.0,
+            '8' => 3.0,
+            '9' => 2.0,
+            '10' => 3.0,
+            '11' => 5.0,
+            '12' => 9.0, // MB hours can't be converted: kept
+            '13' => 1.5,
+        ], $quantities);
+        // filled (also with 0): 'auto filled', not convertible: the check tag
+        $tags = [];
+        foreach ($positions as $position) {
+            $tags[$position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER}] =
+                $position->tags instanceof Tinebase_Record_RecordSet ? $position->tags->name : [];
+        }
+        $this->assertSame([
+            '1' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '2' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '3' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '4' => ['check'],
+            '5' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '6' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '7' => [],
+            '8' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '9' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '10' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '11' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+            '12' => ['check'],
+            '13' => [Sales_Controller_Invoice::AUTO_FILLED_TAG],
+        ], $tags);
+        $autoFilledTag = Tinebase_Tags::getInstance()->getTagByName(Sales_Controller_Invoice::AUTO_FILLED_TAG);
+        $this->assertSame(Tinebase_Model_Tag::TYPE_SHARED, $autoFilledTag->type);
+    }
+
     public function testXRechnungAttachment()
     {
         $this->_createFullFixtures();

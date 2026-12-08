@@ -23,6 +23,12 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
     /** @use Tinebase_Controller_SingletonTrait<Sales_Controller_Invoice> */
     use Tinebase_Controller_SingletonTrait;
 
+    /**
+     * shared tags of auto invoice positions: to check by hand / quantity filled from the billables of a product
+     */
+    public const CHECK_TAG = 'kontrollieren';
+    public const AUTO_FILLED_TAG = 'auto filled';
+
     protected $_cachedProducts = NULL;
     
     /**
@@ -542,8 +548,10 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             }
 
             $ba['partOfInvoice'] = true;
-        
-            $invoicePositions = $invoicePositions->merge($this->_getInvoicePositionsFromBillables($billables, $ba['ac']));
+
+            // the invoice positions of each product aggregate fill the invoice document position it points to
+            $ba['invoicePositions'] = $this->_getInvoicePositionsFromBillables($billables, $ba['ac']);
+            $invoicePositions = $invoicePositions->merge($ba['invoicePositions']);
         
             list($startDate, $endDate) = $ba['ac']->getInterval();
         
@@ -711,8 +719,9 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 return [];
             }
             $this->_currentMonthToBill = clone $invoice->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE};
+            $productAggregates = $this->_findProductAggregates();
             list(, $billableAccountables) = $this->_prepareInvoiceRelationsAndFindBillableAccountables(
-                $this->_findProductAggregates());
+                $productAggregates);
             list($invoicePositions, $earliestStartDate, $latestEndDate) =
                 $this->_findInvoicePositionsAndInvoiceInterval($billableAccountables);
         } finally {
@@ -766,6 +775,22 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
 
             // replaces the invoice positions (dependent records)
             $invoice->invoice_positions = $invoicePositions;
+
+            // the positions the product aggregates point to get the quantities of the recreated invoice positions
+            if (!empty($this->_getProductAggregatesFillingPositions($productAggregates))) {
+                if (!$invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS} instanceof Tinebase_Record_RecordSet) {
+                    (new Tinebase_Record_Expander(Sales_Model_Document_Invoice::class, [
+                        Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                            Sales_Model_Document_Invoice::FLD_POSITIONS => [],
+                        ],
+                    ]))->expand(new Tinebase_Record_RecordSet(Sales_Model_Document_Invoice::class, [$invoice]));
+                }
+                $this->_fillPositionQuantitiesOfProductAggregates(
+                    $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS},
+                    $productAggregates,
+                    $billableAccountables
+                );
+            }
             if ($earliestStartDate) {
                 $invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START} = $earliestStartDate;
             }
@@ -978,7 +1003,14 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
      */
     protected function _getOrCreateCheckTag(): Tinebase_Model_Tag
     {
-        $tagName = 'kontrollieren';
+        return $this->_getOrCreatePositionTag(self::CHECK_TAG);
+    }
+
+    /**
+     * get or create a shared tag for invoice document positions
+     */
+    protected function _getOrCreatePositionTag(string $tagName): Tinebase_Model_Tag
+    {
         $tagsController = Tinebase_Tags::getInstance();
 
         $tag = $tagsController->searchTags(new Tinebase_Model_TagFilter([
@@ -1198,6 +1230,15 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                             }
                         }
                     }
+                }
+
+                if ($positions instanceof Tinebase_Record_RecordSet) {
+                    $this->_fillPositionQuantitiesOfProductAggregates(
+                        $positions,
+                        $productAggregates,
+                        $billableAccountables,
+                        $checkTag
+                    );
                 }
 
                 // prepare invoice
@@ -1452,6 +1493,230 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         return $invoicePositions;
     }
     
+    /**
+     * @param Tinebase_Record_RecordSet<Sales_Model_ProductAggregate> $productAggregates
+     * @return array<string, Sales_Model_ProductAggregate> the product aggregates with an invoice position number, by id
+     */
+    protected function _getProductAggregatesFillingPositions(Tinebase_Record_RecordSet $productAggregates): array
+    {
+        $result = [];
+        foreach ($productAggregates as $productAggregate) {
+            if ('' !== trim((string) $productAggregate->{Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER})) {
+                $result[$productAggregate->getId()] = $productAggregate;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * auto invoices: the position (pos_number) a product aggregate of the contract points to (invoice_position_number)
+     * gets the quantity of the invoice positions (billables) of the product aggregate in this invoice, converted to the
+     * unit of the position, minus the quota of the product aggregate, not below 0 (0 if nothing was billed). Several
+     * product aggregates pointing to the same position add up. The filled positions get the shared tag 'auto filled'
+     * (also if 0 is set).
+     *
+     * if a unit can't be converted, the position keeps its quantity and gets the check tag
+     *
+     * @param Tinebase_Record_RecordSet<Sales_Model_DocumentPosition_Invoice> $positions positions of the invoice
+     * @param Tinebase_Record_RecordSet<Sales_Model_ProductAggregate> $productAggregates of the contract
+     * @param array $billableAccountables see _findInvoicePositionsAndInvoiceInterval()
+     * @param Tinebase_Model_Tag|null $checkTag
+     */
+    protected function _fillPositionQuantitiesOfProductAggregates(
+        Tinebase_Record_RecordSet $positions,
+        Tinebase_Record_RecordSet $productAggregates,
+        array $billableAccountables,
+        ?Tinebase_Model_Tag $checkTag = null
+    ): void {
+        $quantities = [];
+        $targets = [];
+        $failed = [];
+        foreach ($this->_getProductAggregatesFillingPositions($productAggregates) as $paId => $productAggregate) {
+            $posNumber = trim((string) $productAggregate->{Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER});
+            $position = $targets[$posNumber] ?? $positions->find(fn($position) => $posNumber ===
+                trim((string) $position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER}), null);
+            if (null === $position) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' contract '
+                    . $this->_currentBillingContract?->getId() . ': no invoice position ' . $posNumber
+                    . ' for the product aggregate ' . $paId);
+                continue;
+            }
+            $targets[$posNumber] = $position;
+            $unitCode = $this->_getUnitOfMeasureCode($position->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT});
+
+            $quantity = 0.0;
+            foreach ($billableAccountables as $ba) {
+                if (!($ba['partOfInvoice'] ?? false) || $ba['pa']->getId() !== $paId) {
+                    continue;
+                }
+                /** @var Sales_Model_InvoicePosition $invoicePosition */
+                foreach ($ba['invoicePositions'] as $invoicePosition) {
+                    $factor = $this->_getUnitConversionFactor(
+                        $invoicePosition->unit,
+                        $unitCode,
+                        $invoicePosition->model
+                    );
+                    if (null === $factor) {
+                        Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' contract '
+                            . $this->_currentBillingContract?->getId() . ': can not convert the unit "'
+                            . $invoicePosition->unit . '" of the product aggregate ' . $paId . ' to the unit "'
+                            . $unitCode . '" of invoice position ' . $posNumber . ', keeping its quantity');
+                        $failed[$posNumber] = true;
+                        continue 3;
+                    }
+                    $quantity += (float) $invoicePosition->quantity * $factor;
+                }
+            }
+
+            $quantities[$posNumber] = ($quantities[$posNumber] ?? 0.0)
+                + max(0.0, $quantity - (float) $productAggregate->{Sales_Model_ProductAggregate::FLD_QUOTA});
+        }
+
+        $autoFilledTag = null;
+        foreach ($targets as $posNumber => $position) {
+            if (isset($failed[$posNumber])) {
+                $this->_addTagToPosition($position, $checkTag ??= $this->_getOrCreateCheckTag());
+                continue;
+            }
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' contract '
+                    . $this->_currentBillingContract?->getId() . ': quantity of invoice position ' . $posNumber . ': '
+                    . $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} . ' -> '
+                    . $quantities[$posNumber]);
+            }
+            $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} = round($quantities[$posNumber], 4);
+            // also if 0 is set
+            $autoFilledTag ??= $this->_getOrCreatePositionTag(self::AUTO_FILLED_TAG);
+            $this->_addTagToPosition($position, $autoFilledTag);
+        }
+    }
+
+    /**
+     * adds the tag to the tags of the position - the tags of a saved position are loaded first, otherwise saving the
+     * position would remove them
+     */
+    protected function _addTagToPosition(Sales_Model_DocumentPosition_Invoice $position, Tinebase_Model_Tag $tag): void
+    {
+        if (is_array($position->tags)) {
+            $position->tags = new Tinebase_Record_RecordSet(Tinebase_Model_Tag::class, $position->tags);
+        } elseif (!$position->tags instanceof Tinebase_Record_RecordSet) {
+            $position->tags = $position->getId() ? Tinebase_Tags::getInstance()->getTagsOfRecord($position)
+                : new Tinebase_Record_RecordSet(Tinebase_Model_Tag::class, []);
+        }
+        if (false === $position->tags->getById($tag->getId())) {
+            $position->tags->addRecord(clone $tag);
+        }
+    }
+
+    /**
+     * @param Sales_Model_EDocument_UnitOfMeasure|array|string|null $unit unit (or its id) of a document position
+     * @return string|null the code (UN/ECE Recommendation N°20) of the unit
+     */
+    protected function _getUnitOfMeasureCode($unit): ?string
+    {
+        if ($unit instanceof Sales_Model_EDocument_UnitOfMeasure) {
+            return $unit->{Sales_Model_EDocument_UnitOfMeasure::FLD_CODE};
+        }
+        if (is_array($unit)) {
+            return $unit[Sales_Model_EDocument_UnitOfMeasure::FLD_CODE]
+                ?? $this->_getUnitOfMeasureCode($unit['id'] ?? null);
+        }
+        if (is_string($unit) && '' !== $unit) {
+            try {
+                return Sales_Controller_EDocument_UnitOfMeasure::getInstance()->get($unit)
+                    ->{Sales_Model_EDocument_UnitOfMeasure::FLD_CODE};
+            } catch (Tinebase_Exception_NotFound) {
+            }
+        }
+        return null;
+    }
+
+    /**
+     * the units of the billables (Sales_Model_Accountable_Interface::getUnit(), lower case) as unit of measure
+     * (UN/ECE Recommendation N°20 code) and the factor from the billable's quantity to it
+     */
+    protected const BILLABLE_UNITS = [
+        'hour'                      => ['HUR', 1.0], // Timetracker
+        'piece'                     => ['H87', 1.0], // Sales_Model_ProductAggregate
+        // accountables of other apps (hosting / accounting)
+        'data volume'               => ['AD', 1.0], // bytes
+        'user account'              => ['H87', 1.0],
+        'domain name registration'  => ['H87', 1.0],
+        'ssl certificate'           => ['H87', 1.0],
+    ];
+
+    /**
+     * accountables whose billables give a unit in another scale than BILLABLE_UNITS: model => unit => [code, factor]
+     */
+    protected const BILLABLE_UNITS_BY_MODEL = [
+        // the data volume of storage / backup paths is in MB (the client renders it multiplied by 1000²)
+        'WebAccounting_Model_StoragePath'   => ['data volume' => ['4L', 1.0]],
+        'WebAccounting_Model_BackupPath'    => ['data volume' => ['4L', 1.0]],
+    ];
+
+    /**
+     * units of measure that can be converted into each other: code => size in the base unit of the group
+     */
+    protected const UNIT_OF_MEASURE_GROUPS = [
+        // units of time without ambiguity (a day of work is not 24 hours)
+        'time'  => ['SEC' => 1, 'MIN' => 60, 'HUR' => 3600],
+        'data'  => [
+            'AD'  => 1,
+            '2P'  => 1e3, '4L'  => 1e6, 'E34' => 1e9, 'E35' => 1e12, 'E36' => 1e15,
+            'E64' => 2 ** 10, 'E63' => 2 ** 20, 'E62' => 2 ** 30, 'E61' => 2 ** 40, 'E60' => 2 ** 50, 'E59' => 2 ** 60,
+        ],
+        // piece and one
+        'piece' => ['H87' => 1, 'C62' => 1],
+    ];
+
+    /**
+     * @param string|null $unit unit of a billable (Sales_Model_Accountable_Interface::getUnit(), e.g. 'hour', 'Piece')
+     * @param string|null $code unit (UN/ECE Recommendation N°20 code) of the document position
+     * @param string|null $model model of the accountable (Sales_Model_InvoicePosition::model)
+     * @return float|null factor to convert a quantity of $unit to $code, null if not convertible
+     */
+    protected function _getUnitConversionFactor(?string $unit, ?string $code, ?string $model = null): ?float
+    {
+        if (null === $code || '' === trim((string) $unit)) {
+            // nothing to convert
+            return 1.0;
+        }
+        [$from, $factor] = $this->_getBillableUnitOfMeasure($unit, $model);
+        $to = strtoupper($code);
+        if ($from === $to) {
+            return $factor;
+        }
+        foreach (self::UNIT_OF_MEASURE_GROUPS as $sizes) {
+            if (isset($sizes[$from], $sizes[$to])) {
+                return $factor * $sizes[$from] / $sizes[$to];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param string $unit unit of a billable
+     * @param string|null $model model of the accountable
+     * @return array{0: string, 1: float} unit of measure code and the factor from the billable's quantity to it
+     */
+    protected function _getBillableUnitOfMeasure(string $unit, ?string $model = null): array
+    {
+        $unit = strtolower(trim($unit));
+        if (null !== $model && isset(self::BILLABLE_UNITS_BY_MODEL[$model][$unit])) {
+            return self::BILLABLE_UNITS_BY_MODEL[$model][$unit];
+        }
+        if (isset(self::BILLABLE_UNITS[$unit])) {
+            return self::BILLABLE_UNITS[$unit];
+        }
+        // virtual machines (Proxmox): vCPU hours are hours. Memory / storage are given in MB / GB hours,
+        // there is no unit of measure for them
+        if (preg_match('/^(total|inclusive|exceeding) cpu time in vcpu hour$/', $unit)) {
+            return ['HUR', 1.0];
+        }
+        // the unit may be a unit of measure code already
+        return [strtoupper($unit), 1.0];
+    }
+
     /**
      * inspect creation of one record (before create)
      *
