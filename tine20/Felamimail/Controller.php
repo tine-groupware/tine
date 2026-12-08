@@ -337,4 +337,154 @@ class Felamimail_Controller extends Tinebase_Controller_Event
             [TMFA::FIELD => SSO_Model_RelyingParty::FLD_NAME, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => 'email.' . Tinebase_Core::getUrl(Tinebase_Core::GET_URL_HOST)],
         ]));
     }
+
+    /**
+     * converts the legacy vacation templates (*.tpl files) to twig templates
+     *
+     * @return array the created / updated twig templates
+     */
+    public function convertVacationTemplates(bool $overwrite = true): array
+    {
+        $fs = Tinebase_FileSystem::getInstance();
+        $appId = Tinebase_Application::getInstance()->getApplicationByName('Felamimail')->getId();
+
+        $templateContainerId = Felamimail_Config::getInstance()->{Felamimail_Config::VACATION_TEMPLATES_CONTAINER_ID};
+        $nodes = new Tinebase_Record_RecordSet(Tinebase_Model_Tree_Node::class);
+
+        if (!empty($templateContainerId)) {
+            try {
+                $node = $fs->get($templateContainerId);
+                $user = Tinebase_Core::getUser();
+                if ($user instanceof Tinebase_Model_FullUser && $user->hasGrant($node, Tinebase_Model_Grants::GRANT_READ)) {
+                    $nodes->mergeById($fs->getTreeNodeChildren($templateContainerId));
+                }
+            } catch (Throwable $t) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::'
+                    . __LINE__ . ' Could not get template files: ' . $t->getMessage());
+            }
+        }
+
+        try {
+            $dirPath = rtrim($fs->getApplicationBasePath(
+                Felamimail_Config::APP_NAME,
+                Tinebase_FileSystem::FOLDER_TYPE_SHARED
+            ), '/') . '/Vacation Templates';
+            if ($fs->isDir($dirPath)) {
+                // both sources might point to the same folder -> merge by id
+                $nodes->mergeById($fs->scanDir($dirPath . '/'));
+            }
+        } catch (Throwable $t) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::'
+                . __LINE__ . ' Could not get shared template files: ' . $t->getMessage());
+        }
+
+        $created = [];
+
+        foreach ($nodes as $node) {
+            if ($node->type !== Tinebase_Model_Tree_FileObject::TYPE_FILE
+                || !preg_match('/\.tpl$/i', $node->name)
+            ) {
+                continue;
+            }
+            $newTemplatePath = Felamimail_Sieve_Vacation::TEMPLATE_PATH_PREFIX
+                . preg_replace('/\.tpl$/i', '', $node->name) . '.text.twig';
+
+            try {
+                $twigTmpl = Tinebase_Controller_TwigTemplate::getInstance()->getByPath($newTemplatePath, skipAcl: true);
+            } catch (Zend_Db_Exception $zde) {
+                $twigTmpl = null;
+            }
+
+            if (!$overwrite && $twigTmpl) {
+                $this->_migrateVacationTemplateId($node->getId(), $newTemplatePath);
+                continue;
+            }
+
+            $rh = $fs->fopen($fs->getPathOfNode($node->getId(), true), 'r');
+            $twigContent = $this->_convertLegacyVacationTemplate(stream_get_contents($rh));
+            $fs->fclose($rh);
+
+            if ($twigTmpl) {
+                $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_TWIG_TEMPLATE} = $twigContent;
+                $twigTmpl = Tinebase_Controller_TwigTemplate::getInstance()->update($twigTmpl);
+            } else {
+                $twigTmpl = Tinebase_Controller_TwigTemplate::getInstance()->create(new Tinebase_Model_TwigTemplate([
+                    Tinebase_Model_TwigTemplate::FLD_APPLICATION_ID => $appId,
+                    Tinebase_Model_TwigTemplate::FLD_PATH           => $newTemplatePath,
+                    Tinebase_Model_TwigTemplate::FLD_TWIG_TEMPLATE  => $twigContent,
+                    Tinebase_Model_TwigTemplate::FLD_IS_ORIGINAL    => true,
+                    Tinebase_Model_TwigTemplate::FLD_HAS_ORIGINAL   => true,
+                ]));
+            }
+
+            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
+                __METHOD__ . '::' . __LINE__ . ' convert legacy vacation template to path: ' . $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_PATH});
+
+            $this->_migrateVacationTemplateId($node->getId(), $newTemplatePath);
+            $created[] = $twigTmpl->toArray();
+        }
+
+        return $created;
+    }
+
+    /**
+     * the vacations of a legacy template have the id of its file as template_id -> the path of the converted template
+     */
+    protected function _migrateVacationTemplateId(string $nodeId, string $templatePath): void
+    {
+        $db = Tinebase_Core::getDb();
+        $count = $db->update(
+            SQL_TABLE_PREFIX . 'felamimail_sieve_vacation',
+            ['template_id' => $templatePath],
+            $db->quoteInto($db->quoteIdentifier('template_id') . ' = ?', $nodeId)
+        );
+
+        if ($count && Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' ' . $count
+                . ' vacation(s) use the converted template ' . $templatePath);
+        }
+    }
+
+    /**
+     * legacy placeholders -> twig variables, the representatives are handled like the removed
+     *  Felamimail_Controller_Sieve::_doMessageSubstitutions() did
+     *
+     * the result is a template of a template: the variables are rendered when the sieve script is created
+     */
+    protected function _convertLegacyVacationTemplate(string $content): string
+    {
+        $representative = fn(int $n): string =>
+            " {representation-n_fn-$n} ({representation-email-$n}) {representation-tel_work-$n}";
+        $none = '{% if not representative1 and not representative2 %}';
+        $content = str_replace([
+            ' or' . $representative(2) . ' instead.',
+            ' oder' . $representative(2) . '.',
+            $representative(1),
+            ' Bitte kontaktieren Sie',
+            ' Please contact',
+        ], [
+            '{% if representative2 %} or' . $representative(2) . ' instead.{% endif %}',
+            '{% if representative2 %} oder' . $representative(2) . '.{% endif %}',
+            '{% if representative1 %}' . $representative(1) . '{% endif %}',
+            ' Bitte kontaktieren Sie' . $none . ' andere Kollegen.{% endif %}',
+            ' Please contact' . $none . ' other colleagues.{% endif %}',
+        ], $content);
+
+        $content = preg_replace([
+            '/\{(startDate|endDate)-([a-z]{2}_[A-Z]{2})\}/',
+            '/\{representation-(\w+)-(\d)\}/',
+            '/\{owncontact-(\w+)\}/',
+            '/\{([\w.]+)\}/',
+            // twig removes the line break after a tag
+            '/%\}(\r?\n)/',
+        ], [
+            "{{ $1|localizeddate('medium', 'none', '$2') }}",
+            '{{ representative$2.$1 }}',
+            '{{ ownContact.$1 }}',
+            '{{ $1 }}',
+            '%}$1$1',
+        ], $content);
+
+        return preg_replace('/\{\{.*?\}\}|\{%.*?%\}/', '{{"$0"}}', $content);
+    }
 }

@@ -105,8 +105,15 @@ const AbstractMixin = {
 
     computePrice() {
         if (this.isProductType()) {
-            // no unit price (e.g. cleared, or a part of a bundle): no prices and no tax rate - nothing to print or to sum up
             // NOTE: like Sales_Model_DocumentPosition_Abstract::computePrice()
+            // no quantity (e.g. cleared for a heading or text entered as normal position): no unit and no unit price
+            // either - and so no prices (below). The price type stays like for a cleared price (needed by the form)
+            if ([null, undefined, ''].indexOf(this.get('quantity')) >= 0) {
+                this.set('quantity', null);
+                this.set('unit', null);
+                this.set('unit_price', null);
+            }
+            // no unit price (e.g. cleared, or a part of a bundle): no prices and no tax rate - nothing to print or to sum up
             if ([null, undefined, ''].indexOf(this.get('unit_price')) >= 0) {
                 ['position_price', 'position_discount_sum', 'position_discount_percentage', 'net_price', 'sales_tax_rate',
                     'sales_tax', 'gross_price'].forEach((fieldName) => this.set(fieldName, null));

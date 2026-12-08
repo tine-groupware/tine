@@ -69,6 +69,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             this.descriptionEditor?.destroy();
         });
         this.on('update', this.onUpdatePosition, this);
+        this.on('beforeupdaterecord', this.onBeforeUpdatePosition, this);
+        // ids of positions whose number was removed in this dialog (see hasNoNumber)
+        this.noNumberIds = new Set();
         this.on('beforeaddrecord', this.onNewProduct, this);
         this.on('beforeeditrecord', (r) => { return r !== this.quickaddRecord}, this);
         this.on('beforeremoverecord', this.onBeforeRemovePosition, this);
@@ -105,7 +108,15 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
                 this.fireEvent('change', this);
             }
         }));
-        return AbstractGridPanel.superclass.initComponent.call(this);
+        const result = AbstractGridPanel.superclass.initComponent.call(this);
+
+        // tab in the title goes to the description first (onTitleEditorKey)
+        const sm = this.getSelectionModel();
+        const onEditorKey = sm.onEditorKey;
+        sm.onEditorKey = (field, e) => {
+            if (!this.onTitleEditorKey(field, e)) onEditorKey.call(sm, field, e);
+        };
+        return result;
     },
 
     // quickadd
@@ -256,8 +267,36 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             id: pos.id,
             pos_number: pos.get('pos_number'),
             grouping: pos.get('grouping'),
-            parent_id: pos.get('parent_id')
+            parent_id: pos.get('parent_id'),
+            noNumber: this.hasNoNumber(pos)
         }));
+    },
+
+    /**
+     * the number of the position was removed on purpose (e.g. a heading entered as normal position): it stays empty and
+     * isn't counted (./numbering.js) - an empty number of a saved position (positions are numbered when they are added)
+     * or a number removed in this dialog. A new position without number gets one.
+     */
+    hasNoNumber(pos) {
+        const number = pos.get('pos_number');
+        const empty = [null, undefined].indexOf(number) >= 0 || String(number).trim() === '';
+        return empty && (this.noNumberIds.has(pos.id) || !!pos.get('creation_time'));
+    },
+
+    /**
+     * the number of a position was edited (inline or in the position dialog): empty = removed on purpose
+     */
+    onPosNumberEdited(id, number) {
+        const empty = [null, undefined].indexOf(number) >= 0 || String(number).trim() === '';
+        this.noNumberIds[empty ? 'add' : 'delete'](id);
+    },
+
+    // position dialog: the updated position replaces the one in the grid
+    onBeforeUpdatePosition(updatedPosition) {
+        const position = this.store.getById(updatedPosition.id);
+        if (position && String(position.get('pos_number') ?? '') !== String(updatedPosition.get('pos_number') ?? '')) {
+            this.onPosNumberEdited(updatedPosition.id, updatedPosition.get('pos_number'));
+        }
     },
 
     /**
@@ -347,12 +386,12 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     /**
-     * the description is shown below the title in the title cell - it gets an own textarea editor on top of it
-     * (enter: new line, ctrl/cmd + enter or leaving the field: done, esc: cancel)
+     * the edit event of the description of a position, null if it can't be edited - same rules as for the cell
+     * editors (read only grid, position type, ...)
      */
-    startDescriptionEditing(row, el) {
+    getDescriptionEditEvent(row) {
         const record = this.store.getAt(row);
-        if (!record) return;
+        if (!record) return null;
         const e = {
             grid: this,
             record,
@@ -362,15 +401,73 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             column: this.colModel.findColumnIndex('title'),
             cancel: false
         };
-        // same rules as for the cell editors (read only grid, position type, ...)
-        if (this.fireEvent('beforeedit', e) === false || e.cancel) return;
+        return this.fireEvent('beforeedit', e) === false || e.cancel ? null : e;
+    },
+
+    /**
+     * the description is shown below the title in the title cell - it gets an own textarea editor on top of it
+     * (enter: new line, ctrl/cmd + enter or leaving the field: done, esc: cancel, tab: the next / previous cell)
+     *
+     * @param {Number} row
+     * @param {HTMLElement} el the description, default: the one of the row (also an empty one, hidden then)
+     * @return {Boolean} the editor was started
+     */
+    startDescriptionEditing(row, el) {
+        const e = this.getDescriptionEditEvent(row);
+        el = el || this.getView().getCell(row, e?.column)?.querySelector('.sales-document-positiongrid-description');
+        if (!e || !el) return false;
 
         this.stopEditing();
+        // an empty description is hidden: shown while it is edited (see hide of the editor)
+        Ext.fly(el).removeClass('sales-document-positiongrid-description-empty');
         const editor = this.getDescriptionEditor();
-        editor.editingRecord = record;
+        editor.editingRecord = e.record;
         editor.editingEvent = e;
-        editor.startEdit(el, record.get('description') || '');
+        editor.startEdit(el, e.record.get('description') || '');
         editor.field.autoSize();
+        return true;
+    },
+
+    /**
+     * tab order of a position: title -> description -> next cell (shift + tab: the other way round), also if the
+     * position has no description yet - so a description is entered without the position dialog
+     *
+     * @return {Boolean} handled (the description editor was started)
+     */
+    onTitleEditorKey(field, e) {
+        const ed = this.activeEditor;
+        const titleCol = this.colModel.findColumnIndex('title');
+        if (e.getKey() !== e.TAB || !ed) return false;
+
+        const sm = this.getSelectionModel();
+        let row = null;
+        if (!e.shiftKey && ed.col === titleCol) {
+            row = ed.row;
+        } else if (e.shiftKey) {
+            // the previous cell is the title: its description comes before
+            const prev = this.walkCells(ed.row, ed.col - 1, -1, sm.acceptsNav, sm);
+            row = prev && prev[1] === titleCol ? prev[0] : null;
+        }
+        if (row === null || !this.getDescriptionEditEvent(row)) return false;
+
+        e.stopEvent();
+        ed.completeEdit();
+        return this.startDescriptionEditing(row);
+    },
+
+    onDescriptionEditorKey(editor, e) {
+        if (e.getKey() !== e.TAB) return;
+        e.stopEvent();
+        const row = editor.editingEvent.row;
+        const titleCol = editor.editingEvent.column;
+        editor.completeEdit();
+        if (e.shiftKey) {
+            this.startEditing(row, titleCol);
+        } else {
+            const sm = this.getSelectionModel();
+            const next = this.walkCells(row, titleCol + 1, 1, sm.acceptsNav, sm);
+            if (next) this.startEditing(next[0], next[1]);
+        }
     },
 
     getDescriptionEditor() {
@@ -395,7 +492,11 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
                     // saved, unchanged or cancelled
                     hide: (editor) => {
                         editor.boundEl?.setStyle('min-height', '');
-                    }
+                        if (!editor.editingRecord?.get('description')) {
+                            editor.boundEl?.addClass('sales-document-positiongrid-description-empty');
+                        }
+                    },
+                    specialkey: (field, e) => this.onDescriptionEditorKey(editor, e)
                 }
             });
             // the row grows with the editor: the (hidden) description keeps the height of the textarea
@@ -412,7 +513,15 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     // inline edit
     onAfterEditPosition(e) {
-        if (e.field === 'pos_number' || !e.field) {
+        if (e.field === 'pos_number') {
+            this.onPosNumberEdited(e.record.id, e.value);
+        }
+        if ((e.field === 'pos_number' || !e.field) && this.hasNoNumber(e.record)) {
+            // a number removed on purpose (e.g. a heading entered as normal position) stays empty - like for a removed
+            // position, an automatic range closes the gap (the ranges are still the ones of before the edit)
+            this.applyAutoNumbering();
+            this.getView().refresh();
+        } else if (e.field === 'pos_number' || !e.field) {
             // a number edited by hand: its range is no longer numbered automatically (unless it fits)
             this.autoRanges = getAutoRanges(this.getNumberingPositions());
         }
@@ -498,9 +607,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     titleRenderer(value, metadata, record) {
         let str = '<div class="sales-document-positiongrid-title">' + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
-        if (record.get('description')) {
-            str += '<div class="sales-document-positiongrid-description">' + Tine.Tinebase.EncodingHelper.encode(record.get('description')) + '</div>';
-        }
+        // NOTE: also an empty description (hidden): the description editor is shown on top of it (tab in the title)
+        str += '<div class="sales-document-positiongrid-description'
+            + (record.get('description') ? '' : ' sales-document-positiongrid-description-empty') + '">'
+            + Tine.Tinebase.EncodingHelper.encode(record.get('description') || '') + '</div>';
         return str;
     },
 

@@ -12,15 +12,19 @@
 /**
  * markdown in docx exports (twig function renderMarkdown())
  *
- * Supported - and only these: bullet lists ("- ", "* ", "+ ", indented for sub items), bold (**text**, __text__),
- * italic (*text*, _text_), underlined (<u>text</u>, like the web client renders it) and strikethrough (~~text~~).
+ * Supported - and only these:
+ * - headings: a paragraph underlined with === (level 1) or --- (level 2), bold and bigger than the template text
+ * - bullet lists ("- ", "* ", "+ ") and numbered lists ("1. ", "1) "), indented for sub items
+ * - block quotes (lines starting with >): indented by a tab (per level), their content can be formatted
+ * - bold (**text**, __text__), italic (*text*, _text_), underlined (<u>text</u>, like the web client renders it) and
+ *   strikethrough (~~text~~)
  * Everything else stays text as it is.
  *
  * Two steps, because the twig output of the docx exports gets escaped (json / html, htmlspecialchars) and a
  * placeholder sits inside a run of the template, whose formatting (font, size ...) has to be kept:
  * 1. toMarkedText(): the twig function returns the text with markers (characters of the unicode private use area,
- *    they survive the escaping) for the formatting, bullets as "•" + tab, line breaks as "\n" (the exports turn them
- *    into <w:br/>)
+ *    they survive the escaping) for the formatting, bullets / numbers as "•" / "1." + tab, quotes indented by tabs,
+ *    line breaks as "\n" (the exports turn them into <w:br/>)
  * 2. applyMarkers(): after the export, the runs that contain markers are split into runs with the formatting added
  *    to the run properties of the template run
  *
@@ -38,10 +42,21 @@ class Tinebase_Export_Richtext_DocxMarkdown
     public const STRIKE_ON = "\u{E8F6}";
     public const STRIKE_OFF = "\u{E8F7}";
     public const TAB = "\u{E8F8}";
+    public const HEADING1_ON = "\u{E8F9}";
+    public const HEADING1_OFF = "\u{E8FA}";
+    public const HEADING2_ON = "\u{E8FB}";
+    public const HEADING2_OFF = "\u{E8FC}";
 
     public const BULLET = "\u{2022}";
 
-    protected const MARKER_REGEX = '/[\x{E8F0}-\x{E8F8}]/u';
+    protected const MARKER_CLASS = '[\x{E8F0}-\x{E8FC}]';
+    protected const MARKER_REGEX = '/' . self::MARKER_CLASS . '/u';
+
+    /**
+     * headings are bold and bigger than the template run: factor for its font size, size (half points) if the run
+     * has none
+     */
+    protected const HEADING_SIZES = ['h1' => [1.5, 32], 'h2' => [1.25, 28]];
 
     /**
      * order of the run properties (EG_RPrBase), w:rPrChange comes last
@@ -58,42 +73,110 @@ class Tinebase_Export_Richtext_DocxMarkdown
     public static function toMarkedText(string $markdown): string
     {
         $markdown = preg_replace(self::MARKER_REGEX, '', str_replace(["\r\n", "\r"], "\n", $markdown));
+        return self::_blocks(explode("\n", $markdown));
+    }
 
+    /**
+     * the blocks: paragraphs, headings (setext), list items and block quotes (their content recursively)
+     *
+     * @param string[] $lines
+     */
+    protected static function _blocks(array $lines): string
+    {
         $blocks = [];
         $gap = false;
-        foreach (explode("\n", $markdown) as $line) {
+        foreach ($lines as $line) {
             $line = rtrim($line);
             if ('' === $line) {
                 $gap = !empty($blocks);
                 continue;
             }
             $last = array_key_last($blocks);
-            if (preg_match('/^( *)[-*+][ \t]+(.*)$/', $line, $m)) {
-                $blocks[] = ['item' => true, 'level' => intdiv(strlen($m[1]), 2), 'text' => $m[2], 'gap' => $gap];
-            } elseif (!$gap && null !== $last) {
+            // the type of the block this line can continue
+            $previous = $gap || null === $last ? null : $blocks[$last]['type'];
+            if (preg_match('/^ {0,3}> ?(.*)$/', $line, $m)) {
+                if ('quote' === $previous) {
+                    $blocks[$last]['lines'][] = $m[1];
+                } else {
+                    $blocks[] = ['type' => 'quote', 'lines' => [$m[1]], 'gap' => $gap];
+                }
+            } elseif ('paragraph' === $previous && preg_match('/^ {0,3}(=+|-+)$/', $line, $m)) {
+                $blocks[$last]['type'] = 'heading';
+                $blocks[$last]['level'] = '=' === $m[1][0] ? 1 : 2;
+            } elseif (null !== ($item = self::_listItem($line, $previous))) {
+                $blocks[] = $item + ['gap' => $gap];
+            } elseif ('quote' === $previous) {
+                // lazy continuation of the quote
+                $blocks[$last]['lines'][] = $line;
+            } elseif ('paragraph' === $previous || 'item' === $previous) {
                 // line break within a paragraph / list item (like the web client: gfm with breaks)
-                $blocks[$last]['text'] .= "\n" . ($blocks[$last]['item'] ? ltrim($line) : $line);
+                $blocks[$last]['text'] .= "\n" . ('item' === $previous ? ltrim($line) : $line);
             } else {
-                $blocks[] = ['item' => false, 'level' => 0, 'text' => $line, 'gap' => $gap];
+                $blocks[] = ['type' => 'paragraph', 'text' => $line, 'gap' => $gap];
             }
             $gap = false;
         }
 
         $result = '';
+        $indents = []; // the indents of the open list levels
+        $numbers = []; // per list level: the next number of a numbered list, null for a bullet list
         foreach ($blocks as $i => $block) {
             if ($i > 0) {
                 $result .= $block['gap'] ? "\n\n" : "\n";
             }
-            $text = self::_inline($block['text']);
-            if ($block['item']) {
-                $indent = str_repeat(self::TAB, $block['level']);
-                $result .= $indent . self::BULLET . self::TAB
-                    . str_replace("\n", "\n" . $indent . self::TAB, $text);
-            } else {
-                $result .= $text;
+            if ('item' !== $block['type']) {
+                $indents = $numbers = [];
+            }
+            switch ($block['type']) {
+                case 'item':
+                    while ($indents && end($indents) > $block['indent']) {
+                        array_pop($indents);
+                    }
+                    if (!$indents || end($indents) < $block['indent']) {
+                        $indents[] = $block['indent'];
+                    }
+                    $level = count($indents) - 1;
+                    $numbers = array_slice($numbers, 0, $level + 1);
+                    $numbered = null !== $block['number'];
+                    if (!array_key_exists($level, $numbers) || (null !== $numbers[$level]) !== $numbered) {
+                        // a new list: numbered from the number of its first item on (like markdown renderers do)
+                        $numbers[$level] = $block['number'];
+                    }
+                    $marker = $numbered ? $numbers[$level]++ . '.' : self::BULLET;
+                    $indent = str_repeat(self::TAB, $level);
+                    $result .= $indent . $marker . self::TAB
+                        . str_replace("\n", "\n" . $indent . self::TAB, self::_inline($block['text']));
+                    break;
+                case 'heading':
+                    [$on, $off] = 1 === $block['level'] ? [self::HEADING1_ON, self::HEADING1_OFF]
+                        : [self::HEADING2_ON, self::HEADING2_OFF];
+                    $result .= $on . self::_inline($block['text']) . $off;
+                    break;
+                case 'quote':
+                    // indented by a tab, every line
+                    $result .= preg_replace('/(^|\n)(?=[^\n])/u', '$1' . self::TAB, self::_blocks($block['lines']));
+                    break;
+                default:
+                    $result .= self::_inline($block['text']);
             }
         }
         return $result;
+    }
+
+    /**
+     * a bullet ("- ", "* ", "+ ") or numbered ("1. ", "1) ") list item - a numbered list interrupts a paragraph only
+     * if it starts with 1 (like commonmark)
+     */
+    protected static function _listItem(string $line, ?string $previous): ?array
+    {
+        if (preg_match('/^( *)[-*+][ \t]+(.*)$/', $line, $m)) {
+            return ['type' => 'item', 'indent' => strlen($m[1]), 'number' => null, 'text' => $m[2]];
+        }
+        $interrupts = 'paragraph' === $previous || 'quote' === $previous;
+        if (preg_match('/^( *)(\d{1,9})[.)][ \t]+(.*)$/', $line, $m) && (!$interrupts || 1 === (int)$m[2])) {
+            return ['type' => 'item', 'indent' => strlen($m[1]), 'number' => (int)$m[2], 'text' => $m[3]];
+        }
+        return null;
     }
 
     /**
@@ -282,7 +365,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
         }
 
         $pieces = [];
-        $state = ['b' => 0, 'i' => 0, 'u' => 0, 's' => 0];
+        $state = ['b' => 0, 'i' => 0, 'u' => 0, 's' => 0, 'h1' => 0, 'h2' => 0];
         $current = '';
         $flush = function () use (&$pieces, &$current, &$state) {
             if ('' !== $current) {
@@ -295,6 +378,8 @@ class Tinebase_Export_Richtext_DocxMarkdown
             self::ITALIC_ON => ['i', 1], self::ITALIC_OFF => ['i', -1],
             self::UNDERLINE_ON => ['u', 1], self::UNDERLINE_OFF => ['u', -1],
             self::STRIKE_ON => ['s', 1], self::STRIKE_OFF => ['s', -1],
+            self::HEADING1_ON => ['h1', 1], self::HEADING1_OFF => ['h1', -1],
+            self::HEADING2_ON => ['h2', 1], self::HEADING2_OFF => ['h2', -1],
         ];
 
         $parts = preg_split(
@@ -313,7 +398,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
                 continue; // empty <w:t/>
             }
             $segments = preg_split(
-                '/([\x{E8F0}-\x{E8F8}])/u',
+                '/(' . self::MARKER_CLASS . ')/u',
                 $m[1],
                 -1,
                 PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY
@@ -346,6 +431,16 @@ class Tinebase_Export_Richtext_DocxMarkdown
     protected static function _runProperties(string $base, array $state): string
     {
         $add = [];
+        foreach (self::HEADING_SIZES as $heading => [$factor, $defaultSize]) {
+            if ($state[$heading] > 0) {
+                $size = preg_match('/<w:sz w:val="(\d+)"/', $base, $m)
+                    ? (int)round((int)$m[1] * $factor) : $defaultSize;
+                $add['w:b'] = '<w:b/>';
+                $add['w:sz'] = '<w:sz w:val="' . $size . '"/>';
+                $add['w:szCs'] = '<w:szCs w:val="' . $size . '"/>';
+                break;
+            }
+        }
         if ($state['b'] > 0) {
             $add['w:b'] = '<w:b/>';
         }

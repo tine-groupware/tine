@@ -282,13 +282,13 @@ Note: with `--remote-debugging-address=0.0.0.0` everyone who can reach port 9222
 
 ### Console output
 
-The browser console of every page is proxied to the terminal, filtered by `LOGLEVEL` (0 = emergency ... 8 = trace, default 6 = informational). Failed HTTP requests are printed as well.
+The browser console of every page is proxied to the terminal, filtered by `LOGLEVEL` (0 = emergency ... 8 = trace, default 6 = informational). Failed HTTP requests and server errors (status >= 500) are printed as well, with the method of json api requests and how long they ran (e.g. `net::ERR_ABORTED Addressbook.searchContacts (30.1s)`): the page only gets "Unable to connect to the server." for them.
 
 `console.log()` / `.warn()` / `.error()` in the test code appears in the terminal output. **Note:** it does not work inside `waitForFunction()` / `page.evaluate()` - use `throw new Error()` or return the result and log it externally.
 
 ### Failure screenshots
 
-When a test fails, `setupTests.js` takes a screenshot of every open page (main page and popups; empty tabs like `about:blank` or the new tab page are skipped) into `screenshots/Error/`. In CI these are collected as artifacts.
+When a test fails, `setupTests.js` takes a screenshot of every open page (main page and popups; empty tabs like `about:blank` or the new tab page are skipped) into `screenshots/Error/`. In CI these are collected as artifacts. A page that doesn't answer within 10 s (e.g. blocked by a native dialog) is skipped with a warning, so a blocked page doesn't add a hook timeout to every following test.
 
 ## Page Error Handling
 
@@ -296,6 +296,7 @@ Uncaught JavaScript errors in the application (Puppeteer `pageerror` events) are
 
 - `src/lib/pageErrors.js` - module-level store for page errors. Records each error, exposes a one-shot abort signal (`onAbort()`) and a formatted listing (`format()`).
 - `proxyConsole(page)` attaches the `pageerror` listener (idempotent per page) and records every error.
+- Native dialogs (`alert()`, `confirm()`, `prompt()`) count as page errors and are dismissed: an open one blocks every puppeteer call on its page until the protocol timeout (180 s). tine opens one e.g. when a request fails without a response ("Connection lost, please check your network!"). `beforeunload` dialogs are accepted. A test that handles dialogs itself (`page.on('dialog', ...)`) keeps them.
 - `setupTests.js` measures the page-error count before/after each test and takes screenshots of all open pages on failure.
 
 Behavior is controlled by two env vars (see [Configuration](#configuration)):

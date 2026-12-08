@@ -25,6 +25,11 @@ Tine.Felamimail.sieve.VacationPanel = function(config) {
 Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
 
     /**
+     * template id of a custom (user defined) vacation message, see Felamimail_Sieve_Vacation::TEMPLATE_ID_CUSTOM
+     */
+    TEMPLATE_ID_CUSTOM: 'custom',
+
+    /**
      * @cfg {Tine.Felamimail.Model.Account}
      */
     account: null,
@@ -138,6 +143,47 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
                 new Ext.ux.form.HtmlEditor.SelectImage()
             ]
         });
+        this.reasonEditor.on('initialize', function () {
+            // input covers typing, paste, drag & drop and toolbar commands
+            this.reasonEditor.getDoc().addEventListener('input', () => this.onReasonEdit());
+        }, this);
+    },
+
+    /**
+     * reason has been edited: switch to custom template if the text differs from the selected template
+     *
+     * @param {Boolean} askOverwrite ask before an existing custom text gets overwritten
+     */
+    onReasonEdit: async function (askOverwrite = true) {
+        if (!this.record || this.confirmPending) {
+            return;
+        }
+        const value = this.reasonEditor.getValue();
+        const templateIdField = this.editDialog.getForm().findField('template_id');
+        if (this.template && value && this.template !== value
+            && templateIdField && templateIdField.getValue() !== this.TEMPLATE_ID_CUSTOM
+        ) {
+            if (askOverwrite && this.customReason && this.customReason !== value) {
+                this.confirmPending = true;
+                try {
+                    if (await Ext.MessageBox.confirm(
+                        this.app.i18n._('Overwrite Custom Template?'),
+                        this.app.i18n._('You already have a custom template. Would you like to overwrite it with the new one?')
+                    ) !== 'yes') {
+                        this.reasonEditor.setValue(this.template);
+                        return;
+                    }
+                } finally {
+                    this.confirmPending = false;
+                }
+            }
+            templateIdField.setValue(this.TEMPLATE_ID_CUSTOM);
+            this.record.set('template_id', this.TEMPLATE_ID_CUSTOM);
+        }
+        if (!this.record.get('template_id') || this.record.get('template_id') === this.TEMPLATE_ID_CUSTOM) {
+            this.customReason = this.reasonEditor.getValue();
+            this.record.set('reason', this.customReason);
+        }
     },
 
     /**
@@ -165,6 +211,7 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
             listeners: {
                 scope: me,
                 select: function (combo, record) {
+                    this.record.set('enabled', combo.getValue());
                     me.editDialog.onRecordUpdate();
                 }
             }
@@ -173,12 +220,13 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
         // TODO always add date items? check capabilities here / pass it in registry?
         items = items.concat(this.getDateItems());
 
-        const templates = this.app.getRegistry().get('vacationTemplates');
+        // always provide custom option (don't modify the registry array)
+        const templates = [
+            ...(this.app.getRegistry().get('vacationTemplates') || []),
+            {path: this.TEMPLATE_ID_CUSTOM, name: this.app.i18n._('Custom Template')},
+        ];
 
-        if (templates.totalcount > 0) {
-            items = items.concat(this.getTemplateItems(templates));
-        }
-
+        items = items.concat(this.getTemplateItems(templates));
         items.push([this.reasonEditor]);
 
         return items;
@@ -214,10 +262,6 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
 
     getCommonFieldConfig: function () {
         return {
-            listeners: {
-                scope: this,
-                select: this.onSelectTemplateField
-            },
             columnWidth: 0.5
         };
     },
@@ -269,56 +313,97 @@ Ext.extend(Tine.Felamimail.sieve.VacationPanel, Ext.Panel, {
             mode: 'local',
             listeners: {
                 scope: this,
-                select: this.onTemplateComboSelect
+                select: this.updateTwigTemplate
             },
             displayField: 'name',
             name: 'template_id',
-            valueField: 'id',
+            valueField: 'path',
             triggerAction: 'all',
             emptyText: this.app.i18n._('Choose Template...'),
             editable: false,
             store: new Ext.data.JsonStore({
-                id: 'timezone',
-                root: 'results',
-                totalProperty: 'totalcount',
-                // TODO use Tine.Filemanager.Model.Node or generic File model?
-                // templates are files (*.tpl) - show their name without the extension
-                fields: ['id', {name: 'name', convert: (v) => String(v || '').replace(/\.tpl$/i, '')}, 'type'],
+                fields: ['path', 'name'], // TODO use Tine.Filemanager.Model.Node or generic File model?
                 data: templates
             }),
             checkState: () => {
-                this.editDialog.getForm().findField('template_id')
-                    .setDisabled(!this.editDialog.getForm().findField('enabled').getValue());
-            }
+                const templateIdField = this.editDialog.getForm().findField('template_id');
+                templateIdField.setDisabled(!this.editDialog.getForm().findField('enabled').getValue());
+            },
         }]
         ];
     },
 
-    /**
-     * template field has been selected, check if new vacation message needs to be fetched
-     * - do this only if template has already been selected
-     */
-    onSelectTemplateField: async function () {
-        if (this.editDialog.getForm().findField('template_id').getValue() !== '') {
-            this.editDialog.onRecordUpdate();
+    async loadRecord(record) {
+        this.record = record ?? this.editDialog.record;
+        // mime type is always multipart/alternative
+        this.record.set('mime', 'multipart/alternative');
+
+        if (this.account.get('signature')) {
+            this.record.set('signature', this.account.get('signature'));
         }
+
+        const form = this.editDialog.getForm();
+        const contactIds = this.record.get('contact_ids');
+        ['contact_id1', 'contact_id2'].forEach((field, idx) => {
+            if (form.findField(field) && contactIds?.[idx]) {
+                form.findField(field).setValue(contactIds[idx]);
+            }
+        }, this);
+
+        this.customReason = this.record.get('reason');
+        form.findField('template_id').setValue(this.record.get('template_id') || this.TEMPLATE_ID_CUSTOM);
+
+        await this.updateTwigTemplate();
     },
-    
-    /**
-     * template combo select event handler
-     *
-     * @param {} combo
-     * @param {} record
-     * @param {} index
-     */
-    onTemplateComboSelect: async function (combo, record, index) {
-        Tine.log.debug('Tine.Felamimail.sieve.VacationPanel::onTemplateComboSelect()');
-        Tine.log.debug(record);
-        
-        if (record.data && record.get('type') === 'file') {
-            this.editDialog.onRecordUpdate();
-        } else {
-            // TODO do something?
+
+    onRecordUpdate() {
+        const contactIds = ['contact_id1', 'contact_id2']
+            .map(fieldName => this.editDialog.getForm().findField(fieldName))
+            .filter(field => field && field.getValue())
+            .map(field => field.getValue());
+
+        this.record.set('contact_ids', contactIds);
+
+        ['enabled', 'start_date', 'end_date'].forEach((fieldName) => {
+            const field = this.editDialog.getForm().findField(fieldName);
+            this.record.set(fieldName, field.getValue());
+        });
+
+        // don't rely on the input events only: take the current editor value
+        if (this.reasonEditor.initialized) {
+            this.onReasonEdit(false);
+        }
+        this.record.set('reason', this.customReason);
+    },
+
+    updateTwigTemplate: async function () {
+        try {
+            this.record = this.record ?? this.editDialog.record;
+
+            const templateIdField = this.editDialog.getForm().findField('template_id');
+            const oldTemplateId = this.record.get('template_id');
+            const templateId = templateIdField.getValue();
+            this.record.set('template_id', templateId);
+
+            if (templateId === this.TEMPLATE_ID_CUSTOM) {
+                this.reasonEditor.setValue(this.customReason);
+            } else if (templateId && (!this.template || oldTemplateId !== templateId)) {
+                if (!this.editDialog.loadMask) {
+                    this.editDialog.loadMask = new Ext.LoadMask(this.editDialog.getEl(), {msg: i18n._('Loading Vacation Template...')});
+                }
+                this.editDialog.loadMask.show();
+
+                try {
+                    const response = await Tine.Felamimail.getVacationMessage(this.record.data);
+                    this.template = null; // reset so setValue isn't treated as a user edit
+                    this.reasonEditor.setValue(response.message);
+                    this.template = this.reasonEditor.getValue();
+                } finally {
+                    this.editDialog.hideLoadMask();
+                }
+            }
+        } catch (exception) {
+            Tine.Felamimail.handleRequestException(exception);
         }
     }
 });

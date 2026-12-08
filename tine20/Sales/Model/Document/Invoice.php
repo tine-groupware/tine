@@ -799,9 +799,41 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
      * latest invoice of the contract that is not reversed (a reversed invoice is replaced by a new one)
      *
      * @param string|null $excludeId e.g. the invoice the previous one is searched for
+     * @param self|null $before only invoices before this one (document date, then creation time) - e.g. for an older
+     *  invoice, not the latest of the contract
      */
-    public static function findPreviousInvoice(string $contractId, ?string $excludeId = null): ?self
-    {
+    public static function findPreviousInvoice(
+        string $contractId,
+        ?string $excludeId = null,
+        ?self $before = null
+    ): ?self {
+        if ($before && $before->{self::FLD_DOCUMENT_DATE} instanceof Tinebase_DateTime) {
+            $date = $before->{self::FLD_DOCUMENT_DATE}->format('Y-m-d');
+            $candidates = static::_searchPreviousInvoices($contractId, $excludeId ?: $before->getId(), [
+                ['field' => self::FLD_DOCUMENT_DATE, 'operator' => 'before_or_equals', 'value' => $date],
+            ], 50);
+            foreach ($candidates as $candidate) {
+                $candidateDate = $candidate->{self::FLD_DOCUMENT_DATE}?->format('Y-m-d');
+                $createdBefore = !$before->creation_time || !$candidate->creation_time
+                    || $candidate->creation_time < $before->creation_time;
+                if ($candidateDate < $date || $createdBefore) {
+                    return $candidate;
+                }
+            }
+            return null;
+        }
+        return static::_searchPreviousInvoices($contractId, $excludeId, [], 1)->getFirstRecord();
+    }
+
+    /**
+     * the invoices of the contract that are not reversed, latest first
+     */
+    protected static function _searchPreviousInvoices(
+        string $contractId,
+        ?string $excludeId,
+        array $additionalFilter,
+        int $limit
+    ): Tinebase_Record_RecordSet {
         $filter = [
             ['field' => self::FLD_CONTRACT_ID, 'operator' => 'equals', 'value' => $contractId],
             // NOTE: not includes NULL
@@ -815,13 +847,13 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
             $filter[] = ['field' => 'id', 'operator' => 'not', 'value' => $excludeId];
         }
         return Sales_Controller_Document_Invoice::getInstance()->search(
-            Tinebase_Model_Filter_FilterGroup::getFilterForModel(self::class, $filter),
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(self::class, array_merge($filter, $additionalFilter)),
             new Tinebase_Model_Pagination([
                 Tinebase_Model_Pagination::FLD_SORT => [self::FLD_DOCUMENT_DATE, 'creation_time'],
                 Tinebase_Model_Pagination::FLD_DIR => ['DESC', 'DESC'],
-                Tinebase_Model_Pagination::FLD_LIMIT => 1,
+                Tinebase_Model_Pagination::FLD_LIMIT => $limit,
             ])
-        )->getFirstRecord();
+        );
     }
 
     /**

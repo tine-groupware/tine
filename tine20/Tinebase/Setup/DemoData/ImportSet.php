@@ -100,10 +100,18 @@ class Tinebase_Setup_DemoData_ImportSet
                 // @todo handle missing parts
                 [$app, $model, $definition, $file] = explode('/', (string) $file);
                 $modelName = $app . '_Model_' . $model;
-                $importer = new Tinebase_Setup_DemoData_Import($modelName, [
+                $options = [
                     'definition' => $definition,
                     'file' => $file,
-                ]);
+                ];
+                // optional import dir relative to APP/Setup/DemoData (default: import), keeps the files of a set out of
+                // the default csv demo data import
+                if (isset($setData['importDir'])) {
+                    $options[Tinebase_Setup_DemoData_Import::IMPORT_DIR] = dirname(__DIR__, 3) . DIRECTORY_SEPARATOR
+                        . $app . DIRECTORY_SEPARATOR . 'Setup' . DIRECTORY_SEPARATOR . 'DemoData' . DIRECTORY_SEPARATOR
+                        . trim((string) $setData['importDir'], '/') . DIRECTORY_SEPARATOR . $model;
+                }
+                $importer = new Tinebase_Setup_DemoData_Import($modelName, $options);
                 try {
                     $importer->importDemodata();
                 } catch (Tinebase_Exception_NotFound) {
