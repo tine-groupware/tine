@@ -1656,26 +1656,29 @@ export default {
         // NOTE: a load of the grid that is still running (e.g. after a dialog saved a record) sets the quick filter to
         //       the filter it was started with when it is done, the cursor jumps - text typed key by key meanwhile ends
         //       up garbled ("7846614-copy-existing-E2E-7846614-..."). The text is inserted at once (like pasted), and
-        //       again if a load replaced it.
-        const deadline = Date.now() + timeout;
-        for (;;) {
-            await input.click();
-            await page.keyboard.down('Control');
-            await page.keyboard.press('KeyA');
-            await page.keyboard.up('Control');
-            await page.keyboard.press('Backspace');
-            if (value) {
-                await page.keyboard.sendCharacter(value);
+        //       again if a load replaced it - also if that load is done after the text was typed: before enter is
+        //       handled (enter then loads without the text) or after it.
+        const typeValue = async () => {
+            const deadline = Date.now() + timeout;
+            for (;;) {
+                await input.click();
+                await page.keyboard.down('Control');
+                await page.keyboard.press('KeyA');
+                await page.keyboard.up('Control');
+                await page.keyboard.press('Backspace');
+                if (value) {
+                    await page.keyboard.sendCharacter(value);
+                }
+                const typed = await page.waitForFunction((el, v) => el.value === v, {timeout: this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, input, value)
+                    .then(() => true, () => false);
+                if (typed) {
+                    return;
+                }
+                if (Date.now() >= deadline) {
+                    throw new Error(`setQuickFilter: the quick filter of "${appSelector}" shows "${await input.evaluate((el) => el.value)}" instead of "${value}"`);
+                }
             }
-            const typed = await page.waitForFunction((el, v) => el.value === v, {timeout: this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, input, value)
-                .then(() => true, () => false);
-            if (typed) {
-                break;
-            }
-            if (Date.now() >= deadline) {
-                throw new Error(`setQuickFilter: the quick filter of "${appSelector}" shows "${await input.evaluate((el) => el.value)}" instead of "${value}"`);
-            }
-        }
+        };
 
         // wait for the load of the grid on the screen with this search (not for a load started before)
         const loadId = await page.evaluate((sel, v) => {
@@ -1685,6 +1688,8 @@ export default {
                 c.rendered && c.store && appEl?.contains(c.getEl().dom) && c.getEl().isVisible(true) && onScreen(c.getEl().dom));
             if (!grid) return null;
             const id = `e2eQuickFilterLoad${Date.now()}`;
+            // for the state on a timeout
+            window[`${id}Grid`] = grid;
             const done = (store, records, options) => {
                 if (v && !JSON.stringify(options?.params?.filter ?? store.lastOptions?.params?.filter ?? '').includes(JSON.stringify(v).slice(1, -1))) return;
                 window[id] = true;
@@ -1697,14 +1702,31 @@ export default {
         if (!loadId) {
             throw new Error(`setQuickFilter: no grid shown in "${appSelector}"`);
         }
-        await page.keyboard.press('Enter');
 
-        try {
-            await page.waitForFunction((id) => window[id] === true, {timeout}, loadId);
-        } catch (err) {
-            const error = new Error(`setQuickFilter: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load with "${value}"`);
-            error.cause = err;
-            throw error;
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            await typeValue();
+            await page.keyboard.press('Enter');
+            // the load with the search - or a load started before replaced the text again: type it again
+            const state = await page.waitForFunction((id, el, v) => (window[id] === true && 'loaded') || (el.value !== v && 'replaced'),
+                {timeout: Math.max(deadline - Date.now(), 1)}, loadId, input, value)
+                .then((handle) => handle.jsonValue(), () => 'timeout');
+            if (state === 'loaded') {
+                return;
+            }
+            if (state === 'timeout') {
+                // what the grid shows instead (the quick filter, the filter of its last load, loading or not)
+                const gridState = await page.evaluate((id, el) => {
+                    const grid = window[`${id}Grid`];
+                    return {
+                        quickFilter: el.value,
+                        lastLoadFilter: JSON.stringify(grid?.store?.lastOptions?.params?.filter ?? null).slice(0, 300),
+                        records: grid?.store?.getCount(),
+                        loading: !!grid?.grid?.loadMask?.el?.isMasked?.(),
+                    };
+                }, loadId, input).catch((e) => e.message);
+                throw new Error(`setQuickFilter: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load with "${value}": ${JSON.stringify(gridState)}`);
+            }
         }
     },
 
