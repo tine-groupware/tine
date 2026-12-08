@@ -7,7 +7,7 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
-import { t, translate } from './common'
+import { translate } from './common'
 import './ResponsePanel'
 
 /**
@@ -83,16 +83,16 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       sm: new Ext.grid.RowSelectionModel({ singleSelect: true }),
       bbar: this.pagingToolbar,
       viewConfig: {
-        emptyText: t('No responses yet.'),
+        emptyText: translate('No responses yet.'),
         deferEmptyText: false
       },
-      columns: [column('creation_time', { header: t('Received'), width: 120 }), {
+      columns: [column('creation_time', { header: translate('Received'), width: 120 }), {
         ...createdBy,
-        header: t('From'),
+        header: translate('From'),
         // responses of the public link have no user
         renderer: (value, ...args) => value
           ? createdBy.renderer(value, ...args)
-          : Ext.util.Format.htmlEncode(t('anonymous'))
+          : Ext.util.Format.htmlEncode(translate('anonymous'))
       }]
     })
     const selectionModel = this.responsesGrid.getSelectionModel()
@@ -115,21 +115,21 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     this.responsePanel.on('uploadingchange', this.updateActions, this)
 
     this.actionSave = new Ext.Action({
-      text: t('Save answers'),
+      text: translate('Save answers'),
       iconCls: 'action_saveAndClose',
       disabled: true,
       handler: this.onSave,
       scope: this
     })
     this.actionDelete = new Ext.Action({
-      text: t('Delete response'),
+      text: translate('Delete response'),
       iconCls: 'action_delete',
       disabled: true,
       handler: this.onDelete,
       scope: this
     })
     this.actionReload = new Ext.Action({
-      text: t('Reload'),
+      text: translate('Reload'),
       iconCls: 'x-tbar-loading',
       handler: () => this.loadResponses(),
       scope: this
@@ -237,7 +237,7 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     if (!record || this.responsePanel.isUploading()) {
       return
     }
-    const mask = new Ext.LoadMask(this.getEl(), { msg: t('Saving ...') })
+    const mask = new Ext.LoadMask(this.getEl(), { msg: translate('Saving ...') })
     mask.show()
     try {
       const saved = await Tine.Forms.saveFormResponse(this.responsePanel.getValue())
@@ -259,7 +259,7 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     if (!record) {
       return
     }
-    Ext.MessageBox.confirm(t('Delete response'), t('Do you really want to delete this response?'), async (btn) => {
+    Ext.MessageBox.confirm(translate('Delete response'), translate('Do you really want to delete this response?'), async (btn) => {
       if (btn !== 'yes') {
         return
       }

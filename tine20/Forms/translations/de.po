@@ -14,6 +14,12 @@ msgstr ""
 "X-Poedit-SourceCharset: utf-8\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
+msgid "Allowed file types"
+msgstr "Erlaubte Dateitypen"
+
+msgid "File extensions that may be uploaded as answer to a form of the app Forms"
+msgstr "Dateiendungen, die als Antwort auf ein Formular der App Formulare hochgeladen werden dürfen"
+
 msgid "Available Languages"
 msgstr "Verfügbare Sprachen"
 
@@ -40,6 +46,9 @@ msgstr "Absatz"
 
 msgid "Number"
 msgstr "Zahl"
+
+msgid "Date"
+msgstr "Datum"
 
 msgid "Single choice"
 msgstr "Einfachauswahl"
@@ -119,11 +128,11 @@ msgstr "ist"
 msgid "is not"
 msgstr "ist nicht"
 
-msgid "greater or equal to"
-msgstr "größer oder gleich"
+msgid "is at least"
+msgstr "ist mindestens"
 
-msgid "smaller than"
-msgstr "kleiner als"
+msgid "is less than"
+msgstr "ist kleiner als"
 
 #, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
@@ -149,17 +158,44 @@ msgstr "Bitte beantworten Sie diese Frage."
 msgid "There are no places left for \"%s\"."
 msgstr "Für \"%s\" sind keine Plätze mehr frei."
 
+msgid "This form is closed."
+msgstr "Dieses Formular ist geschlossen."
+
 msgid "Please check your answers"
 msgstr "Bitte prüfen Sie Ihre Antworten"
 
 msgid "Forms"
 msgstr "Formulare"
 
-msgid "Upload failed"
-msgstr "Hochladen fehlgeschlagen"
+msgid "Failed"
+msgstr "Fehlgeschlagen"
 
-msgid "The file could not be uploaded."
-msgstr "Die Datei konnte nicht hochgeladen werden."
+msgid "The questions could not be copied."
+msgstr "Die Fragen konnten nicht kopiert werden."
+
+msgid "Fill in"
+msgstr "Ausfüllen"
+
+msgid "Opens the page to fill in the form in a new tab"
+msgstr "Öffnet die Seite zum Ausfüllen des Formulars in einem neuen Tab"
+
+msgid "Copy link"
+msgstr "Link kopieren"
+
+msgid "Copies the link of the page to fill in the form"
+msgstr "Kopiert den Link der Seite zum Ausfüllen des Formulars"
+
+msgid "The link was copied."
+msgstr "Der Link wurde kopiert."
+
+msgid "Link to fill in the form"
+msgstr "Link zum Ausfüllen des Formulars"
+
+msgid "Questions"
+msgstr "Fragen"
+
+msgid "Answers"
+msgstr "Antworten"
 
 msgid "Delete"
 msgstr "Löschen"
@@ -202,18 +238,6 @@ msgid_plural "Forms"
 msgstr[0] "Formular"
 msgstr[1] "Formulare"
 
-msgid "equals"
-msgstr "ist gleich"
-
-msgid "does not equal"
-msgstr "ist ungleich"
-
-msgid "is at least"
-msgstr "ist mindestens"
-
-msgid "is less than"
-msgstr "ist kleiner als"
-
 msgid "Maximum length"
 msgstr "Maximale Länge"
 
@@ -234,6 +258,9 @@ msgstr "Höchstanzahl Antworten"
 
 msgid "File"
 msgstr "Datei"
+
+msgid "With time"
+msgstr "Mit Uhrzeit"
 
 msgid "Select a question on the left or add a new one."
 msgstr "Wählen Sie links eine Frage aus oder fügen Sie eine neue hinzu."
@@ -267,9 +294,6 @@ msgstr "Es gibt noch keine andere Frage mit einer Antwort."
 msgid "Delete rule"
 msgstr "Regel löschen"
 
-msgid "Answers"
-msgstr "Antworten"
-
 msgid "No answers yet."
 msgstr "Noch keine Antworten."
 
@@ -300,6 +324,46 @@ msgstr "Titel"
 msgid "Description"
 msgstr "Beschreibung"
 
+msgid "Loading ..."
+msgstr "Wird geladen ..."
+
+msgid "Log in"
+msgstr "Anmelden"
+
+msgid "Thank you! Your answers have been saved."
+msgstr "Vielen Dank! Ihre Antworten wurden gespeichert."
+
+msgid "You can change them as long as the form is open."
+msgstr "Sie können sie ändern, solange das Formular geöffnet ist."
+
+#, python-brace-format
+msgid "Logged in as {name}."
+msgstr "Angemeldet als {name}."
+
+msgid "Your previous answers are shown - you can change them."
+msgstr "Ihre bisherigen Antworten werden angezeigt - Sie können sie ändern."
+
+msgid "Send"
+msgstr "Absenden"
+
+msgid "This form does not exist."
+msgstr "Dieses Formular existiert nicht."
+
+msgid "This form can only be filled in after logging in."
+msgstr "Dieses Formular kann nur nach der Anmeldung ausgefüllt werden."
+
+msgid "The form could not be loaded. Please try again later."
+msgstr "Das Formular konnte nicht geladen werden. Bitte versuchen Sie es später noch einmal."
+
+msgid "The file could not be uploaded."
+msgstr "Die Datei konnte nicht hochgeladen werden."
+
+msgid "Please check your answers."
+msgstr "Bitte prüfen Sie Ihre Antworten."
+
+msgid "Your answers could not be saved."
+msgstr "Ihre Antworten konnten nicht gespeichert werden."
+
 msgid "The form has no questions yet."
 msgstr "Das Formular hat noch keine Fragen."
 
@@ -308,6 +372,39 @@ msgstr "Datei öffnen"
 
 msgid "The file could not be opened."
 msgstr "Die Datei konnte nicht geöffnet werden."
+
+msgid "No responses yet."
+msgstr "Noch keine Rückmeldungen."
+
+msgid "Received"
+msgstr "Eingegangen"
+
+msgid "From"
+msgstr "Von"
+
+msgid "anonymous"
+msgstr "anonym"
+
+msgid "Save answers"
+msgstr "Antworten speichern"
+
+msgid "Delete response"
+msgstr "Rückmeldung löschen"
+
+msgid "Reload"
+msgstr "Neu laden"
+
+msgid "Unsaved answers"
+msgstr "Ungespeicherte Antworten"
+
+msgid "The changed answers have not been saved yet. Do you want to discard them?"
+msgstr "Die geänderten Antworten wurden noch nicht gespeichert. Möchten Sie sie verwerfen?"
+
+msgid "Saving ..."
+msgstr "Wird gespeichert ..."
+
+msgid "Do you really want to delete this response?"
+msgstr "Möchten Sie diese Rückmeldung wirklich löschen?"
 
 #, python-brace-format
 msgid "Please enter at most {max} characters."
@@ -326,6 +423,12 @@ msgstr "Bitte geben Sie eine Zahl von mindestens {min} ein."
 #, python-brace-format
 msgid "Please enter a number of at most {max}."
 msgstr "Bitte geben Sie eine Zahl von höchstens {max} ein."
+
+msgid "Please enter a date and a time."
+msgstr "Bitte geben Sie ein Datum und eine Uhrzeit ein."
+
+msgid "Please enter a date."
+msgstr "Bitte geben Sie ein Datum ein."
 
 #, python-brace-format
 msgid "Please choose at least {min} answers."
@@ -415,11 +518,22 @@ msgstr "Antwortmöglichkeiten"
 msgid "GENDER_Form"
 msgstr "neuter"
 
+msgid "Form folder"
+msgid_plural "Form folders"
+msgstr[0] "Formularordner"
+msgstr[1] "Formularordner"
+
 msgid "Name"
 msgstr "Name"
 
-msgid "Is Template"
-msgstr "Vorlage"
+msgid "Public link"
+msgstr "Öffentlicher Link"
+
+msgid "Open from"
+msgstr "Geöffnet ab"
+
+msgid "Open until"
+msgstr "Geöffnet bis"
 
 msgid "Items"
 msgstr "Fragen"
@@ -452,6 +566,21 @@ msgstr "Operator"
 msgid "Value"
 msgstr "Wert"
 
+#~ msgid "Upload failed"
+#~ msgstr "Hochladen fehlgeschlagen"
+
+#~ msgid "greater or equal to"
+#~ msgstr "größer oder gleich"
+
+#~ msgid "smaller than"
+#~ msgstr "kleiner als"
+
+#~ msgid "equals"
+#~ msgstr "ist gleich"
+
+#~ msgid "does not equal"
+#~ msgstr "ist ungleich"
+
 #~ msgid "Places"
 #~ msgstr "Plätze"
 
@@ -473,3 +602,6 @@ msgstr "Wert"
 #, python-brace-format
 #~ msgid "{0} of {1} places booked"
 #~ msgstr "{0} von {1} Plätzen gebucht"
+
+#~ msgid "Is Template"
+#~ msgstr "Vorlage"

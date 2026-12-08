@@ -7,7 +7,7 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
-import { t } from './common'
+import { translate } from './common'
 import './FormEditPanel'
 import './ResponsesPanel'
 
@@ -82,7 +82,7 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         .then((copy) => record.set('items', copy.items))
         .catch(() => {
           record.set('items', [])
-          Ext.MessageBox.alert(t('Failed'), t('The questions could not be copied.'))
+          Ext.MessageBox.alert(translate('Failed'), translate('The questions could not be copied.'))
         })
         .finally(ticket)
     }, this, { single: true })
@@ -91,15 +91,15 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   initActions () {
     Tine.Forms.FormEditDialog.superclass.initActions.apply(this, arguments)
     this.action_fillIn = new Ext.Action({
-      text: t('Fill in'),
-      tooltip: t('Opens the page to fill in the form in a new tab'),
+      text: translate('Fill in'),
+      tooltip: translate('Opens the page to fill in the form in a new tab'),
       iconCls: 'action_edit',
       disabled: true,
       handler: () => openFormPage(this.record.id)
     })
     this.action_copyLink = new Ext.Action({
-      text: t('Copy link'),
-      tooltip: t('Copies the link of the page to fill in the form'),
+      text: translate('Copy link'),
+      tooltip: translate('Copies the link of the page to fill in the form'),
       iconCls: 'action_copy',
       disabled: true,
       handler: () => this.copyLink()
@@ -113,10 +113,10 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     try {
       await navigator.clipboard.writeText(url)
       // short notice without icon (an alert with its warning icon would look like an error)
-      Ext.ux.MessageBox.msg(t('Copy link'), t('The link was copied.'))
+      Ext.ux.MessageBox.msg(translate('Copy link'), translate('The link was copied.'))
     } catch (e) {
       // no clipboard (e.g. not https): the link to copy it by hand
-      Ext.MessageBox.prompt(t('Copy link'), t('Link to fill in the form'), Ext.emptyFn, this, false, url)
+      Ext.MessageBox.prompt(translate('Copy link'), translate('Link to fill in the form'), Ext.emptyFn, this, false, url)
     }
   },
 
@@ -148,13 +148,13 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   getFormItems () {
     const formItems = Tine.Forms.FormEditDialog.superclass.getFormItems.call(this)
     formItems.items.splice(1, 0, {
-      title: t('Questions'),
+      title: translate('Questions'),
       border: false,
       frame: true,
       layout: 'fit',
       items: [this.formEditPanel]
     }, {
-      title: t('Answers'),
+      title: translate('Answers'),
       border: false,
       frame: true,
       layout: 'fit',

@@ -14,6 +14,12 @@ msgstr ""
 "X-Poedit-SourceCharset: utf-8\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 
+msgid "Allowed file types"
+msgstr "Allowed file types"
+
+msgid "File extensions that may be uploaded as answer to a form of the app Forms"
+msgstr "File extensions that may be uploaded as answer to a form of the app Forms"
+
 msgid "Available Languages"
 msgstr "Available Languages"
 
@@ -40,6 +46,9 @@ msgstr "Paragraph"
 
 msgid "Number"
 msgstr "Number"
+
+msgid "Date"
+msgstr "Date"
 
 msgid "Single choice"
 msgstr "Single choice"
@@ -119,11 +128,11 @@ msgstr "is"
 msgid "is not"
 msgstr "is not"
 
-msgid "greater or equal to"
-msgstr "greater or equal to"
+msgid "is at least"
+msgstr "is at least"
 
-msgid "smaller than"
-msgstr "smaller than"
+msgid "is less than"
+msgstr "is less than"
 
 #, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
@@ -149,17 +158,44 @@ msgstr "Please answer this question."
 msgid "There are no places left for \"%s\"."
 msgstr "There are no places left for \"%s\"."
 
+msgid "This form is closed."
+msgstr "This form is closed."
+
 msgid "Please check your answers"
 msgstr "Please check your answers"
 
 msgid "Forms"
 msgstr "Forms"
 
-msgid "Upload failed"
-msgstr "Upload failed"
+msgid "Failed"
+msgstr "Failed"
 
-msgid "The file could not be uploaded."
-msgstr "The file could not be uploaded."
+msgid "The questions could not be copied."
+msgstr "The questions could not be copied."
+
+msgid "Fill in"
+msgstr "Fill in"
+
+msgid "Opens the page to fill in the form in a new tab"
+msgstr "Opens the page to fill in the form in a new tab"
+
+msgid "Copy link"
+msgstr "Copy link"
+
+msgid "Copies the link of the page to fill in the form"
+msgstr "Copies the link of the page to fill in the form"
+
+msgid "The link was copied."
+msgstr "The link was copied."
+
+msgid "Link to fill in the form"
+msgstr "Link to fill in the form"
+
+msgid "Questions"
+msgstr "Questions"
+
+msgid "Answers"
+msgstr "Answers"
 
 msgid "Delete"
 msgstr "Delete"
@@ -202,18 +238,6 @@ msgid_plural "Forms"
 msgstr[0] "Form"
 msgstr[1] "Forms"
 
-msgid "equals"
-msgstr "equals"
-
-msgid "does not equal"
-msgstr "does not equal"
-
-msgid "is at least"
-msgstr "is at least"
-
-msgid "is less than"
-msgstr "is less than"
-
 msgid "Maximum length"
 msgstr "Maximum length"
 
@@ -234,6 +258,9 @@ msgstr "Maximum number of answers"
 
 msgid "File"
 msgstr "File"
+
+msgid "With time"
+msgstr "With time"
 
 msgid "Select a question on the left or add a new one."
 msgstr "Select a question on the left or add a new one."
@@ -267,9 +294,6 @@ msgstr "There is no other question with an answer yet."
 msgid "Delete rule"
 msgstr "Delete rule"
 
-msgid "Answers"
-msgstr "Answers"
-
 msgid "No answers yet."
 msgstr "No answers yet."
 
@@ -300,6 +324,46 @@ msgstr "Title"
 msgid "Description"
 msgstr "Description"
 
+msgid "Loading ..."
+msgstr "Loading ..."
+
+msgid "Log in"
+msgstr "Log in"
+
+msgid "Thank you! Your answers have been saved."
+msgstr "Thank you! Your answers have been saved."
+
+msgid "You can change them as long as the form is open."
+msgstr "You can change them as long as the form is open."
+
+#, python-brace-format
+msgid "Logged in as {name}."
+msgstr "Logged in as {name}."
+
+msgid "Your previous answers are shown - you can change them."
+msgstr "Your previous answers are shown - you can change them."
+
+msgid "Send"
+msgstr "Send"
+
+msgid "This form does not exist."
+msgstr "This form does not exist."
+
+msgid "This form can only be filled in after logging in."
+msgstr "This form can only be filled in after logging in."
+
+msgid "The form could not be loaded. Please try again later."
+msgstr "The form could not be loaded. Please try again later."
+
+msgid "The file could not be uploaded."
+msgstr "The file could not be uploaded."
+
+msgid "Please check your answers."
+msgstr "Please check your answers."
+
+msgid "Your answers could not be saved."
+msgstr "Your answers could not be saved."
+
 msgid "The form has no questions yet."
 msgstr "The form has no questions yet."
 
@@ -308,6 +372,39 @@ msgstr "Open file"
 
 msgid "The file could not be opened."
 msgstr "The file could not be opened."
+
+msgid "No responses yet."
+msgstr "No responses yet."
+
+msgid "Received"
+msgstr "Received"
+
+msgid "From"
+msgstr "From"
+
+msgid "anonymous"
+msgstr "anonymous"
+
+msgid "Save answers"
+msgstr "Save answers"
+
+msgid "Delete response"
+msgstr "Delete response"
+
+msgid "Reload"
+msgstr "Reload"
+
+msgid "Unsaved answers"
+msgstr "Unsaved answers"
+
+msgid "The changed answers have not been saved yet. Do you want to discard them?"
+msgstr "The changed answers have not been saved yet. Do you want to discard them?"
+
+msgid "Saving ..."
+msgstr "Saving ..."
+
+msgid "Do you really want to delete this response?"
+msgstr "Do you really want to delete this response?"
 
 #, python-brace-format
 msgid "Please enter at most {max} characters."
@@ -326,6 +423,12 @@ msgstr "Please enter a number of at least {min}."
 #, python-brace-format
 msgid "Please enter a number of at most {max}."
 msgstr "Please enter a number of at most {max}."
+
+msgid "Please enter a date and a time."
+msgstr "Please enter a date and a time."
+
+msgid "Please enter a date."
+msgstr "Please enter a date."
 
 #, python-brace-format
 msgid "Please choose at least {min} answers."
@@ -415,11 +518,22 @@ msgstr "Choices"
 msgid "GENDER_Form"
 msgstr "GENDER_Form"
 
+msgid "Form folder"
+msgid_plural "Form folders"
+msgstr[0] "Form folder"
+msgstr[1] "Form folders"
+
 msgid "Name"
 msgstr "Name"
 
-msgid "Is Template"
-msgstr "Is Template"
+msgid "Public link"
+msgstr "Public link"
+
+msgid "Open from"
+msgstr "Open from"
+
+msgid "Open until"
+msgstr "Open until"
 
 msgid "Items"
 msgstr "Items"

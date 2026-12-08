@@ -7,7 +7,7 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
-import { t } from './common'
+import { translate } from './common'
 import { openFormPage } from './FormEditDialog'
 
 /**
@@ -24,8 +24,8 @@ Tine.Forms.FormGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
   getFillInAction () {
     if (!this.action_fillIn) {
       this.action_fillIn = new Ext.Action({
-        text: t('Fill in'),
-        tooltip: t('Opens the page to fill in the form in a new tab'),
+        text: translate('Fill in'),
+        tooltip: translate('Opens the page to fill in the form in a new tab'),
         iconCls: 'action_edit',
         disabled: true,
         scope: this,

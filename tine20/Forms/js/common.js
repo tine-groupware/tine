@@ -17,9 +17,6 @@ export const getApp = () => Tine.Tinebase.appMgr.get('Forms')
 // named like a keyword of langHelper (xgettext) - the texts are extracted for the translations
 export const translate = (msgid) => getApp().i18n._(msgid)
 
-// @deprecated use translate() - t() calls are not extracted
-export const t = translate
-
 /**
  * the item types of the server (type id => {expectsAnswer, hasChoices, valueField, config})
  */
