@@ -173,7 +173,11 @@ class CrewScheduling_Controller_Poll extends Tinebase_Controller_Record_Abstract
         } else {
             $toClean = new Tinebase_Record_RecordSet(Calendar_Model_Event::class);
             foreach ($result as $event) {
-                if (!Calendar_Controller_Event::getInstance()->checkGrant($event, Tinebase_Controller_Record_Abstract::ACTION_GET, _throw: false)) {
+                // check a clone: without the read grant checkGrant() reduces the event to its free/busy properties,
+                // but cleanEventForUnpriviledgedAccess() needs the original properties (summary, base_event_id, ...)
+                $hasGrant = Calendar_Controller_Event::getInstance()
+                    ->checkGrant(clone $event, Tinebase_Controller_Record_Abstract::ACTION_GET, _throw: false);
+                if (!$hasGrant) {
                     $toClean->addRecord($event);
                 }
             }

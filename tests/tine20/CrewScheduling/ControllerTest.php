@@ -9,6 +9,8 @@
  *
  */
 
+use Tinebase_Model_Filter_Abstract as TMFA;
+
 /**
  * Test class for CrewScheduling
  */
@@ -284,5 +286,175 @@ class CrewScheduling_ControllerTest extends TestCase
         CrewScheduling_Controller_Poll::getInstance()->get($poll->getId());
 
         //Tinebase_Core::setUser($this->_originalTestUser);
+    }
+
+    /**
+     * CrewScheduling update 19.4 repairs the event_ref of poll replies to recur instances
+     */
+    public function testUpdateRepairsReplyEventRefs(): void
+    {
+        $createPollEvent = function (CrewScheduling_Model_Poll $poll, int $count): Calendar_Model_Event {
+            return Calendar_Controller_Event::getInstance()->create(new Calendar_Model_Event([
+                'summary' => 'recurring poll event',
+                'dtstart' => $poll->{CrewScheduling_Model_Poll::FLD_FROM}->getClone()->addHour(1),
+                'dtend'   => $poll->{CrewScheduling_Model_Poll::FLD_FROM}->getClone()->addHour(2),
+                'rrule'   => 'FREQ=DAILY;INTERVAL=1;COUNT=' . $count,
+                'container_id' => $this->_getPersonalContainer(Calendar_Model_Event::class)->getId(),
+                CrewScheduling_Config::EVENT_ROLES_CONFIGS => $this->_getPollRoleConfigs($poll),
+            ]));
+        };
+        $participantCtrl = CrewScheduling_Controller_PollParticipant::getInstance();
+        $createParticipant = fn(CrewScheduling_Model_Poll $poll) => $participantCtrl
+            ->create(new CrewScheduling_Model_PollParticipant([
+                CrewScheduling_Model_PollParticipant::FLD_POLL => $poll->getId(),
+                CrewScheduling_Model_PollParticipant::FLD_CONTACT => $this->_personas['pwulf']->contact_id,
+            ]));
+        $db = Tinebase_Core::getDb();
+        $replyTable = SQL_TABLE_PREFIX . CrewScheduling_Model_PollReply::TABLE_NAME;
+        $createReply = function (
+            string $participantId,
+            string $eventRef,
+            string $status,
+            string $lastModified
+        ) use (
+            $db,
+            $replyTable
+        ): string {
+            $replyId = CrewScheduling_Controller_PollReply::getInstance()->create(new CrewScheduling_Model_PollReply([
+                CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID => $participantId,
+                CrewScheduling_Model_PollReply::FLD_EVENT_REF => $eventRef,
+                CrewScheduling_Model_PollReply::FLD_STATUS => $status,
+            ]))->getId();
+            $db->update($replyTable, ['last_modified_time' => $lastModified], $db->quoteInto('id = ?', $replyId));
+            return $replyId;
+        };
+
+        $uid = 'ut' . Tinebase_Record_Abstract::generateUID(6);
+        // until: all instances are within the poll, also when the test runs shortly before midnight
+        $poll = static::createPoll(['key' => $uid, 'name' => $uid], [
+            CrewScheduling_Model_Poll::FLD_UNTIL => Tinebase_DateTime::now()->addDay(6),
+        ]);
+        $participant = $createParticipant($poll);
+        $baseEvent = $createPollEvent($poll, 6);
+
+        $instances = CrewScheduling_Controller_Poll::getInstance()->getEventsForPoll($poll)
+            ->filter(fn(Calendar_Model_Event $event) => (bool)$event->recurid);
+        $instances->sort('dtstart');
+        $this->assertCount(5, $instances);
+        [$instance1, $instance2, $instance3, $instance4, $instance5] = array_values($instances->asArray());
+        $createRecurException = function (Calendar_Model_Event $instance, int $moveMinutes) use ($poll) {
+            // the base event changes with each recur exception - take the instance of a fresh computation
+            $exception = clone CrewScheduling_Controller_Poll::getInstance()->getEventsForPoll($poll)
+                ->find('recurid', $instance->recurid);
+            $exception->summary = 'recur exception';
+            $exception->dtstart = $exception->dtstart->getClone()->addMinute($moveMinutes);
+            $exception->dtend = $exception->dtend->getClone()->addMinute($moveMinutes);
+            $exception->{CrewScheduling_Config::EVENT_ROLES_CONFIGS} = $this->_getPollRoleConfigs($poll);
+            return Calendar_Controller_Event::getInstance()->createRecurException($exception);
+        };
+        $exception = $createRecurException($instance2, 0);
+        // 2025.11: anonymous reply to the computed instance, which became a (moved) recur exception later
+        $fakeIdOfException = $instance4->getId();
+        $this->assertStringStartsWith('fakeid', $fakeIdOfException);
+        $movedException = $createRecurException($instance4, 30);
+        $pollEvents = CrewScheduling_Controller_Poll::getInstance()->getEventsForPoll($poll);
+        $this->assertNotNull($pollEvents->getById($exception->getId()), 'recur exception must be part of the poll');
+        $this->assertNotNull($pollEvents->getById($movedException->getId()), 'moved recur exception is missing');
+
+        $ref = fn(Calendar_Model_Event $event) => $baseEvent->getId() . '/' . $event->recurid;
+        [$accepted, $declined, $tentative] = [
+            Calendar_Model_Attender::STATUS_ACCEPTED,
+            Calendar_Model_Attender::STATUS_DECLINED,
+            Calendar_Model_Attender::STATUS_TENTATIVE,
+        ];
+        $replies = [
+            // [stored event_ref, status, last modified]
+            'base event'          => [$baseEvent->getId(), $accepted, '2026-01-01 10:00:00'],
+            'correct, older'      => [$ref($instance1), $declined, '2026-01-01 10:00:00'],
+            'logged in'           => ['null/' . $instance1->recurid, $accepted, '2026-01-02 10:00:00'],
+            'exception id'        => [$exception->getId(), $tentative, '2026-01-01 10:00:00'],
+            'computed id'         => [$instance3->getId(), $declined, '2026-01-01 10:00:00'],
+            'fakeid of exception' => [$fakeIdOfException, $accepted, '2026-01-01 10:00:00'],
+            // same time: the reply with the correct ref wins
+            'undefined, same time' => ['undefined/' . $instance5->recurid, $accepted, '2026-01-03 10:00:00'],
+            'correct, same time'   => [$ref($instance5), $tentative, '2026-01-03 10:00:00'],
+            'empty, older'         => ['/' . $instance5->recurid, $declined, '2026-01-02 10:00:00'],
+            'unknown instance'     => ['null/unknown-2026-01-01 10:00:00', $accepted, '2026-01-01 10:00:00'],
+        ];
+        $replyIds = [];
+        foreach ($replies as $case => [$eventRef, $status, $lastModified]) {
+            $replyIds[$case] = $createReply($participant->getId(), $eventRef, $status, $lastModified);
+        }
+        $supersededIds = [$replyIds['correct, older'], $replyIds['undefined, same time'], $replyIds['empty, older']];
+        $seqBefore = $db->fetchPairs($db->select()->from($replyTable, ['id', 'seq'])
+            ->where('id IN (?)', $supersededIds));
+
+        // a poll that can't be repaired (its event has a broken rrule) is skipped, the others are repaired
+        $brokenUid = 'ut' . Tinebase_Record_Abstract::generateUID(6);
+        $brokenPoll = static::createPoll(['key' => $brokenUid, 'name' => $brokenUid]);
+        $brokenEvent = $createPollEvent($brokenPoll, 3);
+        $db->update(
+            SQL_TABLE_PREFIX . 'cal_events',
+            ['rrule' => 'FREQ=DAILY;INTERVAL=1;COUNT=3;BROKEN=1'],
+            $db->quoteInto('id = ?', $brokenEvent->getId())
+        );
+        $brokenReplyId = $createReply($createParticipant($brokenPoll)->getId(), 'null/' . $brokenEvent->uid
+            . '-2026-01-01 10:00:00', Calendar_Model_Attender::STATUS_ACCEPTED, '2026-01-01 10:00:00');
+
+        // like setup.php --update
+        Tinebase_Core::setUser(Setup_Update_Abstract::getSetupFromConfigOrCreateOnTheFly());
+        (new CrewScheduling_Setup_Update_19(Setup_Backend_Factory::factory()))->update004();
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $result = [];
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(CrewScheduling_Model_PollReply::class, [
+            [
+                TMFA::FIELD => CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID,
+                TMFA::OPERATOR => TMFA::OP_EQUALS,
+                TMFA::VALUE => $participant->getId(),
+            ],
+        ]);
+        foreach (CrewScheduling_Controller_PollReply::getInstance()->search($filter) as $reply) {
+            $result[$reply->getId()] = [
+                $reply->{CrewScheduling_Model_PollReply::FLD_EVENT_REF},
+                $reply->{CrewScheduling_Model_PollReply::FLD_STATUS},
+            ];
+        }
+        ksort($result);
+        $expected = [
+            $replyIds['base event'] => [$baseEvent->getId(), $accepted],
+            // the more recent reply of the logged-in user wins, the older one with the correct ref is deleted
+            $replyIds['logged in'] => [$ref($instance1), $accepted],
+            $replyIds['exception id'] => [$ref($instance2), $tentative],
+            $replyIds['computed id'] => [$ref($instance3), $declined],
+            $replyIds['fakeid of exception'] => [$ref($instance4), $accepted],
+            $replyIds['correct, same time'] => [$ref($instance5), $tentative],
+            $replyIds['unknown instance'] => ['null/unknown-2026-01-01 10:00:00', $accepted],
+        ];
+        ksort($expected);
+        $this->assertEquals($expected, $result);
+
+        // soft deleted like by the backend: a client that still has the reply gets a concurrency conflict
+        $superseded = $db->fetchAssoc($db->select()->from($replyTable, ['id', 'is_deleted', 'seq'])
+            ->where('id IN (?)', $supersededIds));
+        foreach ($supersededIds as $id) {
+            $this->assertEquals(1, $superseded[$id]['is_deleted'], 'superseded reply must be deleted');
+            $this->assertEquals($seqBefore[$id] + 1, $superseded[$id]['seq'], 'seq of the superseded reply');
+        }
+
+        $this->assertSame(
+            'null/' . $brokenEvent->uid . '-2026-01-01 10:00:00',
+            $db->fetchOne($db->select()->from($replyTable, [CrewScheduling_Model_PollReply::FLD_EVENT_REF])
+                ->where('id = ?', $brokenReplyId)),
+            'the reply of the skipped poll stays as it is'
+        );
+    }
+
+    protected function _getPollRoleConfigs(CrewScheduling_Model_Poll $poll): Tinebase_Record_RecordSet
+    {
+        return new Tinebase_Record_RecordSet(CrewScheduling_Model_EventRoleConfig::class, [[
+            CrewScheduling_Model_EventRoleConfig::FLD_ROLE => $poll->{CrewScheduling_Model_Poll::FLD_SCHEDULING_ROLE},
+            CrewScheduling_Model_EventRoleConfig::FLD_NUM_REQUIRED_ROLE_ATTENDEE => 1,
+        ]], _bypassFilters: true);
     }
 }

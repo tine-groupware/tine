@@ -71,6 +71,61 @@ class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
         ], Tinebase_Session::getSessionNamespace()->login['afterLoginRedirect'] ?? null);
     }
 
+    /**
+     * a logged-in participant without the read grant of the event calendar must get the same events (and event refs
+     * of the recur instances) as an anonymous user - otherwise the replies don't match the events
+     */
+    public function testPublicGetPollEventsOfUnreadableCalendarLoggedInAndOut()
+    {
+        $uid = 'ut' . Tinebase_Record_Abstract::generateUID(6);
+        $poll = CrewScheduling_ControllerTest::createPoll(['key' => $uid, 'name' => $uid]);
+        $participant = \CrewScheduling_Controller_PollParticipant::getInstance()->create(
+            new \CrewScheduling_Model_PollParticipant([
+                \CrewScheduling_Model_PollParticipant::FLD_CONTACT => $this->_personas['pwulf']->contact_id,
+                \CrewScheduling_Model_PollParticipant::FLD_POLL => $poll->getId(),
+            ])
+        );
+
+        // personal calendar of the test user: pwulf has no read grant
+        $baseEvent = \Calendar_Controller_Event::getInstance()->create(new \Calendar_Model_Event([
+            'summary' => 'recurring poll event',
+            'dtstart' => $poll->{CrewScheduling_Model_Poll::FLD_FROM}->getClone()->addHour(1),
+            'dtend'   => $poll->{CrewScheduling_Model_Poll::FLD_FROM}->getClone()->addHour(2),
+            'rrule'   => 'FREQ=DAILY;INTERVAL=1;COUNT=3',
+            'container_id' => $this->_getPersonalContainer(\Calendar_Model_Event::class)->getId(),
+            \CrewScheduling_Config::EVENT_ROLES_CONFIGS => new \Tinebase_Record_RecordSet(\CrewScheduling_Model_EventRoleConfig::class, [[
+                \CrewScheduling_Model_EventRoleConfig::FLD_ROLE => $poll->{CrewScheduling_Model_Poll::FLD_SCHEDULING_ROLE},
+                \CrewScheduling_Model_EventRoleConfig::FLD_NUM_REQUIRED_ROLE_ATTENDEE => 1,
+            ]], _bypassFilters: true)
+        ]));
+
+        $getEvents = function () use ($poll, $participant): array {
+            $response = $this->sendRequest('/CrewScheduling/Poll/' . $poll->getId() . '/' . $participant->getId());
+            $this->assertEquals(200, $response->getStatusCode(), (string)$response->getBody());
+            $events = [];
+            // same as PollReply.getEventRef() of the client
+            foreach (json_decode((string)$response->getBody(), true)['events'] as $event) {
+                $ref = $event['recurid'] ? $event['base_event_id'] . '/' . $event['recurid'] : $event['id'];
+                $events[$ref] = $event['summary'];
+            }
+            ksort($events);
+            return $events;
+        };
+
+        Tinebase_Core::setUser($this->_personas['pwulf']);
+        $loggedIn = $getEvents();
+
+        Tinebase_Core::unsetUser();
+        $loggedOut = $getEvents();
+
+        $this->assertCount(3, $loggedOut, 'base event and two recur instances expected');
+        foreach ($loggedOut as $ref => $summary) {
+            $this->assertStringStartsWith($baseEvent->getId(), $ref);
+            $this->assertEquals('recurring poll event', $summary);
+        }
+        $this->assertSame($loggedOut, $loggedIn, 'logged-in user must get the same event refs and summaries');
+    }
+
     public function testPublicPostPoll()
     {
         [$poll, $participantId, $event, $body] = $this->_createPollForPost();
