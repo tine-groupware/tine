@@ -2,13 +2,14 @@
 name: contributing
 description: >-
   How a change gets into tine: target branch (oldest supported major, merged forward), own topic branch, which
-  tests to run locally, commit, merge request description, and what to do when the pipeline of a merge request
-  failed (rebase first, random fails are fixed). Use when fixing a bug / implementing a feature, before
-  committing, when creating a merge request, or when a pipeline failed.
+  tests to run locally, commit, merge request description, new e2e tests (merged only after 4 passing pipelines
+  in a row), and what to do when the pipeline of a merge request failed (rebase first, random fails are fixed).
+  Use when fixing a bug / implementing a feature, before committing, when creating a merge request, when a merge
+  request adds an e2e test, or when a pipeline failed.
 license: AGPL-3.0
 metadata:
   author: Cornelius Weiss with Claude Code
-  version: "1.1"
+  version: "1.2"
 ---
 
 # Contributing a change
@@ -85,6 +86,23 @@ The CI runs the full suites on every merge request pipeline. Locally run only wh
   * what is known but not done (follow-ups, other branches)
 * Assign it to the user who asked for it; reviewers only when the user names them.
 * Text written by an agent under the user's account: mark it (e.g. "Claude Code, on behalf of <user>").
+
+## New e2e tests: 4 passing pipelines before the merge
+
+A merge request that adds an e2e test (a new file or new test cases in `tests/e2etests`) is merged only after its
+pipeline passed **4 times in a row**, including the e2e job (`js-e2e-tests-source`). The same applies to a fix of
+a flaky e2e test. One green run doesn't show that a test is stable: flaky tests pass most of the time. The agent
+that creates or works on the merge request takes care of it:
+
+* Keep the merge request a draft until the 4 runs passed: don't mark it ready, don't merge it.
+* The runs count on the code that is merged. Retries of the e2e job and new pipelines of the same code count; a
+  change of the merge request (new commit, amend, rebase) starts the count again.
+* After each green run retry the e2e job, or start a new pipeline of the same code (e.g. a push of an amend
+  without changes if the tools can't retry jobs), until 4 runs in a row passed.
+* A failed run starts the count again. If the new test failed, it is flaky: find the cause and fix it (see "Failed
+  pipeline", step 4), then count again. A failure of another test is a random fail, handled as described there.
+* Write the 4 runs (ids of the pipelines or jobs) into the description of the merge request, section "Tested".
+  Reviewers merge only with these 4 runs in the description.
 
 ## Failed pipeline
 
