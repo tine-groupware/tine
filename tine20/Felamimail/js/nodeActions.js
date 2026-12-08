@@ -618,6 +618,11 @@ Tine.Felamimail.nodeActions.RefreshFolderAction = {
         try {
             selectedNode.getUI().addClass("x-tree-node-loading");
             await Tine.Felamimail.refreshFolder(folder.get('id'));
+            // the cache is empty now (count 0 like on the server -> the grid is reloaded, also by the refill: the messages
+            // get new ids) -> refill it right away
+            folder.set('cache_totalcount', 0);
+            folder.commit();
+            app.checkMails(folder);
             Ext.Msg.show({
                 title: app.i18n._('Update Folder'),
                 msg: app.i18n._('Folder cache has been cleared!'),
