@@ -1530,6 +1530,45 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $this->assertSame(1.9, round($invoice->{Sales_Model_Document_Invoice::FLD_SALES_TAX}, 2));
     }
 
+    public function testPositionWithoutQuantityHasNoUnitAndPrices(): void
+    {
+        $sdpi = Sales_Model_DocumentPosition_Invoice::class;
+        $invoice = new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_VAT_PROCEDURE => Sales_Config::VAT_PROCEDURE_STANDARD,
+            Sales_Model_Document_Invoice::FLD_POSITIONS => [
+                new $sdpi([
+                    $sdpi::FLD_TYPE => $sdpi::POS_TYPE_PRODUCT,
+                    $sdpi::FLD_QUANTITY => 1,
+                    $sdpi::FLD_UNIT_PRICE => 10,
+                    $sdpi::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                    $sdpi::FLD_SALES_TAX_RATE => 19,
+                ], true),
+                // a heading entered as product position: the quantity was removed
+                $heading = new $sdpi([
+                    $sdpi::FLD_TYPE => $sdpi::POS_TYPE_PRODUCT,
+                    $sdpi::FLD_TITLE => 'heading',
+                    $sdpi::FLD_QUANTITY => '',
+                    $sdpi::FLD_UNIT => Tinebase_Record_Abstract::generateUID(),
+                    $sdpi::FLD_UNIT_PRICE => 5,
+                    $sdpi::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                    $sdpi::FLD_POSITION_DISCOUNT_TYPE => Sales_Config::INVOICE_DISCOUNT_SUM,
+                    $sdpi::FLD_SALES_TAX_RATE => 19,
+                ], true),
+            ],
+        ], true);
+
+        $invoice->calculatePricesIncludingPositions();
+
+        $cleared = [$sdpi::FLD_QUANTITY, $sdpi::FLD_UNIT, $sdpi::FLD_UNIT_PRICE, $sdpi::FLD_POSITION_PRICE,
+            $sdpi::FLD_POSITION_DISCOUNT_SUM, $sdpi::FLD_SALES_TAX_RATE, $sdpi::FLD_SALES_TAX,
+            $sdpi::FLD_NET_PRICE, $sdpi::FLD_GROSS_PRICE];
+        foreach ($cleared as $field) {
+            $this->assertNull($heading->{$field}, $field);
+        }
+        $this->assertSame(10.0, $invoice->{Sales_Model_Document_Invoice::FLD_NET_SUM});
+        $this->assertSame(11.9, $invoice->{Sales_Model_Document_Invoice::FLD_GROSS_SUM});
+    }
+
     public function testSharedInvoiceKeepsNumbersRemovedOnPurpose(): void
     {
         $customer = $this->_createCustomer();
