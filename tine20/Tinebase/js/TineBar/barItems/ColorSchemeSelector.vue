@@ -88,7 +88,12 @@ const hideMenu = (e) => {
   cursor: pointer;
   font-size: 15px;
   //height: 22px;
-  width: 170px;
+  // grow with the longest item (the width of the texts depends on the language and the font) - the popover limits it
+  // to the available width
+  min-width: min(170px, 100%);
+  white-space: nowrap;
+  // reserve the space of the hover border - otherwise the text gets narrower (and wraps) on hover
+  border-left: transparent solid 2px;
 
   &:hover, &__active{
     background-color: #d9d9d9;
@@ -96,6 +101,7 @@ const hideMenu = (e) => {
   }
 
   &__icon{
+    flex: none;
     width: 14px;
     height: 14px;
 
