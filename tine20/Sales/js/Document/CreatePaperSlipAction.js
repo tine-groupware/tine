@@ -9,6 +9,7 @@
 // @see https://github.com/ericmorand/twing/issues/332
 // #if process.env.NODE_ENV !== 'unittest'
 import getTwingEnv from "twingEnv";
+import { parsePurified } from "util/markdown";
 import AbstractAction from "./AbstractAction";
 // #endif
 
@@ -157,8 +158,9 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                                         const loader = this.twingEnv.getLoader();
                                         loader.setTemplate(`${record.id}-email`, emailBoilerplate.boilerplate);
                                         body = await this.twingEnv.render(`${record.id}-email`, {record: record.data});
+                                        // the email boilerplate is markdown: html mails get it formatted, text mails as it is
                                         if (mailDefaults.content_type === 'text/html') {
-                                            body = Ext.util.Format.nl2br(body);
+                                            body = await parsePurified(body);
                                         }
                                     }
 

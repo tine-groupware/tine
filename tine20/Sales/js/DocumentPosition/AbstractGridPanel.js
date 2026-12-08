@@ -54,7 +54,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             showGroupName: false,
             // enableNoGroups: false,
             enableGroupingMenu: false,
-            hideGroupedColumn: true
+            hideGroupedColumn: true,
+            // the description in the title cell is markdown: a click into its formatted text (e.g. an item of a nested
+            // list) is deeper in the cell than the default 4 levels
+            cellSelectorDepth: 12
         });
 
         // skip defaults
@@ -81,7 +84,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         this.store.on('update', this.checkGroupingState, this, { buffer: 100 });
         this.store.on('remove', this.checkGroupingState, this, { buffer: 100 });
 
-        this.store.on('remove', this.onRemovePosition, this);
+        // NOTE: delayed - the view removes the row of the record after us (its listener comes later): a refresh before
+        //       that removed the row of the next record too. And a position replaced by its version of the position
+        //       dialog (removed and inserted again, see onEditDialogRecordUpdate) is in the store again then
+        this.store.on('remove', this.onRemovePosition, this, { delay: 1 });
 
         this.enableDragDrop = true;
         this.ddGroup = this.recordClass.getRecordName();
@@ -368,12 +374,13 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     onCellDblClick(grid, row, col, e) {
         // NOTE: Ext.EventObject is reused, remember the clicked element (title or description) now
-        const target = e?.getTarget?.();
+        // NOTE: the description is markdown, the target can be an element of its formatted text
+        const description = e?.getTarget?.('.sales-document-positiongrid-description', 10);
         this.cancelDelayedEditing();
         this.delayedEditing = setTimeout(() => {
             this.delayedEditing = null;
-            if (target && Ext.fly(target).hasClass('sales-document-positiongrid-description')) {
-                this.startDescriptionEditing(row, target);
+            if (description) {
+                this.startDescriptionEditing(row, description);
             } else {
                 this.startEditing(row, col);
             }
@@ -541,6 +548,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     onRemovePosition(store, record, idx) {
+        // replaced by its updated version (position dialog), not removed
+        if (this.isDestroyed || this.store.getById(record.id)) return;
         if (record !== this.quickaddRecord) {
             this.applyAutoNumbering();
             this.getView().refresh();
@@ -608,9 +617,11 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     titleRenderer(value, metadata, record) {
         let str = '<div class="sales-document-positiongrid-title">' + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
         // NOTE: also an empty description (hidden): the description editor is shown on top of it (tab in the title)
+        // the description is markdown
         str += '<div class="sales-document-positiongrid-description'
             + (record.get('description') ? '' : ' sales-document-positiongrid-description-empty') + '">'
-            + Tine.Tinebase.EncodingHelper.encode(record.get('description') || '') + '</div>';
+            + (record.get('description') ? Tine.Tinebase.common.markdownRenderer(record.get('description')) : '')
+            + '</div>';
         return str;
     },
 

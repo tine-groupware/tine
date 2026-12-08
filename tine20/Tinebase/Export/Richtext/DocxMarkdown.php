@@ -18,15 +18,19 @@
  * - block quotes (lines starting with >): indented by a tab (per level), their content can be formatted
  * - bold (**text**, __text__), italic (*text*, _text_), underlined (<u>text</u>, like the web client renders it) and
  *   strikethrough (~~text~~)
+ * - a blank line starts a new paragraph
  * Everything else stays text as it is.
  *
  * Two steps, because the twig output of the docx exports gets escaped (json / html, htmlspecialchars) and a
  * placeholder sits inside a run of the template, whose formatting (font, size ...) has to be kept:
  * 1. toMarkedText(): the twig function returns the text with markers (characters of the unicode private use area,
  *    they survive the escaping) for the formatting, bullets / numbers as "•" / "1." + tab, quotes indented by tabs,
- *    line breaks as "\n" (the exports turn them into <w:br/>)
+ *    line breaks as "\n" (the exports turn them into <w:br/>), blank lines as a paragraph marker
  * 2. applyMarkers(): after the export, the runs that contain markers are split into runs with the formatting added
- *    to the run properties of the template run
+ *    to the run properties of the template run, and the paragraphs with a paragraph marker into paragraphs with the
+ *    properties of the template paragraph
+ *
+ * toHtml() renders the same as html, e.g. for html mails.
  *
  * @package     Tinebase
  * @subpackage  Export
@@ -46,11 +50,35 @@ class Tinebase_Export_Richtext_DocxMarkdown
     public const HEADING1_OFF = "\u{E8FA}";
     public const HEADING2_ON = "\u{E8FB}";
     public const HEADING2_OFF = "\u{E8FC}";
+    public const PARAGRAPH = "\u{E8FD}";
 
     public const BULLET = "\u{2022}";
 
-    protected const MARKER_CLASS = '[\x{E8F0}-\x{E8FC}]';
+    protected const MARKER_CLASS = '[\x{E8F0}-\x{E8FD}]';
     protected const MARKER_REGEX = '/' . self::MARKER_CLASS . '/u';
+
+    /**
+     * spacing after (twentieths of a point) of the paragraphs split at a blank line, if the template paragraph has
+     * none: 4pt
+     */
+    public const PARAGRAPH_SPACING_AFTER = 80;
+
+    /**
+     * the paragraph properties (CT_PPrBase) after w:spacing, w:spacing is inserted before them
+     */
+    protected const PPR_AFTER_SPACING = ['w:ind', 'w:contextualSpacing', 'w:mirrorIndents', 'w:suppressOverlap',
+        'w:jc', 'w:textDirection', 'w:textAlignment', 'w:textboxTightWrap', 'w:outlineLvl', 'w:divId', 'w:cnfStyle',
+        'w:rPr', 'w:sectPr', 'w:pPrChange'];
+
+    /**
+     * the inline markers as html
+     */
+    protected const HTML_TAGS = [
+        self::BOLD_ON => '<strong>', self::BOLD_OFF => '</strong>',
+        self::ITALIC_ON => '<em>', self::ITALIC_OFF => '</em>',
+        self::UNDERLINE_ON => '<u>', self::UNDERLINE_OFF => '</u>',
+        self::STRIKE_ON => '<s>', self::STRIKE_OFF => '</s>',
+    ];
 
     /**
      * headings are bold and bigger than the template run: factor for its font size, size (half points) if the run
@@ -77,11 +105,145 @@ class Tinebase_Export_Richtext_DocxMarkdown
     }
 
     /**
+     * markdown -> html: the same as toMarkedText(), as html elements (p, h1, h2, ul, ol, li, blockquote, strong, em, u,
+     * s, br) - all text is escaped
+     */
+    public static function toHtml(string $markdown): string
+    {
+        $markdown = preg_replace(self::MARKER_REGEX, '', str_replace(["\r\n", "\r"], "\n", $markdown));
+        return self::_htmlBlocks(explode("\n", $markdown));
+    }
+
+    /**
      * the blocks: paragraphs, headings (setext), list items and block quotes (their content recursively)
      *
      * @param string[] $lines
      */
     protected static function _blocks(array $lines): string
+    {
+        $blocks = self::_parseBlocks($lines);
+
+        $result = '';
+        $indents = []; // the indents of the open list levels
+        $numbers = []; // per list level: the next number of a numbered list, null for a bullet list
+        foreach ($blocks as $i => $block) {
+            if ($i > 0) {
+                $result .= $block['gap'] ? self::PARAGRAPH : "\n";
+            }
+            if ('item' !== $block['type']) {
+                $indents = $numbers = [];
+            }
+            switch ($block['type']) {
+                case 'item':
+                    while ($indents && end($indents) > $block['indent']) {
+                        array_pop($indents);
+                    }
+                    if (!$indents || end($indents) < $block['indent']) {
+                        $indents[] = $block['indent'];
+                    }
+                    $level = count($indents) - 1;
+                    $numbers = array_slice($numbers, 0, $level + 1);
+                    $numbered = null !== $block['number'];
+                    if (!array_key_exists($level, $numbers) || (null !== $numbers[$level]) !== $numbered) {
+                        // a new list: numbered from the number of its first item on (like markdown renderers do)
+                        $numbers[$level] = $block['number'];
+                    }
+                    $marker = $numbered ? $numbers[$level]++ . '.' : self::BULLET;
+                    $indent = str_repeat(self::TAB, $level);
+                    $result .= $indent . $marker . self::TAB
+                        . str_replace("\n", "\n" . $indent . self::TAB, self::_inline($block['text']));
+                    break;
+                case 'heading':
+                    [$on, $off] = 1 === $block['level'] ? [self::HEADING1_ON, self::HEADING1_OFF]
+                        : [self::HEADING2_ON, self::HEADING2_OFF];
+                    $result .= $on . self::_inline($block['text']) . $off;
+                    break;
+                case 'quote':
+                    // indented by a tab, every line (also of the paragraphs of the quote)
+                    $result .= preg_replace(
+                        '/(^|\n|' . self::PARAGRAPH . ')(?=[^\n' . self::PARAGRAPH . '])/u',
+                        '$1' . self::TAB,
+                        self::_blocks($block['lines'])
+                    );
+                    break;
+                default:
+                    $result .= self::_inline($block['text']);
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * the blocks as html, see _blocks()
+     *
+     * @param string[] $lines
+     */
+    protected static function _htmlBlocks(array $lines): string
+    {
+        $html = '';
+        $lists = []; // the open lists: [indent, tag]
+        $closeList = function () use (&$lists, &$html) {
+            [, $tag] = array_pop($lists);
+            $html .= '</li></' . $tag . '>';
+        };
+        foreach (self::_parseBlocks($lines) as $block) {
+            if ('item' !== $block['type']) {
+                while ($lists) {
+                    $closeList();
+                }
+            }
+            switch ($block['type']) {
+                case 'item':
+                    $tag = null === $block['number'] ? 'ul' : 'ol';
+                    while ($lists && end($lists)[0] > $block['indent']) {
+                        $closeList();
+                    }
+                    if ($lists && end($lists)[0] === $block['indent'] && end($lists)[1] !== $tag) {
+                        // bullet and numbered lists alternate: a new list
+                        $closeList();
+                    }
+                    if (!$lists || end($lists)[0] < $block['indent']) {
+                        $lists[] = [$block['indent'], $tag];
+                        $html .= 'ol' === $tag && 1 !== $block['number']
+                            ? '<ol start="' . $block['number'] . '">' : '<' . $tag . '>';
+                    } else {
+                        $html .= '</li>';
+                    }
+                    $html .= '<li>' . self::_inlineHtml($block['text']);
+                    break;
+                case 'heading':
+                    $tag = 1 === $block['level'] ? 'h1' : 'h2';
+                    $html .= '<' . $tag . '>' . self::_inlineHtml($block['text']) . '</' . $tag . '>';
+                    break;
+                case 'quote':
+                    $html .= '<blockquote>' . self::_htmlBlocks($block['lines']) . '</blockquote>';
+                    break;
+                default:
+                    $html .= '<p>' . self::_inlineHtml($block['text']) . '</p>';
+            }
+        }
+        while ($lists) {
+            $closeList();
+        }
+        return $html;
+    }
+
+    /**
+     * inline formatting as html, line breaks as <br>
+     */
+    protected static function _inlineHtml(string $text): string
+    {
+        $html = htmlspecialchars(self::_inline($text), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        return str_replace("\n", "<br>\n", strtr($html, self::HTML_TAGS));
+    }
+
+    /**
+     * parses the lines into blocks: paragraphs, headings (setext), list items and block quotes (with their lines)
+     *
+     * @param string[] $lines
+     * @return array[]
+     */
+    protected static function _parseBlocks(array $lines): array
     {
         $blocks = [];
         $gap = false;
@@ -116,51 +278,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
             }
             $gap = false;
         }
-
-        $result = '';
-        $indents = []; // the indents of the open list levels
-        $numbers = []; // per list level: the next number of a numbered list, null for a bullet list
-        foreach ($blocks as $i => $block) {
-            if ($i > 0) {
-                $result .= $block['gap'] ? "\n\n" : "\n";
-            }
-            if ('item' !== $block['type']) {
-                $indents = $numbers = [];
-            }
-            switch ($block['type']) {
-                case 'item':
-                    while ($indents && end($indents) > $block['indent']) {
-                        array_pop($indents);
-                    }
-                    if (!$indents || end($indents) < $block['indent']) {
-                        $indents[] = $block['indent'];
-                    }
-                    $level = count($indents) - 1;
-                    $numbers = array_slice($numbers, 0, $level + 1);
-                    $numbered = null !== $block['number'];
-                    if (!array_key_exists($level, $numbers) || (null !== $numbers[$level]) !== $numbered) {
-                        // a new list: numbered from the number of its first item on (like markdown renderers do)
-                        $numbers[$level] = $block['number'];
-                    }
-                    $marker = $numbered ? $numbers[$level]++ . '.' : self::BULLET;
-                    $indent = str_repeat(self::TAB, $level);
-                    $result .= $indent . $marker . self::TAB
-                        . str_replace("\n", "\n" . $indent . self::TAB, self::_inline($block['text']));
-                    break;
-                case 'heading':
-                    [$on, $off] = 1 === $block['level'] ? [self::HEADING1_ON, self::HEADING1_OFF]
-                        : [self::HEADING2_ON, self::HEADING2_OFF];
-                    $result .= $on . self::_inline($block['text']) . $off;
-                    break;
-                case 'quote':
-                    // indented by a tab, every line
-                    $result .= preg_replace('/(^|\n)(?=[^\n])/u', '$1' . self::TAB, self::_blocks($block['lines']));
-                    break;
-                default:
-                    $result .= self::_inline($block['text']);
-            }
-        }
-        return $result;
+        return $blocks;
     }
 
     /**
@@ -352,8 +470,70 @@ class Tinebase_Export_Richtext_DocxMarkdown
             $xml
         );
 
+        // the paragraph markers are between the runs now: innermost paragraphs only, like the runs
+        if (str_contains($xml, self::PARAGRAPH)) {
+            $xml = preg_replace_callback(
+                '/<w:p(\s[^>]*)?>((?:(?!<w:p[\s>]).)*?)<\/w:p>/su',
+                fn(array $m) => str_contains($m[2], self::PARAGRAPH) ? self::_splitParagraph($m[1], $m[2]) : $m[0],
+                $xml
+            );
+        }
+
         // markers that were not inside a run of text
         return preg_replace(self::MARKER_REGEX, '', $xml);
+    }
+
+    /**
+     * a paragraph per paragraph marker, all with the properties of the template paragraph. The paragraphs before the
+     * last one get a spacing after if the template paragraph has none, so that the blank line shows.
+     */
+    protected static function _splitParagraph(string $attributes, string $content): string
+    {
+        $properties = '';
+        if (preg_match('/^\s*(?:<w:pPr>.*?<\/w:pPr>|<w:pPr\/>)/s', $content, $m)) {
+            $properties = $m[0];
+            $content = substr($content, strlen($m[0]));
+        }
+        // the section properties belong to the last paragraph, the ids of a paragraph are unique
+        $splitProperties = self::_withSpacingAfter(preg_replace('/<w:sectPr\b.*?<\/w:sectPr>/s', '', $properties));
+        $otherAttributes = preg_replace('/\s(?:w14:paraId|w14:textId)="[^"]*"/', '', $attributes);
+
+        $parts = explode(self::PARAGRAPH, $content);
+        $last = count($parts) - 1;
+        $result = '';
+        foreach ($parts as $i => $part) {
+            $result .= '<w:p' . (0 === $i ? $attributes : $otherAttributes) . '>'
+                . ($i < $last ? $splitProperties : $properties) . $part . '</w:p>';
+        }
+        return $result;
+    }
+
+    /**
+     * the paragraph properties with a spacing after, if they have none (0 counts as none)
+     */
+    protected static function _withSpacingAfter(string $properties): string
+    {
+        $spacing = ' w:after="' . self::PARAGRAPH_SPACING_AFTER . '"';
+        if ('' === $properties || preg_match('/^\s*<w:pPr\/>$/', $properties)) {
+            return '<w:pPr><w:spacing' . $spacing . '/></w:pPr>';
+        }
+        // NOTE: w:spacing in the run properties (w:rPr) is the character spacing
+        $rPrPos = strpos($properties, '<w:rPr');
+        $paragraphPart = false === $rPrPos ? $properties : substr($properties, 0, $rPrPos);
+        if (preg_match('/<w:spacing\b[^>]*?\/?>/', $paragraphPart, $m, PREG_OFFSET_CAPTURE)) {
+            if (preg_match('/\sw:after="([1-9]\d*)"/', $m[0][0])) {
+                return $properties;
+            }
+            $element = preg_replace('/\sw:(?:after|afterAutospacing)="[^"]*"/', '', $m[0][0]);
+            $element = preg_replace('/^<w:spacing/', '<w:spacing' . $spacing, $element);
+            return substr_replace($properties, $element, $m[0][1], strlen($m[0][0]));
+        }
+        // a new w:spacing, in schema order
+        $after = implode('|', array_map(fn(string $name) => preg_quote($name, '/'), self::PPR_AFTER_SPACING));
+        if (preg_match('/<(?:' . $after . ')[\s\/>]/', $properties, $m, PREG_OFFSET_CAPTURE)) {
+            return substr_replace($properties, '<w:spacing' . $spacing . '/>', $m[0][1], 0);
+        }
+        return preg_replace('/<\/w:pPr>$/', '<w:spacing' . $spacing . '/></w:pPr>', $properties);
     }
 
     protected static function _splitRun(string $attributes, string $content): string
@@ -408,6 +588,10 @@ class Tinebase_Export_Richtext_DocxMarkdown
                     $flush();
                     [$key, $delta] = $toggles[$segment];
                     $state[$key] = max(0, $state[$key] + $delta);
+                } elseif (self::PARAGRAPH === $segment) {
+                    // between the runs, the paragraph is split there (applyMarkers())
+                    $flush();
+                    $pieces[] = [null, self::PARAGRAPH];
                 } elseif (self::TAB === $segment) {
                     $current .= '<w:tab/>';
                 } else {
@@ -419,8 +603,8 @@ class Tinebase_Export_Richtext_DocxMarkdown
 
         $result = '';
         foreach ($pieces as [$pieceState, $pieceXml]) {
-            $result .= '<w:r' . $attributes . '>' . self::_runProperties($runProperties, $pieceState) . $pieceXml
-                . '</w:r>';
+            $result .= null === $pieceState ? $pieceXml : '<w:r' . $attributes . '>'
+                . self::_runProperties($runProperties, $pieceState) . $pieceXml . '</w:r>';
         }
         return $result;
     }
