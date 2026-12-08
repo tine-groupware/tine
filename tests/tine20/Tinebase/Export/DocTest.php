@@ -397,6 +397,7 @@ class Tinebase_Export_DocTest extends TestCase
             Tinebase_Export_Richtext_DocxMarkdown::HEADING2_ON      => '<h2>',
             Tinebase_Export_Richtext_DocxMarkdown::HEADING2_OFF     => '</h2>',
             Tinebase_Export_Richtext_DocxMarkdown::TAB              => "\t",
+            Tinebase_Export_Richtext_DocxMarkdown::PARAGRAPH        => "\n\n",
         ]);
     }
 
@@ -489,17 +490,18 @@ class Tinebase_Export_DocTest extends TestCase
             unlink($template);
         }
 
-        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FC}]/u', $docXml, 'markers left');
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FD}]/u', $docXml, 'markers left');
         $dom = new DOMDocument();
         $this->assertTrue($dom->loadXML($docXml), 'document.xml is no valid xml');
         $xpath = new DOMXPath($dom);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
-        $paragraph = $xpath->query('//w:p[contains(., "Note:")]')->item(0);
-        $this->assertNotNull($paragraph, $docXml);
-        $rPr = fn(string $text) => array_map(
+        // the blank line before the quote: two paragraphs
+        $paragraphs = $this->_markdownParagraphs($xpath);
+        $this->assertCount(2, $paragraphs, $docXml);
+        $rPr = fn(string $text) => array_merge(...array_map(fn(DOMElement $paragraph) => array_map(
             fn(DOMElement $n) => $n->nodeName . $n->getAttribute('w:val'),
             iterator_to_array($xpath->query('w:r[w:t = "' . $text . '"]/w:rPr/*', $paragraph))
-        );
+        ), $paragraphs));
 
         // headings: bold, the font size of the template (9pt) * 1.5 resp. * 1.25
         $this->assertSame(['w:b', 'w:sz27', 'w:szCs27'], $rPr('Title'));
@@ -509,11 +511,105 @@ class Tinebase_Export_DocTest extends TestCase
         $this->assertSame(['w:sz18'], $rPr('quoted '));
         $this->assertSame(['w:b', 'w:sz18'], $rPr('bold'));
 
-        $text = $paragraph->textContent;
+        $text = $paragraphs[0]->textContent;
         $this->assertStringContainsString('1.one', $text);
         $this->assertStringContainsString('2.two', $text);
+        $this->assertStringStartsWith('quoted bold', $paragraphs[1]->textContent);
         // a tab after each number, one before the quote
-        $this->assertSame(3, $xpath->query('w:r/w:tab', $paragraph)->length);
+        $this->assertSame(2, $xpath->query('w:r/w:tab', $paragraphs[0])->length);
+        $this->assertSame(1, $xpath->query('w:r/w:tab', $paragraphs[1])->length);
+    }
+
+    /**
+     * a blank line splits the paragraph of the template: the same properties, a spacing after if it has none
+     */
+    public function testRenderMarkdownParagraphs(): void
+    {
+        $marked = Tinebase_Export_Richtext_DocxMarkdown::toMarkedText("a **b**\n\nc\n\nd");
+        $run = '<w:r w:rsidR="1"><w:rPr><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">x ' . $marked
+            . ' y</w:t></w:r>';
+        $paragraph = fn(string $pPr) => '<w:p w14:paraId="0A1B2C3D" w:rsidR="1">' . $pPr . $run . '</w:p>';
+        $split = fn(string $pPr) => Tinebase_Export_Richtext_DocxMarkdown::applyMarkers(
+            '<w:body>' . $paragraph($pPr) . '</w:body>'
+        );
+
+        // no spacing after (0, like the sales templates): 4pt for the paragraphs before the last one; the character
+        // spacing (w:rPr) and the section properties stay where they are
+        $pPr = '<w:pPr><w:pStyle w:val="1370"/><w:spacing w:after="0" w:before="57"/><w:ind/>'
+            . '<w:rPr><w:spacing w:val="10"/></w:rPr><w:sectPr><w:pgSz/></w:sectPr></w:pPr>';
+        $splitPPr = '<w:pPr><w:pStyle w:val="1370"/><w:spacing w:after="80" w:before="57"/><w:ind/>'
+            . '<w:rPr><w:spacing w:val="10"/></w:rPr></w:pPr>';
+        $this->assertSame('<w:body>'
+            . '<w:p w14:paraId="0A1B2C3D" w:rsidR="1">' . $splitPPr
+            . '<w:r w:rsidR="1"><w:rPr><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">x a </w:t></w:r>'
+            . '<w:r w:rsidR="1"><w:rPr><w:b/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">b</w:t></w:r></w:p>'
+            . '<w:p w:rsidR="1">' . $splitPPr
+            . '<w:r w:rsidR="1"><w:rPr><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">c</w:t></w:r></w:p>'
+            . '<w:p w:rsidR="1">' . $pPr
+            . '<w:r w:rsidR="1"><w:rPr><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">d y</w:t></w:r></w:p>'
+            . '</w:body>', $split($pPr));
+
+        // the spacing after of the template paragraph is kept
+        $this->assertSame(3, substr_count($split('<w:pPr><w:spacing w:after="120"/></w:pPr>'), 'w:after="120"'));
+        // a new w:spacing before w:ind / w:jc ... (schema order), w:pPr if there is none
+        $this->assertStringContainsString(
+            '<w:pPr><w:pStyle w:val="1"/><w:spacing w:after="80"/><w:jc w:val="left"/></w:pPr>',
+            $split('<w:pPr><w:pStyle w:val="1"/><w:jc w:val="left"/></w:pPr>')
+        );
+        $this->assertSame(2, substr_count($split(''), '<w:pPr><w:spacing w:after="80"/></w:pPr>'));
+    }
+
+    /**
+     * the same markdown as html
+     *
+     * @dataProvider renderMarkdownHtmlProvider
+     */
+    public function testRenderMarkdownHtml(string $markdown, string $expected): void
+    {
+        $this->assertSame($expected, Tinebase_Export_Richtext_DocxMarkdown::toHtml($markdown));
+    }
+
+    public static function renderMarkdownHtmlProvider(): array
+    {
+        return [
+            'paragraphs and line breaks' => ["a\nb\n\nc", "<p>a<br>\nb</p><p>c</p>"],
+            'inline' => [
+                '**b** *i* <u>u</u> ~~s~~ ***bi***',
+                '<p><strong>b</strong> <em>i</em> <u>u</u> <s>s</s> <em><strong>bi</strong></em></p>',
+            ],
+            'escaped' => [
+                '<b>no html</b> & "quotes" <u>open',
+                '<p>&lt;b&gt;no html&lt;/b&gt; &amp; &quot;quotes&quot; &lt;u&gt;open</p>',
+            ],
+            'headings' => ["Title\n===\nSub\n---", "<h1>Title</h1><h2>Sub</h2>"],
+            'nested lists' => [
+                "- a\n  1. x\n  2. y\n- b",
+                '<ul><li>a<ol><li>x</li><li>y</li></ol></li><li>b</li></ul>',
+            ],
+            'numbered with start' => ["3. a\n4. b\n\ntext", '<ol start="3"><li>a</li><li>b</li></ol><p>text</p>'],
+            'bullet and numbered lists alternate' => ["- a\n1. b", '<ul><li>a</li></ul><ol><li>b</li></ol>'],
+            'quote' => ["> a **b**\n>\n> - c\n\nd", '<blockquote><p>a <strong>b</strong></p><ul><li>c</li></ul></blockquote><p>d</p>'],
+            'markers of the docx export are removed' => ["a\u{E8F0}b", '<p>ab</p>'],
+        ];
+    }
+
+    /**
+     * the paragraphs of the template paragraph "Note: <placeholder> :end" after the export
+     *
+     * @return DOMElement[]
+     */
+    protected function _markdownParagraphs(DOMXPath $xpath): array
+    {
+        $paragraphs = [];
+        foreach ($xpath->query('//w:p') as $paragraph) {
+            if ($paragraphs || str_contains($paragraph->textContent, 'Note:')) {
+                $paragraphs[] = $paragraph;
+                if (str_contains($paragraph->textContent, ':end')) {
+                    break;
+                }
+            }
+        }
+        return $paragraphs;
     }
 
     /**
@@ -553,19 +649,28 @@ class Tinebase_Export_DocTest extends TestCase
 
     protected function _assertMarkdownDocx(string $docXml): void
     {
-        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FC}]/u', $docXml, 'markers left');
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FD}]/u', $docXml, 'markers left');
 
         $dom = new DOMDocument();
         $this->assertTrue($dom->loadXML($docXml), 'document.xml is no valid xml');
         $xpath = new DOMXPath($dom);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
 
-        $paragraphs = $xpath->query('//w:p[contains(., "Note:")]');
-        $this->assertSame(1, $paragraphs->length, $docXml);
-        $paragraph = $paragraphs->item(0);
+        // the blank lines before and after the list: three paragraphs, the ones before the last with 4pt spacing
+        // after (the template paragraph has none)
+        $paragraphs = $this->_markdownParagraphs($xpath);
+        $this->assertCount(3, $paragraphs, $docXml);
+        $this->assertSame(['80', '80', ''], array_map(
+            fn(DOMElement $paragraph) => (string)$xpath->evaluate('string(w:pPr/w:spacing/@w:after)', $paragraph),
+            $paragraphs
+        ));
+        $query = fn(string $expression) => array_merge(...array_map(
+            fn(DOMElement $paragraph) => iterator_to_array($xpath->query($expression, $paragraph)),
+            $paragraphs
+        ));
         $runTexts = fn(string $condition) => array_map(
             fn(DOMNode $run) => $run->textContent,
-            iterator_to_array($xpath->query('w:r[' . $condition . ']', $paragraph))
+            $query('w:r[' . $condition . ']')
         );
 
         // the formatting
@@ -576,27 +681,30 @@ class Tinebase_Export_DocTest extends TestCase
         $this->assertSame(['struck'], $runTexts('w:rPr/w:strike'));
 
         // all runs keep the run properties of the template (font size), in schema order
-        $this->assertSame(0, $xpath->query('w:r[not(w:rPr/w:sz[@w:val="18"])]', $paragraph)->length);
-        $boldRun = $xpath->query('w:r[w:rPr/w:b and not(w:rPr/w:i)]', $paragraph)->item(0);
+        $this->assertCount(0, $query('w:r[not(w:rPr/w:sz[@w:val="18"])]'));
+        $boldRun = $query('w:r[w:rPr/w:b and not(w:rPr/w:i)]')[0];
         $this->assertSame(['w:b', 'w:sz'], array_map(
             fn(DOMNode $n) => $n->nodeName,
             iterator_to_array($xpath->query('w:rPr/*', $boldRun))
         ));
 
         // text around the placeholder, everything else stays text
-        $text = $paragraph->textContent;
+        $text = implode('|', array_map(fn(DOMElement $paragraph) => $paragraph->textContent, $paragraphs));
         $this->assertStringStartsWith('Note: Intro bold and italic, underlined and struck, both', $text);
-        $this->assertStringContainsString('snake_case_name, 2 * 3 * 4, *not italic* & <b>no html</b>', $text);
-        $this->assertStringEndsWith('after the list :end', $text);
+        $this->assertStringContainsString('snake_case_name, 2 * 3 * 4, *not italic* & <b>no html</b>|', $text);
+        $this->assertStringEndsWith('|after the list :end', $text);
         foreach (['**', '~~', '<u>', '\\'] as $markdown) {
             $this->assertStringNotContainsString($markdown, $text);
         }
 
-        // bullet list: bullet + tab per item, one more tab for the sub item; line breaks: 1 in the first paragraph,
-        // 2 for the blank line before and after the list, 1 between the items
-        $this->assertSame(3, substr_count($text, Tinebase_Export_Richtext_DocxMarkdown::BULLET));
-        $this->assertStringContainsString(Tinebase_Export_Richtext_DocxMarkdown::BULLET . 'item one', $text);
-        $this->assertSame(4, $xpath->query('w:r/w:tab', $paragraph)->length);
-        $this->assertSame(7, $xpath->query('w:r/w:br', $paragraph)->length);
+        // bullet list (the 2nd paragraph): bullet + tab per item, one more tab for the sub item; line breaks: 1 in the
+        // first paragraph, 1 between the items
+        $this->assertSame(3, substr_count($paragraphs[1]->textContent, Tinebase_Export_Richtext_DocxMarkdown::BULLET));
+        $this->assertStringStartsWith(Tinebase_Export_Richtext_DocxMarkdown::BULLET . 'item one', $paragraphs[1]->textContent);
+        $this->assertCount(4, $query('w:r/w:tab'));
+        $this->assertSame([1, 2, 0], array_map(
+            fn(DOMElement $paragraph) => $xpath->query('w:r/w:br', $paragraph)->length,
+            $paragraphs
+        ));
     }
 }
