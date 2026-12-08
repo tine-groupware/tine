@@ -1,7 +1,7 @@
 import lib from '../../lib/browser.js';
 
 // The quick add row of the positions grid: its title field is a product picker that allows free text. Its list starts
-// with an entry for the title typed ("<title>" ohne Produkt), which is selected: enter adds a position without product,
+// with an entry for the title typed ("<title>" (ohne Produkt)), which is selected: enter adds a position without product,
 // a product is taken with the arrow keys. Enter keeps the title also while the list still shows the result of before
 // (e.g. all products after a click on the trigger), because the query for the title is still to come (query delay) or
 // running. Before, enter took the first product of the list.
@@ -126,7 +126,7 @@ describe('Quick add row of the positions grid', () => {
         // the result for the title typed: the entry for the title (selected), then the product found
         await waitForQueryDone(field, `Product ${suffix}`);
         await waitForPickerList(field, PRODUCT);
-        expect(await getPickerItems(field)).toEqual([`*„Product ${suffix}“ ohne Produkt`, PRODUCT]);
+        expect(await getPickerItems(field)).toEqual([`*„Product ${suffix}“ (ohne Produkt)`, PRODUCT]);
         await field.press('Enter');
         await waitForTitles([`Product ${suffix}`]);
     });

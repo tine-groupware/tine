@@ -506,7 +506,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             forceSelection: false,
             // the list starts with the title typed (selected): enter adds a position without product, a product is
             // taken with the arrow keys or the mouse
-            typedTextEntry: (text) => Ext.util.Format.htmlEncode(this.app.formatMessage('"{title}" without product', { title: text })),
+            typedTextEntry: (text) => Ext.util.Format.htmlEncode(this.app.formatMessage('"{title}"', { title: text }))
+                + ' <span class="tb-typed-text-entry-hint">' + Ext.util.Format.htmlEncode(this.app.i18n._('(without product)')) + '</span>',
+            // the products with a product icon (Sales.scss)
+            listClass: 'sales-product-picker-list',
         }))
         return this.productPicker
     },

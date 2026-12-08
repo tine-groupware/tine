@@ -1581,7 +1581,8 @@ div.x-btn-wait,
     display: block;
 }
 
-/* the entry for the text typed of a record picker (typedTextEntry): no record - an icon, italic, a line below */
+/* the entry for the text typed of a record picker (typedTextEntry): no record - a text icon, a line below; a hint in
+   the title (e.g. "(without product)") is italic */
 .x-combo-list-item:has(> .tb-typed-text-entry) {
     // NOTE: a shadow, the border of the selected item replaces a border
     box-shadow: inset 0 -1px 0 #a0a0a0;
@@ -1590,8 +1591,6 @@ div.x-btn-wait,
 }
 
 .tb-typed-text-entry {
-    font-style: italic;
-
     &::before {
         content: "";
         display: inline-block;
@@ -1599,8 +1598,12 @@ div.x-btn-wait,
         height: 13px;
         margin-right: 5px;
         vertical-align: -2px;
-        background: url(../../images/icon-set/icon_edit.svg) no-repeat center / contain;
+        background: url(../../images/icon-set/icon_email_text_left.svg) no-repeat center / contain;
     }
+}
+
+.tb-typed-text-entry-hint {
+    font-style: italic;
 }
 
 /* Models */
