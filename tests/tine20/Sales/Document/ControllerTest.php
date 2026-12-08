@@ -492,6 +492,13 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
             $this->_addCleanup(fn () =>
                 OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET} = '');
         }
+        // the service is not called (the http adapter below answers), but an url has to be configured (not in the ci)
+        if (empty(OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL})) {
+            OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} =
+                'http://localhost/OO';
+            $this->_addCleanup(fn () =>
+                OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} = '');
+        }
         $customer = $this->_createCustomer();
         $invoice = Sales_Controller_Document_Invoice::getInstance()->create(new Sales_Model_Document_Invoice([
             Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
