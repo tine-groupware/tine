@@ -1,9 +1,23 @@
-import { rowTint } from "widgets/tags/tagStyle";
+import { compact, rowTint } from "widgets/tags/tagStyle";
+
+describe('widgets/tags/tagStyle compact', () => {
+    it('is empty without tags', () => {
+        expect(compact([])).toBe('');
+        expect(compact(null)).toBe('');
+    });
+
+    it('is empty for values which are no list of tags', () => {
+        // e.g. the history passes the old / new value of a change as string
+        expect(compact(' 0: 6a019e6b80e1fb61aa1e2257ba186eaa44a5d04b')).toBe('');
+        expect(compact({ name: 'tag' })).toBe('');
+    });
+});
 
 describe('widgets/tags/tagStyle rowTint', () => {
     it('is empty without tags', () => {
         expect(rowTint([])).toBe('');
         expect(rowTint(null)).toBe('');
+        expect(rowTint('0: 6a019e6b80e1fb61aa1e2257ba186eaa44a5d04b')).toBe('');
     });
 
     it('uses one color for one tag', () => {

@@ -76,11 +76,11 @@ export const label = (tag, options = {}) => {
 /**
  * compact tags (fanned tag icons) e.g. for grid cells
  *
- * @param {Array} tags
+ * @param {Array} tags other values (e.g. strings of the history) are rendered as no tags
  * @param {Number} max number of icons
  */
 export const compact = (tags, max = 3) => {
-    const tagsData = (tags || []).map(getData).filter((tag) => tag && tag.name);
+    const tagsData = (Array.isArray(tags) ? tags : []).map(getData).filter((tag) => tag && tag.name);
     if (!tagsData.length) {
         return '';
     }
@@ -105,7 +105,7 @@ export const compact = (tags, max = 3) => {
  * @return {String} css background-image value, '' if there are no tags
  */
 export const rowTint = (tags, strength = 14) => {
-    const colors = (tags || []).map(getData).filter((tag) => tag && tag.id)
+    const colors = (Array.isArray(tags) ? tags : []).map(getData).filter((tag) => tag && tag.id)
         .map((tag) => `color-mix(in srgb, ${normalizeColor(tag.color)} ${strength}%, transparent)`);
     if (!colors.length) {
         return '';
