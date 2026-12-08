@@ -2733,20 +2733,21 @@ class Filemanager_Frontend_JsonTests extends TestCase
         // now we recreate the file empty (as the JS client does it)
         $this->_getUit()->createNode($result['path'], Tinebase_Model_Tree_FileObject::TYPE_FILE);
 
+        // the deleted node is not recovered: it gets another name, the file is created as a new node
         $modifications = Tinebase_Timemachine_ModificationLog::getInstance()->getReplicationModificationsByInstanceSeq($instance_seq);
-        static::assertEquals(2, $modifications->count(), 'expected 2 modification in the timemachine');
+        static::assertEquals(3, $modifications->count(), 'expected 3 modification in the timemachine');
 
         // rollback
         Tinebase_TransactionManager::getInstance()->rollBack();
         $this->_transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
 
-        $mod = $modifications->getFirstRecord();
-        $modifications->removeRecord($mod);
-        $result = Tinebase_Timemachine_ModificationLog::getInstance()->applyReplicationModLogs(new Tinebase_Record_RecordSet('Tinebase_Model_ModificationLog', array($mod)));
-
-        $mod = $modifications->getFirstRecord();
-        $modifications->removeRecord($mod);
-        $result = Tinebase_Timemachine_ModificationLog::getInstance()->applyReplicationModLogs(new Tinebase_Record_RecordSet('Tinebase_Model_ModificationLog', array($mod)));
+        foreach ($modifications as $mod) {
+            static::assertTrue(Tinebase_Timemachine_ModificationLog::getInstance()->applyReplicationModLogs(
+                new Tinebase_Record_RecordSet(Tinebase_Model_ModificationLog::class, [$mod])));
+        }
+        static::assertEquals(Tinebase_Model_Tree_FileObject::TYPE_FILE,
+            Tinebase_FileSystem::getInstance()->stat(Tinebase_Model_Tree_Node_Path::createFromPath(
+                Filemanager_Controller_Node::getInstance()->addBasePath($result['path']))->statpath)->type);
     }
 
     /**

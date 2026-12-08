@@ -1004,8 +1004,8 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         ]);
 
         if ($node = $document->attachments->find('name', $name)) {
-            $document->attachments->removeRecord($node);
             if (Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL}) {
+                $document->attachments->removeRecord($node);
                 $replaceName = (new Tinebase_Twig(Tinebase_Core::getLocale(), Tinebase_Translation::getTranslation(Sales_Config::APP_NAME), [
                     Tinebase_Twig::TWIG_LOADER =>
                         new Tinebase_Twig_CallBackLoader(Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL, time() - 1, fn() => Sales_Config::getInstance()->{Sales_Config::INVOICE_PAPERSLIP_RENAME_TMPL}),
@@ -1022,9 +1022,17 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 $document->attachments->addRecord(
                     Tinebase_FileSystem::getInstance()->rename($oldPath, '/'. join('/', $path) . '/' . $replaceName)
                 );
+                $node = null;
+            } else {
+                // replace the paperslip: a new revision of the same node, the attached document stays linked to it
+                $path = Tinebase_FileSystem::getInstance()->getPathOfNode($node, true);
+                Tinebase_FileSystem::getInstance()->copyTempfile($stream, $path);
+                Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($document);
             }
         }
-        $document->attachments->addRecord(new Tinebase_Model_Tree_Node(['name' => $name, 'tempFile' => $stream], true));
+        if (!$node) {
+            $document->attachments->addRecord(new Tinebase_Model_Tree_Node(['name' => $name, 'tempFile' => $stream], true));
+        }
         /** @var Sales_Model_Document_Abstract $document */
         $document = $docCtrl->update($document);
         $attachmentId = $document->attachments->find('name', $name)->getId();
