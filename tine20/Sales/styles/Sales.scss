@@ -147,6 +147,11 @@
     white-space: normal;
 }
 
+// no description: shown only while the description editor is on top of it
+.sales-document-positiongrid-description-empty {
+    display: none;
+}
+
 // inline editor of the description (DocumentPosition/AbstractGridPanel.js): same metrics as the description, so the
 // row doesn't jump when the editor starts
 .sales-document-positiongrid-description-editor textarea.x-form-field {
