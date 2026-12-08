@@ -316,7 +316,8 @@ class Tinebase_Twig
     /**
      * twig function renderMarkdown(): markdown text for the template context - unknown context: unaltered
      *
-     * docx: bullet lists, bold, italic, underlined (<u>) and strikethrough, see Tinebase_Export_Richtext_DocxMarkdown
+     * docx: headings (setext), bullet / numbered lists, block quotes, bold, italic, underlined (<u>) and strikethrough,
+     * see Tinebase_Export_Richtext_DocxMarkdown
      */
     public function renderMarkdown(?string $markdown): ?string
     {

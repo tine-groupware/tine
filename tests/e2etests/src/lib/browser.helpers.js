@@ -37,6 +37,8 @@ const pendingRequests = new WeakMap();
 // of waitForNetworkIdle()
 const requestsInFlight = new WeakMap();
 const requestCounts = new WeakMap();
+// all browsers: start time per request, also after its end - the log of a failed request tells how long it ran
+const requestStarts = new WeakMap();
 // static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
 const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
 // the version check of tine loads a script from this server on every load of the main window, see blockVersionCheck()
@@ -209,7 +211,7 @@ export default {
                 return await page.waitForNetworkIdle({timeout, idleTime});
             } catch (err) {
                 // NOTE: tells a request without end (still pending) from continuous traffic (many requests)
-                const inFlight = Array.from(requestsInFlight.get(page) || [], ([request, start]) => this.describeRequest(request, start));
+                const inFlight = this.describeRequestsInFlight(page);
                 throw new Error(`waitForNetworkIdle: timed out after ${timeout}ms, ${(requestCounts.get(page) || 0) - requestCount} requests while waiting, pending requests: ${inFlight.join(', ') || 'none'}`, {cause: err});
             }
         }
@@ -249,6 +251,17 @@ export default {
             // no json api request
         }
         return `${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`;
+    },
+
+    /**
+     * Describes the requests of the page that have no response yet (see describeRequest()), for error messages: e.g.
+     * a dialog that doesn't get ready because a request of it hangs.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {string[]}
+     */
+    describeRequestsInFlight: function (page) {
+        return Array.from(requestsInFlight.get(page) || [], ([request, start]) => this.describeRequest(request, start));
     },
 
     /**
@@ -694,7 +707,9 @@ export default {
         requestsInFlight.set(page, inFlight);
         page
             .on('request', request => {
-                inFlight.set(request, Date.now());
+                const start = Date.now();
+                inFlight.set(request, start);
+                requestStarts.set(request, start);
                 requestCounts.set(page, (requestCounts.get(page) || 0) + 1);
             })
             .on('response', response => inFlight.delete(response.request()))
@@ -738,7 +753,12 @@ export default {
                 }
             })
             .on('response', response => {
-                if (logLevel >= priorities['DEB']) {
+                // a server error of the json api reaches the page only as "Unable to connect to the server." (the
+                // transport error of Ext.Direct): log which request failed and after how long
+                if (response.status() >= 500 && logLevel >= priorities['ERR']) {
+                    const request = response.request();
+                    simpleConsole.log(magenta(`HTTP ${response.status()} ${this.describeRequest(request, requestStarts.get(request) ?? Date.now())}`));
+                } else if (logLevel >= priorities['DEB']) {
                     simpleConsole.log(green(`${response.status()} ${response.url()}`))
                 }
             })
@@ -746,8 +766,30 @@ export default {
                 const url = request.url();
                 // the version check is blocked on purpose, see blockVersionCheck()
                 if (logLevel >= priorities['ERR'] && !url.match('sockjs-node') && !isVersionCheckRequest(request)) {
-                    simpleConsole.log(magenta(`${request.failure().errorText} ${url}`))
+                    // the method of json api requests (instead of index.php?transactionid=...) and how long it ran:
+                    // tells an aborted request (e.g. when its window closed) from one that hung until a timeout
+                    simpleConsole.log(magenta(`${request.failure().errorText} ${this.describeRequest(request, requestStarts.get(request) ?? Date.now())}`))
                 }
+            })
+            // A native dialog blocks the page: all puppeteer calls on it (evaluate, click, screenshot) hang until the
+            // protocol timeout (180 s), and the test runs into its timeout without a hint. tine shows one e.g. when a
+            // request fails without a response ("Connection lost, please check your network!" of the ExceptionHandler).
+            // It is an uncaught page error: record it and close the dialog - unless the test handles dialogs itself.
+            .on('dialog', async dialog => {
+                if (page.listenerCount('dialog') > 1) {
+                    return;
+                }
+                if (dialog.type() === 'beforeunload') {
+                    // leaving the page is what the test wants (e.g. closing a popup)
+                    await dialog.accept().catch(() => {});
+                    return;
+                }
+                const message = `native ${dialog.type()} dialog: ${dialog.message()}`;
+                pageErrors.add(message);
+                if (logLevel >= priorities['ERR']) {
+                    simpleConsole.log(red('PAGE ERROR: ' + message));
+                }
+                await dialog.dismiss().catch(() => {});
             })
     },
 
