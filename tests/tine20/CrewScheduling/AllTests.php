@@ -25,6 +25,7 @@ class CrewScheduling_AllTests
             $suite->addTestSuite(CrewScheduling_FrontendTest::class);
             $suite->addTestSuite(CrewScheduling_Model_EventRoleConfigTest::class);
             $suite->addTestSuite(CrewScheduling_Server_RoutingTests::class);
+            $suite->addTestSuite(CrewScheduling_Setup_DemoDataTest::class);
         }
 
         return $suite;
