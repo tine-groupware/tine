@@ -1830,16 +1830,53 @@ class Tinebase_FileSystem implements
         }
     }
 
+    /**
+     * a deleted node is in the way of a new node with the same name:
+     * - previews are removed for good: they have no history worth keeping and would pile up with each regeneration
+     * - all other nodes get another name with a counter, they keep their history and can still be restored
+     */
+    protected function _clearNameOfDeletedNode(Tinebase_Model_Tree_Node $node): void
+    {
+        $previewsPath = $this->getApplicationBasePath(Tinebase_Application::getInstance()->getApplicationByName(
+            Tinebase_Config::APP_NAME), self::FOLDER_TYPE_PREVIEWS) . '/';
+        if (Tinebase_Model_Tree_FileObject::TYPE_PREVIEW === $node->type
+                || str_starts_with($this->getPathOfNode($node, true), $previewsPath)) {
+            $this->_purgeDeletedNode($node);
+        } else {
+            $this->_updateDeletedNodeName($node);
+        }
+    }
+
+    /**
+     * hard delete a deleted node with its (deleted) children
+     */
+    protected function _purgeDeletedNode(Tinebase_Model_Tree_Node $node): void
+    {
+        foreach ($this->_getTreeNodeBackend()->getChildren($node->getId(), true, true) as $child) {
+            $this->_purgeDeletedNode($child);
+        }
+        $this->_getTreeNodeBackend()->delete($node->getId());
+        if ($this->_getTreeNodeBackend()->getObjectCount($node->object_id) == 0) {
+            $this->_fileObjectBackend->delete($node->object_id);
+        }
+    }
+
+    /**
+     * a deleted node is in the way of a new node with the same name: rename the deleted node with a counter at the end
+     * ("name (1)", files keep their extension: "name (1).ext")
+     * NOTE: names stay unique among live and deleted nodes, lookups including deleted nodes (stat, unlink) rely on it
+     */
     protected function _updateDeletedNodeName(Tinebase_Model_Tree_Node $_node)
     {
         $treeNodeBackend = $this->_getTreeNodeBackend();
         $parentId = $_node->parent_id;
+        $extension = $_node->type !== Tinebase_Model_Tree_FileObject::TYPE_FOLDER
+            && preg_match('/^.+(\.[^.]+)$/u', $_node->name, $m) ? $m[1] : '';
+        $baseName = mb_substr($_node->name, 0, mb_strlen($_node->name) - mb_strlen($extension));
+        $counter = 0;
         do {
-            $id = uniqid();
-            $name = $_node->name . $id;
-            if (($len = mb_strlen($name)) > 255) {
-                $name = mb_substr($name, $len - 255);
-            }
+            $suffix = ' (' . ++$counter . ')' . $extension;
+            $name = mb_substr($baseName, 0, 255 - mb_strlen($suffix)) . $suffix;
         } while (null !== $treeNodeBackend->getChild($parentId, $name, true, false));
         $_node->name = $name;
         $this->_getTreeNodeBackend()->update($_node, true);
@@ -2355,77 +2392,54 @@ class Tinebase_FileSystem implements
 
             if (null !== ($deletedNode = $this->_getTreeNodeBackend()->getChild($parentId, $name, true, false)) &&
                     $deletedNode->is_deleted) {
-                $deletedNode->is_deleted = 0;
-                $deletedNode->deleted_time = null;
-                $deletedNode->deleted_by = null;
-                $object = $this->_fileObjectBackend->get($deletedNode->object_id, true);
-                if ($object->is_deleted || $object->deleted_time || $object->deleted_by) {
-                    $object->is_deleted = 0;
-                    $object->deleted_time = null;
-                    $object->deleted_by = null;
-                }
-                if ($flySystem) {
-                    if ($object->flysystem !== $parentNode->flysystem) {
-                        $object->flysystem = $parentNode->flysystem;
-                    }
-                    if ($object->flypath !== rtrim($parentNode->flypath, '/') . '/' . $name) {
-                        $object->flypath = rtrim($parentNode->flypath, '/') . '/' . $name;
-                    }
-                }
-                if ($object->isDirty()) {
-                    $this->_fileObjectBackend->update($object);
-                }
-                $treeNode = $this->_getTreeNodeBackend()->update($deletedNode);
+                // don't recover the deleted node with its history
+                $this->_clearNameOfDeletedNode($deletedNode);
+            }
 
-                if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ .
-                    ' Reusing dir node ' . $treeNode->name);
-            } else {
-
-                if (null === $parentNode) {
-                    try {
-                        $appId = Tinebase_Application::getInstance()->getApplicationById($name)->getId();
-                        if ($appId !== $name) {
-                            throw new Tinebase_Exception_InvalidArgument('path needs to start with /appId/folders/...');
-                        }
-                    } catch (Tinebase_Exception_NotFound) {
+            if (null === $parentNode) {
+                try {
+                    $appId = Tinebase_Application::getInstance()->getApplicationById($name)->getId();
+                    if ($appId !== $name) {
                         throw new Tinebase_Exception_InvalidArgument('path needs to start with /appId/folders/...');
                     }
-                } elseif (null === $parentNode->parent_id && $name !== 'folders') {
+                } catch (Tinebase_Exception_NotFound) {
                     throw new Tinebase_Exception_InvalidArgument('path needs to start with /appId/folders/...');
                 }
-
-                $directoryObject = new Tinebase_Model_Tree_FileObject(array(
-                    'type' => Tinebase_Model_Tree_FileObject::TYPE_FOLDER,
-                    'contentytype' => null,
-                    'hash' => Tinebase_Record_Abstract::generateUID(),
-                    'size' => 0
-                ));
-                if ($flySystem) {
-                    $directoryObject->flysystem = $parentNode->flysystem;
-                    $directoryObject->flypath = rtrim($parentNode->flypath, '/') . '/' . $name;
-                }
-                Tinebase_Timemachine_ModificationLog::setRecordMetaData($directoryObject, 'create');
-                $directoryObject = $this->_fileObjectBackend->create($directoryObject);
-
-                $treeNode = new Tinebase_Model_Tree_Node(array(
-                    'name' => $name,
-                    'object_id' => $directoryObject->getId(),
-                    'parent_id' => $parentId,
-                    'type' => Tinebase_Model_Tree_FileObject::TYPE_FOLDER,
-                    'acl_node' => $parentNode && !empty($parentNode->acl_node) ? $parentNode->acl_node : null,
-                    'pin_protected_node' => $parentNode && !empty($parentNode->pin_protected_node) ?
-                        $parentNode->pin_protected_node : null,
-                    Tinebase_Model_Tree_Node::XPROPS_REVISION => $parentNode &&
-                        !empty($parentNode->{Tinebase_Model_Tree_Node::XPROPS_REVISION}) ?
-                        $parentNode->{Tinebase_Model_Tree_Node::XPROPS_REVISION} : null
-                ));
-                $treeNode = $this->_getTreeNodeBackend()->create($treeNode);
-
-                if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ .
-                    ' Creating new dir node ' . $treeNode->name);
-
-                $this->_checkQuotaAndRegisterRefLog($treeNode, 0, 0);
+            } elseif (null === $parentNode->parent_id && $name !== 'folders') {
+                throw new Tinebase_Exception_InvalidArgument('path needs to start with /appId/folders/...');
             }
+
+            $directoryObject = new Tinebase_Model_Tree_FileObject(array(
+                'type' => Tinebase_Model_Tree_FileObject::TYPE_FOLDER,
+                'contentytype' => null,
+                'hash' => Tinebase_Record_Abstract::generateUID(),
+                'size' => 0
+            ));
+            if ($flySystem) {
+                $directoryObject->flysystem = $parentNode->flysystem;
+                $directoryObject->flypath = rtrim($parentNode->flypath, '/') . '/' . $name;
+            }
+            Tinebase_Timemachine_ModificationLog::setRecordMetaData($directoryObject, 'create');
+            $directoryObject = $this->_fileObjectBackend->create($directoryObject);
+
+            $treeNode = new Tinebase_Model_Tree_Node(array(
+                'name' => $name,
+                'object_id' => $directoryObject->getId(),
+                'parent_id' => $parentId,
+                'type' => Tinebase_Model_Tree_FileObject::TYPE_FOLDER,
+                'acl_node' => $parentNode && !empty($parentNode->acl_node) ? $parentNode->acl_node : null,
+                'pin_protected_node' => $parentNode && !empty($parentNode->pin_protected_node) ?
+                    $parentNode->pin_protected_node : null,
+                Tinebase_Model_Tree_Node::XPROPS_REVISION => $parentNode &&
+                    !empty($parentNode->{Tinebase_Model_Tree_Node::XPROPS_REVISION}) ?
+                    $parentNode->{Tinebase_Model_Tree_Node::XPROPS_REVISION} : null
+            ));
+            $treeNode = $this->_getTreeNodeBackend()->create($treeNode);
+
+            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ .
+                ' Creating new dir node ' . $treeNode->name);
+
+            $this->_checkQuotaAndRegisterRefLog($treeNode, 0, 0);
 
             if ($flySystem && !$flySystem->directoryExists($treeNode->flypath)) {
                 $flySystem->createDirectory($treeNode->flypath);
@@ -2462,78 +2476,50 @@ class Tinebase_FileSystem implements
 
             if (null !== ($deletedNode = $this->_getTreeNodeBackend()->getChild($parentId, $_name, true, false)) &&
                     $deletedNode->is_deleted) {
-                /** @var Tinebase_Model_Tree_FileObject $object */
-                $object = $this->_fileObjectBackend->get($deletedNode->object_id, true);
-                $object->hash = Tinebase_Record_Abstract::generateUID();
-                $object->size = 0;
-                $object->type = $_fileType;
-                $object->preview_count = 0;
-                $object->contenttype = $_mimeType;
-
-                Tinebase_Timemachine_ModificationLog::getInstance()->setRecordMetaData($object,
-                    Tinebase_Controller_Record_Abstract::ACTION_UNDELETE, $object);
-
-                if (isset($_SERVER['HTTP_X_OC_MTIME'])) {
-                    $object->creation_time = new Tinebase_DateTime($_SERVER['HTTP_X_OC_MTIME']);
-                    $object->last_modified_time = new Tinebase_DateTime($_SERVER['HTTP_X_OC_MTIME']);
-                    Tinebase_Server_WebDAV::getResponse()->setHeader('X-OC-MTime', 'accepted');
-                    if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                        Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . " using X-OC-MTIME: {$object->last_modified_time->format(Tinebase_Record_Abstract::ISO8601LONG)} for {$_name}");
-                    }
-                }
-
-                if ($parentNode->flypath) {
-                    $object->flypath = $deletedNode->flypath = rtrim($parentNode->flypath, '/') . '/' . $deletedNode->name;
-                    $object->flysystem = $parentNode->flysystem;
-                }
-                $this->_fileObjectBackend->update($object);
-
-                Tinebase_Timemachine_ModificationLog::getInstance()->setRecordMetaData($deletedNode,
-                    Tinebase_Controller_Record_Abstract::ACTION_UNDELETE, $deletedNode);
-                $treeNode = $this->_treeNodeBackend->update($deletedNode);
-            } else {
-
-                $fileObject = new Tinebase_Model_Tree_FileObject([
-                    'type' => $_fileType,
-                ]);
-                if (null !== $_mimeType) {
-                    $fileObject->contenttype = $_mimeType;
-                }
-                Tinebase_Timemachine_ModificationLog::setRecordMetaData($fileObject, 'create');
-
-                // quick hack for 2014.11 - will be resolved correctly in 2015.11-develop
-                if (isset($_SERVER['HTTP_X_OC_MTIME'])) {
-                    $fileObject->creation_time = new Tinebase_DateTime($_SERVER['HTTP_X_OC_MTIME']);
-                    $fileObject->last_modified_time = new Tinebase_DateTime($_SERVER['HTTP_X_OC_MTIME']);
-                    Tinebase_Server_WebDAV::getResponse()->setHeader('X-OC-MTime', 'accepted');
-                    if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                        Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . " using X-OC-MTIME: {$fileObject->last_modified_time->format(Tinebase_Record_Abstract::ISO8601LONG)} for {$_name}");
-                    }
-
-                }
-
-                if ($parentNode->flypath) {
-                    $fileObject->flypath = rtrim($parentNode->flypath, '/') . '/' . $_name;
-                    $fileObject->flysystem = $parentNode->flysystem;
-                }
-                $fileObject = $this->_fileObjectBackend->create($fileObject);
-
-                $treeNode = new Tinebase_Model_Tree_Node(array(
-                    'type' => Tinebase_Model_Tree_FileObject::TYPE_FILE,
-                    'name' => $_name,
-                    'object_id' => $fileObject->getId(),
-                    'parent_id' => $parentId,
-                    'acl_node' => $parentNode && empty($parentNode->acl_node) ? null : $parentNode->acl_node,
-                    'pin_protected_node' => $parentNode && empty($parentNode->pin_protected_node) ? null :
-                        $parentNode->pin_protected_node,
-                ));
-
-                if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                    Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' ' . $_name);
-                }
-
-                $treeNode = $this->_getTreeNodeBackend()->create($treeNode);
+                // don't recover the deleted node with its history
+                $this->_clearNameOfDeletedNode($deletedNode);
             }
+
+            $fileObject = new Tinebase_Model_Tree_FileObject([
+                'type' => $_fileType,
+            ]);
+            if (null !== $_mimeType) {
+                $fileObject->contenttype = $_mimeType;
+            }
+            Tinebase_Timemachine_ModificationLog::setRecordMetaData($fileObject, 'create');
+
+            // quick hack for 2014.11 - will be resolved correctly in 2015.11-develop
+            if (isset($_SERVER['HTTP_X_OC_MTIME'])) {
+                $fileObject->creation_time = new Tinebase_DateTime($_SERVER['HTTP_X_OC_MTIME']);
+                $fileObject->last_modified_time = new Tinebase_DateTime($_SERVER['HTTP_X_OC_MTIME']);
+                Tinebase_Server_WebDAV::getResponse()->setHeader('X-OC-MTime', 'accepted');
+                if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+                    Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . " using X-OC-MTIME: {$fileObject->last_modified_time->format(Tinebase_Record_Abstract::ISO8601LONG)} for {$_name}");
+                }
+
+            }
+
+            if ($parentNode->flypath) {
+                $fileObject->flypath = rtrim($parentNode->flypath, '/') . '/' . $_name;
+                $fileObject->flysystem = $parentNode->flysystem;
+            }
+            $fileObject = $this->_fileObjectBackend->create($fileObject);
+
+            $treeNode = new Tinebase_Model_Tree_Node(array(
+                'type' => Tinebase_Model_Tree_FileObject::TYPE_FILE,
+                'name' => $_name,
+                'object_id' => $fileObject->getId(),
+                'parent_id' => $parentId,
+                'acl_node' => $parentNode && empty($parentNode->acl_node) ? null : $parentNode->acl_node,
+                'pin_protected_node' => $parentNode && empty($parentNode->pin_protected_node) ? null :
+                    $parentNode->pin_protected_node,
+            ));
+
+            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' ' . $_name);
+            }
+
+            $treeNode = $this->_getTreeNodeBackend()->create($treeNode);
 
             Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
             $transactionId = null;
@@ -3757,6 +3743,14 @@ class Tinebase_FileSystem implements
                 unset($forUpdateRAII);
 
                 try {
+                    // the entry has another type now (e.g. a folder replaced a file): never reuse the node of the
+                    // other type, a new node is created (the deleted one is renamed with a counter)
+                    if ($childNode && (Tinebase_Model_Tree_FileObject::TYPE_FOLDER === $childNode->type) !== $listing->isDir()) {
+                        if (!$childNode->is_deleted) {
+                            $this->_syncFlySystemDeleteNode($childNode);
+                        }
+                        $childNode = null;
+                    }
                     if ($childNode) {
                         if ($childNode->is_deleted) {
                             // this actually works for file and folder nodes!
