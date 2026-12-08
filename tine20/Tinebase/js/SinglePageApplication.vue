@@ -38,16 +38,16 @@ const currentRouteClass = computed(() => {
 
 const fetchData = async () => {
   loading.value = true
+  // header / footer of the page (Tinebase_Frontend_Http_SinglePageApplication) - also without auto fetch
+  if (window.initialData) {
+    initialData.value = window.initialData;
+  }
   try{
     if (!vue.getCurrentInstance().props.autoFetch) {
       return
     }
     const response = await fetch(window.location.pathname.replace('/view/', '/'))
     responseData.value = await response.json();
-
-    if (window.initialData) {
-      initialData.value = window.initialData;
-    }
 
     if(!response.ok) {
       console.error('Error fetching data:', responseData.value)
