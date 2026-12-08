@@ -143,33 +143,6 @@ const AbstractMixin = {
         return ['PRODUCT', 'ALTERNATIVE', 'OPTIONAL'].indexOf(this.get('type')) >= 0;
     },
 
-    /**
-     * the number ("Pos.") was removed on purpose (xprop noPosNumber): it stays empty, the numbering doesn't count the
-     * position (DocumentPosition/numbering.js) - an empty number without it is a position not numbered yet
-     */
-    hasNoPosNumber() {
-        return !!this.get('xprops')?.noPosNumber;
-    },
-
-    /**
-     * the user edited the number: empty = removed on purpose, otherwise the position is numbered again
-     *
-     * @param {String} number
-     */
-    onPosNumberEdited(number) {
-        const noNumber = [null, undefined].indexOf(number) >= 0 || String(number).trim() === '';
-        if (noNumber === this.hasNoPosNumber()) return;
-
-        // NOTE: empty xprops come as array from the server
-        const xprops = _.isPlainObject(this.get('xprops')) ? { ...this.get('xprops') } : {};
-        if (noNumber) {
-            xprops.noPosNumber = true;
-        } else {
-            delete xprops.noPosNumber;
-        }
-        this.set('xprops', xprops);
-    },
-
     statics: {
         toFixed: DocumentMixin.statics.toFixed,
 

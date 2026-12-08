@@ -1569,7 +1569,7 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $this->assertSame(11.9, $invoice->{Sales_Model_Document_Invoice::FLD_GROSS_SUM});
     }
 
-    public function testSharedInvoiceKeepsNumbersRemovedOnPurpose(): void
+    public function testSharedInvoiceKeepsPositionsWithoutNumber(): void
     {
         $customer = $this->_createCustomer();
         $product = $this->_createProduct();
@@ -1598,7 +1598,6 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
             new Sales_Model_DocumentPosition_Order([
                 Sales_Model_DocumentPosition_Order::FLD_TITLE => 'heading',
                 Sales_Model_DocumentPosition_Order::FLD_TYPE => Sales_Model_DocumentPosition_Order::POS_TYPE_PRODUCT,
-                'xprops' => [Sales_Model_DocumentPosition_Abstract::XPROP_NO_POS_NUMBER => true],
             ], true),
             $productPosition('pos 1', '1'),
         ]);
@@ -1625,10 +1624,6 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         ksort($numbers);
         // the heading stays without number and isn't counted, the others are numbered again (two orders)
         $this->assertSame(['heading' => null, 'pos 1' => '1', 'pos 2' => '2'], $numbers);
-        $this->assertTrue($invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS}->find(
-            Sales_Model_DocumentPosition_Invoice::FLD_TITLE,
-            'heading'
-        )->xprops()[Sales_Model_DocumentPosition_Abstract::XPROP_NO_POS_NUMBER] ?? false, 'taken over');
     }
 
     public function testBatchJobFail()

@@ -927,9 +927,8 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
             if ($transition->{Sales_Model_Document_Transition::FLD_SOURCE_DOCUMENTS}->count() > 1) {
                 $counters = [];
                 foreach ($this->{self::FLD_POSITIONS} as $position) {
-                    // the number was removed on purpose (e.g. a heading): it stays empty and isn't counted
-                    if (!empty($position->xprops()[Sales_Model_DocumentPosition_Abstract::XPROP_NO_POS_NUMBER])) {
-                        $position->{Sales_Model_DocumentPosition_Abstract::FLD_POS_NUMBER} = null;
+                    // no number on purpose (e.g. a heading): it stays empty and isn't counted
+                    if ('' === trim((string)$position->{Sales_Model_DocumentPosition_Abstract::FLD_POS_NUMBER})) {
                         continue;
                     }
                     $counterKey = $position->{Sales_Model_DocumentPosition_Abstract::FLD_GROUPING} . '_'

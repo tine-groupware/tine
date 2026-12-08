@@ -16,15 +16,6 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         this.getForm().findField('product_id').on('select', this.onProductSelect, this);
     },
 
-    onRecordUpdate() {
-        const posNumber = this.record.get('pos_number');
-        Tine.Sales.AbstractEditDialog.superclass.onRecordUpdate.apply(this, arguments);
-        // the number was edited: removed on purpose it stays empty (see DocumentPosition/numbering.js)
-        if (String(posNumber ?? '') !== String(this.record.get('pos_number') ?? '')) {
-            this.record.onPosNumberEdited(this.record.get('pos_number'));
-        }
-    },
-
     /**
      * a product was picked: take over its values - if the position has own values already, ask first. "no" only
      * references the product and keeps the values of the position

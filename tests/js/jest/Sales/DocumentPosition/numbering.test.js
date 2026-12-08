@@ -111,7 +111,7 @@ describe('Sales position numbering', () => {
         // the number removed in an automatic range (1, 2, 3): the gap is closed like for a removed position
         expect(after(P([['a', '1'], ['h', '2'], ['b', '3']]), noNumber(P([['a', '1'], ['h', ''], ['b', '3']]), ['h'])))
             .toEqual([['a', '1'], ['h', ''], ['b', '2']])
-        // without noNumber an empty number is a new position (e.g. of an invoice created by the server)
+        // without noNumber an empty number is a new position (added in the dialog, not saved yet)
         expect(after(before, P([['a', '1'], ['h', ''], ['b', '2'], ['c', '3']])))
             .toEqual([['a', '1'], ['h', '2'], ['b', '3'], ['c', '4']])
 
