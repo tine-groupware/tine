@@ -67,7 +67,8 @@ Tine.Admin.Applications.Main = {
     
     _openSettingsWindow: function(appName) {
         Tine[appName].AdminPanel.openWindow({
-            record: (Tine[appName].Model.Settings) ? new Tine[appName].Model.Settings(appName) : null,
+            // apps without models (e.g. UserManual) have no Tine[appName].Model
+            record: (Tine[appName].Model?.Settings) ? new Tine[appName].Model.Settings(appName) : null,
             title: String.format(this.translation.gettext('{0} Settings'), this.translateAppTitle(appName)),
             listeners: {
                 scope: this,
