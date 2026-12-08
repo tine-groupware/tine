@@ -452,8 +452,10 @@ Tine.widgets.tags.TagFormField = Ext.extend(Ext.form.Field, {
         var value = [];
         this.recordTagsStore.each(function(tag){
             if(tag.id.length > 5 && ! String(tag.id).match(/ext-record/)) {
-                //if we have a valid id we just return the id
-                value.push(tag.id);
+                // the data, not only the id: the record keeps its tags when it isn't saved by the dialog (e.g. a
+                // document position, saved with its document) - the server takes the id. A tag of the record: its
+                // data as it was set (setValue), so an unchanged record isn't modified
+                value.push(_.isPlainObject(tag.json) ? tag.json : { ...tag.data, id: tag.id });
             } else {
                 //it's a new tag and will be saved on the fly
                 value.push(tag.data);
