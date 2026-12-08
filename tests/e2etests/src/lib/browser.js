@@ -345,12 +345,64 @@ export default {
         // reject unhandled after its timeout.
         popupPromise.catch(() => {
         });
+        // marks the document: if it is gone after the click, the page was reloaded meanwhile
+        await ctx.evaluate(() => { window.__e2eGetEditDialogClick = true; });
         await this.clickOnElementWithLabel(ctx, selector, text, {clickCount});
-        const popupWindow = await popupPromise;
+        let popupWindow;
+        try {
+            popupWindow = await popupPromise;
+        } catch (err) {
+            // No window after the click: report the state of the page, so that a random failure tells its cause.
+            const state = await ctx.evaluate(this.getClickTargetState, selector, (text || '').replace(/\s+/g, ' ').trim())
+                .catch((e) => `not readable: ${e.message}`);
+            err.message += ` - state after the click on "${text}": ${JSON.stringify(state)}`;
+            throw err;
+        }
         // proxyConsole was already attached by getNewWindow() (idempotent).
         await this.waitForAppReady(popupWindow);
 
         return popupWindow;
+    },
+
+    /**
+     * Runs in the page (evaluate): the state of the page after a click that opened no window - the clicked element
+     * (disabled, covered by another element, focused element), whether the page was reloaded since the click
+     * (getEditDialog marks the document), and the visible Ext windows, masks and menus.
+     *
+     * @param {string} sel - selector of the clicked element
+     * @param {string} lab - its text, whitespace-normalized
+     * @returns {Object}
+     */
+    getClickTargetState: function (sel, lab) {
+        const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+        const visible = (el) => {
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+        };
+        const describe = (el) => el ? el.tagName.toLowerCase() + (el.id ? `#${el.id}` : '')
+            + Array.from(el.classList).map((c) => `.${c}`).join('') : null;
+
+        const matches = Array.from(document.querySelectorAll(sel)).filter((el) => norm(el.textContent) === lab);
+        const el = matches.find(visible);
+        let element = matches.length ? 'not visible' : 'not found';
+        if (el) {
+            const r = el.getBoundingClientRect();
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            element = {
+                matches: matches.length,
+                disabled: !!el.closest('.x-item-disabled, [disabled]'),
+                coveredBy: top && !el.contains(top) && !top.contains(el) ? describe(top) : null,
+                focused: describe(document.activeElement),
+            };
+        }
+        return {
+            reloaded: !window.__e2eGetEditDialogClick,
+            element,
+            extWindows: Array.from(document.querySelectorAll('.x-window')).filter(visible)
+                .map((w) => norm(w.querySelector('.x-window-header-text')?.textContent)),
+            masks: Array.from(document.querySelectorAll('.ext-el-mask')).filter(visible).length,
+            menus: Array.from(document.querySelectorAll('.x-menu')).filter(visible).length,
+        };
     },
 
     /**
