@@ -9,30 +9,45 @@
 import AbstractAction from './AbstractAction'
 
 /**
- * invoice dialog: split button "Read Positions" - reads positions from a pdf (docling + llm) into the positions of the
- * dialog. Nothing is saved: the user checks the positions (the data is recognized by an AI) and saves the invoice.
+ * invoice dialog: split button "Previous Invoice" (an invoice with a contract) / "Read Positions" (without contract)
  *
- * - "Read from PDF..." (also the button itself): any pdf, local or from the filemanager
- *   (Sales.createInvoiceFromFileLocation with the vat procedure of the dialog). The positions replace the current
- *   ones or are added to them (asked if the invoice has positions). For every unbooked invoice, also a new one.
+ * - "Open Previous Invoice" (also the button itself, if the invoice has a contract): shows the files of the previous
+ *   invoice of the contract (Sales.getPreviousInvoice) in the preview (Filemanager.QuickLookPanel, arrow keys switch
+ *   between the files), e.g. to check the positions read from its pdf. Also for booked invoices.
+ *
+ * Reading positions from a pdf (docling + llm) into the positions of the dialog - only for unbooked invoices and if
+ * the server can parse such documents (registry canParseUnstructuredDocuments). Nothing is saved: the user checks the
+ * positions (the data is recognized by an AI) and saves the invoice.
+ * - "Read from PDF..." (also the button itself, if the invoice has no contract): any pdf, local or from the
+ *   filemanager (Sales.createInvoiceFromFileLocation with the vat procedure of the dialog). The positions replace the
+ *   current ones or are added to them (asked if the invoice has positions). Also for a new invoice.
  * - "Read Again from the Previous Invoice": the pdf of the previous invoice of the contract
- *   (Sales.importFromPreviousInvoicePdf, the service periods are moved on), replaces the positions. Only for unbooked
- *   invoices whose positions were read from that pdf (xprop positionsFromPreviousInvoicePdf, not taken into copies).
- *
- * Only if the server can parse such documents (registry canParseUnstructuredDocuments).
+ *   (Sales.importFromPreviousInvoicePdf, the service periods are moved on), replaces the positions. Only for invoices
+ *   whose positions were read from that pdf (xprop positionsFromPreviousInvoicePdf, not taken into copies).
  */
 Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
     Tine.Tinebase.ApplicationStarter.isInitialised()]).then(() => {
     const app = Tine.Tinebase.appMgr.get('Sales')
-    if (!app.getRegistry().get('canParseUnstructuredDocuments')) return
+    const canParse = !!app.getRegistry().get('canParseUnstructuredDocuments')
 
     const XPROP = 'positionsFromPreviousInvoicePdf'
     const recordClass = Tine.Tinebase.data.RecordMgr.get('Sales.Document_Invoice')
     const statusDef = Tine.Tinebase.widgets.keyfield.getDefinitionFromMC(recordClass, 'invoice_status')
 
+    const getRecord = (records) => records.length === 1 ? records[0] : null
     const getUnbooked = (records) => {
-        const record = records.length === 1 ? records[0] : null
+        const record = getRecord(records)
         return record && !_.find(statusDef.records, { id: record.get('invoice_status') })?.booked ? record : null
+    }
+    // the previous invoice can be shown: an invoice with a contract
+    const hasPrevious = (records) => !!getRecord(records)?.get('contract_id') && !!Tine.Filemanager?.QuickLookPanel
+    // positions can be read from pdfs
+    const canRead = (records) => canParse && !!getUnbooked(records)
+
+    const setHidden = (action, hidden) => {
+        // NOTE: action is the component (button, menu item) here, see AbstractAction
+        typeof action.setHidden === 'function' ? action.setHidden(hidden) : action.setVisible(!hidden)
+        action.baseAction?.setHidden(hidden)
     }
 
     /**
@@ -140,28 +155,102 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
         await readPositions(editDialog, () => Tine.Sales.createInvoiceFromFileLocation(fileLocation, vatProcedure), replace)
     }
 
+    /**
+     * shows the files of the previous invoice of the contract in the preview
+     */
+    const openPreviousInvoice = async function (cmp) {
+        AbstractAction.prototype.handler.apply(this, arguments)
+        const record = getRecord(this.selections)
+        const editDialog = this.editDialog
+        if (!record || !editDialog) return
+
+        // the contract of the dialog, it might have been changed and not be saved yet
+        const contract = editDialog.getForm().findField('contract_id')?.getValue() || record.get('contract_id')
+        const contractId = _.isObject(contract) ? contract.id : contract
+        if (!contractId) return
+
+        const maskEl = editDialog.getEl()
+        maskEl.mask(i18n._('Loading...'))
+        let previousData
+        try {
+            previousData = await Tine.Sales.getPreviousInvoice(contractId, record.id || null)
+        } catch (e) {
+            maskEl.unmask()
+            Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+            return
+        }
+        maskEl.unmask()
+
+        // pdfs first: the pdf the positions are read from (not created by tine), then the paper slip
+        const attachedNodeIds = _.map(previousData?.attached_documents, 'node_id')
+        const attachments = _.sortBy(previousData?.attachments || [], [
+            (node) => !_.endsWith(_.toLower(node.name), '.pdf'),
+            (node) => _.includes(attachedNodeIds, node.id)
+        ])
+        if (!attachments.length) {
+            await Ext.MessageBox.show({
+                title: app.i18n._('Open Previous Invoice'),
+                msg: previousData
+                    ? app.formatMessage('The previous invoice {number} has no files.', {
+                        number: Ext.util.Format.htmlEncode(previousData.document_number)
+                    })
+                    : app.i18n._('The contract has no previous invoice.'),
+                buttons: Ext.MessageBox.OK,
+                icon: Ext.MessageBox.INFO
+            })
+            return
+        }
+
+        Tine.Filemanager.QuickLookPanel.openWindow({
+            record: Tine.Tinebase.data.Record.setFromJson({ ...previousData, attachments }, recordClass),
+            initialApp: app,
+            requiredGrant: false
+        })
+    }
+
     const readFromPdfText = app.i18n._('Read from PDF...')
     const readFromPdfTooltip = app.i18n._('Reads the positions from a PDF, e.g. an invoice of another program, an offer or an order. The data is recognized automatically (AI): please check it before saving.')
+    const previousTooltip = app.i18n._('Shows the PDF of the previous invoice of the contract.')
 
     const action = new AbstractAction({
         documentType: 'Invoice',
-        text: app.i18n._('Read Positions'),
-        tooltip: readFromPdfTooltip,
-        iconCls: 'SalesInvoiceFromFile',
+        text: app.i18n._('Previous Invoice'),
+        tooltip: previousTooltip,
+        iconCls: 'action_preview',
         hidden: true,
         actionUpdater(action, grants, records) {
-            const visible = !!getUnbooked(records)
-            // NOTE: action is the component (button) here, see AbstractAction
-            action.setVisible(visible)
-            action.baseAction?.setHidden(!visible)
+            const previous = hasPrevious(records)
+            setHidden(action, !previous && !canRead(records))
+            // without contract (no previous invoice) the button reads positions from a pdf
+            action.showsPrevious = previous
+            action.setText?.(previous ? app.i18n._('Previous Invoice') : app.i18n._('Read Positions'))
+            action.setIconClass?.(previous ? 'action_preview' : 'SalesInvoiceFromFile')
+            action.setTooltip?.(previous ? previousTooltip : readFromPdfTooltip)
         },
-        handler: readFromPdf,
+        handler(cmp) {
+            return (cmp.showsPrevious ? openPreviousInvoice : readFromPdf).apply(this, arguments)
+        },
         menu: [
+            new AbstractAction({
+                documentType: 'Invoice',
+                text: app.i18n._('Open Previous Invoice'),
+                tooltip: previousTooltip,
+                iconCls: 'action_preview',
+                hidden: true,
+                actionUpdater(action, grants, records) {
+                    setHidden(action, !hasPrevious(records))
+                },
+                handler: openPreviousInvoice
+            }),
             new AbstractAction({
                 documentType: 'Invoice',
                 text: readFromPdfText,
                 tooltip: readFromPdfTooltip,
                 iconCls: 'SalesInvoiceFromFile',
+                hidden: true,
+                actionUpdater(action, grants, records) {
+                    setHidden(action, !canRead(records))
+                },
                 handler: readFromPdf
             }),
             new AbstractAction({
@@ -171,11 +260,7 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                 iconCls: 'SalesInvoiceFromFile',
                 hidden: true,
                 actionUpdater(action, grants, records) {
-                    const record = getUnbooked(records)
-                    const hidden = !record || !record.get('xprops')?.[XPROP]
-                    // NOTE: action is the menu item here
-                    typeof action.setHidden === 'function' ? action.setHidden(hidden) : action.setVisible(!hidden)
-                    action.baseAction?.setHidden(hidden)
+                    setHidden(action, !canRead(records) || !getRecord(records).get('xprops')?.[XPROP])
                 },
                 async handler(cmp) {
                     AbstractAction.prototype.handler.apply(this, arguments)
