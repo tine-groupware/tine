@@ -21,6 +21,7 @@ class Tinebase_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE005 = __CLASS__ . '::update005';
     protected const RELEASE019_UPDATE006 = __CLASS__ . '::update006';
     protected const RELEASE019_UPDATE007 = __CLASS__ . '::update007';
+    protected const RELEASE019_UPDATE008 = __CLASS__ . '::update008';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_BEFORE_STRUCT        => [
@@ -53,6 +54,10 @@ class Tinebase_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE007 => [
                 self::CLASS_CONST => self::class,
                 self::FUNCTION_CONST => 'update007',
+            ],
+            self::RELEASE019_UPDATE008 => [
+                self::CLASS_CONST => self::class,
+                self::FUNCTION_CONST => 'update008',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -287,5 +292,13 @@ class Tinebase_Setup_Update_19 extends Setup_Update_Abstract
         }
 
         $this->addApplicationUpdate(Tinebase_Config::APP_NAME, '19.7', self::RELEASE019_UPDATE007);
+    }
+    public function update008(): void
+    {
+        Setup_SchemaTool::updateSchema([
+            Tinebase_Model_WebDavIssue::class,
+        ]);
+
+        $this->addApplicationUpdate(Tinebase_Config::APP_NAME, '19.8', self::RELEASE019_UPDATE008);
     }
 }

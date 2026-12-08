@@ -1183,7 +1183,7 @@ EOS
 
         // it should not be possible to create a file in /webdav/Filemanager/shared folder
         $this->expectException(\Sabre\DAV\Exception\Forbidden::class);
-        $this->expectExceptionCode(0);
+        $this->expectExceptionCode(Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER);
 
         $node->createFile('test.file');
     }

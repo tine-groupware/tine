@@ -1172,9 +1172,6 @@ msgstr ""
 msgid "The new password must be different from the old one."
 msgstr ""
 
-msgid "WebDAV issues notification"
-msgstr ""
-
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
 msgstr[0] ""
@@ -4920,4 +4917,58 @@ msgid "Right side columns fractional"
 msgstr ""
 
 msgid "Neighbours only"
+msgstr ""
+
+msgid "My folders"
+msgstr ""
+
+msgid "No permission to add or change files"
+msgstr ""
+
+msgid "No permission to delete"
+msgstr ""
+
+msgid "Saved in a folder where nothing can be saved"
+msgstr ""
+
+msgid "Names that are not allowed"
+msgstr ""
+
+msgid "Other errors"
+msgstr ""
+
+msgid "There is no permission to add or change files in these folders. The files can be saved in an own folder, or the owner of the folder can grant the permission."
+msgstr ""
+
+msgid "There is no permission to delete these files or folders, so the sync client restores them. The owner of the folder can decide whether they should be deleted."
+msgstr ""
+
+msgid "Files and folders cannot be saved directly in the folders for personal or shared files. They have to be moved into an own folder."
+msgstr ""
+
+msgid "Names must not contain the characters %1$s. System files like .DS_Store, Thumbs.db or ._ files are not synchronised. These files have to be renamed or removed."
+msgstr ""
+
+msgid "The users cannot fix these errors themselves, e.g. errors of the server. Details are in the server log."
+msgstr ""
+
+msgid "Files could not be synchronised"
+msgstr ""
+
+msgid "The sync clients of the following users could not synchronise these files during the last day."
+msgstr ""
+
+msgid "Your sync client could not synchronise the following files during the last day. Please correct them, otherwise the client keeps trying and the changes are not saved on the server."
+msgstr ""
+
+msgid "User account"
+msgstr ""
+
+msgid "File or folder"
+msgstr ""
+
+msgid "Attempts"
+msgstr ""
+
+msgid "Last attempt"
 msgstr ""

@@ -1172,9 +1172,6 @@ msgstr "Maximum number of users reached."
 msgid "The new password must be different from the old one."
 msgstr "The new password must be different from the old one."
 
-msgid "WebDAV issues notification"
-msgstr "WebDAV issues notification"
-
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
 msgstr[0] "Bank Holiday Calendar"
@@ -4921,3 +4918,57 @@ msgstr "Right side columns fractional"
 
 msgid "Neighbours only"
 msgstr "Neighbours only"
+
+msgid "My folders"
+msgstr "My folders"
+
+msgid "No permission to add or change files"
+msgstr "No permission to add or change files"
+
+msgid "No permission to delete"
+msgstr "No permission to delete"
+
+msgid "Saved in a folder where nothing can be saved"
+msgstr "Saved in a folder where nothing can be saved"
+
+msgid "Names that are not allowed"
+msgstr "Names that are not allowed"
+
+msgid "Other errors"
+msgstr "Other errors"
+
+msgid "There is no permission to add or change files in these folders. The files can be saved in an own folder, or the owner of the folder can grant the permission."
+msgstr "There is no permission to add or change files in these folders. The files can be saved in an own folder, or the owner of the folder can grant the permission."
+
+msgid "There is no permission to delete these files or folders, so the sync client restores them. The owner of the folder can decide whether they should be deleted."
+msgstr "There is no permission to delete these files or folders, so the sync client restores them. The owner of the folder can decide whether they should be deleted."
+
+msgid "Files and folders cannot be saved directly in the folders for personal or shared files. They have to be moved into an own folder."
+msgstr "Files and folders cannot be saved directly in the folders for personal or shared files. They have to be moved into an own folder."
+
+msgid "Names must not contain the characters %1$s. System files like .DS_Store, Thumbs.db or ._ files are not synchronised. These files have to be renamed or removed."
+msgstr "Names must not contain the characters %1$s. System files like .DS_Store, Thumbs.db or ._ files are not synchronised. These files have to be renamed or removed."
+
+msgid "The users cannot fix these errors themselves, e.g. errors of the server. Details are in the server log."
+msgstr "The users cannot fix these errors themselves, e.g. errors of the server. Details are in the server log."
+
+msgid "Files could not be synchronised"
+msgstr "Files could not be synchronised"
+
+msgid "The sync clients of the following users could not synchronise these files during the last day."
+msgstr "The sync clients of the following users could not synchronise these files during the last day."
+
+msgid "Your sync client could not synchronise the following files during the last day. Please correct them, otherwise the client keeps trying and the changes are not saved on the server."
+msgstr "Your sync client could not synchronise the following files during the last day. Please correct them, otherwise the client keeps trying and the changes are not saved on the server."
+
+msgid "User account"
+msgstr "User account"
+
+msgid "File or folder"
+msgstr "File or folder"
+
+msgid "Attempts"
+msgstr "Attempts"
+
+msgid "Last attempt"
+msgstr "Last attempt"

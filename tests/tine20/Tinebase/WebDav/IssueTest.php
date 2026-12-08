@@ -46,7 +46,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
         // (which fails in the test process with php://stdout)
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
         $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
 
@@ -80,6 +80,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
         $this->assertSame(1, $result->count(), 'Expected at least one WebDavIssue to be created');
         list($throwable, ) = explode(' ', $result->getFirstRecord()->{Tinebase_Model_WebDavIssue::FLD_EXCEPTION}, 2);
         $this->assertSame(Sabre\DAV\Exception\Forbidden::class, $throwable);
+        $this->assertSame(Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER, (int)$result->getFirstRecord()->{Tinebase_Model_WebDavIssue::FLD_CODE},
+            'the root folder issue should have its code');
 
         $configRaii();
     }
@@ -106,7 +108,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $path = Filemanager_Controller_Node::getInstance()->addBasePath('/personal/' . $this->_originalTestUser->accountLoginName);
@@ -173,7 +175,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
         $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $request = Tinebase_Http_Request::fromString(
@@ -229,7 +231,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
         $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
         $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $oldUser = Tinebase_Core::getUser();
@@ -324,7 +326,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $sclever = $this->_personas['sclever'];
@@ -420,7 +422,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $sclever = $this->_personas['sclever'];
@@ -518,7 +520,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $sclever = $this->_personas['sclever'];
@@ -613,7 +615,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         // Use a filename with illegal characters (/, \, *, ?, ", <, >, |)
@@ -676,7 +678,7 @@ class Tinebase_WebDav_IssueTest extends TestCase
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav);
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, $oldfolderNameConf);
         });
-        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
         Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
 
         $illegalName = 'test:folder*';
@@ -710,6 +712,138 @@ class Tinebase_WebDav_IssueTest extends TestCase
         list($throwable, ) = explode(' ', $result->getFirstRecord()->{Tinebase_Model_WebDavIssue::FLD_EXCEPTION}, 2);
         $this->assertSame(Sabre\DAV\Exception\Forbidden::class, $throwable);
         
+
+        $configRaii();
+    }
+    /**
+     * the report users get one report with the issues of all users, grouped and deduplicated
+     */
+    public function testReportWebDavIssuesToReportUsers()
+    {
+        $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
+        $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [$this->_originalTestUser->getId()];
+        Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
+
+        $me = $this->_originalTestUser;
+        $sclever = $this->_personas['sclever'];
+        // the report is in the language of the recipient (the test transaction is rolled back)
+        Tinebase_Core::getPreference()->setValueForUser(Tinebase_Preference::LOCALE, 'de', $me->getId(), true);
+        $windows = 'Mozilla/5.0 (Windows) mirall/5.2.0 (build 13917) (ownCloud, windows-10.0.19045 ClientArchitecture: x86_64 OsArchitecture: x86_64)';
+        $ios = 'Mozilla/5.0 (iOS) ownCloud-iOS/12.2.0';
+        $forbidden = 'Sabre\DAV\Exception\Forbidden';
+        foreach ([
+            [$me, 'PUT', '/shared/Team/report.txt', "$forbidden Forbidden to create file: x", null, $windows],
+            [$me, 'PUT', '/shared/Team/report.txt', "$forbidden Forbidden to create file: x", null, $windows],
+            [$sclever, 'PUT', '/shared/Team/report.txt', "$forbidden Forbidden to create file: x", null, $ios],
+            [$me, 'MOVE', '/shared/Team/old.txt', "$forbidden Permission denied to delete node", Tinebase_Model_WebDavIssue::CODE_DELETE, $windows],
+            [$me, 'PUT', '/notes.txt', "$forbidden Permission denied to create file", Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER, $windows],
+            [$sclever, 'PUT', '/' . $sclever->accountLoginName . '/a%3Fb.txt', "$forbidden Illegal characters: x",
+                Tinebase_Model_WebDavIssue::CODE_INVALID_NAME, $ios],
+            [$sclever, 'PROPFIND', '/shared', 'Exception server error', null, $ios],
+        ] as [$user, $method, $path, $exception, $code, $userAgent]) {
+            Tinebase_Controller_WebDavIssue::getInstance()->create(new Tinebase_Model_WebDavIssue([
+                Tinebase_Model_WebDavIssue::FLD_CREATION_TIME => Tinebase_DateTime::now(),
+                Tinebase_Model_WebDavIssue::FLD_EXCEPTION => $exception . ' /some/file.php:1',
+                Tinebase_Model_WebDavIssue::FLD_CODE => $code,
+                Tinebase_Model_WebDavIssue::FLD_URI => 'https://localhost/remote.php/dav/files/' . $user->accountLoginName . $path,
+                Tinebase_Model_WebDavIssue::FLD_REQUEST_METHOD => $method,
+                Tinebase_Model_WebDavIssue::FLD_REQUEST_HEADERS => print_r(['User-Agent' => $userAgent], true),
+                Tinebase_Model_WebDavIssue::FLD_ACCOUNT_ID => $user->getId(),
+            ]));
+        }
+
+        $this->flushMailer();
+        Tinebase_Controller::getInstance()->reportWebDavIssues();
+        $messages = $this->getMessages();
+        $this->assertCount(1, $messages, 'one report for the report user, nothing for the affected users');
+        /** @var Tinebase_Mail $message */
+        $message = $messages[0];
+        $text = $message->getBodyText()->getRawContent();
+        $translate = Tinebase_Translation::getTranslation('Tinebase', new Zend_Locale('de'));
+        $fmTranslate = Tinebase_Translation::getTranslation(Filemanager_Config::APP_NAME, new Zend_Locale('de'));
+        $this->assertSame('Dateien konnten nicht synchronisiert werden', $message->getSubject());
+        foreach (['No permission to add or change files', 'No permission to delete', 'Saved in a folder where nothing can be saved',
+                'Names that are not allowed', 'Other errors'] as $title) {
+            $this->assertStringContainsString($translate->_($title), $text);
+        }
+        $shared = '/' . $fmTranslate->_('Shared folders');
+        // text part: a table row per line, user | path | user agent | attempts | last attempt
+        $row = fn(string ...$cells) => '/^' . implode(' \| ', array_map(fn($c) => preg_quote($c, '/'), $cells)) . ' \| /m';
+        $this->assertMatchesRegularExpression($row($me->accountDisplayName, $shared . '/Team/report.txt', 'ownCloud 5.2.0 (Windows)', '2'),
+            $text, 'deduplicated by user and path, desktop client');
+        $this->assertMatchesRegularExpression($row($sclever->accountDisplayName, $shared . '/Team/report.txt', 'ownCloud 12.2.0 (iOS)', '1'),
+            $text, 'own entry per user, mobile client');
+        $this->assertMatchesRegularExpression($row($sclever->accountDisplayName, '/' . $fmTranslate->_('My folders') . '/a?b.txt'),
+            $text, 'paths relative to the affected user');
+        $this->assertStringContainsString('User-Agent', $message->getBodyHtml()->getRawContent());
+
+        Tinebase_Controller::getInstance()->reportWebDavIssues();
+        $this->assertCount(1, $this->getMessages(), 'reported issues are not reported again');
+
+        $configRaii();
+    }
+    /**
+     * the affected users get their own issues they can fix
+     */
+    public function testReportWebDavIssuesToAffectedUsers()
+    {
+        $newReportWebDav = $reportWebDav = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV}->toArray();
+        $configRaii = $this->_addCleanup(fn() => Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $reportWebDav));
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER] = true;
+        $newReportWebDav[Tinebase_Config::REPORT_WEBDAV_USER_LIST] = [];
+        Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::REPORT_WEBDAV, $newReportWebDav);
+
+        $me = $this->_originalTestUser;
+        $sclever = $this->_personas['sclever'];
+        // each mail in the language of the recipient (the test transaction is rolled back)
+        Tinebase_Core::getPreference()->setValueForUser(Tinebase_Preference::LOCALE, 'de', $me->getId(), true);
+        Tinebase_Core::getPreference()->setValueForUser(Tinebase_Preference::LOCALE, 'en', $sclever->getId(), true);
+
+        $forbidden = 'Sabre\DAV\Exception\Forbidden';
+        foreach ([
+            [$me, 'PUT', '/shared/Team/report.txt', "$forbidden Forbidden to create file: x", null],
+            [$me, 'PUT', '/notes.txt', "$forbidden Permission denied to create file", Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER],
+            [$me, 'PROPFIND', '/shared', 'Exception server error', null],
+            [$sclever, 'PUT', '/' . $sclever->accountLoginName . '/a%3Fb.txt', "$forbidden Illegal characters: x",
+                Tinebase_Model_WebDavIssue::CODE_INVALID_NAME],
+        ] as [$user, $method, $path, $exception, $code]) {
+            Tinebase_Controller_WebDavIssue::getInstance()->create(new Tinebase_Model_WebDavIssue([
+                Tinebase_Model_WebDavIssue::FLD_CREATION_TIME => Tinebase_DateTime::now(),
+                Tinebase_Model_WebDavIssue::FLD_EXCEPTION => $exception . ' /some/file.php:1',
+                Tinebase_Model_WebDavIssue::FLD_CODE => $code,
+                Tinebase_Model_WebDavIssue::FLD_URI => 'https://localhost/remote.php/dav/files/' . $user->accountLoginName . $path,
+                Tinebase_Model_WebDavIssue::FLD_REQUEST_METHOD => $method,
+                Tinebase_Model_WebDavIssue::FLD_ACCOUNT_ID => $user->getId(),
+            ]));
+        }
+
+        $this->flushMailer();
+        Tinebase_Controller::getInstance()->reportWebDavIssues();
+        $messages = $this->getMessages();
+        $this->assertCount(2, $messages, 'one mail per affected user');
+        $translate = Tinebase_Translation::getTranslation('Tinebase', new Zend_Locale('de'));
+        $fmTranslate = Tinebase_Translation::getTranslation(Filemanager_Config::APP_NAME, new Zend_Locale('de'));
+        $texts = [];
+        $subjects = [];
+        /** @var Tinebase_Mail $message */
+        foreach ($messages as $message) {
+            $recipient = implode(',', $message->getRecipients());
+            $texts[$recipient] = $message->getBodyText()->getRawContent();
+            $subjects[$recipient] = $message->getSubject();
+        }
+        $this->assertSame('Dateien konnten nicht synchronisiert werden', $subjects[$me->accountEmailAddress] ?? '', 'German');
+        $this->assertSame('Files could not be synchronised', $subjects[$sclever->accountEmailAddress] ?? '', 'English');
+        $mine = $texts[$me->accountEmailAddress] ?? '';
+        $this->assertStringContainsString($translate->_('User account') . ': ' . $me->accountDisplayName
+            . ' (' . $me->accountLoginName . ')', $mine);
+        $this->assertMatchesRegularExpression('/^' . preg_quote('/' . $fmTranslate->_('Shared folders') . '/Team/report.txt | ', '/') . '/m',
+            $mine, 'no user column');
+        $this->assertMatchesRegularExpression('/^' . preg_quote('/notes.txt | ', '/') . '/m', $mine);
+        $this->assertStringNotContainsString($translate->_('Other errors'), $mine, 'only the issues the user can fix');
+        $this->assertStringNotContainsString('a?b.txt', $mine, 'only the own issues');
+        $this->assertMatchesRegularExpression('/^' . preg_quote('/My folders/a?b.txt | ', '/') . '/m',
+            $texts[$sclever->accountEmailAddress] ?? '', 'root folder in the language of the recipient');
 
         $configRaii();
     }

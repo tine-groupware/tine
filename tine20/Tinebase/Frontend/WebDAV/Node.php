@@ -147,11 +147,11 @@ abstract class Tinebase_Frontend_WebDAV_Node implements Sabre\DAV\INode, \Sabre\
     public static function checkForbiddenFile($name)
     {
         if (in_array($name, self::$_forbiddenNames)) {
-            throw new Sabre\DAV\Exception\Forbidden('forbidden name' . ' : ' . $name);
+            throw new Sabre\DAV\Exception\Forbidden('forbidden name' . ' : ' . $name, Tinebase_Model_WebDavIssue::CODE_INVALID_NAME);
         } else if (str_starts_with($name, '._')) {
-            throw new Sabre\DAV\Exception\Forbidden('no resource files accepted' . ' : ' . $name);
+            throw new Sabre\DAV\Exception\Forbidden('no resource files accepted' . ' : ' . $name, Tinebase_Model_WebDavIssue::CODE_INVALID_NAME);
         } else if (preg_match(Tinebase_Model_Tree_Node::FILENAME_FORBIDDEN_CHARS_EXP, $name, $matches)) {
-            throw new Sabre\DAV\Exception\Forbidden('Illegal characters: ' . $name . ' => ' . print_r($matches, true));
+            throw new Sabre\DAV\Exception\Forbidden('Illegal characters: ' . $name . ' => ' . print_r($matches, true), Tinebase_Model_WebDavIssue::CODE_INVALID_NAME);
         }
     }
 
