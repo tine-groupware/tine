@@ -512,6 +512,25 @@ class Tinebase_Server_JsonTests extends TestCase
      */
     protected function _handleRequest(string $method, array $params, bool $allowError = false, string $additionalHeaders = '', bool $allow401 = false)
     {
+        $out = $this->_handleRawRequest(
+            '{"jsonrpc":"2.0","method":"' . $method . '","params":' . json_encode($params) . ',"id":6}',
+            $additionalHeaders
+        );
+        if (!$allow401) {
+            $this->assertStringNotContainsString('Not Authorised', $out);
+        }
+        $this->assertStringNotContainsString('Method not found', $out);
+        $this->assertStringNotContainsString('No Application Controller found', $out);
+        if (! $allowError) {
+            $this->assertStringNotContainsString('"error"', $out);
+            $this->assertStringContainsString('"result"', $out);
+        }
+
+        return $out;
+    }
+
+    protected function _handleRawRequest(string $body, string $additionalHeaders = ''): string
+    {
         // handle jsonkey check
         $jsonkey = 'myawsomejsonkey';
         $_SERVER['HTTP_X_TINE20_JSONKEY'] = $jsonkey;
@@ -532,25 +551,39 @@ class Tinebase_Server_JsonTests extends TestCase
             . 'Accept-Language: en-US,en;q=0.8,de-DE;q=0.6,de;q=0.4' . "\r\n"
             . $additionalHeaders
             . "\r\n"
-            . '{"jsonrpc":"2.0","method":"' . $method . '","params":' . json_encode($params) . ',"id":6}' . "\r\n"
+            . $body . "\r\n"
         );
         ob_start();
         $server->handle($request);
         $out = ob_get_clean();
         //echo $out;
         $this->assertTrue(! empty($out), 'request should not be empty');
-        if (!$allow401) {
-            $this->assertStringNotContainsString('Not Authorised', $out);
-        }
-        $this->assertStringNotContainsString('Method not found', $out);
-        $this->assertStringNotContainsString('No Application Controller found', $out);
-        if (! $allowError) {
-            $this->assertStringNotContainsString('"error"', $out);
-            $this->assertStringContainsString('"result"', $out);
-        }
         $this->assertStringNotContainsString('PHP Fatal error', $out);
 
         return $out;
+    }
+
+    /**
+     * invalid JSON (or JSON that is no object / array) gets a JSON-RPC parse error instead of a fatal error
+     *
+     * @group ServerTests
+     */
+    public function testInvalidJsonRequest(): void
+    {
+        $bodies = [
+            '{"jsonrpc":"2.0","method":"Tinebase.ping","params":[],"id":6',
+            'no json',
+            '"jsonrpc"',
+            'null',
+        ];
+        foreach ($bodies as $body) {
+            $result = Tinebase_Helper::jsonDecode($this->_handleRawRequest($body));
+            $this->assertArrayHasKey('error', $result, $body);
+            $this->assertEquals(Zend_Json_Server_Error::ERROR_PARSE, $result['error']['code'], $body);
+            $this->assertStringContainsString('Invalid JSON request', $result['error']['message'], $body);
+            $this->assertNull($result['id'], $body);
+            $this->assertEquals('2.0', $result['jsonrpc'], $body);
+        }
     }
 
     /**

@@ -93,14 +93,35 @@ class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_
             throw new Tinebase_Exception_SystemGeneric('Got empty JSON request');
         }
 
-        if (str_starts_with($json, '[')) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
-                . ' batched request');
-            $isBatchedRequest = true;
+        try {
             $requests = Zend_Json::decode($json);
+            if (! is_array($requests)) {
+                throw new Zend_Json_Exception('JSON request needs to be an object or an array');
+            }
+        } catch (Zend_Json_Exception $zje) {
+            // answer with a JSON-RPC parse error (id null) - the requests are unknown
+            if (! headers_sent()) {
+                header('Content-type: application/json');
+            }
+            echo $this->_handleException(
+                (new Zend_Json_Server_Request())->setVersion('2.0'),
+                new Tinebase_Exception_SystemGeneric(
+                    'Invalid JSON request: ' . $zje->getMessage(),
+                    Zend_Json_Server_Error::ERROR_PARSE
+                )
+            );
+            return;
+        }
+
+        if (str_starts_with($json, '[')) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
+                    . ' batched request');
+            }
+            $isBatchedRequest = true;
         } else {
             $isBatchedRequest = false;
-            $requests = array(Zend_Json::decode($json));
+            $requests = [$requests];
         }
 
         $this->_logRequests($requests);
@@ -108,7 +129,7 @@ class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_
 
         $response = array();
         foreach ($requests as $requestOptions) {
-            if ($requestOptions !== null) {
+            if (is_array($requestOptions)) {
                 if (isset($requestOptions['id']) && ! is_scalar($requestOptions['id'])) {
                     if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
                         . ' Request ID needs to be a scalar, got: ' . print_r($requestOptions['id'], true));
@@ -123,7 +144,7 @@ class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_
                 }
             } else {
                 if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
-                    . ' Got empty request options: skip request.');
+                    . ' Got empty or invalid request options: skip request.');
                 $response[] = null;
             }
         }
@@ -204,7 +225,7 @@ class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_
             }
             // TODO add more methods
             //      get this from SMD?
-            if ($request['method'] === 'Admin.resetPassword') {
+            if (($request['method'] ?? null) === 'Admin.resetPassword') {
                 $requestData[$i]['params'][1] = "*******";
             }
         }
