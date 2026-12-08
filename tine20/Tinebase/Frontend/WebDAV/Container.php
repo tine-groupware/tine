@@ -170,7 +170,7 @@ class Tinebase_Frontend_WebDAV_Container extends Tinebase_WebDav_Container_Abstr
     public function delete()
     {
         if (!Tinebase_Core::getUser()->hasGrant($this->_getContainer(), Tinebase_Model_Grants::GRANT_DELETE)) {
-            throw new Sabre\DAV\Exception\Forbidden('Forbidden to delete directory: ' . $this->_path);
+            throw new Sabre\DAV\Exception\Forbidden('Forbidden to delete directory: ' . $this->_path, Tinebase_Model_WebDavIssue::CODE_DELETE);
         }
     
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG))
@@ -187,7 +187,7 @@ class Tinebase_Frontend_WebDAV_Container extends Tinebase_WebDav_Container_Abstr
         }
     
         if (!Tinebase_FileSystem::getInstance()->rmdir($this->_path, /* $recursive */ true)) {
-            throw new Sabre\DAV\Exception\Forbidden('Permission denied to delete node');
+            throw new Sabre\DAV\Exception\Forbidden('Permission denied to delete node', Tinebase_Model_WebDavIssue::CODE_DELETE);
         }
     }
 

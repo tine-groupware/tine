@@ -992,7 +992,7 @@ abstract class Tinebase_WebDav_Collection_AbstractContainerTree
     {
         $permissionDeniedMessage = 'Permission denied to create directory ' . $properties['name'];
         if (count($this->_getPathParts()) !== 2) {
-            throw new \Sabre\DAV\Exception\Forbidden($permissionDeniedMessage);
+            throw new \Sabre\DAV\Exception\Forbidden($permissionDeniedMessage, Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER);
         }
         
         $containerType = Tinebase_Helper::array_value(1, $this->_getPathParts()) == Tinebase_Model_Container::TYPE_SHARED ?
@@ -1125,6 +1125,6 @@ abstract class Tinebase_WebDav_Collection_AbstractContainerTree
 
     public function createFile($name, $data = null)
     {
-        throw new \Sabre\DAV\Exception\Forbidden('Permission denied to create file (filename ' . $this->_path . '/' . $name . ')');
+        throw new \Sabre\DAV\Exception\Forbidden('Permission denied to create file (filename ' . $this->_path . '/' . $name . ')', Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER);
     }
 }

@@ -23,6 +23,15 @@ class Tinebase_Model_WebDavIssue extends Tinebase_Record_NewAbstract
     public const FLD_REQUEST_METHOD = 'request_method';
     public const FLD_CREATION_TIME = 'creation_time';
     public const FLD_REPORTED = 'reported';
+    public const FLD_CODE = 'code';
+
+    // exception codes of the issues the affected user can fix, see Tinebase_Controller::_getWebDavIssueReason()
+    // created directly in /personal, /personal/<user> or /shared
+    public const CODE_ROOT_FOLDER = 1101;
+    // name not allowed, see Tinebase_Frontend_WebDAV_Node::checkForbiddenFile()
+    public const CODE_INVALID_NAME = 1102;
+    // no permission to delete
+    public const CODE_DELETE = 1103;
 
     /**
      * Holds the model configuration (must be assigned in the concrete class)
@@ -30,7 +39,7 @@ class Tinebase_Model_WebDavIssue extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION => 2,
+        self::VERSION => 3,
         self::APP_NAME => Tinebase_Config::APP_NAME,
         self::MODEL_NAME => self::MODEL_NAME_PART,
 
@@ -73,6 +82,10 @@ class Tinebase_Model_WebDavIssue extends Tinebase_Record_NewAbstract
             ],
             self::FLD_EXCEPTION          => [
                 self::TYPE                  => self::TYPE_TEXT,
+            ],
+            self::FLD_CODE              => [
+                self::TYPE                  => self::TYPE_INTEGER,
+                self::NULLABLE              => true,
             ]
         ]
     ];
