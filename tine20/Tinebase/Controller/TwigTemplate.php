@@ -62,6 +62,97 @@ class Tinebase_Controller_TwigTemplate extends Tinebase_Controller_Record_Abstra
     }
 
     /**
+     * DB templates plus the original twig files from the apps' views folders
+     *
+     * @param bool $checkManageTemplatesRight false: scan the originals of all enabled apps, not only of apps
+     *                                        the current user has the MANAGE_TEMPLATES right for
+     */
+    public function searchWithOriginals(
+        Tinebase_Model_Filter_FilterGroup $filter,
+        ?Tinebase_Model_Pagination $pagination = null,
+        $getRelations = false,
+        bool $checkManageTemplatesRight = true
+    ): Tinebase_Record_RecordSet {
+        $pathFilter = $filter->findFilterWithoutOr(Tinebase_Model_TwigTemplate::FLD_PATH);
+        $appFilter = $filter->findFilterWithoutOr(Tinebase_Model_TwigTemplate::FLD_APPLICATION_ID);
+
+        if (false === $pathFilter || false === $appFilter) {
+            throw new Tinebase_Exception_SystemGeneric('there may only be one path and one application filter, which must not be ORd');
+        }
+
+        if (null !== $appFilter) {
+            $apps = Tinebase_Application::getInstance()->_getBackend()->search(new Tinebase_Model_ApplicationFilter([
+                ['field' => 'id', 'operator' => $appFilter->getOperator(), 'value' => $appFilter->getValue()],
+            ]))->filter('status', Tinebase_Application::ENABLED);
+        } else {
+            $apps = Tinebase_Application::getInstance()->getApplicationsByState(Tinebase_Application::ENABLED);
+        }
+
+        if ($checkManageTemplatesRight) {
+            $apps = $apps->filter(fn($app) => Tinebase_Core::getUser()->hasRight($app, Tinebase_Acl_Rights_Abstract::MANAGE_TEMPLATES));
+        }
+
+        $pathFilterValue = $pathFilter?->getValue();
+        $pathFilter = match($pathFilter?->getOperator()) {
+            null => fn() => true,
+            'equals' => fn($path) => $path === $pathFilterValue,
+            'contains' => fn($path) => false !== strpos($path, $pathFilterValue),
+            default => throw new Tinebase_Exception_UnexpectedValue('path filter operator ' . $pathFilter?->getOperator() . ' not supported'),
+        };
+
+        $records = $this->search($filter, null, $getRelations);
+
+        $foundPaths = [];
+        $tineRoot = realpath(dirname(__DIR__, 2)) . '/';
+        /** @var Tinebase_Model_TwigTemplate $twigTmpl */
+        foreach ($records as $twigTmpl) {
+            $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_IS_ORIGINAL} = false;
+            $templatePath = realpath($tineRoot . $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_PATH});
+            if ($templatePath && !str_starts_with($templatePath, $tineRoot)) {
+                Tinebase_Exception::log(new Tinebase_Exception('potentially malicious twig template path: ' . $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_PATH}));
+                $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_HAS_ORIGINAL} = false;
+            } elseif ($templatePath) {
+                $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_HAS_ORIGINAL} = true;
+                $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_ORIGINAL_TWIG} = file_get_contents($templatePath);
+            } else {
+                $twigTmpl->{Tinebase_Model_TwigTemplate::FLD_HAS_ORIGINAL} = false;
+            }
+            $foundPaths[$twigTmpl->{Tinebase_Model_TwigTemplate::FLD_PATH}] = true;
+        }
+
+        $iterateDirsFun = function(string $path, string $appId, Closure $fun) use($foundPaths, $records, $tineRoot, $pathFilter) {
+            if (!is_dir($tineRoot . $path)) return;
+            foreach (scandir($tineRoot . $path) as $dirItem) {
+                if ('.' === $dirItem || '..' === $dirItem) continue;
+                $currentPath = $path . '/' . $dirItem;
+                if (is_dir($tineRoot . $currentPath)) {
+                    $fun($currentPath, $appId, $fun);
+                } elseif (!($foundPaths[$currentPath] ?? false) && str_ends_with($currentPath, '.twig') && $pathFilter($currentPath)) {
+                    $twigTmpl = file_get_contents($tineRoot . $currentPath);
+                    $twigTmpl = new Tinebase_Model_TwigTemplate([
+                        Tinebase_Model_TwigTemplate::FLD_APPLICATION_ID => $appId,
+                        Tinebase_Model_TwigTemplate::FLD_PATH => $currentPath,
+                        Tinebase_Model_TwigTemplate::FLD_TWIG_TEMPLATE => $twigTmpl,
+                        Tinebase_Model_TwigTemplate::FLD_IS_ORIGINAL => true,
+                        Tinebase_Model_TwigTemplate::FLD_HAS_ORIGINAL => true,
+                    ]);
+                    $records->addRecord($twigTmpl);
+                }
+            }
+        };
+
+        foreach ($apps as $app) {
+            $iterateDirsFun($app->name . '/views', $app->getId(), $iterateDirsFun);
+        }
+
+        if ($pagination && is_string($pagination->sort) && $records->count() > 0) {
+            $records->sort($pagination->sort, $pagination->dir ?: 'ASC');
+        }
+
+        return $records;
+    }
+
+    /**
      * Removes containers where current user has no access to
      *
      * @param Tinebase_Model_Filter_FilterGroup $_filter

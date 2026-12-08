@@ -197,6 +197,84 @@ class Tinebase_Twig
     }
 
     /**
+     * checks that a (e.g. client supplied) template path points to an existing twig template (db or file) of the
+     *  tine root and not to any other file the twig filesystem loader could load (e.g. config.inc.php)
+     *
+     * @param string|null $path
+     * @param string|null $requiredPrefix e.g. 'Felamimail/views/emails/vacation/'
+     * @return bool
+     */
+    public static function isValidTemplatePath(?string $path, ?string $requiredPrefix = null): bool
+    {
+        if (empty($path)
+            || !str_ends_with($path, '.twig')
+            || str_starts_with($path, '/')
+            || str_contains($path, '..')
+            || str_contains($path, '\\')
+            || str_contains($path, "\0")
+            || (null !== $requiredPrefix && !str_starts_with($path, $requiredPrefix))
+        ) {
+            return false;
+        }
+
+        return null !== static::getTemplateContent($path, (string)Tinebase_Core::getLocale());
+    }
+
+    /**
+     * renders a user defined template (e.g. a text with placeholders) in a restricted sandbox:
+     *  - only a few tags, filters and functions, no methods / properties of objects
+     *  - no access to the globals: they contain records, which twig accesses like arrays (ArrayAccess) - that is not
+     *    covered by the sandbox policy. so the context should only contain arrays / scalars, too.
+     *  - no cache (don't fill it with compiled user templates)
+     *  - texts without twig syntax are returned as they are (only line endings normalized, like twig does)
+     *
+     * @param string $template
+     * @param array $context
+     * @param Zend_Locale|null $locale
+     * @param Zend_Translate|null $translate
+     * @return string
+     * @throws \Twig\Error\Error if the template is invalid or uses something that is not allowed
+     */
+    public static function renderUserTemplate(
+        string $template,
+        array $context,
+        ?Zend_Locale $locale = null,
+        ?Zend_Translate $translate = null
+    ): string {
+        $template = str_replace(["\r\n", "\r"], "\n", $template);
+        if (!str_contains($template, '{{') && !str_contains($template, '{%') && !str_contains($template, '{#')) {
+            return $template;
+        }
+
+        $locale ??= Tinebase_Core::getLocale();
+        $twig = new self($locale, $translate ?? Tinebase_Translation::getTranslation(), [
+            self::TWIG_LOADER => new \Twig\Loader\ArrayLoader(['userTemplate' => $template]),
+            self::TWIG_CACHE => false,
+        ]);
+
+        /** @var \Twig\Extension\SandboxExtension $sandbox */
+        $sandbox = $twig->getEnvironment()->getExtension(\Twig\Extension\SandboxExtension::class);
+        $sandbox->setSecurityPolicy(
+            new \Twig\Sandbox\SecurityPolicy(
+                ['if'],
+                ['escape', 'e', 'raw', 'default', 'format', 'upper', 'lower', 'trim', 'nl2br', 'localizeddate'],
+                [],
+                [],
+                ['dateFormat']
+            )
+        );
+
+        // the context takes precedence over the globals
+        foreach (array_keys($twig->getEnvironment()->getGlobals()) as $global) {
+            if (!array_key_exists($global, $context)) {
+                $context[$global] = null;
+            }
+        }
+
+        return $twig->load('userTemplate', $locale)->render($context);
+    }
+
+    /**
      * @param string $_filename
      * @param Zend_Locale $locale
      *
