@@ -2700,6 +2700,9 @@ msgstr "Liest die Positionen neu aus dem PDF der vorherigen Rechnung des Vertrag
 msgid "The positions are read again from the PDF of the previous invoice and replace the current ones. Please check them and save the invoice."
 msgstr "Die Positionen werden neu aus dem PDF der vorherigen Rechnung eingelesen und ersetzen die aktuellen. Bitte prüfen Sie sie und speichern Sie die Rechnung."
 
+msgid "Previous Invoice"
+msgstr "Vorgängerrechnung"
+
 msgid "Open Previous Invoice"
 msgstr "Vorgängerrechnung öffnen"
 

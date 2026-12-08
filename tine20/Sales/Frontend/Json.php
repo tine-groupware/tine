@@ -1009,17 +1009,25 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * the previous invoice of the contract (the latest one that is not reversed, see
+     * the previous invoice of the contract (the latest one before the invoice that is not reversed, see
      * Sales_Model_Document_Invoice::findPreviousInvoice) like getDocument_Invoice, e.g. to show its pdf in the invoice
      * dialog
      *
      * @param string $contractId
-     * @param ?string $invoiceId the invoice the previous one is searched for (not saved yet: null)
+     * @param ?string $invoiceId the invoice the previous one is searched for (not saved yet: null - the latest invoice
+     *  of the contract)
      * @return array|null null: the contract has no (other) invoice the user can see
      */
     public function getPreviousInvoice(string $contractId, ?string $invoiceId = null): ?array
     {
-        $prevInvoice = Sales_Model_Document_Invoice::findPreviousInvoice($contractId, $invoiceId ?: null);
+        try {
+            /** @var ?Sales_Model_Document_Invoice $invoice */
+            $invoice = $invoiceId ? Sales_Controller_Document_Invoice::getInstance()->get($invoiceId) : null;
+        } catch (Tinebase_Exception_NotFound) {
+            // not saved yet
+            $invoice = null;
+        }
+        $prevInvoice = Sales_Model_Document_Invoice::findPreviousInvoice($contractId, $invoiceId ?: null, $invoice);
         return $prevInvoice
             ? $this->_get($prevInvoice->getId(), Sales_Controller_Document_Invoice::getInstance())
             : null;

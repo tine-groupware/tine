@@ -445,6 +445,18 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
 
         // a new invoice (not saved yet): the latest invoice of the contract
         $this->assertSame($current->getId(), $this->_instance->getPreviousInvoice($contractId)['id'] ?? null);
+
+        // an older invoice: the one before it, not the latest of the contract
+        $this->assertNull($this->_instance->getPreviousInvoice($contractId, $older->getId()), 'no invoice before');
+        $sameDay = $this->_createContractInvoice($customer, $contractId, 'pos 1', false, false, '2026-04-01');
+        // created later the same day (the test creates both within a second)
+        Sales_Controller_Document_Invoice::getInstance()->getBackend()->updateMultiple([$sameDay->getId()], [
+            'creation_time' => $current->creation_time->getClone()->addMinute(1)->toString(),
+        ]);
+        $prev = $this->_instance->getPreviousInvoice($contractId, $current->getId());
+        $this->assertSame($older->getId(), $prev['id'] ?? null, 'same day, created later: not before');
+        $prev = $this->_instance->getPreviousInvoice($contractId, $sameDay->getId());
+        $this->assertSame($current->getId(), $prev['id'] ?? null, 'same day: created before');
     }
 
     public function testPreparePositionsFromPreviousInvoicePdf(): void
