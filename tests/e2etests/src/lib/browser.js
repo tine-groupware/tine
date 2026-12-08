@@ -575,4 +575,5 @@ export default {
     setQuickFilter: helpers.setQuickFilter.bind(helpers),
     formRefreshGrid: helpers.formRefreshGrid.bind(helpers),
     ensureFilterToolbarVisible: helpers.ensureFilterToolbarVisible.bind(helpers),
+    assertFormInputValue: helpers.assertFormInputValue.bind(helpers),
 };
