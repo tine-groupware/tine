@@ -19,7 +19,8 @@ declare(strict_types=1);
  * access gets nothing. The forms of the app (in a container, no owner) get the container acl of Tinebase (see
  * Forms_Controller_OwnedRecordTrait).
  *
- * Forms stores the files of its own forms (and their responses) in the Filemanager: shared/Forms/<name (id)>.
+ * The files of its own forms are record attachments: the files to acknowledge of the form, the uploaded files of a
+ * response - with the access rights of the record, deleted with it.
  *
  * @package     Forms
  * @subpackage  Controller
@@ -30,8 +31,6 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
     /** @use Tinebase_Controller_SingletonTrait<Forms_Controller_Form> */
     use Tinebase_Controller_SingletonTrait;
     use Forms_Controller_OwnedRecordTrait;
-
-    public const FILES_FOLDER = 'Forms';
 
     /**
      * the constructor
@@ -58,31 +57,37 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
     protected array $_trustedNodeIds = [];
 
     /**
-     * the files of a form of the app and of its responses: shared/Forms/<name of the form (id)> in the Filemanager
+     * the files of a form of the app are record attachments: of the form (files to acknowledge), of the response
+     * (uploaded files) - the access to them is the access to the record, they are deleted with it
      */
     public function getFormsFileFolder(
         Forms_Model_Form|Forms_Model_FormResponse $record,
         Forms_Model_FormItem $item
     ): string {
-        $form = $record instanceof Forms_Model_Form
-            ? $record
-            : $this->_asOwner(
-                fn() => $this->get((string)$record->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID))
-            );
+        return Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachmentPath($record, true);
+    }
 
-        $fs = Tinebase_FileSystem::getInstance();
-        $base = $fs->getApplicationBasePath('Filemanager') . '/folders/shared/' . self::FILES_FOLDER;
-        if (!$fs->isDir($base)) {
-            // own grants node: the default grants of a shared folder
-            $fs->createAclNode('/' . Filemanager_Config::APP_NAME . '/folders/shared/' . self::FILES_FOLDER);
+    /**
+     * deletes the attachments of a form / response that none of the given files is any more (e.g. a replaced or
+     * removed file answer / file to acknowledge)
+     *
+     * @param array<string, true> $usedNodeIds
+     */
+    public static function deleteUnusedAttachments(
+        Forms_Model_Form|Forms_Model_FormResponse $record,
+        array $usedNodeIds
+    ): void {
+        if (!$record->getId()) {
+            return;
         }
-
-        $name = trim(str_replace(['/', '\\'], '-', (string)$form->{Forms_Model_Form::FLD_NAME})) ?: 'form';
-        $folder = $base . '/' . $name . ' (' . substr((string)$form->getId(), 0, 6) . ')';
-        if (!$fs->isDir($folder)) {
-            $fs->mkdir($folder);
+        // a record without other data: getRecordAttachments() sets its attachments
+        $attachments = Tinebase_FileSystem_RecordAttachments::getInstance()
+            ->getRecordAttachments(new ($record::class)(['id' => $record->getId()], true));
+        foreach ($attachments as $node) {
+            if (!isset($usedNodeIds[$node->getId()])) {
+                Tinebase_FileSystem::getInstance()->deleteFileNode($node);
+            }
         }
-        return $folder;
     }
 
     /**
@@ -159,9 +164,11 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         parent::_inspectBeforeCreate($_record);
         $this->_assertOwnerOrContainer($_record);
         if (!$_record->getId()) {
-            // the folder of the files of a form of the app contains the id (see getFormsFileFolder())
+            // the files of a form of the app are attachments of the form (see getFormsFileFolder())
             $_record->setId(Tinebase_Record_Abstract::generateUID());
         }
+        // the attachments are the files to acknowledge (_storeFiles()), never the ones a client sends
+        $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
         $this->_storeFiles($_record);
     }
 
@@ -209,12 +216,24 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         $_record->{Forms_Model_Form::FLD_OWNER_MODEL} = $_oldRecord->{Forms_Model_Form::FLD_OWNER_MODEL};
         $_record->{Forms_Model_Form::FLD_OWNER_ID} = $_oldRecord->{Forms_Model_Form::FLD_OWNER_ID};
         $this->_assertOwnerOrContainer($_record);
+        // the attachments are the files to acknowledge (_storeFiles()), never the ones a client sends
+        $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
 
         if (null === $_record->{Forms_Model_Form::FLD_ITEMS}) {
             // items not set: they are not changed
             return;
         }
         $this->_storeFiles($_record);
+        // a removed / replaced file to acknowledge: its file is deleted (forms of the app)
+        $usedNodeIds = [];
+        foreach ($_record->{Forms_Model_Form::FLD_ITEMS} as $item) {
+            $config = $item->{Forms_Model_FormItem::FLD_CONFIG};
+            $nodeId = is_array($config) ? ($config[Forms_ItemType_FileAck::CONFIG_NODE_ID] ?? null) : null;
+            if (is_string($nodeId) && '' !== $nodeId) {
+                $usedNodeIds[$nodeId] = true;
+            }
+        }
+        self::deleteUnusedAttachments($_record, $usedNodeIds);
 
         $newItemIds = [];
         $newChoiceIds = [];

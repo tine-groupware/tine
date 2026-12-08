@@ -178,6 +178,35 @@ class Forms_Controller_FormResponseTest extends TestCase
     }
 
     /**
+     * an update without answers (null: not loaded, e.g. an owner changes other fields) keeps the answers, their
+     * places and files - also without validation
+     */
+    public function testUpdateWithoutAnswersKeepsThem(): void
+    {
+        $form = $this->_createForm();
+        $controller = Forms_Controller_FormResponse::getInstance();
+        $response = $this->_createResponse($form, $this->_getValidAnswers());
+        self::assertSame(1, $this->_getBookedPlaces('single'));
+
+        foreach ([true, false] as $validation) {
+            $response->{Forms_Model_FormResponse::FLD_ANSWERS} = null;
+            $controller->doValidation($validation);
+            try {
+                $controller->update($response);
+            } finally {
+                $controller->doValidation(true);
+            }
+            $response = $controller->get($response->getId());
+            self::assertCount(
+                count($this->_getValidAnswers()),
+                $response->{Forms_Model_FormResponse::FLD_ANSWERS},
+                'validation ' . var_export($validation, true)
+            );
+            self::assertSame(1, $this->_getBookedPlaces('single'));
+        }
+    }
+
+    /**
      * an answer has only the value field of the type of its question: a node id or chosen options in another field
      * would be trusted by referencesNode() (downloads) and the booking of places
      */

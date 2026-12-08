@@ -87,6 +87,12 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
     protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
     {
         parent::_inspectBeforeCreate($_record);
+        if (!$_record->getId()) {
+            // uploaded files of a form of the app are attachments of the response
+            $_record->setId(Tinebase_Record_Abstract::generateUID());
+        }
+        // the attachments are the files of the answers, never the ones a client sends
+        $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
 
         $form = $this->_getForm($_record);
         $this->_prepareAnswers($_record, $form, $this->_doValidation, storeFiles: true);
@@ -96,10 +102,25 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
     protected function _inspectBeforeUpdate($_record, $_oldRecord)
     {
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
+        // the attachments are the files of the answers, never the ones a client sends
+        $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
+
+        if (null === $_record->{Forms_Model_FormResponse::FLD_ANSWERS}) {
+            // answers not set: they are not changed (like all dependent records), nothing to check, book or delete
+            return;
+        }
 
         $form = $this->_getForm($_record);
         $storedAnswers = $this->_getStoredAnswers($_record->getId());
         $this->_prepareAnswers($_record, $form, $this->_doValidation, $storedAnswers, true);
+        // a replaced / removed file answer: its file is deleted (uploads to a form of the app)
+        $usedNodeIds = [];
+        foreach ($_record->{Forms_Model_FormResponse::FLD_ANSWERS} as $answer) {
+            if ($nodeId = $answer->{Forms_Model_Answer::FLD_VALUE_NODE_ID}) {
+                $usedNodeIds[$nodeId] = true;
+            }
+        }
+        Forms_Controller_Form::deleteUnusedAttachments($_record, $usedNodeIds);
         $this->_bookPlaces($_record, $form, $this->_getChosenIds($storedAnswers));
     }
 

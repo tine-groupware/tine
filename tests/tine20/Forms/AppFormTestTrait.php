@@ -205,20 +205,16 @@ trait Forms_AppFormTestTrait
         return $container;
     }
 
-    /**
-     * the path of a node relative to the Filemanager folders (e.g. shared/Forms/...)
-     */
-    protected function _getFilemanagerPath(string $nodeId): string
+    protected function _getNodePath(string $nodeId): string
     {
-        $path = Tinebase_FileSystem::getInstance()->getPathOfNode($nodeId, true);
-        $base = Tinebase_FileSystem::getInstance()->getApplicationBasePath(Filemanager_Config::APP_NAME) . '/folders/';
-        self::assertStringStartsWith($base, $path);
-        return substr($path, strlen($base));
+        return Tinebase_FileSystem::getInstance()->getPathOfNode($nodeId, true);
     }
 
-    protected function _getFormsFolderName(Forms_Model_Form $form): string
+    /**
+     * the folder of the attachments of a form / response (the files of a form of the app)
+     */
+    protected function _getAttachmentPath(Tinebase_Record_Interface $record): string
     {
-        return 'shared/' . Forms_Controller_Form::FILES_FOLDER . '/' . $form->{Forms_Model_Form::FLD_NAME}
-            . ' (' . substr($form->getId(), 0, 6) . ')';
+        return Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachmentPath($record);
     }
 }

@@ -42,7 +42,8 @@ class Forms_Model_FormResponse extends Tinebase_Record_NewAbstract
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,
         self::HAS_TAGS                  => false,
-        self::HAS_ATTACHMENTS           => false,
+        // the uploaded files of a response to a form of the app (Forms_Controller_Form::getFormsFileFolder())
+        self::HAS_ATTACHMENTS           => true,
         self::MODLOG_ACTIVE             => true,
 
         self::CREATE_MODULE             => false,

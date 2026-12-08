@@ -58,7 +58,8 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,
         self::HAS_TAGS                  => false,
-        self::HAS_ATTACHMENTS           => false,
+        // the files to acknowledge of a form of the app (Forms_Controller_Form::getFormsFileFolder())
+        self::HAS_ATTACHMENTS           => true,
         self::MODLOG_ACTIVE             => true,
 
         self::CREATE_MODULE             => true,

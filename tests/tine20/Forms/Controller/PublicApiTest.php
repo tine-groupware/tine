@@ -357,7 +357,13 @@ class Forms_Controller_PublicApiTest extends TestCase
         );
         $nodeId = $upload->{Forms_Model_Answer::FLD_VALUE_NODE_ID};
         self::assertNotSame($tempFileId, $nodeId);
-        self::assertSame($this->_getFormsFolderName($form) . '/passport.pdf', $this->_getFilemanagerPath($nodeId));
+        // the files uploaded as answers are attachments of the response, the files to acknowledge attachments of the
+        // form (not in the Filemanager, with the access rights of the record)
+        self::assertSame($this->_getAttachmentPath($response) . '/passport.pdf', $this->_getNodePath($nodeId));
+        self::assertSame(
+            $this->_getAttachmentPath($form) . '/terms.pdf',
+            $this->_getNodePath($this->_getAckNodeId($form))
+        );
 
         // the file of the response: users with read grant
         $this->_setGrants($form, 'sclever', [Tinebase_Model_Grants::GRANT_READ => true]);
@@ -385,11 +391,93 @@ class Forms_Controller_PublicApiTest extends TestCase
         }
     }
 
+    /**
+     * the uploaded files are attachments of the response: a replaced file answer deletes the old file, deleting the
+     * response deletes its files
+     */
+    public function testFilesOfResponseAreDeleted(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true], true);
+        $this->_setAnonymous();
+        [$status, $data] = $this->_postResponse($form, $this->_getAnswersData('Anna', 'single', [[
+            Forms_Model_Answer::FLD_ITEM_ID         => $this->_ids['upload'],
+            Forms_Model_Answer::FLD_VALUE_NODE_ID   => $this->_createTempFileId('passport.pdf'),
+        ]]), false);
+        self::assertSame(200, $status, print_r($data, true));
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $controller = Forms_Controller_FormResponse::getInstance();
+        $fs = Tinebase_FileSystem::getInstance();
+        $getUploadNodeId = function () use ($controller, $data) {
+            $response = $this->_asOwner(fn() => $controller->get($data['id']));
+            Tinebase_Record_Expander::expandRecord($response);
+            return [$response, $response->{Forms_Model_FormResponse::FLD_ANSWERS}->find(
+                fn($answer) => $answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID) === $this->_ids['upload'],
+                null
+            )];
+        };
+        [$response, $upload] = $getUploadNodeId();
+        $oldNodeId = $upload->{Forms_Model_Answer::FLD_VALUE_NODE_ID};
+
+        // another file for the answer: the old one is deleted
+        $upload->{Forms_Model_Answer::FLD_VALUE_NODE_ID} = $this->_createTempFileId('passport-new.pdf');
+        $controller->doValidation(false);
+        try {
+            $this->_asOwner(fn() => $controller->update($response));
+        } finally {
+            $controller->doValidation(true);
+        }
+        [, $upload] = $getUploadNodeId();
+        $newNodeId = $upload->{Forms_Model_Answer::FLD_VALUE_NODE_ID};
+        self::assertNotSame($oldNodeId, $newNodeId);
+        self::assertSame('passport-new.pdf', $fs->get($newNodeId)->name);
+        try {
+            $fs->get($oldNodeId);
+            self::fail('the replaced file is deleted');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+
+        // the response is deleted: its file too
+        $this->_asOwner(fn() => $controller->delete([$response->getId()]));
+        try {
+            $fs->get($newNodeId);
+            self::fail('the file of the deleted response is deleted');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
+    /**
+     * the id of any node in the answer of a question that is no file upload: the answer doesn't keep it, so the
+     * download of the files of the response never serves that node
+     */
+    public function testForeignNodeInAnswerIsNotDownloadable(): void
+    {
+        $form = $this->_createAppForm();
+        // a file in the Filemanager (of the test user - the access of a user to the node doesn't matter here)
+        $path = $this->_getPersonalFilemanagerPath() . '/foreign-' . Tinebase_Record_Abstract::generateUID(8) . '.txt';
+        $filemanager = new Filemanager_Frontend_Json();
+        $filemanager->createNode($path, Tinebase_Model_Tree_FileObject::TYPE_FILE, [], false);
+        $node = $filemanager->createNode(
+            $path,
+            Tinebase_Model_Tree_FileObject::TYPE_FILE,
+            $this->_createTempFileId('foreign.txt'),
+            true
+        );
+
+        $answers = $this->_getAnswersData('Anna');
+        $answers[0][Forms_Model_Answer::FLD_VALUE_NODE_ID] = $node['id'];
+        [$status, $data] = $this->_postResponse($form, $answers, true);
+        self::assertSame(200, $status, print_r($data, true));
+
+        [$status] = $this->_call(fn($api) => $api->userApiGetResponseFile($data['id'], $node['id']));
+        self::assertSame(403, $status);
+    }
+
     public function testFileToAcknowledge(): void
     {
         $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true], true);
         $ackNodeId = $this->_getAckNodeId($form);
-        self::assertSame($this->_getFormsFolderName($form) . '/terms.pdf', $this->_getFilemanagerPath($ackNodeId));
+        self::assertSame($this->_getAttachmentPath($form) . '/terms.pdf', $this->_getNodePath($ackNodeId));
 
         $this->_setAnonymous();
         $httpResponse = Forms_Controller_PublicApi::getInstance()->publicApiGetFile($form->getId(), $ackNodeId);

@@ -206,18 +206,37 @@ class Forms_Frontend_JsonTest extends TestCase
     }
 
     /**
-     * the responses are deleted with the form
+     * the responses (answers, uploaded files) are deleted with the form
      */
     public function testDeleteForm(): void
     {
-        $form = $this->_createAppForm();
+        $form = $this->_createAppForm(null, [], true);
         $controller = Forms_Controller_FormResponse::getInstance();
-        $response = $this->_createAppResponse($form);
+        $response = $this->_asOwner(function () use ($controller, $form) {
+            $response = $controller->create(new Forms_Model_FormResponse([
+                Forms_Model_FormResponse::FLD_FORM_ID       => $form->getId(),
+                Forms_Model_FormResponse::FLD_OWNER_MODEL   => Forms_Model_Form::class,
+                Forms_Model_FormResponse::FLD_OWNER_ID      => $form->getId(),
+                Forms_Model_FormResponse::FLD_LANGUAGE      => 'de',
+                Forms_Model_FormResponse::FLD_ANSWERS       => $this->_getAnswersData('Anna', 'single', [[
+                    Forms_Model_Answer::FLD_ITEM_ID         => $this->_ids['upload'],
+                    Forms_Model_Answer::FLD_VALUE_NODE_ID   => $this->_createTempFileId('passport.pdf'),
+                ]]),
+            ]));
+            $response = $controller->get($response->getId());
+            Tinebase_Record_Expander::expandRecord($response);
+            return $response;
+        });
+        $nodeId = $response->{Forms_Model_FormResponse::FLD_ANSWERS}
+            ->find(Forms_Model_Answer::FLD_ITEM_ID, $this->_ids['upload'])->{Forms_Model_Answer::FLD_VALUE_NODE_ID};
+        self::assertNotEmpty($nodeId);
+        Tinebase_FileSystem::getInstance()->get($nodeId);
 
         $this->_json->deleteForms([$form->getId()]);
         $gone = [
             'form'      => fn() => Forms_Controller_Form::getInstance()->get($form->getId()),
             'response'  => fn() => $this->_asOwner(fn() => $controller->get($response->getId())),
+            'file'      => fn() => Tinebase_FileSystem::getInstance()->get($nodeId),
         ];
         foreach ($gone as $name => $get) {
             try {

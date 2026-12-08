@@ -34,6 +34,8 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   modelName: 'Form',
   windowWidth: 1100,
   windowHeight: 750,
+  // the attachments of a form are its files to acknowledge (tab "Questions"), not managed in the dialog
+  hideAttachmentsPanel: true,
 
   initComponent () {
     this.app = Tine.Tinebase.appMgr.get('Forms')

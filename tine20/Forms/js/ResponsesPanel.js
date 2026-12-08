@@ -101,7 +101,16 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     // buffered: selecting another row fires selectionchange for the deselect and the select - render only once
     selectionModel.on('selectionchange', this.onSelectionChange, this, { buffer: 10 })
 
-    this.responsePanel = new Tine.Forms.ResponsePanel({ region: 'center', isFormField: false })
+    this.responsePanel = new Tine.Forms.ResponsePanel({
+      region: 'center',
+      isFormField: false,
+      // users without grants in the Filemanager: the files of the answers with the grants of the form
+      // (Forms_Controller_PublicApi::userApiGetResponseFile)
+      getFileUrl: (response, fileAnswer) => response?.id
+        ? Tine.Tinebase.common.getUrl().replace(/\/+$/, '') + '/Forms/user/response/' +
+          encodeURIComponent(response.id) + '/file/' + encodeURIComponent(fileAnswer.value_node_id)
+        : null
+    })
     // no saving while a file is uploaded (the answer would be saved without it)
     this.responsePanel.on('uploadingchange', this.updateActions, this)
 
