@@ -315,7 +315,7 @@ class Tinebase_Frontend_WebDAV_Directory extends Tinebase_Frontend_WebDAV_Node i
             'delete',
             true, false
         )) {
-            throw new Sabre\DAV\Exception\Forbidden('Forbidden to delete directory: ' . $this->_path);
+            throw new Sabre\DAV\Exception\Forbidden('Forbidden to delete directory: ' . $this->_path, Tinebase_Model_WebDavIssue::CODE_DELETE);
         }
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG))
@@ -332,7 +332,7 @@ class Tinebase_Frontend_WebDAV_Directory extends Tinebase_Frontend_WebDAV_Node i
 
         try {
             if (!Tinebase_FileSystem::getInstance()->rmdir($this->_path)) {
-                throw new Sabre\DAV\Exception\Forbidden('Permission denied to delete node');
+                throw new Sabre\DAV\Exception\Forbidden('Permission denied to delete node', Tinebase_Model_WebDavIssue::CODE_DELETE);
             }
         } catch (Tinebase_Exception_InvalidArgument $teia) {
             // directory not empty ...

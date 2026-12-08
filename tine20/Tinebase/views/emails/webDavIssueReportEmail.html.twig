@@ -1,0 +1,78 @@
+{#
+report of the webdav (sync client) issues, see Tinebase_Controller::reportWebDavIssues()
+the plain text part is converted from this html
+
+available parameters:
+    contact     the recipient
+    summary     the report for the report users (Tinebase_Config::REPORT_WEBDAV_USER_LIST): the issues of all users
+    account     name (login) of the affected user, not in the summary
+    groups      [{reason, issues: [{user, path, clients, count, last}]}]
+#}
+
+{% extends 'Tinebase/views/emails/base.html.twig' %}
+
+{# titles and hints of the reasons, see Tinebase_Controller::WEBDAV_ISSUE_REASONS #}
+{% macro title(reason) %}
+    {%- if reason == 'write' %}{{ _('No permission to add or change files') }}
+    {%- elseif reason == 'delete' %}{{ _('No permission to delete') }}
+    {%- elseif reason == 'rootFolder' %}{{ _('Saved in a folder where nothing can be saved') }}
+    {%- elseif reason == 'invalidName' %}{{ _('Names that are not allowed') }}
+    {%- else %}{{ _('Other errors') }}
+    {%- endif %}
+{% endmacro %}
+
+{# the same hints for the report users and the affected user #}
+{% macro hint(reason) %}
+    {%- if reason == 'write' %}{{ _('There is no permission to add or change files in these folders. The files can be saved in an own folder, or the owner of the folder can grant the permission.') }}
+    {%- elseif reason == 'delete' %}{{ _('There is no permission to delete these files or folders, so the sync client restores them. The owner of the folder can decide whether they should be deleted.') }}
+    {%- elseif reason == 'rootFolder' %}{{ _('Files and folders cannot be saved directly in the folders for personal or shared files. They have to be moved into an own folder.') }}
+    {%- elseif reason == 'invalidName' %}{{ _('Names must not contain the characters %1$s. System files like .DS_Store, Thumbs.db or ._ files are not synchronised. These files have to be renamed or removed.')|format('/ \\ : * ? " < > |') }}
+    {%- else %}{{ _('The users cannot fix these errors themselves, e.g. errors of the server. Details are in the server log.') }}
+    {%- endif %}
+{% endmacro %}
+
+{% block subject %}{{ _('Files could not be synchronised') }}{% endblock %}
+
+{% block body %}
+    {% import _self as reasons %}
+    {# the inliner sets font-size, line-height and text-align on each td: set them per cell #}
+    {% set cell = 'font-size: 13px; line-height: 18px; padding: 4px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top;' %}
+    {# long names, paths and user agents may break anywhere #}
+    {% set wrap = cell ~ ' overflow-wrap: anywhere; word-break: break-word;' %}
+    {% set head = 'padding: 4px 6px; border-bottom: 2px solid #e2e8f0; vertical-align: bottom; font-size: 12px; line-height: 16px;' %}
+    {# smaller than the defaults of the base layout (16px) #}
+    {% set text = 'font-size: 14px; line-height: 20px;' %}
+    {% set small = 'font-size: 13px; line-height: 18px; margin-bottom: 8px;' %}
+    {# same column widths in all tables: the columns are aligned #}
+    {% set widths = summary ? ['18%', '30%', '20%', '13%', '19%'] : ['', '45%', '24%', '13%', '18%'] %}
+    {% if summary %}
+        <p style="{{ text }}">{{ _('The sync clients of the following users could not synchronise these files during the last day.') }}</p>
+    {% else %}
+        <p style="{{ text }}">{{ _('Your sync client could not synchronise the following files during the last day. Please correct them, otherwise the client keeps trying and the changes are not saved on the server.') }}</p>
+        <p class="text-muted" style="{{ small }}">{{ _('User account') }}: {{ account }}</p>
+    {% endif %}
+    {% for group in groups %}
+        <div class="mt-4">
+            <h6 class="text-danger" style="font-size: 15px; line-height: 20px; margin-bottom: 4px;">{{ reasons.title(group.reason) }}</h6>
+            <p class="text-muted" style="{{ small }}">{{ reasons.hint(group.reason) }}</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse: collapse; table-layout: fixed;">
+                <tr>
+                    {% if summary %}<th align="left" width="{{ widths[0] }}" style="{{ head }} text-align: left;">{{ _('User') }}</th>{% endif %}
+                    <th align="left" width="{{ widths[1] }}" style="{{ head }} text-align: left;">{{ _('File or folder') }}</th>
+                    <th align="left" width="{{ widths[2] }}" style="{{ head }} text-align: left;">User-Agent</th>
+                    <th align="right" width="{{ widths[3] }}" style="{{ head }} text-align: right;">{{ _('Attempts') }}</th>
+                    <th align="right" width="{{ widths[4] }}" style="{{ head }} text-align: right;">{{ _('Last attempt') }}</th>
+                </tr>
+                {% for issue in group.issues %}
+                <tr>
+                    {% if summary %}<td align="left" style="{{ wrap }} text-align: left;">{{ issue.user }}</td>{% endif %}
+                    <td align="left" style="{{ wrap }} text-align: left; font-family: monospace; font-size: 12px;">{{ issue.path }}</td>
+                    <td align="left" style="{{ wrap }} text-align: left; color: #718096;">{{ issue.clients }}</td>
+                    <td align="right" style="{{ cell }} text-align: right;">{{ issue.count }}</td>
+                    <td align="right" style="{{ cell }} text-align: right;">{{ issue.last }}</td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    {% endfor %}
+{% endblock %}

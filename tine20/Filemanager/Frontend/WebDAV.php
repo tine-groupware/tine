@@ -126,7 +126,7 @@ class Filemanager_Frontend_WebDAV extends Tinebase_Frontend_WebDAV_Abstract
             (new Filemanager_Frontend_WebDAV_Directory(Tinebase_FileSystem::getInstance()->getPathOfNode($node, true)))->createFile($name, $data);
             throw new \Sabre\DAV\Exception\Forbidden('Moved file to ' . $this->_path . '/' . $node->name . '/' . $name);
         } else {
-            throw new \Sabre\DAV\Exception\Forbidden('Permission denied to create file (filename ' . $this->_path . '/' . $name . ')');
+            throw new \Sabre\DAV\Exception\Forbidden('Permission denied to create file (filename ' . $this->_path . '/' . $name . ')', Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER);
         }
     }
 

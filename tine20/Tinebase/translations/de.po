@@ -1190,9 +1190,6 @@ msgstr "Maximale Anzahl von Benutzer*innen erreicht."
 msgid "The new password must be different from the old one."
 msgstr "Das neue Passwort muss sich vom alten unterscheiden."
 
-msgid "WebDAV issues notification"
-msgstr ""
-
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
 msgstr[0] "Feiertagskalender"
@@ -4946,3 +4943,57 @@ msgstr "Tag lösen"
 
 msgid "Pin tag"
 msgstr "Tag anpinnen"
+
+msgid "My folders"
+msgstr "Meine Ordner"
+
+msgid "No permission to add or change files"
+msgstr "Keine Berechtigung zum Hinzufügen oder Ändern von Dateien"
+
+msgid "No permission to delete"
+msgstr "Keine Berechtigung zum Löschen"
+
+msgid "Saved in a folder where nothing can be saved"
+msgstr "In einem Ordner gespeichert, in dem nichts gespeichert werden kann"
+
+msgid "Names that are not allowed"
+msgstr "Nicht erlaubte Namen"
+
+msgid "Other errors"
+msgstr "Sonstige Fehler"
+
+msgid "There is no permission to add or change files in these folders. The files can be saved in an own folder, or the owner of the folder can grant the permission."
+msgstr "In diesen Ordnern fehlt die Berechtigung zum Hinzufügen oder Ändern von Dateien. Die Dateien können in einem eigenen Ordner gespeichert werden, oder die Eigentümer*in des Ordners kann die Berechtigung erteilen."
+
+msgid "There is no permission to delete these files or folders, so the sync client restores them. The owner of the folder can decide whether they should be deleted."
+msgstr "Für diese Dateien oder Ordner fehlt die Berechtigung zum Löschen, deshalb stellt der Sync-Client sie wieder her. Die Eigentümer*in des Ordners kann entscheiden, ob sie gelöscht werden sollen."
+
+msgid "Files and folders cannot be saved directly in the folders for personal or shared files. They have to be moved into an own folder."
+msgstr "Dateien und Ordner können nicht direkt in den Ordnern für persönliche oder gemeinsame Dateien gespeichert werden. Sie müssen in einen eigenen Ordner verschoben werden."
+
+msgid "Names must not contain the characters %1$s. System files like .DS_Store, Thumbs.db or ._ files are not synchronised. These files have to be renamed or removed."
+msgstr "Namen dürfen die Zeichen %1$s nicht enthalten. Systemdateien wie .DS_Store, Thumbs.db oder ._-Dateien werden nicht synchronisiert. Diese Dateien müssen umbenannt oder entfernt werden."
+
+msgid "The users cannot fix these errors themselves, e.g. errors of the server. Details are in the server log."
+msgstr "Diese Fehler können die Benutzer*innen nicht selbst beheben, z. B. Fehler des Servers. Details stehen im Server-Log."
+
+msgid "Files could not be synchronised"
+msgstr "Dateien konnten nicht synchronisiert werden"
+
+msgid "The sync clients of the following users could not synchronise these files during the last day."
+msgstr "Die Sync-Clients der folgenden Benutzer*innen konnten diese Dateien in den letzten 24 Stunden nicht synchronisieren."
+
+msgid "Your sync client could not synchronise the following files during the last day. Please correct them, otherwise the client keeps trying and the changes are not saved on the server."
+msgstr "Ihr Sync-Client konnte die folgenden Dateien in den letzten 24 Stunden nicht synchronisieren. Bitte korrigieren Sie sie, sonst versucht es der Client immer wieder und die Änderungen werden nicht auf dem Server gespeichert."
+
+msgid "User account"
+msgstr "Benutzer*innenkonto"
+
+msgid "File or folder"
+msgstr "Datei oder Ordner"
+
+msgid "Attempts"
+msgstr "Versuche"
+
+msgid "Last attempt"
+msgstr "Letzter Versuch"

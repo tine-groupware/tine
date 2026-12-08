@@ -1700,47 +1700,64 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         return new \Laminas\Diactoros\Response\JsonResponse($data, $code);
     }
 
+    /**
+     * report the webdav (sync client) issues once a day (Tinebase_Config::REPORT_WEBDAV)
+     *
+     * - affected users: their own issues they can fix
+     * - report users: the issues of all users, incl. the ones the users can't fix
+     */
     public function reportWebDavIssues(): bool
     {
         $cfg = Tinebase_Config::getInstance()->{Tinebase_Config::REPORT_WEBDAV};
-        $reportUsers = [];
-        if (!($affectedUser = $cfg->{Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER}) &&
-                !($reportUsers = $cfg->{Tinebase_Config::REPORT_WEBDAV_USER_LIST})) {
+        $affectedUser = $cfg->{Tinebase_Config::REPORT_WEBDAV_AFFECTED_USER};
+        $reportUsers = $cfg->{Tinebase_Config::REPORT_WEBDAV_USER_LIST};
+        if (!$affectedUser && !$reportUsers) {
             return true;
         }
 
-        if ($affectedUser) {
-            $accountIds = Tinebase_Core::getDb()->query('SELECT DISTINCT ' . Tinebase_Model_WebDavIssue::FLD_ACCOUNT_ID . ' FROM '
-                . SQL_TABLE_PREFIX . Tinebase_Model_WebDavIssue::TABLE_NAME . ' WHERE '
-                . Tinebase_Model_WebDavIssue::FLD_REPORTED . ' = 0')->fetchAll(Zend_Db::FETCH_COLUMN);
+        [$issues, $ids] = $this->_getWebDavIssues();
 
-            foreach ($accountIds as $accountId) {
-                $this->_reportWebDavIssues(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_WebDavIssue::class, [
-                    [TMFA::FIELD => Tinebase_Model_WebDavIssue::FLD_REPORTED, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => false],
-                    [TMFA::FIELD => Tinebase_Model_WebDavIssue::FLD_ACCOUNT_ID, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => $accountId],
-                ]), array_unique(array_merge($reportUsers ?: [], [$accountId])), summary: false, mark: !$reportUsers);
+        if ($affectedUser) {
+            foreach (array_unique(array_column($issues, 'accountId')) as $accountId) {
+                $own = array_filter($issues, fn($i) => $i['accountId'] === $accountId && 'other' !== $i['reason']);
+                if ($own) {
+                    $account = Tinebase_User::getInstance()->getFullUserById($accountId);
+                    $this->_sendWebDavIssueReport([$accountId], $own, false,
+                        $account->accountDisplayName . ' (' . $account->accountLoginName . ')');
+                }
             }
         }
+        if ($reportUsers && $issues) {
+            $this->_sendWebDavIssueReport($reportUsers, $issues, true);
+        }
 
-        if ($reportUsers) {
-            $this->_reportWebDavIssues(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_WebDavIssue::class, [
-                [TMFA::FIELD => Tinebase_Model_WebDavIssue::FLD_REPORTED, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => false],
-            ]), $reportUsers, summary: true, mark: true);
+        if (!empty($ids)) {
+            Tinebase_Core::getDb()->query('UPDATE '
+                . SQL_TABLE_PREFIX . Tinebase_Model_WebDavIssue::TABLE_NAME . ' SET '
+                . Tinebase_Model_WebDavIssue::FLD_REPORTED . ' = 1 WHERE `id` IN '
+                . Tinebase_Core::getDb()->quoteInto('(?)', $ids));
         }
 
         return true;
     }
 
-    protected function _reportWebDavIssues(Tinebase_Model_Filter_FilterGroup $filter, array $accountIds, bool $summary, bool $mark): void
+    /**
+     * the unreported issues, deduplicated by reason, user and path
+     *
+     * @return array [issues: [reason, accountId, user, path, count, last, clients], ids of all unreported issues]
+     */
+    protected function _getWebDavIssues(): array
     {
         $start = 0;
         $limit = 100;
-
-        $exceptions = [];
-        $methods = [];
-        $paths = [];
+        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_WebDavIssue::class, [
+            [TMFA::FIELD => Tinebase_Model_WebDavIssue::FLD_REPORTED, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => false],
+        ]);
 
         $ids = [];
+        $issues = [];
+        /** @var Tinebase_Model_FullUser[] $accounts */
+        $accounts = [];
 
         do {
             $pagination = new Tinebase_Model_Pagination([
@@ -1753,68 +1770,155 @@ class Tinebase_Controller extends Tinebase_Controller_Event
                 $ids[] = $issue->getId();
                 list($throwable, ) = explode(' ', $issue->{Tinebase_Model_WebDavIssue::FLD_EXCEPTION}, 2);
 
-                if (!$summary && $throwable !== Sabre\DAV\Exception\Forbidden::class) {
+                $accountId = $issue->getIdFromProperty(Tinebase_Model_WebDavIssue::FLD_ACCOUNT_ID);
+                try {
+                    $accounts[$accountId] ??= Tinebase_User::getInstance()->getFullUserById($accountId);
+                } catch (Tinebase_Exception_NotFound) {
                     continue;
                 }
-
-                if (!isset($exceptions[$throwable])) {
-                    $exceptions[$throwable] = 0;
+                $reason = $this->_getWebDavIssueReason($throwable, $issue) ?? 'other';
+                [$root, $parts] = $this->_getWebDavIssuePath($issue->{Tinebase_Model_WebDavIssue::FLD_URI}, $accounts[$accountId]);
+                $key = $reason . '|' . $accountId . '|' . $root . '/' . implode('/', $parts);
+                $issues[$key] ??= ['reason' => $reason, 'accountId' => $accountId,
+                    'user' => $accounts[$accountId]->accountDisplayName, 'root' => $root, 'parts' => $parts, 'count' => 0,
+                    'last' => null, 'clients' => []];
+                $issues[$key]['count'] += 1;
+                $issues[$key]['last'] = max($issues[$key]['last'], $issue->{Tinebase_Model_WebDavIssue::FLD_CREATION_TIME});
+                if ($client = $this->_getWebDavIssueClient($issue->{Tinebase_Model_WebDavIssue::FLD_REQUEST_HEADERS})) {
+                    $issues[$key]['clients'][$client] = $client;
                 }
-                $exceptions[$throwable] += 1;
-
-                if (!isset($methods[$issue->{Tinebase_Model_WebDavIssue::FLD_REQUEST_METHOD}])) {
-                    $methods[$issue->{Tinebase_Model_WebDavIssue::FLD_REQUEST_METHOD}] = 0;
-                }
-                $methods[$issue->{Tinebase_Model_WebDavIssue::FLD_REQUEST_METHOD}] += 1;
-
-                if (!isset($paths[$issue->{Tinebase_Model_WebDavIssue::FLD_URI}])) {
-                    $paths[$issue->{Tinebase_Model_WebDavIssue::FLD_URI}] = 0;
-                }
-                $paths[$issue->{Tinebase_Model_WebDavIssue::FLD_URI}] += 1;
             }
 
             $start += $limit;
         } while ($result->count() === $limit);
 
-        if (empty($exceptions)) {
-            return;
+        return [array_values($issues), $ids];
+    }
+
+    /**
+     * one mail per recipient, in the language and timezone of the recipient
+     *
+     * @param array $recipients account ids
+     * @param array $issues see _getWebDavIssues()
+     * @param bool $summary for the report users: the issues of all users
+     * @param string|null $account the affected user (not in the summary)
+     */
+    protected function _sendWebDavIssueReport(array $recipients, array $issues, bool $summary, ?string $account = null): void
+    {
+        foreach (Tinebase_User::getInstance()->getMultiple($recipients) as $recipient) {
+            $preference = Tinebase_Core::getPreference();
+            $locale = Tinebase_Translation::getLocale($preference->getValueForUser(Tinebase_Preference::LOCALE, $recipient->getId()));
+            $timezone = $preference->getValueForUser(Tinebase_Preference::TIMEZONE, $recipient->getId());
+            $fmTranslate = Tinebase_Translation::getTranslation(Filemanager_Config::APP_NAME, $locale);
+            $roots = ['shared' => $fmTranslate->_('Shared folders'), 'own' => $fmTranslate->_('My folders')];
+
+            // groups in the order of the mail (titles and hints in the template), the issues by user and path
+            $groups = [];
+            foreach (array_merge(self::WEBDAV_ISSUE_REASONS, ['other']) as $reason) {
+                $groupIssues = array_map(fn($i) => array_merge($i, [
+                    'path' => '/' . implode('/', array_merge($i['root'] ? [$roots[$i['root']]] : [], $i['parts'])),
+                    'last' => Tinebase_Translation::dateToStringInTzAndLocaleFormat($i['last'], $timezone, $locale),
+                    'clients' => implode(', ', $i['clients']),
+                ]), array_filter($issues, fn($i) => $i['reason'] === $reason));
+                usort($groupIssues, fn($a, $b) => [$a['user'], $a['path']] <=> [$b['user'], $b['path']]);
+                if ($groupIssues) {
+                    $groups[] = ['reason' => $reason, 'issues' => $groupIssues];
+                }
+            }
+
+            $template = (new Tinebase_Twig($locale, Tinebase_Translation::getTranslation('Tinebase', $locale)))
+                ->load('Tinebase/views/emails/webDavIssueReportEmail.html.twig');
+            $context = [
+                'contact' => Addressbook_Controller_Contact::getInstance()->getContactByUserId($recipient->getId(), true),
+                'summary' => $summary,
+                'account' => $account,
+                'groups' => $groups,
+            ];
+            $html = $template->render($context);
+            Tinebase_Notification::getInstance()->send(Tinebase_Core::getUser(), [$context['contact']],
+                trim($template->renderBlock('subject', $context)), $this->_getPlainText($html), $html);
+        }
+    }
+
+    /**
+     * plain text part of a html mail: paragraphs, headings and table rows as lines, table cells separated by " | "
+     */
+    protected function _getPlainText(string $html): string
+    {
+        $html = preg_replace('#<(head|style|script)\b.*?</\1>#is', '', $html);
+        $html = preg_replace('#</t[dh]>\s*(?=<t[dh]\b)#i', ' | ', $html);
+        $html = preg_replace('#<(br|hr|/p|/div|/h\d|/tr|/table)\b[^>]*>#i', "\n", $html);
+        $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $lines = array_map(fn($line) => trim(preg_replace('/[\s\x{00a0}]+/u', ' ', $line), " |"), explode("\n", $text));
+        return trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)));
+    }
+
+    /**
+     * webdav issues the users can fix, in the order of the report (then 'other': the ones the users can't fix)
+     */
+    public const WEBDAV_ISSUE_REASONS = ['write', 'delete', 'rootFolder', 'invalidName'];
+
+    /**
+     * @return string|null one of WEBDAV_ISSUE_REASONS, null: not for the affected user
+     */
+    protected function _getWebDavIssueReason(string $throwable, Tinebase_Model_WebDavIssue $issue): ?string
+    {
+        if (!in_array($throwable, [Sabre\DAV\Exception\Forbidden::class, Tinebase_Exception_AccessDenied::class])) {
+            return null;
         }
 
-        $accounts = Tinebase_User::getInstance()->getMultiple($accountIds);
-        $subject = Tinebase_Translation::getDefaultTranslation()->_('WebDAV issues notification');
+        $code = (int)$issue->{Tinebase_Model_WebDavIssue::FLD_CODE};
+        return match (true) {
+            Tinebase_Model_WebDavIssue::CODE_INVALID_NAME === $code => 'invalidName',
+            Tinebase_Model_WebDavIssue::CODE_ROOT_FOLDER === $code => 'rootFolder',
+            Tinebase_Model_WebDavIssue::CODE_DELETE === $code,
+                'DELETE' === $issue->{Tinebase_Model_WebDavIssue::FLD_REQUEST_METHOD} => 'delete',
+            default => 'write',
+        };
+    }
 
-        if ($summary) {
-            $messageBody = "$subject: \n\nExceptions:\n";
-            foreach ($exceptions as $exception => $count) {
-                $messageBody .= "$exception: $count\n";
-            }
-            $messageBody .= "\nMethods:\n";
-
-            foreach ($methods as $method => $count) {
-                $messageBody .= "$method: $count\n";
-            }
-            $messageBody .= "\nPaths:\n";
-
-            foreach ($paths as $path => $count) {
-                $messageBody .= "$path: $count\n";
-            }
-
-            $messageBody = mb_substr($messageBody, 0, 2 * 1024 * 1024); // limit body size to ~2 MB unencoded
-        } else {
-            $messageBody = (new Tinebase_Twig(Tinebase_Core::getLocale(), Tinebase_Translation::getTranslation()))
-                ->load('Tinebase/views/emails/webDavIssueAffectedEmail.twig')->render([
-                    'urls' => array_keys($paths)
-                ]);
+    /**
+     * path of the webdav uri without host and webdav root: the root folder (shared, own or null), named in the mail
+     * like in the Filemanager in the language of the recipient, and the other parts of the path
+     *
+     * @return array [root, parts]
+     */
+    protected function _getWebDavIssuePath(string $uri, Tinebase_Model_FullUser $account): array
+    {
+        $path = rawurldecode((string)parse_url($uri, PHP_URL_PATH));
+        $path = preg_replace('#^/(remote\.php/(webdav|dav/files/[^/]+)|webdav(/Filemanager)?)(?=/|$)#', '', $path);
+        $parts = array_values(array_filter(explode('/', $path), 'strlen'));
+        if (Tinebase_FileSystem::FOLDER_TYPE_PERSONAL === ($parts[0] ?? null)) {
+            array_shift($parts);
         }
 
-        Tinebase_Notification::getInstance()->send(Tinebase_Core::getUser(), $accounts->contact_id, $subject, $messageBody);
-
-        if ($mark) {
-            Tinebase_Core::getDb()->query('UPDATE '
-                . SQL_TABLE_PREFIX . Tinebase_Model_WebDavIssue::TABLE_NAME . ' SET '
-                . Tinebase_Model_WebDavIssue::FLD_REPORTED . ' = 1 WHERE `id` IN '
-                . Tinebase_Core::getDb()->quoteInto('(?)', $ids));
+        // own folder: login or display name (Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME)
+        $root = match ($parts[0] ?? null) {
+            Tinebase_FileSystem::FOLDER_TYPE_SHARED => 'shared',
+            $account->accountLoginName, $account->accountDisplayName => 'own',
+            default => null,
+        };
+        if ($root) {
+            array_shift($parts);
         }
+        return [$root, $parts];
+    }
+
+    /**
+     * sync client of the request, e.g. "ownCloud 5.2.0 (Windows)", otherwise the shortened user agent
+     *
+     * ownCloud: Mozilla/5.0 (Windows) mirall/5.2.0 (build 13917) (ownCloud, ...), Mozilla/5.0 (iOS) ownCloud-iOS/12.2.0
+     */
+    protected function _getWebDavIssueClient(?string $headers): ?string
+    {
+        if (!$headers || !preg_match('/^\s*\[user-agent\] => (.+)$/mi', $headers, $m)) {
+            return null;
+        }
+        $userAgent = trim($m[1]);
+        if (str_contains($userAgent, 'ownCloud') && preg_match('#^Mozilla/[\d.]+ \(([^)]+)\) \S+/([\d.]+)#', $userAgent, $m)) {
+            return 'ownCloud ' . $m[2] . ' (' . ('Macintosh' === $m[1] ? 'macOS' : $m[1]) . ')';
+        }
+        return mb_strimwidth($userAgent, 0, 60, '…');
     }
 
     /**
