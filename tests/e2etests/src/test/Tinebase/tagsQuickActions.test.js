@@ -19,6 +19,7 @@ const CONTACT_A = 'Anna';
 const CONTACT_B = 'Bert';
 const POS_A = `${sfx} pos A`;
 const POS_B = `${sfx} pos B`;
+const POS_C = `${sfx} pos C`;
 const POSITION_MODEL = 'Sales_Model_DocumentPosition_Offer';
 
 const PINS_STATE = {
@@ -699,5 +700,63 @@ describe('Tags menu in record field (saved with the main record)', () => {
     test('tags of positions are saved with the document', async () => {
         await lib.clickOnElementWaitPageClosed(popup, '.x-btn-text', 'Ok');
         expect(await getPositionTags(global.page)).toEqual({[POS_A]: [TAG_A], [POS_B]: [TAG_B]});
+    });
+});
+
+// NOTE: the dialogs are closed with "Ok": "Abbrechen" asks to leave the page for text positions (their hidden price
+//       fields change from empty to 0)
+describe('Position dialog (a record of a record field, not saved by the dialog)', () => {
+    let popup = null;
+    const gridSelector = '.x-grid-panel.x-grid3-quickadd';
+
+    // opens the position dialog with a double click on the (not editable) type cell of the position
+    const openPosition = async (title) => {
+        const rowSelector = await getRowSelector(popup, title, gridSelector);
+        const positionDialogPromise = lib.getNewWindow();
+        await lib.clickOnElement(popup, `${rowSelector} .x-grid3-td-type`, {clickCount: 2});
+        const positionDialog = await positionDialogPromise;
+        await lib.waitForAppReady(positionDialog);
+        return positionDialog;
+    };
+    const waitForTagLabel = (page, tagName) => page.waitForFunction((tagName) => Array.from(document.querySelectorAll('.tw-tag-item .tw-tag-text'))
+        .some((el) => el.offsetParent && el.textContent.trim() === tagName), {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, tagName);
+
+    beforeAll(async () => {
+        // the positions have the tags saved by the tests above: pos A - tag A, pos B - tag B. pos C is created with
+        // tag A: its "created" note lists the tags
+        await global.page.evaluate(async (offerId, posC, tagA) => {
+            const offer = await Tine.Sales.getDocument_Offer(offerId);
+            offer.positions.push({title: posC, type: 'TEXT', sorting: 30000, tags: [tagA]});
+            await Tine.Sales.saveDocument_Offer(offer);
+        }, data.offerId, POS_C, data.tagA);
+        popup = await lib.getEditDialog(data.offerNumber, global.page, {selector: '.x-grid3-row .x-grid3-cell-inner', clickCount: 2});
+        await getRowSelector(popup, POS_C, gridSelector);
+    });
+
+    afterAll(async () => {
+        await popup?.close();
+    });
+
+    test('the dialog shows the tags of the position and its history', async () => {
+        const positionDialog = await openPosition(POS_C);
+        await waitForTagLabel(positionDialog, TAG_A);
+        // the history renders the changed fields of its notes with the renderers of the fields, also the tags of the
+        // "created" note (page errors fail the test)
+        await lib.clickOnElementWithLabel(positionDialog, '.x-tab-strip-text', 'Historie');
+        await positionDialog.waitForFunction(() => Array.from(document.querySelectorAll('.x-grid3-row'))
+            .some((row) => row.offsetParent && /created/.test(row.textContent)), {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+        await lib.clickOnElementWaitPageClosed(positionDialog, '.x-btn-text', 'Ok');
+    });
+
+    test('the position keeps its tags after ok in the dialog', async () => {
+        const positionDialog = await openPosition(POS_A);
+        await waitForTagLabel(positionDialog, TAG_A);
+        await lib.clickOnElementWaitPageClosed(positionDialog, '.x-btn-text', 'Ok');
+        await popup.waitForSelector(`${await getRowSelector(popup, POS_A, gridSelector)} .x-grid3-td-tags .tw-tag-icon`, {visible: true});
+
+        // opened again (not saved yet): the tag with its name, not only its id
+        const again = await openPosition(POS_A);
+        await waitForTagLabel(again, TAG_A);
+        await lib.clickOnElementWaitPageClosed(again, '.x-btn-text', 'Ok');
     });
 });
