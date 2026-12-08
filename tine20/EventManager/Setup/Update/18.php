@@ -135,9 +135,8 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
         Setup_SchemaTool::updateSchema([
             EventManager_Model_Appointment::class,
             EventManager_Model_Event::class,
-            EventManager_Model_Option::class,
+            // the options are migrated to Forms (EventManager 20.3), their models don't exist any more
             EventManager_Model_Registration::class,
-            EventManager_Model_Selection::class,
         ]);
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '18.1', self::RELEASE018_UPDATE001);
@@ -167,9 +166,7 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
 
     public function update005()
     {
-        Setup_SchemaTool::updateSchema([
-            EventManager_Model_Option::class,
-        ]);
+        // the options are migrated to Forms (EventManager 20.3), their model doesn't exist any more
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '18.5', self::RELEASE018_UPDATE005);
     }

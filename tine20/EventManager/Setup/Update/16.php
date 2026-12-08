@@ -29,8 +29,8 @@ class EventManager_Setup_Update_16 extends Setup_Update_Abstract
     {
         Setup_SchemaTool::updateSchema([
             EventManager_Model_Event::class,
-            EventManager_Model_Option::class
-            ]);
+            // the options are migrated to Forms (EventManager 20.3), their model doesn't exist any more
+        ]);
         $this->addApplicationUpdate('EventManager', '16.0', self::RELEASE016_UPDATE000);
     }
 }

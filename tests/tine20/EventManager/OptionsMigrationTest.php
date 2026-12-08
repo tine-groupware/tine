@@ -14,7 +14,8 @@ declare(strict_types=1);
 
 /**
  * migration of the old options of an event and the booked options of its registrations to Forms
- * (EventManager_Setup_OptionsMigration) - the old data is written with SQL like in an installation before the update
+ * (EventManager_Setup_OptionsMigration) - the old data is written with SQL like in an installation before the update;
+ * the old table / column are created by the test if needed (the models don't exist any more)
  *
  * @package     EventManager
  * @subpackage  Test
@@ -39,6 +40,70 @@ class EventManager_OptionsMigrationTest extends TestCase
     protected array $_registrations = [];
 
     protected ?string $_uploadNodeId = null;
+
+    /**
+     * the old table / column created by this test (an installation of this version has none of them, an updated one
+     * has the *_legacy table)
+     *
+     * @var string[]
+     */
+    protected static array $_createdOldStructure = [];
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+
+        // DDL commits: before the transaction of the tests
+        $db = Tinebase_Core::getDb();
+        $option = SQL_TABLE_PREFIX . 'eventmanager_option';
+        if (!in_array($option, $db->listTables(), true)) {
+            // the collation of the other tables (joins)
+            $collation = $db->fetchRow(
+                'SHOW TABLE STATUS LIKE ?',
+                [SQL_TABLE_PREFIX . EventManager_Model_Event::TABLE_NAME]
+            );
+            $db->query('CREATE TABLE ' . $db->quoteIdentifier($option) . ' (
+                id VARCHAR(40) NOT NULL PRIMARY KEY, event_id VARCHAR(40), name_option VARCHAR(255),
+                option_config_class VARCHAR(255), option_config LONGTEXT, `group` VARCHAR(255), sorting FLOAT,
+                level VARCHAR(40), option_required VARCHAR(40), display VARCHAR(40), option_rule LONGTEXT,
+                rule_type VARCHAR(40), is_option_template TINYINT(1) DEFAULT 0)'
+                . (empty($collation['Collation']) ? '' : ' COLLATE ' . $collation['Collation']));
+            static::$_createdOldStructure[] = 'table';
+        }
+        $registration = SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME;
+        if (!array_key_exists('booked_options', $db->describeTable($registration))) {
+            $db->query('ALTER TABLE ' . $db->quoteIdentifier($registration) . ' ADD COLUMN booked_options LONGTEXT');
+            static::$_createdOldStructure[] = 'column';
+        }
+        $backend = Setup_Backend_Factory::factory();
+        if (!$backend->tableExists(EventManager_Setup_OptionsMigration::BOOKED_OPTIONS_LEGACY_TABLE)) {
+            // creates the table like the update (EventManager 20.5)
+            EventManager_Setup_OptionsMigration::keepBookedOptions($backend);
+            static::$_createdOldStructure[] = 'legacy';
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        $db = Tinebase_Core::getDb();
+        if (in_array('table', static::$_createdOldStructure, true)) {
+            $db->query('DROP TABLE ' . $db->quoteIdentifier(SQL_TABLE_PREFIX . 'eventmanager_option'));
+        }
+        if (in_array('column', static::$_createdOldStructure, true)) {
+            $db->query('ALTER TABLE ' . $db->quoteIdentifier(SQL_TABLE_PREFIX
+                . EventManager_Model_Registration::TABLE_NAME) . ' DROP COLUMN booked_options');
+        }
+        if (in_array('legacy', static::$_createdOldStructure, true)) {
+            $db->query('DROP TABLE ' . $db->quoteIdentifier(SQL_TABLE_PREFIX
+                . EventManager_Setup_OptionsMigration::BOOKED_OPTIONS_LEGACY_TABLE));
+            Tinebase_Application::getInstance()->removeApplicationTable(
+                EventManager_Config::APP_NAME,
+                EventManager_Setup_OptionsMigration::BOOKED_OPTIONS_LEGACY_TABLE
+            );
+        }
+        static::$_createdOldStructure = [];
+        parent::tearDownAfterClass();
+    }
 
     public function testMigration(): void
     {
@@ -153,6 +218,109 @@ class EventManager_OptionsMigrationTest extends TestCase
         self::assertSame(0, $report['responses']);
         $eventName = Forms_Controller::getLocalizedText($this->_event->{EventManager_Model_Event::FLD_NAME});
         self::assertContains($eventName . ': has a form already', $report['skipped']);
+    }
+
+    /**
+     * update from 2025.11: the schema updates drop the column booked_options before the migration runs - the
+     * migration reads the copy that EventManager 20.5 made before them
+     */
+    public function testMigrationFromTheCopyOfTheBookedOptions(): void
+    {
+        $this->_createOldData();
+        $db = Tinebase_Core::getDb();
+        $legacy = SQL_TABLE_PREFIX . EventManager_Setup_OptionsMigration::BOOKED_OPTIONS_LEGACY_TABLE;
+        $copiedIds = fn() => $db->fetchCol(
+            'SELECT id FROM ' . $db->quoteIdentifier($legacy) . ' WHERE event_id = ?',
+            [$this->_event->getId()]
+        );
+
+        EventManager_Setup_OptionsMigration::keepBookedOptions(Setup_Backend_Factory::factory());
+        $expected = array_values($this->_registrations);
+        sort($expected);
+        $copied = $copiedIds();
+        sort($copied);
+        self::assertSame($expected, $copied, 'all registrations with booked options are copied');
+        self::assertSame(
+            0,
+            EventManager_Setup_OptionsMigration::keepBookedOptions(Setup_Backend_Factory::factory()),
+            'nothing is copied twice'
+        );
+
+        // the column is gone (dropped by the schema update)
+        $db->update(
+            SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME,
+            ['booked_options' => null],
+            $db->quoteInto('event_id = ?', $this->_event->getId())
+        );
+
+        $report = (new EventManager_Setup_OptionsMigration())->migrate();
+
+        self::assertSame(1, $report['events'], print_r($report, true));
+        self::assertSame(2, $report['responses'], 'the deregistered registration gets no response');
+        $form = EventManager_Controller_Event::getInstance()->getForm($this->_event->getId());
+        $roomItem = $form->{Forms_Model_Form::FLD_ITEMS}->find(
+            fn($i) => $i->choices && $i->choices->getById($this->_options['single']),
+            null
+        );
+        $answers = $this->_getAnswers('anna');
+        self::assertSame(
+            [$this->_options['single']],
+            $answers[$roomItem->getId()]->{Forms_Model_Answer::FLD_VALUE_CHOICES}
+        );
+        self::assertSame('HH-AB 123', $answers[$this->_options['car']]->{Forms_Model_Answer::FLD_VALUE_TEXT});
+        self::assertEquals(
+            1,
+            $roomItem->choices->getById($this->_options['single'])->{Forms_Model_Choice::FLD_BOOKED_PLACES}
+        );
+    }
+
+    /**
+     * each event in its own transaction: an event that fails is rolled back alone and reported, the others are
+     * migrated - the next run migrates it
+     */
+    public function testFailedEventDoesNotStopTheOthers(): void
+    {
+        $this->_createOldData();
+        $failing = $this->_event;
+        $this->_createOldData();
+        $migrated = $this->_event;
+
+        // the rollback of the failed event must not roll back the transaction of the test
+        $oldSkip = Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        try {
+            $migration = new class ($failing->getId()) extends EventManager_Setup_OptionsMigration {
+                public function __construct(protected string $_failingEventId)
+                {
+                    parent::__construct();
+                }
+
+                protected function _migrateEvent(string $eventId): void
+                {
+                    if ($eventId === $this->_failingEventId) {
+                        throw new Tinebase_Exception_UnexpectedValue('broken event');
+                    }
+                    parent::_migrateEvent($eventId);
+                }
+            };
+            $report = $migration->migrate();
+        } finally {
+            Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack($oldSkip);
+        }
+
+        self::assertCount(1, $report['errors'], print_r($report, true));
+        self::assertStringContainsString('broken event', $report['errors'][0]);
+        self::assertSame(1, $report['events'], 'the other event is migrated');
+        self::assertSame(2, $report['responses']);
+        $eventController = EventManager_Controller_Event::getInstance();
+        self::assertNotNull($eventController->getForm($migrated->getId()));
+        self::assertNull($eventController->getForm($failing->getId()));
+
+        $report = (new EventManager_Setup_OptionsMigration())->migrate();
+        self::assertSame([], $report['errors'], print_r($report, true));
+        self::assertSame(1, $report['events'], 'the next run migrates the failed event');
+        self::assertNotNull($eventController->getForm($failing->getId()));
+        $migratedName = Forms_Controller::getLocalizedText($migrated->{EventManager_Model_Event::FLD_NAME});
+        self::assertContains($migratedName . ': has a form already', $report['skipped']);
     }
 
     public function testDryRun(): void

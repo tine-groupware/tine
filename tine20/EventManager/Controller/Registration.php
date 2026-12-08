@@ -43,12 +43,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
      */
     protected array $_registrationsBeingSaved = [];
 
-    private const SELECTION_CLASS_BY_OPTION_CLASS = [
-        EventManager_Model_CheckboxOption::class  => EventManager_Model_Selections_Checkbox::class,
-        EventManager_Model_TextInputOption::class => EventManager_Model_Selections_TextInput::class,
-        EventManager_Model_FileOption::class      => EventManager_Model_Selections_File::class,
-    ];
-
     private const CONTACT_NAME_FIELDS = [
         'salutation', 'n_prefix', 'n_given', 'n_middle', 'n_family', 'n_suffix', 'n_short',
         'org_name', 'org_unit', 'title',
@@ -132,32 +126,31 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
     {
         parent::_inspectBeforeCreate($_record);
-        foreach ($_record->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bo) {
-            $cfg = $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-            if (!$cfg instanceof Tinebase_Record_Interface && !is_scalar($cfg) && $cfg !== null) {
-                Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
-                    . ' booked option with unconverted selection_config: '
-                    . print_r($bo->toArray(), true));
-            }
-        }
-        $this->_normalizeBookedOptions($_record);
         // the backend only sets the id on save - the upload folder name needs it
         if (!$_record->getId()) {
             $_record->setId(Tinebase_Record_Abstract::generateUID());
         }
         $this->_resolveRegistrant($_record);
         $this->_syncSelfRegistrant($_record);
-        $this->_handleRegistrationFileUpload($_record);
+
         $this->_prepareFormResponse($_record);
     }
 
     protected function _inspectBeforeUpdate($_record, $_oldRecord)
     {
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
-        $this->_normalizeBookedOptions($_record);
         $this->_resolveRegistrant($_record);
         $this->_syncSelfRegistrant($_record);
-        $this->_handleRegistrationFileUpload($_record);
+
+        $isDeregistration = '3' === (string)$_record->{EventManager_Model_Registration::FLD_STATUS}
+            && '3' !== (string)$_oldRecord->{EventManager_Model_Registration::FLD_STATUS};
+        if ($isDeregistration && null !== $this->_getStoredResponse($_oldRecord)) {
+            // the answers are deleted with this update (their places are free again), the uploaded files are kept in
+            // "Deregistered" - moved first: their folder is found by the answers
+            $this->moveFilesToDeregistered($_oldRecord);
+            $_record->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [];
+        }
+
         $this->_prepareFormResponse($_record);
     }
 
@@ -245,6 +238,24 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     }
 
     /**
+     * the stored response of a registration with its answers - of the registration itself if it was read with its
+     * answers (get(), the current record of an update), else it is read. Not for the data of a save (e.g.
+     * _registrationsBeingSaved): its answers may not be stored yet.
+     */
+    protected function _getStoredResponse(
+        EventManager_Model_Registration $storedRegistration
+    ): ?Forms_Model_FormResponse {
+        $response = $storedRegistration->{EventManager_Model_Registration::FLD_FORM_RESPONSE};
+        if (
+            $response instanceof Forms_Model_FormResponse
+            && $response->{Forms_Model_FormResponse::FLD_ANSWERS} instanceof Tinebase_Record_RecordSet
+        ) {
+            return $response;
+        }
+        return $storedRegistration->getId() ? $this->getFormResponse($storedRegistration->getId()) : null;
+    }
+
+    /**
      * the stored response of a registration, without its answers
      */
     protected function _findFormResponse(string $registrationId): ?Forms_Model_FormResponse
@@ -270,7 +281,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $registrationId = (string)$record->{Forms_Model_FormResponse::FLD_OWNER_ID};
         $registration = $this->_registrationsBeingSaved[$registrationId] ?? $this->get($registrationId);
 
-        $existingDir = $this->_getParticipantFolder($registration);
+        // the registration being saved has the answers of the save: the folder is found by the stored ones
+        $existingDir = $this->_getParticipantFolder($this->getFormResponse($registrationId));
         if (null !== $existingDir) {
             $participantFolder = basename($existingDir);
         } else {
@@ -325,9 +337,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectAfterCreate($_createdRecord, Tinebase_Record_Interface $_record)
     {
         parent::_inspectAfterCreate($_createdRecord, $_record);
-        if (!$this->_isAwaitingParentConsent($_record)) {
-            $this->_processBookedOptionsAfterCreate($_record);
-        }
         $this->_updateParentStatistics($_record, false, true);
         if ($this->_isAwaitingParentConsent($_record)) {
             // the guardian gets the consent email, the confirmation follows when the guardian confirmed
@@ -346,29 +355,14 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $this->_deleteRegistrantIfUnused($oldRegistrantId);
         }
 
-        // booked checkbox options take a place unless the registration awaits the parent consent
         $wasPending = $this->_isAwaitingParentConsent($_oldRecord);
         $isPending = $this->_isAwaitingParentConsent($_updatedRecord);
-        if (!$wasPending && !$isPending) {
-            $this->_processBookedOptionsAfterUpdate($_updatedRecord, $_oldRecord);
-        } elseif ($wasPending && !$isPending) {
-            $this->_processBookedOptionsAfterCreate($_updatedRecord);
-        } elseif (!$wasPending && $isPending) {
-            $this->_processBookedOptionsAfterDelete($_oldRecord);
-        }
 
         $isDeregistration = $_updatedRecord->{EventManager_Model_Registration::FLD_STATUS} === '3'
             && $_oldRecord->{EventManager_Model_Registration::FLD_STATUS} !== '3';
 
         if ($isDeregistration) {
-            // the answers are deleted (their places are free again), the uploaded files are kept in "Deregistered"
-            if (
-                !empty($_record->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS})
-                || null !== $this->getFormResponse($_updatedRecord->getId())
-            ) {
-                $this->moveFilesToDeregistered($_record);
-                $this->_deleteBookedOptions($_record);
-            }
+            // the answers were deleted with the update (see _inspectBeforeUpdate)
             if (!$wasPending) {
                 $this->_sendProcessEmailAfterCommit($_record, 'SendDeregistrationEmail');
             }
@@ -670,9 +664,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectAfterDelete($_record)
     {
         parent::_inspectAfterDelete($_record);
-        if (!$this->_isAwaitingParentConsent($_record)) {
-            $this->_processBookedOptionsAfterDelete($_record);
-        }
 
         $id = $_record->getId();
         $notificationData = $this->_notificationDataBeforeDelete[$id] ?? null;
@@ -683,45 +674,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
         $this->_deleteRegistrantIfUnused($_record->getIdFromProperty(EventManager_Model_Registration::FLD_REGISTRANT));
         $this->_updateParentStatistics($_record, false, false);
-    }
-
-    public function _deleteBookedOptions($_record)
-    {
-        $_record->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = null;
-        // [] deletes the dependent record (null keeps it)
-        $_record->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [];
-        $this->update($_record);
-    }
-
-    private function _normalizeBookedOptions(EventManager_Model_Registration $registration): void
-    {
-        $bookedOptions = $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS};
-        if (!$bookedOptions) {
-            return;
-        }
-        foreach ($bookedOptions as $bo) {
-            $cfg = $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-            if ($cfg instanceof Tinebase_Record_Interface || $cfg === null || is_scalar($cfg)) {
-                continue;
-            }
-            $class = $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS};
-            if (!$class || !in_array($class, self::SELECTION_CLASS_BY_OPTION_CLASS, true)) {
-                $optionId = $this->_getOptionId($bo);
-                $option = $optionId ? EventManager_Controller_Option::getInstance()->get($optionId) : null;
-                $class = $option
-                    ? (self::SELECTION_CLASS_BY_OPTION_CLASS[$option
-                        ->{EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS}] ?? null)
-                    : null;
-            }
-            if (!$class) {
-                $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-                throw EventManager_Controller::userError(
-                    $translate->_('This option cannot be booked. Please remove it from the booked options.')
-                );
-            }
-            $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS} = $class;
-            $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG} = new $class((array) $cfg, true);
-        }
     }
 
     /**
@@ -950,281 +902,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         );
     }
 
-    public function _handleRegistrationFileUpload(EventManager_Model_Registration $_registration)
-    {
-        if (!$_registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}) {
-            return;
-        }
-
-        foreach ($_registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} as $booked_option) {
-            if (
-                $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS}
-                !== EventManager_Model_Selections_File::class
-            ) {
-                continue;
-            }
-
-            $file_acknowledgement = $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                ->{EventManager_Model_Selections_File::FLD_FILE_ACKNOWLEDGMENT} ?? false;
-
-            if ($file_acknowledgement) {
-                // User acknowledged the document, no file upload needed
-                continue;
-            }
-
-            $node_id = $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                ->{EventManager_Model_Selections_File::FLD_NODE_ID};
-
-            if (!is_string($node_id)) {
-                continue;
-            }
-
-            try {
-                Tinebase_FileSystem::getInstance()->get($node_id);
-                $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                    ->{EventManager_Model_Selections_File::FLD_FILE_UPLOAD} = true;
-            } catch (Tinebase_Exception_NotFound $e) {
-                if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                    Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
-                        . ' First time uploading file, so it will not be found: ' . $e->getMessage());
-                }
-
-                $file_name = $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                    ->{EventManager_Model_Selections_File::FLD_FILE_NAME};
-
-                $event_id = $_registration->{EventManager_Model_Registration::FLD_EVENT_ID};
-
-                // reuse existing folder (also keeps folders of older registrations without suffix),
-                // otherwise name it from the participant + registration id
-                $existingDir = $this->_getParticipantFolder($_registration);
-                $participantRecord = $_registration->{EventManager_Model_Registration::FLD_PARTICIPANT};
-                if ($existingDir !== null) {
-                    $participant_name = basename($existingDir);
-                } else {
-                    $name = $participantRecord instanceof Tinebase_Record_Interface
-                        ? (string) self::computeContactNames($participantRecord)['n_fileas']
-                        : '';
-                    $participant_name = self::getParticipantFolderName($name, (string) $_registration->getId());
-                }
-
-                $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-                $folder_path = ['/' . $translation->_('Registrations'), "/$participant_name"];
-
-                $result = EventManager_Controller::processFileUpload($node_id, $file_name, $event_id, $folder_path);
-
-                // necessary to update nodeId to match id from tree_nodes and not temp file
-                if ($result === false) {
-                    throw new Tinebase_Exception_UnexpectedValue('Could not store uploaded file ' . $file_name);
-                }
-
-                $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                    ->{EventManager_Model_Selections_File::FLD_NODE_ID} = $result->getId();
-                $booked_option->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                    ->{EventManager_Model_Selections_File::FLD_FILE_UPLOAD} = true;
-            }
-        }
-    }
-
-    /**
-     * Updates checkbox option places (booked/available counts)
-     *
-     * @param EventManager_Model_BookedOption $bookedOption
-     * @param int $increment +1 to book, -1 to unbook
-     * @return void
-     */
-    protected function _updateCheckboxOptionPlaces(
-        EventManager_Model_BookedOption $bookedOption,
-        int $increment
-    ): void {
-        $optionId = $this->_getOptionId($bookedOption);
-        if (!$optionId) {
-            return;
-        }
-
-        try {
-            $option = EventManager_Controller_Option::getInstance()->get($optionId);
-
-            if (
-                $option->{EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS}
-                !== EventManager_Model_CheckboxOption::class
-            ) {
-                return;
-            }
-            $optionConfig = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG};
-            if (!$optionConfig) {
-                return;
-            }
-
-            $bookedRaw = $optionConfig->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES};
-            $availableRaw = $optionConfig->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES};
-            $booked = ($bookedRaw === null || $bookedRaw === '') ? 0 : (int) $bookedRaw;
-            $newBooked = max(0, $booked + $increment);
-            $delta = $newBooked - $booked;
-
-            if ($delta === 0) {
-                return;
-            }
-
-            $optionConfig->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES} = $newBooked;
-
-            $totalRaw = $optionConfig->{EventManager_Model_CheckboxOption::FLD_TOTAL_PLACES};
-            if ($totalRaw !== null && $totalRaw !== '') {
-                $optionConfig->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES}
-                    = (int) $totalRaw - $newBooked;
-            } elseif ($availableRaw !== null && $availableRaw !== '') {
-                $optionConfig->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES}
-                    = (int) $availableRaw - $delta;
-            }
-
-            EventManager_Controller_Option::getInstance()->update($option);
-        } catch (Tinebase_Exception_NotFound $tenf) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
-                Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
-                    . ' Option not found: ' . $tenf->getMessage());
-            }
-        }
-    }
-
-    /**
-     * Processes booked options after registration creation
-     * Books all checkbox options that are marked as booked
-     *
-     * @param EventManager_Model_Registration $registration
-     * @return void
-     */
-    protected function _processBookedOptionsAfterCreate(EventManager_Model_Registration $registration): void
-    {
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
-            if ($this->_isBookedCheckbox($bookedOption)) {
-                $this->_updateCheckboxOptionPlaces($bookedOption, 1);
-            }
-        }
-    }
-
-    /**
-     * Processes booked options after registration update
-     * Handles booking changes, new bookings, and removed bookings
-     *
-     * @param EventManager_Model_Registration $updatedRecord
-     * @param EventManager_Model_Registration $oldRecord
-     * @return void
-     */
-    protected function _processBookedOptionsAfterUpdate(
-        EventManager_Model_Registration $updatedRecord,
-        EventManager_Model_Registration $oldRecord
-    ): void {
-        $newOptions = $updatedRecord->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [];
-        $oldOptions = $oldRecord->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [];
-        $processedOldOptionIds = [];
-
-        foreach ($newOptions as $bookedOption) {
-            $optionId = $this->_getOptionId($bookedOption);
-            if (!$optionId) {
-                continue;
-            }
-
-            $oldBookedOption = $this->_findBookedOptionById($oldOptions, $optionId);
-            if ($oldBookedOption) {
-                $processedOldOptionIds[$optionId] = true;
-                $this->_handleBookingStatusChange($bookedOption, $oldBookedOption);
-            } elseif ($this->_isBookedCheckbox($bookedOption)) {
-                $this->_updateCheckboxOptionPlaces($bookedOption, 1);
-            }
-        }
-
-        foreach ($oldOptions as $oldBookedOption) {
-            $optionId = $this->_getOptionId($oldBookedOption);
-            if (
-                $optionId
-                && !isset($processedOldOptionIds[$optionId])
-                && $this->_isBookedCheckbox($oldBookedOption)
-            ) {
-                $this->_updateCheckboxOptionPlaces($oldBookedOption, -1);
-            }
-        }
-    }
-
-    /**
-     * Finds a booked option by option ID
-     *
-     * @param Tinebase_Record_RecordSet|array|null $bookedOptions
-     * @param string $optionId
-     * @return EventManager_Model_BookedOption|null
-     */
-    protected function _findBookedOptionById($bookedOptions, string $optionId): ?EventManager_Model_BookedOption
-    {
-        foreach ($bookedOptions ?: [] as $bookedOption) {
-            if ($this->_getOptionId($bookedOption) === $optionId) {
-                return $bookedOption;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Handles booking status changes between old and new booked options
-     *
-     * @param EventManager_Model_BookedOption $newBookedOption
-     * @param EventManager_Model_BookedOption $oldBookedOption
-     * @return void
-     */
-    protected function _handleBookingStatusChange(
-        EventManager_Model_BookedOption $newBookedOption,
-        EventManager_Model_BookedOption $oldBookedOption
-    ): void {
-        $oldBooked = $this->_isBookedCheckbox($oldBookedOption);
-        $newBooked = $this->_isBookedCheckbox($newBookedOption);
-
-        if ($oldBooked !== $newBooked) {
-            $this->_updateCheckboxOptionPlaces($newBookedOption, $newBooked ? 1 : -1);
-        }
-    }
-
-    private function _isBookedCheckbox($bookedOption): bool
-    {
-        if (!$bookedOption instanceof EventManager_Model_BookedOption) {
-            return false;
-        }
-        if (
-            $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS}
-            !== EventManager_Model_Selections_Checkbox::class
-        ) {
-            return false;
-        }
-        $config = $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-        if (!$config) {
-            return false;
-        }
-        $booked = is_array($config)
-            ? ($config[EventManager_Model_Selections_Checkbox::FLD_BOOKED] ?? false)
-            : $config->{EventManager_Model_Selections_Checkbox::FLD_BOOKED};
-
-        return filter_var($booked, FILTER_VALIDATE_BOOLEAN);
-    }
-
-    private function _getOptionId($bookedOption): ?string
-    {
-        $option = $bookedOption->{EventManager_Model_BookedOption::FLD_OPTION};
-        $id = is_object($option) ? $option->getId() : $option;
-        return empty($id) ? null : (string) $id;
-    }
-
-    /**
-     * Processes booked options after registration deletion
-     * Unbooks all checkbox options
-     *
-     * @param EventManager_Model_Registration $record
-     * @return void
-     */
-    protected function _processBookedOptionsAfterDelete(EventManager_Model_Registration $record): void
-    {
-        foreach ($record->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
-            if ($this->_isBookedCheckbox($bookedOption)) {
-                $this->_updateCheckboxOptionPlaces($bookedOption, -1);
-            }
-        }
-    }
-
     public const PARTICIPANT_FOLDER_ID_LENGTH = 6;
     public static function getParticipantFolderName(string $participantName, string $registrationId): string
     {
@@ -1234,27 +911,16 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     }
 
     /**
-     * the folder (relative to the shared folders of the Filemanager) of the uploaded files of the registration
+     * the folder (relative to the shared folders of the Filemanager) of the uploaded files of a registration, found by
+     * the files of its stored answers
      */
-    private function _getParticipantFolder(EventManager_Model_Registration $registration): ?string
+    private function _getParticipantFolder(?Forms_Model_FormResponse $storedResponse): ?string
     {
         $fs = Tinebase_FileSystem::getInstance();
         $nodeIds = [];
-        $response = $registration->getId() ? $this->getFormResponse($registration->getId()) : null;
-        foreach ($response?->{Forms_Model_FormResponse::FLD_ANSWERS} ?? [] as $answer) {
+        foreach ($storedResponse?->{Forms_Model_FormResponse::FLD_ANSWERS} ?? [] as $answer) {
             $nodeIds[] = $answer->{Forms_Model_Answer::FLD_VALUE_NODE_ID};
         }
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
-            if (
-                $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS}
-                === EventManager_Model_Selections_File::class
-            ) {
-                $nodeIds[] = self::_configNodeId(
-                    $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-                );
-            }
-        }
-
         foreach ($nodeIds as $nodeId) {
             if (!is_string($nodeId) || $nodeId === '') {
                 continue;
@@ -1272,9 +938,12 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         return null;
     }
 
+    /**
+     * @param EventManager_Model_Registration $registration as stored (e.g. get(), the current record of an update)
+     */
     public function moveFilesToDeregistered(EventManager_Model_Registration $registration): void
     {
-        $participantDir = $this->_getParticipantFolder($registration);
+        $participantDir = $this->_getParticipantFolder($this->_getStoredResponse($registration));
         if ($participantDir === null) {
             return;
         }
@@ -2137,7 +1806,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     public function getAnswersOfRegistration(EventManager_Model_Registration $registration): array
     {
         $answers = [];
-        foreach ($this->getFormResponse($registration->getId())?->{Forms_Model_FormResponse::FLD_ANSWERS} ?? [] as $a) {
+        foreach ($this->_getStoredResponse($registration)?->{Forms_Model_FormResponse::FLD_ANSWERS} ?? [] as $a) {
             $answers[] = [
                 Forms_Model_Answer::FLD_ITEM_ID         => $a->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID),
                 Forms_Model_Answer::FLD_VALUE_TEXT      => $a->{Forms_Model_Answer::FLD_VALUE_TEXT},
@@ -3142,12 +2811,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
     }
 
-    private static function _configNodeId($config): ?string
-    {
-        $nodeId = is_array($config) ? ($config['node_id'] ?? null) : ($config->node_id ?? null);
-        return empty($nodeId) ? null : (string) $nodeId;
-    }
-
     /**
      * whether the file is a file to acknowledge of the form of the event
      */
@@ -3162,9 +2825,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
      */
     private function _registrationReferencesNode($registration, string $nodeId): bool
     {
-        $response = $this->getFormResponse($registration->getId());
+        $response = $this->_getStoredResponse($registration);
         return null !== $response
-            && Forms_Controller_FormResponse::getInstance()->referencesNode($response->getId(), $nodeId);
+            && Forms_Controller_FormResponse::getInstance()->referencesNode($response, $nodeId);
     }
 
     /**

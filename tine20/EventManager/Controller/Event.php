@@ -312,51 +312,6 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
         } else {
             $this ->_createCalendarEvent($updatedRecord, $_record);
         }
-        $this->_copyForeignOptionFiles($updatedRecord);
-    }
-
-    /**
-     * file options which reference a file outside of the options folder of the event get an own copy of the file
-     *
-     * e.g. the options of a copied event ("create event from template") or options created from a template still
-     * reference the file of the original event / template - changes there must not affect this event.
-     * Runs after the dependent records are saved (and the event folder is renamed), freshly uploaded files
-     * (temp files) are stored by EventManager_Controller_Option already.
-     */
-    protected function _copyForeignOptionFiles(Tinebase_Record_Interface $event): void
-    {
-        $optionController = EventManager_Controller_Option::getInstance();
-        $options = $optionController->search(
-            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Option::class, [[
-                'field' => EventManager_Model_Option::FLD_EVENT_ID,
-                'operator' => 'equals',
-                'value' => $event->getId(),
-            ]])
-        );
-
-        foreach ($options as $option) {
-            if (
-                $option->{EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS} !== EventManager_Model_FileOption::class
-            ) {
-                continue;
-            }
-            $nodeId = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ?->{EventManager_Model_FileOption::FLD_NODE_ID};
-            if (!is_string($nodeId) || $nodeId === '') {
-                continue;
-            }
-
-            EventManager_Controller::copyFileToEventFolder(
-                $nodeId,
-                $event->getId(),
-                EventManager_Controller_Option::getOptionsFolderPath(),
-                function ($node) use ($option, $optionController) {
-                    $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                        ->{EventManager_Model_FileOption::FLD_NODE_ID} = $node->getId();
-                    $optionController->update($option);
-                }
-            );
-        }
     }
 
     public function getEventName($eventRecord)
@@ -624,27 +579,6 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
         if ($oldEventName !== '' && $eventName !== '' && $oldEventName !== $eventName) {
             $this->_renameEventFolder($oldEventName, $eventName);
         }
-        // after the rename: the files in the (renamed) event folder are its own
-        $this->_copyForeignOptionFiles($updatedRecord);
-
-        // check if $currentrecord had options that have been deleted in $record
-        // - those need to be removed from registrations
-        $diff = $currentRecord->{EventManager_Model_Event::FLD_OPTIONS}
-            ->diff($updatedRecord->{EventManager_Model_Event::FLD_OPTIONS});
-        foreach ($diff->removed as $removed_option) {
-            foreach ($updatedRecord->{EventManager_Model_Event::FLD_REGISTRATIONS} as $registration) {
-                foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} as $booked_option) {
-                    $option = $booked_option->{EventManager_Model_BookedOption::FLD_OPTION};
-                    $option_id = is_object($option) ? $option->getId() : $option;
-                    if ($removed_option->getId() === $option_id) {
-                        $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}
-                            ->removeRecord($booked_option);
-                        EventManager_Controller_Registration::getInstance()->update($registration);
-                    }
-                }
-            }
-        }
-
         // changes in event that influence the calendar entries
         $changed_fields = $currentRecord->diff($updatedRecord)->diff;
         $nameChanged  = array_key_exists('name', $changed_fields);
@@ -1021,7 +955,6 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
                 ->get(EventManager_Config::GUARDIAN_REQUIRED_AGE);
 
             // the form of the registration (Forms/js/vue/FormFill.vue) needs the types of its questions
-            unset($eventArray[EventManager_Model_Event::FLD_OPTIONS]);
             $eventArray['form_item_types'] = array_map(
                 fn(Forms_ItemType_Abstract $type) => $type->toArray(),
                 Forms_ItemType_Abstract::getAll()

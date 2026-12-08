@@ -48,7 +48,6 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
         EventManager_Model_Event::MODEL_NAME_PART,
         EventManager_Model_Registration::MODEL_NAME_PART,
         EventManager_Model_Appointment::MODEL_NAME_PART,
-        EventManager_Model_Selection::MODEL_NAME_PART,
     ];
 
     private ?array $_templateContext = null;

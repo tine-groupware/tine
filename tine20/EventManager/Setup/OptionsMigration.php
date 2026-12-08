@@ -43,6 +43,11 @@ declare(strict_types=1);
  */
 class EventManager_Setup_OptionsMigration
 {
+    /**
+     * copy of the booked options of the registrations (id, event_id, booked_options), see keepBookedOptions()
+     */
+    public const BOOKED_OPTIONS_LEGACY_TABLE = 'eventmanager_booked_options_legacy';
+
     protected const OPTION_TABLE = 'eventmanager_option';
 
     protected const CLASS_CHECKBOX = 'EventManager_Model_CheckboxOption';
@@ -83,6 +88,25 @@ class EventManager_Setup_OptionsMigration
     protected array $_map = [];
 
     /**
+     * where the booked options of the registrations are: the column of the registrations and / or the legacy table
+     *
+     * @var array{column: bool, legacy: bool}
+     */
+    protected array $_bookedOptionsSources = ['column' => false, 'legacy' => false];
+
+    /**
+     * of the event that is migrated: its registrations with a response, the names of the uploaded files
+     *
+     * @var array<string, true>
+     */
+    protected array $_registrationsWithResponse = [];
+
+    /**
+     * @var array<string, string>
+     */
+    protected array $_fileNames = [];
+
+    /**
      * of the event that is migrated: its "only numbers" text inputs that stay text inputs (option id => true), see
      * _getNumbersAsText()
      *
@@ -97,7 +121,65 @@ class EventManager_Setup_OptionsMigration
     }
 
     /**
-     * migrates all events with options and their registrations
+     * copies the booked options of the registrations that aren't copied yet into BOOKED_OPTIONS_LEGACY_TABLE (created
+     * if missing). The schema updates of the registrations drop the column: on an update from 2025.11 they run before
+     * the migration (Tinebase 19.6, EventManager 19.7), so the copy is made before them (EventManager 20.5).
+     *
+     * creates a table (DDL): call it outside of a transaction
+     *
+     * @return int number of copied registrations
+     */
+    public static function keepBookedOptions(Setup_Backend_Abstract $backend): int
+    {
+        $registrationTable = EventManager_Model_Registration::TABLE_NAME;
+        if (!$backend->columnExists('booked_options', $registrationTable)) {
+            return 0;
+        }
+        if (!$backend->tableExists(self::BOOKED_OPTIONS_LEGACY_TABLE)) {
+            $backend->createTable(new Setup_Backend_Schema_Table_Xml('<table>
+                <name>' . self::BOOKED_OPTIONS_LEGACY_TABLE . '</name>
+                <version>1</version>
+                <declaration>
+                    <field>
+                        <name>id</name>
+                        <type>text</type>
+                        <length>40</length>
+                        <notnull>true</notnull>
+                    </field>
+                    <field>
+                        <name>event_id</name>
+                        <type>text</type>
+                        <length>40</length>
+                    </field>
+                    <field>
+                        <name>booked_options</name>
+                        <type>clob</type>
+                    </field>
+                    <index>
+                        <name>id</name>
+                        <primary>true</primary>
+                        <field>
+                            <name>id</name>
+                        </field>
+                    </index>
+                </declaration>
+            </table>'), EventManager_Config::APP_NAME, self::BOOKED_OPTIONS_LEGACY_TABLE);
+        }
+
+        $db = Tinebase_Core::getDb();
+        $legacy = $db->quoteIdentifier(SQL_TABLE_PREFIX . self::BOOKED_OPTIONS_LEGACY_TABLE);
+        return $db->query(
+            'INSERT INTO ' . $legacy . ' (id, event_id, booked_options)'
+            . ' SELECT r.id, r.event_id, r.booked_options FROM '
+            . $db->quoteIdentifier(SQL_TABLE_PREFIX . $registrationTable) . ' r'
+            . ' LEFT JOIN ' . $legacy . ' l ON l.id = r.id'
+            . " WHERE l.id IS NULL AND r.booked_options IS NOT NULL AND r.booked_options NOT IN ('', '[]')"
+        )->rowCount();
+    }
+
+    /**
+     * migrates all events with options and their registrations, each event in its own transaction (call it outside of
+     * a transaction, e.g. after the rollBack() of the update); events that fail are in the errors of the report
      *
      * @param bool $dryRun everything runs in a transaction that is rolled back: only the report
      * @return array{events: int, items: int, responses: int, answers: int, skipped: string[], unclear: string[],
@@ -115,9 +197,16 @@ class EventManager_Setup_OptionsMigration
             'places'    => [],
             'errors'    => [],
         ];
-        if (!in_array(SQL_TABLE_PREFIX . self::OPTION_TABLE, $this->_db->listTables(), true)) {
+        $tables = $this->_db->listTables();
+        if (!in_array(SQL_TABLE_PREFIX . self::OPTION_TABLE, $tables, true)) {
             return $this->_report;
         }
+        $this->_bookedOptionsSources = [
+            'column' => array_key_exists('booked_options', $this->_db->describeTable(
+                SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME
+            )),
+            'legacy' => in_array(SQL_TABLE_PREFIX . self::BOOKED_OPTIONS_LEGACY_TABLE, $tables, true),
+        ];
 
         $formController = Forms_Controller_Form::getInstance();
         $responseController = Forms_Controller_FormResponse::getInstance();
@@ -125,32 +214,44 @@ class EventManager_Setup_OptionsMigration
         $oldResponseMode = $responseController->migrationMode(true);
         // the forms and responses are created for their owners
         $restoreAcl = Forms_Controller::setAclChecks(false);
-        $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction($this->_db);
+        // the dry run: everything in one transaction that is rolled back. The migration: one transaction per event -
+        // a failed event is rolled back alone and reported (errors), the next run migrates it (events with a form are
+        // skipped)
+        $transactionManager = Tinebase_TransactionManager::getInstance();
+        if ($dryRun) {
+            $transactionManager->startTransaction($this->_db);
+        }
         try {
             foreach ($this->_getEventIds() as $eventId) {
+                $this->_eventName = $eventId;
+                $counters = array_intersect_key(
+                    $this->_report,
+                    array_flip(['events', 'items', 'responses', 'answers'])
+                );
+                $transactionId = $dryRun ? null : $transactionManager->startTransaction($this->_db);
                 try {
                     $this->_migrateEvent($eventId);
+                    if (null !== $transactionId) {
+                        $transactionManager->commitTransaction($transactionId);
+                    }
                 } catch (Throwable $t) {
-                    if (!$dryRun) {
-                        throw $t;
+                    if (null !== $transactionId) {
+                        $transactionManager->rollBack();
+                        Tinebase_Exception::log($t);
+                    } elseif (!$transactionManager->hasOpenTransactions()) {
+                        // the dry run: the controller of the failed record rolled back all transactions, also the one
+                        // of the dry run - the next events would be saved
+                        $transactionManager->startTransaction($this->_db);
                     }
-                    if (!Tinebase_TransactionManager::getInstance()->hasOpenTransactions()) {
-                        // the controller of the failed record rolled back all transactions, also the one of the dry
-                        // run - the next events would be saved
-                        Tinebase_TransactionManager::getInstance()->startTransaction($this->_db);
-                    }
+                    // nothing of the event is migrated
+                    $this->_report = array_merge($this->_report, $counters);
                     $this->_report['errors'][] = $this->_eventName . ': ' . get_class($t) . ' ' . $t->getMessage();
                 }
             }
-            if ($dryRun) {
-                Tinebase_TransactionManager::getInstance()->rollBack();
-            } else {
-                Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
-            }
-        } catch (Throwable $t) {
-            Tinebase_TransactionManager::getInstance()->rollBack();
-            throw $t;
         } finally {
+            if ($dryRun) {
+                $transactionManager->rollBack();
+            }
             $formController->migrationMode($oldFormMode);
             $responseController->migrationMode($oldResponseMode);
             $restoreAcl();
@@ -205,10 +306,59 @@ class EventManager_Setup_OptionsMigration
         $this->_report['items'] += count($items);
 
         $form = Forms_Controller_Form::getInstance()->getExpandedForm($form->getId());
+        // read once for all registrations of the event
+        $this->_registrationsWithResponse = $this->_getRegistrationsWithResponse(array_column($registrations, 'id'));
+        $this->_fileNames = $this->_getUploadedFileNames($registrations);
         foreach ($registrations as $registration) {
             $this->_migrateRegistration($form, $registration);
         }
         $this->_checkPlaces($form, $options);
+    }
+
+    /**
+     * @param string[] $registrationIds
+     * @return array<string, true> registration id => it has a response
+     */
+    protected function _getRegistrationsWithResponse(array $registrationIds): array
+    {
+        if (0 === count($registrationIds)) {
+            return [];
+        }
+        return array_fill_keys($this->_db->fetchCol(
+            'SELECT owner_id FROM '
+            . $this->_db->quoteIdentifier(SQL_TABLE_PREFIX . Forms_Model_FormResponse::TABLE_NAME)
+            . ' WHERE owner_model = ? AND ' . $this->_db->quoteInto('owner_id IN (?)', $registrationIds)
+            . ' AND is_deleted = 0',
+            [EventManager_Model_Registration::class]
+        ), true);
+    }
+
+    /**
+     * the names of the uploaded files of the registrations (file upload options)
+     *
+     * @return array<string, string> node id => name (existing files only)
+     */
+    protected function _getUploadedFileNames(array $registrations): array
+    {
+        $nodeIds = [];
+        foreach ($registrations as $registration) {
+            foreach ($registration['booked'] as $booked) {
+                $nodeId = (string)($booked['config']['node_id'] ?? '');
+                $type = $this->_map[$booked['option']]['type'] ?? null;
+                if ('' !== $nodeId && Forms_Model_FormItem::TYPE_FILE_UPLOAD === $type) {
+                    $nodeIds[$nodeId] = true;
+                }
+            }
+        }
+        $names = [];
+        if ($nodeIds) {
+            foreach (Tinebase_FileSystem::getInstance()->getMultipleTreeNodes(array_keys($nodeIds)) as $node) {
+                if (!$node->is_deleted) {
+                    $names[$node->getId()] = (string)$node->name;
+                }
+            }
+        }
+        return $names;
     }
 
     protected function _getEventName(string $eventId): string
@@ -242,6 +392,19 @@ class EventManager_Setup_OptionsMigration
             [$eventId]
         );
         foreach ($rows as &$row) {
+            // the old update scripts don't change the table any more: columns of older versions may be missing
+            $row += [
+                'name_option'         => '',
+                'option_config_class' => null,
+                'option_config'       => null,
+                'group'               => '',
+                'sorting'             => null,
+                'level'               => 1,
+                'option_required'     => 2,
+                'option_rule'         => null,
+                'rule_type'           => 1,
+                'is_option_template'  => 0,
+            ];
             $row['config'] = $this->_decode($row['option_config']);
             $row['rules'] = array_values(array_filter($this->_decode($row['option_rule']), 'is_array'));
             $row['group'] = trim((string)$row['group']);
@@ -253,18 +416,32 @@ class EventManager_Setup_OptionsMigration
     }
 
     /**
+     * the booked options: from the column of the registrations, or from the copy in the legacy table (the column is
+     * dropped before the migration on an update from 2025.11, see keepBookedOptions())
+     *
      * @return array<int, array<string, mixed>> registrations (not deleted), booked options decoded
      */
     protected function _getRegistrations(string $eventId): array
     {
+        ['column' => $column, 'legacy' => $legacy] = $this->_bookedOptionsSources;
+        if (!$column && !$legacy) {
+            $this->_unclear('the booked options of the registrations are missing (no column booked_options, no table '
+                . self::BOOKED_OPTIONS_LEGACY_TABLE . ') - no responses');
+            return [];
+        }
         $rows = $this->_db->fetchAll(
-            'SELECT id, status, booked_options FROM ' . $this->_db->quoteIdentifier(SQL_TABLE_PREFIX
-                . EventManager_Model_Registration::TABLE_NAME) . ' WHERE event_id = ? AND is_deleted = 0',
+            'SELECT r.id, r.status, ' . ($column ? 'r.booked_options' : 'NULL') . ' AS booked_options, '
+            . ($legacy ? 'l.booked_options' : 'NULL') . ' AS legacy_booked_options FROM '
+            . $this->_db->quoteIdentifier(SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME) . ' r'
+            . ($legacy ? ' LEFT JOIN ' . $this->_db->quoteIdentifier(SQL_TABLE_PREFIX
+                . self::BOOKED_OPTIONS_LEGACY_TABLE) . ' l ON l.id = r.id' : '')
+            . ' WHERE r.event_id = ? AND r.is_deleted = 0',
             [$eventId]
         );
         foreach ($rows as &$row) {
             $row['booked'] = [];
-            foreach ($this->_decode($row['booked_options']) as $booked) {
+            $bookedOptions = $this->_decode($row['booked_options']) ?: $this->_decode($row['legacy_booked_options']);
+            foreach ($bookedOptions as $booked) {
                 if (!is_array($booked)) {
                     continue;
                 }
@@ -736,18 +913,12 @@ class EventManager_Setup_OptionsMigration
         if (0 === count($registration['booked'])) {
             return;
         }
-        $existing = $this->_db->fetchOne(
-            'SELECT id FROM ' . $this->_db->quoteIdentifier(SQL_TABLE_PREFIX . Forms_Model_FormResponse::TABLE_NAME)
-            . ' WHERE owner_model = ? AND owner_id = ? AND is_deleted = 0',
-            [EventManager_Model_Registration::class, $registration['id']]
-        );
-        if ($existing) {
+        if (isset($this->_registrationsWithResponse[$registration['id']])) {
             $this->_report['skipped'][] = $this->_eventName . ': registration ' . $registration['id']
                 . ' has a response already';
             return;
         }
 
-        $fs = Tinebase_FileSystem::getInstance();
         $answers = [];
         foreach ($registration['booked'] as $booked) {
             $target = $this->_map[$booked['option']] ?? null;
@@ -785,10 +956,8 @@ class EventManager_Setup_OptionsMigration
                     if ('' === $nodeId) {
                         continue 2;
                     }
-                    try {
-                        $node = $fs->get($nodeId);
-                        $fileName = (string)$node->name;
-                    } catch (Tinebase_Exception_NotFound) {
+                    $fileName = $this->_fileNames[$nodeId] ?? null;
+                    if (null === $fileName) {
                         $fileName = (string)($config['file_name'] ?? '');
                         $this->_unclear('registration ' . $registration['id'] . ': uploaded file "' . $fileName
                             . '" does not exist');

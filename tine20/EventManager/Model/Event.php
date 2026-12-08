@@ -36,7 +36,6 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
     public const FLD_TOTAL_PLACES = 'total_places';
     public const FLD_BOOKED_PLACES = 'booked_places';
     public const FLD_AVAILABLE_PLACES = 'available_places';
-    public const FLD_OPTIONS = 'options';
     public const FLD_FORM = 'form';
     public const FLD_REGISTRATIONS = 'registrations';
     public const FLD_APPOINTMENTS = 'appointments';
@@ -107,11 +106,6 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                         EventManager_Model_Registration::FLD_PARTICIPANT      => [],
                         EventManager_Model_Registration::FLD_REGISTRANT      => [],
-                        EventManager_Model_Registration::FLD_BOOKED_OPTIONS   => [
-                            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                                EventManager_Model_BookedOption::FLD_OPTION => []
-                            ],
-                        ],
                         EventManager_Model_Registration::FLD_FORM_RESPONSE    => [
                             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                                 Forms_Model_FormResponse::FLD_ANSWERS => [],
@@ -134,15 +128,6 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                         ],
                     ],
                 ],
-                self::FLD_OPTIONS => [
-                    Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                        EventManager_Model_Option::FLD_OPTION_RULE => [
-                            Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                                EventManager_Model_OptionsRule::FLD_REF_OPTION_FIELD => [],
-                            ],
-                        ],
-                    ],
-                ],
                 self::FLD_APPOINTMENTS => [
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [],
                 ],
@@ -154,7 +139,6 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
             self::FLD_NAME => ['id', 'record_id'],
             self::FLD_SUBHEADING => ['id', 'record_id'],
             self::FLD_DESCRIPTION => ['id', 'record_id'],
-            self::FLD_OPTIONS => ['id', 'event_id'],
         ],
 
         self::FIELDS => [
@@ -298,31 +282,6 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                 self::ALLOW_CAMEL_CASE      => true,
                 self::UI_CONFIG                     => [
                     self::READ_ONLY                     => true,
-                ],
-            ],
-            self::FLD_OPTIONS       => [
-                self::TYPE              => self::TYPE_RECORDS,
-                self::LABEL             => 'Event Options', // _('Event Options')
-                self::NULLABLE          => true,
-                self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => true],
-                self::INPUT_FILTERS     => [Zend_Filter_Empty::class => null],
-                self::UI_CONFIG         => [
-                    // replaced by form (Forms)
-                    self::DISABLED          => true,
-                    self::COLUMNS           => [
-                        EventManager_Model_Option::FLD_GROUP,
-                        EventManager_Model_Option::FLD_NAME_OPTION,
-                        EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS,
-                        EventManager_Model_Option::FLD_OPTION_CONFIG,
-                        EventManager_Model_Option::FLD_SORTING,
-                        EventManager_Model_Option::FLD_OPTION_REQUIRED,
-                    ],
-                ],
-                self::CONFIG            => [
-                    self::DEPENDENT_RECORDS         => true,
-                    self::REF_ID_FIELD              => EventManager_Model_Option::FLD_EVENT_ID,
-                    self::APP_NAME                  => EventManager_Config::APP_NAME,
-                    self::MODEL_NAME                => EventManager_Model_Option::MODEL_NAME_PART,
                 ],
             ],
             // the questions of the registration - saved after the registrations (Tinebase saves the dependent record

@@ -2479,7 +2479,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame(200, $status);
 
         // the form with its questions for the registration form, no options any more
-        self::assertArrayNotHasKey(EventManager_Model_Event::FLD_OPTIONS, $data);
+        self::assertArrayNotHasKey('options', $data);
         $form = $data[EventManager_Model_Event::FLD_FORM] ?? null;
         self::assertEqualsCanonicalizing(
             [$this->_formIds['extras'], $this->_formIds['arrival'], $this->_formIds['diet']],

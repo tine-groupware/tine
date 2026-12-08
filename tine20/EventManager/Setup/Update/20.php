@@ -17,8 +17,17 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE001 = __CLASS__ . '::update001';
     protected const RELEASE020_UPDATE002 = __CLASS__ . '::update002';
     protected const RELEASE020_UPDATE003 = __CLASS__ . '::update003';
+    protected const RELEASE020_UPDATE004 = __CLASS__ . '::update004';
+    protected const RELEASE020_UPDATE005 = __CLASS__ . '::update005';
 
     static protected $_allUpdates = [
+        // before the schema updates of all apps: they drop the column booked_options of the registrations
+        self::PRIO_TINEBASE_BEFORE_STRUCT   => [
+            self::RELEASE020_UPDATE005          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update005',
+            ],
+        ],
         self::PRIO_NORMAL_APP_UPDATE        => [
             self::RELEASE020_UPDATE000          => [
                 self::CLASS_CONST                   => self::class,
@@ -35,6 +44,10 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
             self::RELEASE020_UPDATE003          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update003',
+            ],
+            self::RELEASE020_UPDATE004          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update004',
             ],
         ],
     ];
@@ -147,6 +160,10 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
      */
     public function update003(): void
     {
+        // one transaction per event (not one for all events inside the transaction of the update): a big installation
+        // doesn't need one huge transaction, a failing event doesn't roll back the others
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
         $report = (new EventManager_Setup_OptionsMigration())->migrate();
         $logger = Tinebase_Core::getLogger();
         $logger->notice(__METHOD__ . '::' . __LINE__ . sprintf(
@@ -161,7 +178,57 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
                 $logger->warn(__METHOD__ . '::' . __LINE__ . ' Options migration, ' . $key . ': ' . $text);
             }
         }
+        if (count($report['errors']) > 0) {
+            // the other events are migrated - the next run of the update migrates the failed ones (and skips the
+            // others); the old options are kept until then (update004)
+            throw new Tinebase_Exception_UnexpectedValue('Options migration failed for ' . count($report['errors'])
+                . ' event(s), see the log; run the update again after fixing them: '
+                . implode('; ', $report['errors']));
+        }
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.3', self::RELEASE020_UPDATE003);
+    }
+
+    /**
+     * the old options are migrated (update003): their tables are kept as *_legacy until the next major version, the
+     * column booked_options of the registrations is dropped (the model has no column for it any more) - its copy
+     * eventmanager_booked_options_legacy (update005) stays until the next major version, too
+     */
+    public function update004(): void
+    {
+        // schema changes (DDL) must not run inside the open transaction of the update: they would wait for the
+        // metadata locks of that transaction forever
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
+        foreach (['eventmanager_option', 'eventmanager_selection'] as $table) {
+            if ($this->_backend->tableExists($table) && !$this->_backend->tableExists($table . '_legacy')) {
+                $this->_backend->renameTable($table, $table . '_legacy');
+            }
+        }
+
+        $registrationTable = EventManager_Model_Registration::TABLE_NAME;
+        if ($this->_backend->columnExists('booked_options', $registrationTable)) {
+            // copied by update005 already - this copies only what is still missing (nothing, normally)
+            EventManager_Setup_OptionsMigration::keepBookedOptions($this->_backend);
+            $this->_backend->dropCol($registrationTable, 'booked_options');
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.4', self::RELEASE020_UPDATE004);
+    }
+
+    /**
+     * the booked options of the registrations are copied to eventmanager_booked_options_legacy before the schema
+     * updates of all apps run: on an update from 2025.11 they drop the column booked_options (Tinebase 19.6,
+     * EventManager 19.7) before the migration (update003) - the migration reads the copy then
+     */
+    public function update005(): void
+    {
+        // schema changes (DDL) must not run inside the open transaction of the update: they would wait for the
+        // metadata locks of that transaction forever
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
+        EventManager_Setup_OptionsMigration::keepBookedOptions($this->_backend);
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.5', self::RELEASE020_UPDATE005);
     }
 }

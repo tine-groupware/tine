@@ -92,81 +92,6 @@ msgstr "Sonstiges"
 msgid "Rescheduled"
 msgstr "Verschoben"
 
-msgid "Level"
-msgstr "Ebene"
-
-msgid "Level 1"
-msgstr "Ebene 1"
-
-msgid "Level 2"
-msgstr "Ebene 2"
-
-msgid "Level 3"
-msgstr "Ebene 3"
-
-msgid "Level 4"
-msgstr "Ebene 4"
-
-msgid "Level 5"
-msgstr "Ebene 5"
-
-msgid "Level 6"
-msgstr "Ebene 6"
-
-msgid "Option Required Type"
-msgstr "Option erforderlich Typ"
-
-msgid "List of all option required type available"
-msgstr "Liste aller verfügbaren erforderlichen Optionstypen"
-
-msgid "Yes"
-msgstr "Ja"
-
-msgid "No"
-msgstr "Nein"
-
-msgid "If"
-msgstr "Wenn"
-
-msgid "Display Type"
-msgstr "Anzeigetyp"
-
-msgid "List of all display type available"
-msgstr "Liste aller verfügbaren Anzeigetypen"
-
-msgid "Always"
-msgstr "Immer"
-
-msgid "Rule Type"
-msgstr "Regeltyp"
-
-msgid "List of all rule type available"
-msgstr "Liste aller verfügbaren Regeltypen"
-
-msgid "One or more conditions are fulfilled"
-msgstr "Eine oder mehrere Bedingungen sind erfüllt"
-
-msgid "All conditions are fulfilled"
-msgstr "Alle Bedingungen sind erfüllt"
-
-msgid "Criteria Type"
-msgstr "Kriteriumstyp"
-
-msgid "List of all criteria type available"
-msgstr "Liste aller verfügbaren Kriterientypen"
-
-msgid "is"
-msgstr "Ist"
-
-msgid "is not"
-msgstr "Ist nicht"
-
-msgid "greater or equal to"
-msgstr "gleich oder größer als"
-
-msgid "smaller than"
-msgstr "kleiner als"
-
 msgid "Default Container for Contacts of an Event"
 msgstr "Standard Ordner für Kontakte einer Veranstaltung"
 
@@ -269,14 +194,62 @@ msgstr "Sitzung"
 msgid "deleted"
 msgstr "gelöscht"
 
-msgid "Options"
-msgstr "Optionen"
+msgid "RSS feed of the active events"
+msgstr "RSS-Feed der aktiven Veranstaltungen"
+
+msgid "Event website"
+msgstr "Veranstaltungswebsite"
+
+msgid "Download of a file of an event option or registration"
+msgstr "Download einer Datei einer Veranstaltungsoption oder Anmeldung"
+
+msgid "Image of an event"
+msgstr "Bild einer Veranstaltung"
+
+msgid "List of the event images"
+msgstr "Liste der Veranstaltungsbilder"
+
+msgid "List of the active events"
+msgstr "Liste der aktiven Veranstaltungen"
+
+msgid "Placeholder that only answers with success"
+msgstr "Platzhalter, der nur mit Erfolg antwortet"
+
+msgid "Event details for the registration form"
+msgstr "Veranstaltungsdetails für das Anmeldeformular"
+
+msgid "Registrations and contact data of a verified email address"
+msgstr "Anmeldungen und Kontaktdaten einer bestätigten E-Mail-Adresse"
+
+msgid "Creates or updates a registration for an event"
+msgstr "Erstellt oder ändert eine Anmeldung zu einer Veranstaltung"
+
+msgid "Uploads files of a registration"
+msgstr "Lädt Dateien einer Anmeldung hoch"
+
+msgid "Sends a registration link to verify an email address"
+msgstr "Sendet einen Anmeldelink, um eine E-Mail-Adresse zu bestätigen"
+
+msgid "Asks the parents for their consent to a registration"
+msgstr "Bittet die Eltern um ihre Einwilligung zu einer Anmeldung"
+
+msgid "Opens the consent link of the parents"
+msgstr "Öffnet den Einwilligungslink der Eltern"
+
+msgid "Sends the consent link to the parents again"
+msgstr "Sendet den Einwilligungslink erneut an die Eltern"
+
+msgid "Registration waiting for the consent of the parents"
+msgstr "Anmeldung, die auf die Einwilligung der Eltern wartet"
+
+msgid "Confirms the consent of the parents"
+msgstr "Bestätigt die Einwilligung der Eltern"
+
+msgid "Cancels a registration"
+msgstr "Storniert eine Anmeldung"
 
 msgid "Registrations"
 msgstr "Anmeldungen"
-
-msgid "This option cannot be booked. Please remove it from the booked options."
-msgstr "Diese Option kann nicht gebucht werden. Bitte entfernen Sie sie aus den gebuchten Optionen."
 
 msgid "It is not possible to add the same participant multiple times"
 msgstr "Es ist nicht möglich, die selbe Person mehrmals hinzuzufügen"
@@ -335,6 +308,12 @@ msgstr "E-Mail der anmeldenden Person"
 
 msgid "Description"
 msgstr "Beschreibung"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "No"
+msgstr "Nein"
 
 msgid "Participants"
 msgstr "Teilnehmende"
@@ -684,6 +663,12 @@ msgstr "Bitte füllen Sie alle erforderlichen Felder aus."
 msgid "Legal guardian required"
 msgstr "Sorgeberechtigte Person erforderlich"
 
+msgid "The virus scan has blocked this file."
+msgstr "Der Virenscanner hat diese Datei blockiert."
+
+msgid "The file is being scanned for viruses, please try again later."
+msgstr "Die Datei wird auf Viren geprüft, bitte versuchen Sie es später noch einmal."
+
 msgid "Could not download the file."
 msgstr "Die Datei konnte nicht heruntergeladen werden."
 
@@ -731,39 +716,6 @@ msgstr "Wir haben eine E-Mail an die Sorgeberechtigte Person gesendet. Diese wer
 
 msgid "Could not send the parent/guardian consent request. Please try again."
 msgstr "Die Einverständniserklärung der Sorgeberechtigten konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
-
-msgid "File Acknowledgement or Upload"
-msgstr "Dateibestätigung oder Datei-Upload"
-
-msgid "Multiple files not allowed"
-msgstr "Das Hochladen mehrerer Dateien ist nicht erlaubt"
-
-msgid "Please select only one file."
-msgstr "Bitte wählen Sie nur eine Datei aus."
-
-msgid "File type not allowed: "
-msgstr "Dateityp nicht zulässig: "
-
-msgid "File type not allowed"
-msgstr "Dateityp nicht zulässig"
-
-msgid "The type of the file \""
-msgstr "Der Typ der Datei „"
-
-msgid "\" is not allowed. Please select another file."
-msgstr "\" ist nicht zulässig. Bitte wählen Sie eine andere Datei aus."
-
-msgid "File Required"
-msgstr "Datei erforderlich"
-
-msgid "Please upload a file before saving."
-msgstr "Bitte laden Sie eine Datei hoch, bevor Sie speichern."
-
-msgid "File Configuration"
-msgstr "Dateikonfiguration"
-
-msgid "Please upload a file or enable \"Participant should upload a file\" before saving."
-msgstr "Bitte laden Sie eine Datei hoch oder aktivieren Sie die Option „Die Teilnehmende Person sollte eine Datei hochladen“, bevor Sie speichern."
 
 msgid "Files"
 msgstr "Dateien"
@@ -819,65 +771,6 @@ msgstr "Derzeit gibt es keine bestätigten Teilnehmer."
 msgid "All Selected Participants"
 msgstr "Alle ausgewählten Teilnehmer"
 
-msgid "A simple text option that displays a fixed text to the participant in the registration form."
-msgstr "Eine einfache Textoption, die dem Teilnehmende im Anmeldeformular einen festen Text anzeigt."
-
-msgid "A checkbox option that allows participants to opt in or out of something, e.g. a dietary preference. The name will be displayed next to the checkbox. If the price and description have a value, they will be displayed underneath the checkbox on the website. Die remaining available spaces will not be displayed for the participants, this is set for internal information purposes."
-msgstr "Ein Kästchen, über das die Teilnehmende eine Option aktivieren oder deaktivieren können, z. B. eine Ernährungspräferenz. Der Name wird neben dem Kästchen angezeigt. Wenn für „Preis“ und „Beschreibung“ Werte eingegeben wurden, werden diese auf der Website unterhalb des Kästchens angezeigt. Die verbleibenden freien Plätze werden den Teilnehmenden nicht angezeigt; diese Angabe dient internen Informationszwecken."
-
-msgid "A file option that allows participants to acknowledge a document or upload a file, such as a document or image. If in the configuration the acknowledge checkbox is set, participants will be able to download the file and asked to acknowledge the document with a checkbox. If the participant should upload a file they will be able to download the file set in the configuration and upload a new one e.g. the same document signed."
-msgstr "Eine Dateioption, die es den Teilnehmenden ermöglicht, ein Dokument in Kenntnis zu nehmen oder eine Datei hochzuladen, z . B. ein Dokument oder ein Bild. Wenn in der Konfiguration das Kästchen „Nur die Bestätigung die Teilnehmende ist erforderlich“ aktiviert ist, können die Teilnehmende die Datei herunterladen und werden aufgefordert über ein Kästchen zu bestätigen, dass sie das Dokument akzeptieren. Sollen die Teilnehmende eine Datei hochladen, können, die in der Konfiguration festgelegte Datei herunterladen und eine neue hochladen, z. B. dasselbe Dokument mit Unterschrift."
-
-msgid "A text input option that allows participants to enter free-form text, such as a name or comment. E.g. allergies."
-msgstr "Ein Textfeld, in das die Teilnehmende frei formulierte Texte wie beispielsweise einen Namen oder einen Kommentar eingeben können. Z. B. Allergien."
-
-msgid "Option type"
-msgstr "Optionstyp"
-
-msgid "Edit Rules"
-msgstr "Regeln bearbeiten"
-
-msgid "Option"
-msgid_plural "Options"
-msgstr[0] "Option"
-msgstr[1] "Optionen"
-
-msgid "Rules"
-msgstr "Regeln"
-
-msgid "Event Option"
-msgstr "Veranstaltungsoption"
-
-msgid "Option Template"
-msgstr "Optionsvorlage"
-
-msgid "Choose a group or option ..."
-msgstr "Wählen Sie eine Gruppe oder eine Option aus …"
-
-msgid "Ok"
-msgstr "Ok"
-
-msgid "Loading option templates..."
-msgstr "Optionvorlagen werden geladen..."
-
-msgid "Errors"
-msgstr "Fehler"
-
-msgid "Could not load option templates."
-msgstr "Die Optionsvorlagen konnten nicht geladen werden."
-
-msgid "The following options will be created:"
-msgstr "Es werden folgende Optionen erstellt:"
-
-msgid "File"
-msgstr "Datei"
-
-msgid "Reminder:"
-msgstr "Erinnerung:"
-
-msgid "Create Option from Template"
-msgstr "Option aus Vorlage erstellen"
-
 msgid "Missing Participant"
 msgstr "Fehlende Teilnehmende"
 
@@ -886,6 +779,9 @@ msgstr "Bitte wählen Sie zuerst eine teilnehmende Person aus"
 
 msgid "Answers"
 msgstr "Antworten"
+
+msgid "The questions added to the form of the event can be answered once the event is saved."
+msgstr "Die Fragen, die dem Formular der Veranstaltung hinzugefügt wurden, können beantwortet werden, sobald die Veranstaltung gespeichert ist."
 
 msgid "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
 msgstr "Die Antworten können nur mit der App Formulare angezeigt werden. Bitte fragen Sie Ihre Administration nach der Berechtigung dafür."
@@ -915,37 +811,6 @@ msgstr "Startzeit"
 
 msgid "End Time"
 msgstr "Endzeit"
-
-msgid "GENDER_Booked Option"
-msgstr "female"
-
-msgid "Booked Option"
-msgid_plural "Booked Options"
-msgstr[0] "Gebuchte Option"
-msgstr[1] "Gebuchte Optionen"
-
-msgid "Selection Config"
-msgstr "Auswahlkonfiguration"
-
-msgid "GENDER_Checkbox"
-msgstr "female"
-
-msgid "Checkbox"
-msgid_plural "Checkboxes"
-msgstr[0] "Checkbox"
-msgstr[1] "Checkboxes"
-
-msgid "Price"
-msgstr "Preis"
-
-msgid "Total places"
-msgstr "Gesamtzahl der Plätze"
-
-msgid "Booked places"
-msgstr "Gebuchte Plätze"
-
-msgid "Available places"
-msgstr "Verfügbare Plätze"
 
 msgid "GENDER_Event"
 msgstr "female"
@@ -982,8 +847,14 @@ msgstr "Gebühr"
 msgid "Unlimited places"
 msgstr "Unbegrenzte Plätze"
 
-msgid "Event Options"
-msgstr "Eventoptionen"
+msgid "Total places"
+msgstr "Gesamtzahl der Plätze"
+
+msgid "Booked places"
+msgstr "Gebuchte Plätze"
+
+msgid "Available places"
+msgstr "Verfügbare Plätze"
 
 msgid "Event Registrations"
 msgstr "Veranstaltungsanmeldungen"
@@ -1003,17 +874,6 @@ msgstr "Bilder"
 msgid "Is Template"
 msgstr "Vorlage"
 
-msgid "EventManager_File"
-msgid_plural "EventManager_Files"
-msgstr[0] "Datei"
-msgstr[1] "Dateien"
-
-msgid "Only participant acknowledgement is necessary (no participant document upload)"
-msgstr "Nur die Bestätigung die Teilnehmende ist erforderlich (kein Hochladen von Teilnehmerdokumenten)."
-
-msgid "Participant should upload a file"
-msgstr "Die Teilnehmende Person sollte eine Datei hochladen"
-
 msgid "Image Metadata"
 msgid_plural "Images Metadata"
 msgstr[0] "Image Metadata"
@@ -1030,56 +890,6 @@ msgstr "Dies ist die Bildquelle; hier steht der Text des Wasserzeichens für das
 
 msgid "Task"
 msgstr "Aufgabe"
-
-msgid "GENDER_Option"
-msgstr "female"
-
-msgid "Config"
-msgstr "Konfiguration"
-
-msgid "Group"
-msgstr "Gruppe"
-
-msgid "If you want multiple options as a group so that only one option of the group can be chosen, give them the same group name, otherwise leave this field empty"
-msgstr "Wenn Sie mehrere Optionen als Gruppe wünschen, sodass nur eine Option der Gruppe ausgewählt werden kann, geben Sie ihnen denselben Gruppennamen. Andernfalls lassen Sie dieses Feld leer"
-
-msgid "Display Sorting"
-msgstr "Anzeigesortierung"
-
-msgid "The option will be displayed first on the website, the lower the number is."
-msgstr "Je niedriger die Zahl ist, desto weiter oben wird die Option auf der Website angezeigt."
-
-msgid "The higher the level, the greater the indentation on the website."
-msgstr "Je höher die Ebene, desto stärker ist die Einrückung auf der Website."
-
-msgid "Option required"
-msgstr "Option erforderlich"
-
-msgid "The participant must give an answer"
-msgstr "Die Teilnehmende muss eine Antwort geben"
-
-msgid "Display on website"
-msgstr "Anzeige auf der Website"
-
-msgid "You can choose if and how this option is displayed on the website"
-msgstr "Sie können wählen, ob und wie diese Option auf der Website angezeigt wird"
-
-msgid "Option rule"
-msgid_plural "Option rules"
-msgstr[0] "Optionsregel"
-msgstr[1] "Optionsregeln"
-
-msgid "Is Option Template"
-msgstr "Ist eine Optionsvorlage"
-
-msgid "GENDER_Option rule"
-msgstr "female"
-
-msgid "Criteria"
-msgstr "Kriterium"
-
-msgid "Value"
-msgstr "Wert"
 
 msgid "GENDER_Registration"
 msgstr "female"
@@ -1101,78 +911,8 @@ msgstr "Wenn die Veranstaltung ausgebucht ist, kann sie nicht als bestätigt aus
 msgid "Reason waiting list"
 msgstr "Wartelistegrund"
 
-msgid "Booked options"
-msgstr "Gebuchte Optionen"
-
 msgid "The registrant is the legal guardian of the participant"
 msgstr "Der Anmeldende Person ist der Sorgeberechtigten Person des Teilnehmers."
-
-msgid "GENDER_Selection"
-msgstr "female"
-
-msgid "Selection"
-msgid_plural "Selections"
-msgstr[0] "Auswahl"
-msgstr[1] "Auswahl"
-
-msgid "Selection Config Class"
-msgstr "Auswahlkonfigurationsklasse"
-
-msgid "Booked"
-msgstr "Gebucht"
-
-msgid "GENDER_File selection"
-msgstr "female"
-
-msgid "File selection"
-msgid_plural "File selections"
-msgstr[0] "Dateiauswahl"
-msgstr[1] "Dateiauswahl"
-
-msgid "Participant acknowledged the document"
-msgstr "Die Teilnehmende hat das Dokument zur Kenntnis genommen"
-
-msgid "Participant uploaded a file"
-msgstr "Teilnehmende hat eine Datei hochgeladen"
-
-msgid "GENDER_TextInput"
-msgstr "female"
-
-msgid "TextInput"
-msgid_plural "TextInputs"
-msgstr[0] "Texteingabe"
-msgstr[1] "Texteingaben"
-
-msgid "Response"
-msgstr "Antwort"
-
-msgid "GENDER_Text Input"
-msgstr "female"
-
-msgid "Text Input"
-msgid_plural "Text Input"
-msgstr[0] "Texteingabe"
-msgstr[1] "Texteingabe"
-
-msgid "Reply can only be a number"
-msgstr "Die Antwort kann nur eine Zahl sein"
-
-msgid "Multiple lines reply allowed"
-msgstr "Mehrere Zeilen als Antwort zulässig"
-
-msgid "Maximal number of characters allowed"
-msgstr "Maximal zulässige Zeichenanzahl"
-
-msgid "GENDER_Text Output"
-msgstr "female"
-
-msgid "Text Output"
-msgid_plural "Text Outputs"
-msgstr[0] "Textausgabe"
-msgstr[1] "Textausgaben"
-
-msgid "Text"
-msgstr "Text"
 
 msgid "EventManager"
 msgstr "Veranstaltungsmanager"
@@ -1267,6 +1007,329 @@ msgstr "Die Anmeldefrist für die Veranstaltung %1$s ist abgelaufen. Wir setzen 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf unsere Warteliste. Sobald ein Platz frei wird, werden wir Sie informieren."
 
+#~ msgid "Level"
+#~ msgstr "Ebene"
+
+#~ msgid "Level 1"
+#~ msgstr "Ebene 1"
+
+#~ msgid "Level 2"
+#~ msgstr "Ebene 2"
+
+#~ msgid "Level 3"
+#~ msgstr "Ebene 3"
+
+#~ msgid "Level 4"
+#~ msgstr "Ebene 4"
+
+#~ msgid "Level 5"
+#~ msgstr "Ebene 5"
+
+#~ msgid "Level 6"
+#~ msgstr "Ebene 6"
+
+#~ msgid "Option Required Type"
+#~ msgstr "Option erforderlich Typ"
+
+#~ msgid "List of all option required type available"
+#~ msgstr "Liste aller verfügbaren erforderlichen Optionstypen"
+
+#~ msgid "If"
+#~ msgstr "Wenn"
+
+#~ msgid "Display Type"
+#~ msgstr "Anzeigetyp"
+
+#~ msgid "List of all display type available"
+#~ msgstr "Liste aller verfügbaren Anzeigetypen"
+
+#~ msgid "Always"
+#~ msgstr "Immer"
+
+#~ msgid "Rule Type"
+#~ msgstr "Regeltyp"
+
+#~ msgid "List of all rule type available"
+#~ msgstr "Liste aller verfügbaren Regeltypen"
+
+#~ msgid "One or more conditions are fulfilled"
+#~ msgstr "Eine oder mehrere Bedingungen sind erfüllt"
+
+#~ msgid "All conditions are fulfilled"
+#~ msgstr "Alle Bedingungen sind erfüllt"
+
+#~ msgid "Criteria Type"
+#~ msgstr "Kriteriumstyp"
+
+#~ msgid "List of all criteria type available"
+#~ msgstr "Liste aller verfügbaren Kriterientypen"
+
+#~ msgid "is"
+#~ msgstr "Ist"
+
+#~ msgid "is not"
+#~ msgstr "Ist nicht"
+
+#~ msgid "greater or equal to"
+#~ msgstr "gleich oder größer als"
+
+#~ msgid "smaller than"
+#~ msgstr "kleiner als"
+
+#~ msgid "Options"
+#~ msgstr "Optionen"
+
+#~ msgid "This option cannot be booked. Please remove it from the booked options."
+#~ msgstr "Diese Option kann nicht gebucht werden. Bitte entfernen Sie sie aus den gebuchten Optionen."
+
+#~ msgid "File Acknowledgement or Upload"
+#~ msgstr "Dateibestätigung oder Datei-Upload"
+
+#~ msgid "Multiple files not allowed"
+#~ msgstr "Das Hochladen mehrerer Dateien ist nicht erlaubt"
+
+#~ msgid "Please select only one file."
+#~ msgstr "Bitte wählen Sie nur eine Datei aus."
+
+#~ msgid "File type not allowed: "
+#~ msgstr "Dateityp nicht zulässig: "
+
+#~ msgid "File type not allowed"
+#~ msgstr "Dateityp nicht zulässig"
+
+#~ msgid "The type of the file \""
+#~ msgstr "Der Typ der Datei „"
+
+#~ msgid "\" is not allowed. Please select another file."
+#~ msgstr "\" ist nicht zulässig. Bitte wählen Sie eine andere Datei aus."
+
+#~ msgid "File Required"
+#~ msgstr "Datei erforderlich"
+
+#~ msgid "Please upload a file before saving."
+#~ msgstr "Bitte laden Sie eine Datei hoch, bevor Sie speichern."
+
+#~ msgid "File Configuration"
+#~ msgstr "Dateikonfiguration"
+
+#~ msgid "Please upload a file or enable \"Participant should upload a file\" before saving."
+#~ msgstr "Bitte laden Sie eine Datei hoch oder aktivieren Sie die Option „Die Teilnehmende Person sollte eine Datei hochladen“, bevor Sie speichern."
+
+#~ msgid "A simple text option that displays a fixed text to the participant in the registration form."
+#~ msgstr "Eine einfache Textoption, die dem Teilnehmende im Anmeldeformular einen festen Text anzeigt."
+
+#~ msgid "A checkbox option that allows participants to opt in or out of something, e.g. a dietary preference. The name will be displayed next to the checkbox. If the price and description have a value, they will be displayed underneath the checkbox on the website. Die remaining available spaces will not be displayed for the participants, this is set for internal information purposes."
+#~ msgstr "Ein Kästchen, über das die Teilnehmende eine Option aktivieren oder deaktivieren können, z. B. eine Ernährungspräferenz. Der Name wird neben dem Kästchen angezeigt. Wenn für „Preis“ und „Beschreibung“ Werte eingegeben wurden, werden diese auf der Website unterhalb des Kästchens angezeigt. Die verbleibenden freien Plätze werden den Teilnehmenden nicht angezeigt; diese Angabe dient internen Informationszwecken."
+
+#~ msgid "A file option that allows participants to acknowledge a document or upload a file, such as a document or image. If in the configuration the acknowledge checkbox is set, participants will be able to download the file and asked to acknowledge the document with a checkbox. If the participant should upload a file they will be able to download the file set in the configuration and upload a new one e.g. the same document signed."
+#~ msgstr "Eine Dateioption, die es den Teilnehmenden ermöglicht, ein Dokument in Kenntnis zu nehmen oder eine Datei hochzuladen, z . B. ein Dokument oder ein Bild. Wenn in der Konfiguration das Kästchen „Nur die Bestätigung die Teilnehmende ist erforderlich“ aktiviert ist, können die Teilnehmende die Datei herunterladen und werden aufgefordert über ein Kästchen zu bestätigen, dass sie das Dokument akzeptieren. Sollen die Teilnehmende eine Datei hochladen, können, die in der Konfiguration festgelegte Datei herunterladen und eine neue hochladen, z. B. dasselbe Dokument mit Unterschrift."
+
+#~ msgid "A text input option that allows participants to enter free-form text, such as a name or comment. E.g. allergies."
+#~ msgstr "Ein Textfeld, in das die Teilnehmende frei formulierte Texte wie beispielsweise einen Namen oder einen Kommentar eingeben können. Z. B. Allergien."
+
+#~ msgid "Option type"
+#~ msgstr "Optionstyp"
+
+#~ msgid "Edit Rules"
+#~ msgstr "Regeln bearbeiten"
+
+#~ msgid "Option"
+#~ msgid_plural "Options"
+#~ msgstr[0] "Option"
+#~ msgstr[1] "Optionen"
+
+#~ msgid "Rules"
+#~ msgstr "Regeln"
+
+#~ msgid "Event Option"
+#~ msgstr "Veranstaltungsoption"
+
+#~ msgid "Option Template"
+#~ msgstr "Optionsvorlage"
+
+#~ msgid "Choose a group or option ..."
+#~ msgstr "Wählen Sie eine Gruppe oder eine Option aus …"
+
+#~ msgid "Ok"
+#~ msgstr "Ok"
+
+#~ msgid "Loading option templates..."
+#~ msgstr "Optionvorlagen werden geladen..."
+
+#~ msgid "Errors"
+#~ msgstr "Fehler"
+
+#~ msgid "Could not load option templates."
+#~ msgstr "Die Optionsvorlagen konnten nicht geladen werden."
+
+#~ msgid "The following options will be created:"
+#~ msgstr "Es werden folgende Optionen erstellt:"
+
+#~ msgid "File"
+#~ msgstr "Datei"
+
+#~ msgid "Reminder:"
+#~ msgstr "Erinnerung:"
+
+#~ msgid "Create Option from Template"
+#~ msgstr "Option aus Vorlage erstellen"
+
+#~ msgid "GENDER_Booked Option"
+#~ msgstr "female"
+
+#~ msgid "Booked Option"
+#~ msgid_plural "Booked Options"
+#~ msgstr[0] "Gebuchte Option"
+#~ msgstr[1] "Gebuchte Optionen"
+
+#~ msgid "Selection Config"
+#~ msgstr "Auswahlkonfiguration"
+
+#~ msgid "GENDER_Checkbox"
+#~ msgstr "female"
+
+#~ msgid "Checkbox"
+#~ msgid_plural "Checkboxes"
+#~ msgstr[0] "Checkbox"
+#~ msgstr[1] "Checkboxes"
+
+#~ msgid "Price"
+#~ msgstr "Preis"
+
+#~ msgid "Event Options"
+#~ msgstr "Eventoptionen"
+
+#~ msgid "EventManager_File"
+#~ msgid_plural "EventManager_Files"
+#~ msgstr[0] "Datei"
+#~ msgstr[1] "Dateien"
+
+#~ msgid "Only participant acknowledgement is necessary (no participant document upload)"
+#~ msgstr "Nur die Bestätigung die Teilnehmende ist erforderlich (kein Hochladen von Teilnehmerdokumenten)."
+
+#~ msgid "Participant should upload a file"
+#~ msgstr "Die Teilnehmende Person sollte eine Datei hochladen"
+
+#~ msgid "GENDER_Option"
+#~ msgstr "female"
+
+#~ msgid "Config"
+#~ msgstr "Konfiguration"
+
+#~ msgid "Group"
+#~ msgstr "Gruppe"
+
+#~ msgid "If you want multiple options as a group so that only one option of the group can be chosen, give them the same group name, otherwise leave this field empty"
+#~ msgstr "Wenn Sie mehrere Optionen als Gruppe wünschen, sodass nur eine Option der Gruppe ausgewählt werden kann, geben Sie ihnen denselben Gruppennamen. Andernfalls lassen Sie dieses Feld leer"
+
+#~ msgid "Display Sorting"
+#~ msgstr "Anzeigesortierung"
+
+#~ msgid "The option will be displayed first on the website, the lower the number is."
+#~ msgstr "Je niedriger die Zahl ist, desto weiter oben wird die Option auf der Website angezeigt."
+
+#~ msgid "The higher the level, the greater the indentation on the website."
+#~ msgstr "Je höher die Ebene, desto stärker ist die Einrückung auf der Website."
+
+#~ msgid "Option required"
+#~ msgstr "Option erforderlich"
+
+#~ msgid "The participant must give an answer"
+#~ msgstr "Die Teilnehmende muss eine Antwort geben"
+
+#~ msgid "Display on website"
+#~ msgstr "Anzeige auf der Website"
+
+#~ msgid "You can choose if and how this option is displayed on the website"
+#~ msgstr "Sie können wählen, ob und wie diese Option auf der Website angezeigt wird"
+
+#~ msgid "Option rule"
+#~ msgid_plural "Option rules"
+#~ msgstr[0] "Optionsregel"
+#~ msgstr[1] "Optionsregeln"
+
+#~ msgid "Is Option Template"
+#~ msgstr "Ist eine Optionsvorlage"
+
+#~ msgid "GENDER_Option rule"
+#~ msgstr "female"
+
+#~ msgid "Criteria"
+#~ msgstr "Kriterium"
+
+#~ msgid "Value"
+#~ msgstr "Wert"
+
+#~ msgid "Booked options"
+#~ msgstr "Gebuchte Optionen"
+
+#~ msgid "GENDER_Selection"
+#~ msgstr "female"
+
+#~ msgid "Selection"
+#~ msgid_plural "Selections"
+#~ msgstr[0] "Auswahl"
+#~ msgstr[1] "Auswahl"
+
+#~ msgid "Selection Config Class"
+#~ msgstr "Auswahlkonfigurationsklasse"
+
+#~ msgid "Booked"
+#~ msgstr "Gebucht"
+
+#~ msgid "GENDER_File selection"
+#~ msgstr "female"
+
+#~ msgid "File selection"
+#~ msgid_plural "File selections"
+#~ msgstr[0] "Dateiauswahl"
+#~ msgstr[1] "Dateiauswahl"
+
+#~ msgid "Participant acknowledged the document"
+#~ msgstr "Die Teilnehmende hat das Dokument zur Kenntnis genommen"
+
+#~ msgid "Participant uploaded a file"
+#~ msgstr "Teilnehmende hat eine Datei hochgeladen"
+
+#~ msgid "GENDER_TextInput"
+#~ msgstr "female"
+
+#~ msgid "TextInput"
+#~ msgid_plural "TextInputs"
+#~ msgstr[0] "Texteingabe"
+#~ msgstr[1] "Texteingaben"
+
+#~ msgid "Response"
+#~ msgstr "Antwort"
+
+#~ msgid "GENDER_Text Input"
+#~ msgstr "female"
+
+#~ msgid "Text Input"
+#~ msgid_plural "Text Input"
+#~ msgstr[0] "Texteingabe"
+#~ msgstr[1] "Texteingabe"
+
+#~ msgid "Reply can only be a number"
+#~ msgstr "Die Antwort kann nur eine Zahl sein"
+
+#~ msgid "Multiple lines reply allowed"
+#~ msgstr "Mehrere Zeilen als Antwort zulässig"
+
+#~ msgid "Maximal number of characters allowed"
+#~ msgstr "Maximal zulässige Zeichenanzahl"
+
+#~ msgid "GENDER_Text Output"
+#~ msgstr "female"
+
+#~ msgid "Text Output"
+#~ msgid_plural "Text Outputs"
+#~ msgstr[0] "Textausgabe"
+#~ msgstr[1] "Textausgaben"
+
+#~ msgid "Text"
+#~ msgstr "Text"
+
 #~ msgid "One row per participant, one column per option they answer"
 #~ msgstr "Eine Zeile je teilnehmender Person, eine Spalte je beantworteter Option"
 
@@ -1300,74 +1363,14 @@ msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf
 #~ msgid "To create the event there must be a shared calendar. Please create it first or contact your administrator."
 #~ msgstr "Um die Veranstaltung anzulegen, muss ein gemeinsamer Kalender vorhanden sein. Bitte legen Sie diesen zunächst an oder wenden Sie sich an Ihren Administrator."
 
-msgid "RSS feed of the active events"
-msgstr "RSS-Feed der aktiven Veranstaltungen"
-
-msgid "Event website"
-msgstr "Veranstaltungswebsite"
-
-msgid "Download of a file of an event option or registration"
-msgstr "Download einer Datei einer Veranstaltungsoption oder Anmeldung"
-
-msgid "Image of an event"
-msgstr "Bild einer Veranstaltung"
-
-msgid "List of the event images"
-msgstr "Liste der Veranstaltungsbilder"
-
-msgid "List of the active events"
-msgstr "Liste der aktiven Veranstaltungen"
-
-msgid "Placeholder that only answers with success"
-msgstr "Platzhalter, der nur mit Erfolg antwortet"
-
-msgid "Event details for the registration form"
-msgstr "Veranstaltungsdetails für das Anmeldeformular"
-
-msgid "Registrations and contact data of a verified email address"
-msgstr "Anmeldungen und Kontaktdaten einer bestätigten E-Mail-Adresse"
-
-msgid "Creates or updates a registration for an event"
-msgstr "Erstellt oder ändert eine Anmeldung zu einer Veranstaltung"
-
-msgid "Uploads files of a registration"
-msgstr "Lädt Dateien einer Anmeldung hoch"
-
-msgid "Sends a registration link to verify an email address"
-msgstr "Sendet einen Anmeldelink, um eine E-Mail-Adresse zu bestätigen"
-
-msgid "Asks the parents for their consent to a registration"
-msgstr "Bittet die Eltern um ihre Einwilligung zu einer Anmeldung"
-
-msgid "Opens the consent link of the parents"
-msgstr "Öffnet den Einwilligungslink der Eltern"
-
-msgid "Sends the consent link to the parents again"
-msgstr "Sendet den Einwilligungslink erneut an die Eltern"
-
-msgid "Registration waiting for the consent of the parents"
-msgstr "Anmeldung, die auf die Einwilligung der Eltern wartet"
-
-msgid "Confirms the consent of the parents"
-msgstr "Bestätigt die Einwilligung der Eltern"
-
-msgid "Cancels a registration"
-msgstr "Storniert eine Anmeldung"
+#, python-brace-format
+#~ msgid "The virus scan has blocked your uploaded file \"{name}\". Please upload another file."
+#~ msgstr "Der Virenscanner hat Ihre hochgeladene Datei „{name}“ blockiert. Bitte laden Sie eine andere Datei hoch."
 
 #, python-brace-format
-msgid "The virus scan has blocked your uploaded file \"{name}\". Please upload another file."
-msgstr "Der Virenscanner hat Ihre hochgeladene Datei „{name}“ blockiert. Bitte laden Sie eine andere Datei hoch."
+#~ msgid "Your uploaded file \"{name}\" is still being scanned for viruses. Please try again later."
+#~ msgstr "Ihre hochgeladene Datei „{name}“ wird noch auf Viren geprüft. Bitte versuchen Sie es später noch einmal."
 
 #, python-brace-format
-msgid "Your uploaded file \"{name}\" is still being scanned for viruses. Please try again later."
-msgstr "Ihre hochgeladene Datei „{name}“ wird noch auf Viren geprüft. Bitte versuchen Sie es später noch einmal."
-
-#, python-brace-format
-msgid "Your uploaded file \"{name}\" could not be loaded."
-msgstr "Ihre hochgeladene Datei „{name}“ konnte nicht geladen werden."
-
-msgid "The virus scan has blocked this file."
-msgstr "Der Virenscanner hat diese Datei blockiert."
-
-msgid "The file is being scanned for viruses, please try again later."
-msgstr "Die Datei wird auf Viren geprüft, bitte versuchen Sie es später noch einmal."
+#~ msgid "Your uploaded file \"{name}\" could not be loaded."
+#~ msgstr "Ihre hochgeladene Datei „{name}“ konnte nicht geladen werden."

@@ -35,7 +35,6 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
     // registration of a minor, created by the parent consent request, until the guardian confirmed it
     public const STATUS_AWAITING_PARENT_CONSENT = '4';
     public const FLD_REASON_WAITING = 'reason_waiting_list';
-    public const FLD_BOOKED_OPTIONS = 'booked_options';
     public const FLD_FORM_RESPONSE = 'form_response';
     public const FLD_DESCRIPTION = 'description';
     public const FLD_REGISTRATION_DATE = 'registration_date';
@@ -75,12 +74,6 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 self::FLD_PARTICIPANT => [],
                 self::FLD_REGISTRANT => [],
-                self::FLD_BOOKED_OPTIONS => [
-                    Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                        EventManager_Model_BookedOption::FLD_OPTION => [],
-                        EventManager_Model_BookedOption::FLD_SELECTION_CONFIG => [],
-                    ],
-                ],
                 self::FLD_FORM_RESPONSE => [
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                         Forms_Model_FormResponse::FLD_ANSWERS => [],
@@ -181,29 +174,6 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
                 self::DEFAULT_VAL       => 3,
                 self::NAME              => EventManager_Config::REGISTRATION_WAITING_LIST,
                 self::NULLABLE          => true,
-            ],
-            self::FLD_BOOKED_OPTIONS    => [
-                self::TYPE                  => self::TYPE_RECORDS,
-                self::LABEL                 => 'Booked options', // _('Booked options')
-                self::CONFIG                => [
-                    self::APP_NAME              => EventManager_Config::APP_NAME,
-                    self::MODEL_NAME            => EventManager_Model_BookedOption::MODEL_NAME_PART,
-                    self::STORAGE               => self::TYPE_JSON,
-                ],
-                self::NULLABLE              => true,
-                self::UI_CONFIG             => [
-                    // replaced by form_response (Forms)
-                    self::DISABLED              => true,
-                    self::COLUMNS               => [
-                        EventManager_Model_BookedOption::FLD_OPTION,
-                        EventManager_Model_BookedOption::FLD_SELECTION_CONFIG,
-                    ],
-                    'copyMetadataForProps'      => [
-                        EventManager_Model_Selection::FLD_SELECTION_CONFIG_CLASS
-                    ],
-                    'height'                    => 300,
-                ],
-                self::ALLOW_CAMEL_CASE      => true,
             ],
             // the answers to the form of the event
             self::FLD_FORM_RESPONSE     => [

@@ -488,27 +488,46 @@ class EventManager_ControllerTest extends TestCase
      */
     protected function _countQueries(array $tables, callable $fn): int
     {
+        return $this->_countQueriesOn($this->_profileQueries($fn), $tables);
+    }
+
+    /**
+     * the queries while $fn runs
+     *
+     * @return Zend_Db_Profiler_Query[]
+     */
+    protected function _profileQueries(callable $fn): array
+    {
         $profiler = Tinebase_Core::getDb()->getProfiler();
         $wasEnabled = $profiler->getEnabled();
         $profiler->setEnabled(true);
         $profiler->clear();
         try {
             $fn();
-            return count(array_filter(
-                $profiler->getQueryProfiles(Zend_Db_Profiler::SELECT) ?: [],
-                function (Zend_Db_Profiler_Query $query) use ($tables) {
-                    foreach ($tables as $table) {
-                        if (str_contains($query->getQuery(), '`' . SQL_TABLE_PREFIX . $table . '`')) {
-                            return true;
-                        }
-                    }
-                    return false;
-                }
-            ));
+            return $profiler->getQueryProfiles(null, true) ?: [];
         } finally {
             $profiler->clear();
             $profiler->setEnabled($wasEnabled);
         }
+    }
+
+    /**
+     * @param Zend_Db_Profiler_Query[] $queries
+     * @param string[] $tables
+     */
+    protected function _countQueriesOn(array $queries, array $tables, int $queryType = Zend_Db_Profiler::SELECT): int
+    {
+        return count(array_filter($queries, function (Zend_Db_Profiler_Query $query) use ($tables, $queryType) {
+            if ($query->getQueryType() !== $queryType) {
+                return false;
+            }
+            foreach ($tables as $table) {
+                if (str_contains($query->getQuery(), '`' . SQL_TABLE_PREFIX . $table . '`')) {
+                    return true;
+                }
+            }
+            return false;
+        }));
     }
 
     /**
@@ -1471,6 +1490,36 @@ class EventManager_ControllerTest extends TestCase
         self::assertSame(0, $this->_getBookedPlaces());
         $registration = $this->_getExpandedRegistration($registration->getId());
         self::assertSame('3', $this->_getKeyFieldId($registration->{EventManager_Model_Registration::FLD_STATUS}));
+        self::assertNull($this->_getFormResponse($registration->getId()));
+    }
+
+    /**
+     * a deregistration deletes the answers with its own update - no second update of the registration, the stored
+     * answers are not read again
+     */
+    public function testDeregistrationIsOneUpdate()
+    {
+        $event = $this->_createEventWithForm();
+        $registration = EventManager_Controller_Registration::getInstance()
+            ->create($this->_getRegistration($event->getId(), [$this->_breakfastAnswer()]));
+        $registration = $this->_getExpandedRegistration($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
+
+        $queries = $this->_profileQueries(
+            fn() => EventManager_Controller_Registration::getInstance()->update($registration)
+        );
+
+        self::assertSame(1, $this->_countQueriesOn(
+            $queries,
+            [EventManager_Model_Registration::TABLE_NAME],
+            Zend_Db_Profiler::UPDATE
+        ), 'one update of the registration');
+        // one update() of a registration with its response reads them 17 times (31 with the second update)
+        self::assertLessThanOrEqual(20, $this->_countQueriesOn(
+            $queries,
+            [Forms_Model_FormResponse::TABLE_NAME, Forms_Model_Answer::TABLE_NAME]
+        ), 'responses / answers read');
+        self::assertSame(0, $this->_getBookedPlaces());
         self::assertNull($this->_getFormResponse($registration->getId()));
     }
 
