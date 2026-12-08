@@ -900,6 +900,9 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $msg = Felamimail_Controller_Message::getInstance()->getCompleteMessage($dispatchMsgs->getFirstRecord());
         $this->assertStringStartsWith($t->_('Invoice') . ' ' . $invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_NUMBER}, $msg->subject);
         $this->assertStringContainsString($invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_NUMBER}, $msg->getPlainTextBody());
+        // the email boilerplate is markdown: an html mail, its paragraphs as paragraphs
+        $this->assertSame(Felamimail_Model_Message::CONTENT_TYPE_HTML, $msg->body_content_type);
+        $this->assertMatchesRegularExpression('/^<p>[^<]+,<\/p><p>[^<]+<\/p>/', $msg->body);
 
         $cleanMsgsRaii();
 
