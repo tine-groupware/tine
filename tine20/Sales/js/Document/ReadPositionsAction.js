@@ -18,6 +18,9 @@ import AbstractAction from './AbstractAction'
  * - "Read Again from the Previous Invoice": the pdf of the previous invoice of the contract
  *   (Sales.importFromPreviousInvoicePdf, the service periods are moved on), replaces the positions. Only for unbooked
  *   invoices whose positions were read from that pdf (xprop positionsFromPreviousInvoicePdf, not taken into copies).
+ * - "Open Previous Invoice": shows the files of the previous invoice of the contract (Sales.getPreviousInvoice) in the
+ *   preview (Filemanager.QuickLookPanel, arrow keys switch between the files), e.g. to check the positions read from
+ *   its pdf. For unbooked invoices with a contract.
  *
  * Only if the server can parse such documents (registry canParseUnstructuredDocuments).
  */
@@ -194,6 +197,69 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                     if (buttonId !== 'yes') return
 
                     await readPositions(editDialog, () => Tine.Sales.importFromPreviousInvoicePdf(record.id), true)
+                }
+            }),
+            new AbstractAction({
+                documentType: 'Invoice',
+                text: app.i18n._('Open Previous Invoice'),
+                tooltip: app.i18n._('Shows the PDF of the previous invoice of the contract.'),
+                iconCls: 'action_preview',
+                hidden: true,
+                actionUpdater(action, grants, records) {
+                    const record = getUnbooked(records)
+                    const hidden = !record || !record.get('contract_id') || !Tine.Filemanager?.QuickLookPanel
+                    // NOTE: action is the menu item here
+                    typeof action.setHidden === 'function' ? action.setHidden(hidden) : action.setVisible(!hidden)
+                    action.baseAction?.setHidden(hidden)
+                },
+                async handler(cmp) {
+                    AbstractAction.prototype.handler.apply(this, arguments)
+                    const record = getUnbooked(this.selections)
+                    const editDialog = this.editDialog
+                    if (!record || !editDialog) return
+
+                    // the contract of the dialog, it might have been changed and not be saved yet
+                    const contract = editDialog.getForm().findField('contract_id')?.getValue() || record.get('contract_id')
+                    const contractId = _.isObject(contract) ? contract.id : contract
+                    if (!contractId) return
+
+                    const maskEl = editDialog.getEl()
+                    maskEl.mask(i18n._('Loading...'))
+                    let previousData
+                    try {
+                        previousData = await Tine.Sales.getPreviousInvoice(contractId, record.id || null)
+                    } catch (e) {
+                        maskEl.unmask()
+                        Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+                        return
+                    }
+                    maskEl.unmask()
+
+                    // pdfs first: the pdf the positions are read from (not created by tine), then the paper slip
+                    const attachedNodeIds = _.map(previousData?.attached_documents, 'node_id')
+                    const attachments = _.sortBy(previousData?.attachments || [], [
+                        (node) => !_.endsWith(_.toLower(node.name), '.pdf'),
+                        (node) => _.includes(attachedNodeIds, node.id)
+                    ])
+                    if (!attachments.length) {
+                        await Ext.MessageBox.show({
+                            title: app.i18n._('Open Previous Invoice'),
+                            msg: previousData
+                                ? app.formatMessage('The previous invoice {number} has no files.', {
+                                    number: Ext.util.Format.htmlEncode(previousData.document_number)
+                                })
+                                : app.i18n._('The contract has no previous invoice.'),
+                            buttons: Ext.MessageBox.OK,
+                            icon: Ext.MessageBox.INFO
+                        })
+                        return
+                    }
+
+                    Tine.Filemanager.QuickLookPanel.openWindow({
+                        record: Tine.Tinebase.data.Record.setFromJson({ ...previousData, attachments }, recordClass),
+                        initialApp: app,
+                        requiredGrant: false
+                    })
                 }
             })
         ]

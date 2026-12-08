@@ -2700,6 +2700,19 @@ msgstr "Liest die Positionen neu aus dem PDF der vorherigen Rechnung des Vertrag
 msgid "The positions are read again from the PDF of the previous invoice and replace the current ones. Please check them and save the invoice."
 msgstr "Die Positionen werden neu aus dem PDF der vorherigen Rechnung eingelesen und ersetzen die aktuellen. Bitte prüfen Sie sie und speichern Sie die Rechnung."
 
+msgid "Open Previous Invoice"
+msgstr "Vorgängerrechnung öffnen"
+
+msgid "Shows the PDF of the previous invoice of the contract."
+msgstr "Zeigt das PDF der vorherigen Rechnung des Vertrags an."
+
+#, python-brace-format
+msgid "The previous invoice {number} has no files."
+msgstr "Die Vorgängerrechnung {number} hat keine Dateien."
+
+msgid "The contract has no previous invoice."
+msgstr "Der Vertrag hat keine Vorgängerrechnung."
+
 msgid "The accountables of the invoice changed, its positions are not up to date anymore. The invoice can only be booked after it has been updated."
 msgstr "Die abzurechnenden Leistungen der Rechnung haben sich geändert, ihre Positionen sind nicht mehr aktuell. Die Rechnung kann erst nach ihrer Aktualisierung gebucht werden."
 

@@ -427,6 +427,26 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->_instance->importFromPreviousInvoicePdf($current->getId());
     }
 
+    public function testGetPreviousInvoice(): void
+    {
+        $customer = $this->_createCustomer();
+        $contractId = Sales_Controller_Contract::getInstance()->create(
+            new Sales_Model_Contract(['title' => 'get prev'], true)
+        )->getId();
+        $this->assertNull($this->_instance->getPreviousInvoice($contractId), 'contract without invoices');
+
+        $older = $this->_createContractInvoice($customer, $contractId, 'pos 1', true, false, '2026-03-01');
+        $current = $this->_createContractInvoice($customer, $contractId, 'pos 1', false, true, '2026-04-01');
+
+        // like getDocument_Invoice: with the attachments (the pdf to show)
+        $prev = $this->_instance->getPreviousInvoice($contractId, $current->getId());
+        $this->assertSame($older->getId(), $prev['id'] ?? null);
+        $this->assertSame(['invoice.pdf'], array_column($prev['attachments'] ?? [], 'name'));
+
+        // a new invoice (not saved yet): the latest invoice of the contract
+        $this->assertSame($current->getId(), $this->_instance->getPreviousInvoice($contractId)['id'] ?? null);
+    }
+
     public function testPreparePositionsFromPreviousInvoicePdf(): void
     {
         $sdpi = Sales_Model_DocumentPosition_Invoice::class;
