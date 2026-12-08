@@ -560,6 +560,66 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         $oldEDocRaii();
     }
 
+    /**
+     * the pdf converted by OnlyOffice gets the title of the document, not a fixed "Example Document Title" (shown e.g.
+     * by the pdf viewer of the preview)
+     */
+    public function testPaperSlipPdfTitleOfOnlyOfficeConversion(): void
+    {
+        if (!Tinebase_Application::getInstance()->isInstalled(OnlyOfficeIntegrator_Config::APP_NAME, true)) {
+            $this->markTestSkipped('OnlyOfficeIntegrator is not installed');
+        }
+        if (empty(OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET})) {
+            OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET} = 'unittest';
+            $this->_addCleanup(fn () =>
+                OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET} = '');
+        }
+        // the service is not called (the http adapter below answers), but an url has to be configured (not in the ci)
+        if (empty(OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL})) {
+            OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} =
+                'http://localhost/OO';
+            $this->_addCleanup(fn () =>
+                OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::ONLYOFFICE_SERVER_URL} = '');
+        }
+        $customer = $this->_createCustomer();
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->create(new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
+            Sales_Model_Document_Invoice::FLD_INVOICE_STATUS => Sales_Model_Document_Invoice::STATUS_PROFORMA,
+            Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => $customer->postal,
+            Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE => 'pdf title/test',
+        ]));
+
+        // the conversion service of OnlyOffice: answers with a pdf, the requests are kept
+        $pdf = Tinebase_TempFile::getTempPath() . '.pdf';
+        file_put_contents($pdf, '%PDF-1.4 test');
+        $adapter = new class extends Zend_Http_Client_Adapter_Test {
+            public array $headers = [];
+
+            public function write($method, $uri, $http_ver = '1.1', $headers = [], $body = '')
+            {
+                $this->headers[] = $headers;
+                return parent::write($method, $uri, $http_ver, $headers, $body);
+            }
+        };
+        $adapter->setResponse(new Zend_Http_Response(200, [], json_encode(['endConvert' => true, 'fileUrl' => $pdf])));
+        OnlyOfficeIntegrator_Controller::getInstance()->setCmdServiceClientAdapter($adapter);
+        $this->_addCleanup(fn () => OnlyOfficeIntegrator_Controller::getInstance()->setCmdServiceClientAdapter(null));
+
+        (new Sales_Frontend_Json)->createPaperSlip(Sales_Model_Document_Invoice::class, $invoice->getId());
+
+        $authorization = current(array_filter(end($adapter->headers),
+            fn ($header) => 0 === stripos($header, 'Authorization: Bearer ')));
+        $this->assertNotFalse($authorization, 'no request to the conversion service');
+        [, $payload] = explode('.', substr($authorization, strlen('Authorization: Bearer ')));
+        $requestData = json_decode(base64_decode(strtr($payload, '-_', '+/')), true)['payload'];
+
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice->getId());
+        // the title of the invoice with the name of the customer, without characters not allowed in file names (the
+        // service takes it as file name)
+        $this->assertStringStartsWith($invoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_PROFORMA_NUMBER} . ' ['
+            . $customer->name . '] pdf titletest', $requestData['title']);
+    }
+
     public function testCustomDispatchDocument(): void
     {
         $customer = $this->_createCustomer();

@@ -97,7 +97,8 @@ trait Tinebase_Export_DocumentPdfTrait
                 'async' => false,
                 'filetype' => $this->_getOldFormat(),
                 'outputtype' => 'pdf',
-                'title' => 'Example Document Title',
+                // the title of the pdf (e.g. shown by pdf viewers)
+                'title' => $this->_getPdfTitle(),
                 'url' => $editorCfg['document']['url'],
                 'key' => $editorCfg['document']['key'],
             ]);
@@ -120,6 +121,24 @@ trait Tinebase_Export_DocumentPdfTrait
         }
 
         return $result;
+    }
+
+    /**
+     * title of the pdf: the title of the exported record (e.g. "RE-0001 [Customer] Title (date)" of a sales invoice),
+     * the name of the export for several records
+     */
+    protected function _getPdfTitle(): string
+    {
+        // the records of the export are resolved (e.g. the customer of a sales document)
+        $record = $this->_records instanceof Tinebase_Record_RecordSet
+            ? (1 === $this->_records->count() ? $this->_records->getFirstRecord() : null)
+            : $this->_currentRecord;
+        $title = $record instanceof Tinebase_Record_Interface ? $record->getTitle() : '';
+        if (!is_string($title) || '' === trim($title)) {
+            $title = pathinfo($this->getDownloadFilename(), PATHINFO_FILENAME);
+        }
+        // the conversion service takes it as file name too
+        return Tinebase_Model_Tree_Node::sanitizeName(trim($title)) ?: 'export';
     }
 
     public function save($filename = null)
