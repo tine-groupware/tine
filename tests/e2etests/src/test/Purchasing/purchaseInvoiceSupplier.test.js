@@ -171,10 +171,48 @@ const editOriginal = async (originalDialog) => {
 
 const QUESTION = '.vue-message-box.show';
 
+// the state of the invoice dialog, for the error message if its Ok button isn't there
+// NOTE: a blocked dialog doesn't answer at all: don't wait for it longer than for the button
+const getDialogState = async (dialog) => {
+    if (dialog.isClosed()) {
+        return {closed: true};
+    }
+    let timer = null;
+    const state = await Promise.race([
+        dialog.evaluate((okButton, question) => {
+            const visible = (el) => !!el.offsetParent;
+            const text = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+            return {
+                title: document.title,
+                visibility: document.visibilityState,
+                focus: document.hasFocus(),
+                buttons: [...document.querySelectorAll(okButton)].map((button) => {
+                    const rect = button.getBoundingClientRect();
+                    return `${text(button)} ${Math.round(rect.width)}x${Math.round(rect.height)}${button.closest('.x-item-disabled') ? ' disabled' : ''}`;
+                }),
+                masks: [...document.querySelectorAll('.ext-el-mask-msg')].filter(visible).map(text),
+                messages: [...document.querySelectorAll(`${question} .modal-content, .x-window-dlg`)].filter(visible).map(text),
+                window: [window.innerWidth, window.innerHeight],
+            };
+        }, OK_BUTTON, QUESTION),
+        new Promise((resolve) => {
+            timer = setTimeout(() => resolve({blocked: `no answer within ${lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}ms`}),
+                lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE'));
+        }),
+    ]).catch((err) => ({stateError: err.message})).finally(() => clearTimeout(timer));
+    return {...state, pendingRequests: lib.describeRequestsInFlight(dialog)};
+};
+
 // saves the invoice, fails with the shown message (regression: concurrency conflict)
+// NOTE: the CI failed once with the Ok button of the invoice dialog not found (new invoice, local changes of the copy
+//       kept, after the copy dialog was cancelled) - the error tells the state of the dialog for the next failure
 const saveInvoice = async (invoiceDialog) => {
     const closed = new Promise((resolve) => invoiceDialog.once('close', () => resolve('closed')));
-    await lib.clickOnElementWithLabel(invoiceDialog, OK_BUTTON, 'Ok');
+    try {
+        await lib.clickOnElementWithLabel(invoiceDialog, OK_BUTTON, 'Ok');
+    } catch (err) {
+        throw new Error(`${err.message}, invoice dialog: ${JSON.stringify(await getDialogState(invoiceDialog))}`, {cause: err});
+    }
     const message = invoiceDialog.waitForSelector(`${QUESTION} .modal-content`, {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')})
         // NOTE: waiting fails as well if the dialog gets closed
         .then((el) => el.evaluate((content) => content.textContent.replace(/\s+/g, ' ').trim()), (err) => (err.name === 'TimeoutError' ? 'not closed' : closed));

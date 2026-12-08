@@ -39,6 +39,25 @@ const wrapTest = (testFn) => {
 global.test = wrapTest(global.test);
 if (global.it) global.it = wrapTest(global.it);
 
+// A blocked page (e.g. by a native dialog or a busy main thread) doesn't answer: its screenshot would hang until the
+// protocol timeout and let the hook run into its timeout - after the failed test and every following one.
+const SCREENSHOT_TIMEOUT = 10000;
+const screenshotWithTimeout = async (page, path, url) => {
+    let timer = null;
+    try {
+        await Promise.race([
+            page.screenshot({path}),
+            new Promise((resolve, reject) => {
+                timer = setTimeout(() => reject(new Error(`no answer within ${SCREENSHOT_TIMEOUT}ms`)), SCREENSHOT_TIMEOUT);
+            }),
+        ]);
+    } catch (err) {
+        console.warn(`failure screenshot of ${url} skipped: ${err.message}`);
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
 global.beforeEach(async () => { startCount = pageErrors.count(); testFailed = false; });
 
 global.afterEach(async () => {
@@ -52,7 +71,7 @@ global.afterEach(async () => {
             if (!url || /^(about|chrome|chrome-search):/.test(url)) {
                 continue;
             }
-            await pages[i].screenshot({path: 'screenshots/Error/' + name + i + '.png'});
+            await screenshotWithTimeout(pages[i], 'screenshots/Error/' + name + i + '.png', url);
         }
     }
     if (throwOnPageError && pageErrors.count() > startCount) {

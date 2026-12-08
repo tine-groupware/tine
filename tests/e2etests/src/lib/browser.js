@@ -553,6 +553,7 @@ export default {
     proxyConsole: helpers.proxyConsole.bind(helpers),
     isFirefox: helpers.isFirefox.bind(helpers),
     waitForNetworkIdle: helpers.waitForNetworkIdle.bind(helpers),
+    describeRequestsInFlight: helpers.describeRequestsInFlight.bind(helpers),
     initExpect: helpers.initExpect.bind(helpers),
     launchBrowser: helpers.launchBrowser.bind(helpers),
     createConfiguredPage: helpers.createConfiguredPage.bind(helpers),
