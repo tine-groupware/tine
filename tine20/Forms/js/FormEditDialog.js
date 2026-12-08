@@ -68,6 +68,24 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     }
   },
 
+  /**
+   * a copy of a form: the copied questions come from the server (new ids, rules point to the copied questions)
+   */
+  doCopyRecord () {
+    const sourceId = this.record.id
+    Tine.Forms.FormEditDialog.superclass.doCopyRecord.call(this)
+    this.on('load', (dialog, record, ticketFn) => {
+      const ticket = ticketFn()
+      Tine.Forms.copyForm(sourceId, false)
+        .then((copy) => record.set('items', copy.items))
+        .catch(() => {
+          record.set('items', [])
+          Ext.MessageBox.alert(t('Failed'), t('The questions could not be copied.'))
+        })
+        .finally(ticket)
+    }, this, { single: true })
+  },
+
   initActions () {
     Tine.Forms.FormEditDialog.superclass.initActions.apply(this, arguments)
     this.action_fillIn = new Ext.Action({

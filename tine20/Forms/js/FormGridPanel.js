@@ -11,10 +11,13 @@ import { t } from './common'
 import { openFormPage } from './FormEditDialog'
 
 /**
- * the forms of the app (default grid of the model) with the action "Fill in": the page to fill in the selected form
- * in a new tab
+ * the forms of the app (default grid of the model) with the actions "Fill in" (the page to fill in the selected form
+ * in a new tab) and "Copy form"
  */
 Tine.Forms.FormGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
+  // "Copy form": the edit dialog gets copies of the questions from the server (Tine.Forms.FormEditDialog)
+  copyEditAction: true,
+
   /**
    * the action "Fill in" - created on first use: the action toolbar of the grid is built before initActions()
    */
