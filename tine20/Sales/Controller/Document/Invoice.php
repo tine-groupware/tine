@@ -178,6 +178,78 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
         if ($_record->isBooked() && !$_oldRecord->isBooked()) {
             $this->_renderRemittanceInformation($_record, $_oldRecord);
         }
+
+        $this->_updateContractProductPositionNumbers($_record, $_oldRecord);
+    }
+
+    /**
+     * positions of the invoice got new numbers (pos_number): the products of its contract that point to them
+     * (Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER) get the new numbers too
+     *
+     * only for the newest invoice of the contract - the next auto invoice takes its positions from it
+     * (Sales_Model_Document_Invoice::findPreviousInvoice()); renumbering an older invoice would break the links
+     *
+     * @param SMD_Invoice $_record
+     * @param SMD_Invoice $_oldRecord
+     */
+    protected function _updateContractProductPositionNumbers($_record, $_oldRecord): void
+    {
+        $positions = $_record->{Sales_Model_Document_Invoice::FLD_POSITIONS};
+        $oldPositions = $_oldRecord->{Sales_Model_Document_Invoice::FLD_POSITIONS};
+        if (!$positions instanceof Tinebase_Record_RecordSet || !$oldPositions instanceof Tinebase_Record_RecordSet) {
+            return;
+        }
+        if (!($contractId = $_record->getIdFromProperty(Sales_Model_Document_Invoice::FLD_CONTRACT_ID))) {
+            return;
+        }
+
+        // old number => new number (all at once: numbers may be swapped)
+        $renumbered = [];
+        foreach ($oldPositions as $oldPosition) {
+            if (false === ($position = $positions->getById($oldPosition->getId()))) {
+                continue;
+            }
+            $oldNumber = trim((string) $oldPosition->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER});
+            $newNumber = trim((string) $position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER});
+            if ('' !== $oldNumber && $oldNumber !== $newNumber) {
+                $renumbered[$oldNumber] = $newNumber;
+            }
+        }
+        if (empty($renumbered)) {
+            return;
+        }
+
+        if (Sales_Model_Document_Invoice::findPreviousInvoice($contractId)?->getId() !== $_record->getId()) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' invoice ' . $_record->getId()
+                    . ' is not the newest invoice of contract ' . $contractId
+                    . ', not updating the position numbers of its products');
+            }
+            return;
+        }
+
+        $productAggregateController = Sales_Controller_ProductAggregate::getInstance();
+        $productAggregates = $productAggregateController->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_ProductAggregate::class, [
+                ['field' => 'contract_id', 'operator' => 'equals', 'value' => $contractId],
+            ])
+        );
+        /** @var Sales_Model_ProductAggregate $productAggregate */
+        foreach ($productAggregates as $productAggregate) {
+            $number = trim((string) $productAggregate->{Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER});
+            if ('' === $number || !array_key_exists($number, $renumbered)) {
+                continue;
+            }
+            if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' product aggregate '
+                    . $productAggregate->getId() . ' of contract ' . $contractId . ': invoice position ' . $number
+                    . ' -> ' . $renumbered[$number]);
+            }
+            // a position without number: the link is gone
+            $productAggregate->{Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER} =
+                '' === $renumbered[$number] ? null : $renumbered[$number];
+            $productAggregateController->update($productAggregate);
+        }
     }
 
     protected function _renderRemittanceInformation(Sales_Model_Document_Invoice $invoice, ?Sales_Model_Document_Invoice $oldInvoice = null)

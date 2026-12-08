@@ -211,6 +211,43 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     }
 
     protected ?Tinebase_Model_Tag $_positionTag = null;
+    protected ?string $_firstInvoiceId = null;
+
+    /**
+     * positions of the newest invoice get new numbers: the product of the contract follows its position, also if the
+     * numbers are swapped - renumbering an older invoice doesn't change the product
+     */
+    public function testInvoicePositionNumberChangeUpdatesContractProduct(): void
+    {
+        $invoiceId = $this->_createProductAggregateInvoiceFixtures();
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $swapNumbers = function (string $id) use ($invoiceController) {
+            $invoice = $invoiceController->get($id);
+            Tinebase_Record_Expander::expandRecord($invoice);
+            foreach ($invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS} as $position) {
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER} =
+                    '1' === $position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER} ? '2' : '1';
+            }
+            $invoiceController->update($invoice);
+        };
+        $positionNumber = fn() => Sales_Controller_ProductAggregate::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_ProductAggregate::class, [
+                ['field' => 'contract_id', 'operator' => 'equals', 'value' => $this->_contractRecords->getFirstRecord()->getId()],
+            ]))->getFirstRecord()->{Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER};
+
+        // older invoice: the next auto invoice doesn't take its positions from it
+        $swapNumbers($this->_firstInvoiceId);
+        $this->assertSame('2', $positionNumber());
+
+        // newest invoice: 'Support' is position 1 now
+        $swapNumbers($invoiceId);
+        $this->assertSame('1', $positionNumber());
+        $invoice = $invoiceController->get($invoiceId);
+        Tinebase_Record_Expander::expandRecord($invoice);
+        $support = $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS}
+            ->find(Sales_Model_DocumentPosition_Invoice::FLD_TITLE, 'Support');
+        $this->assertSame('1', $support->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER});
+    }
 
     /**
      * a contract with the product 'Hours' pointing to position 2 (quota 30), its first auto invoice gets positions
@@ -261,7 +298,8 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         $result = $this->_invoiceController->createAutoInvoices($this->_referenceDate);
         $this->assertSame(1, $result['created_count'], print_r($result, true));
         $invoiceController = Sales_Controller_Document_Invoice::getInstance();
-        $invoice = $invoiceController->get($result['created'][0]);
+        $this->_firstInvoiceId = $result['created'][0];
+        $invoice = $invoiceController->get($this->_firstInvoiceId);
         $units = Sales_Controller_EDocument_UnitOfMeasure::getInstance();
         $minute = $units->getAll()->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, 'MIN');
         $piece = $units->getAll()->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, 'H87');
