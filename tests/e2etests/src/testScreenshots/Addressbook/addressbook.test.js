@@ -186,16 +186,22 @@ describe('Contacts', () => {
         });
 
         test('permissions dialog', async () => {
-            try {
-                await page.waitForSelector('.x-menu-item-icon.action_managePermissions', {timeout: 100});
-            } catch (e) {
-                // NOTE: in debug mode screenshot removes focus so menu closes
+            // NOTE: a closed menu stays in the DOM, moved out of the window - the CI clicked the menu item of a closed
+            //       context menu ("Node is either not clickable or not an Element"). The context menu of the test
+            //       before may be closed again (in debug mode the screenshot takes the focus), then it is opened again.
+            const shownMenuItem = (timeout) => page.waitForFunction((sel) => [...document.querySelectorAll(sel)].find((icon) => {
+                const rect = icon.getBoundingClientRect();
+                return rect.width > 0 && rect.right > 0 && rect.bottom > 0 && icon.checkVisibility();
+            }) || null, {timeout}, '.x-menu-item-icon.action_managePermissions');
+            let menuItem = await shownMenuItem(100).catch(() => null);
+            if (!menuItem) {
                 await expectPuppeteer(page).toClick('#Addressbook_Contact_Tree span', {
                     text: process.env.TEST_USER + 's persönliches Adressbuch',
                     button: 'right'
                 });
+                menuItem = await shownMenuItem(lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE'));
             }
-            await page.click('.x-menu-item-icon.action_managePermissions');
+            await menuItem.asElement().click();
             await lib.makeScreenshot(page,{path: 'screenshots/StandardBedienhinweise/4_standardbedienhinweise_adressbuch_berechtigungen_verwalten.png'});
             await page.keyboard.press('Escape');
         });
@@ -233,20 +239,23 @@ describe('Contacts', () => {
             await expectPuppeteer(popupWindow).toFill('input[name=adr_one_locality]', 'Hamburg');
             await expectPuppeteer(popupWindow).toFill('input[name=adr_one_countryname]', 'Deutschland');
             await popupWindow.waitForSelector('.x-combo-list-item');
-            await popupWindow.keyboard.down('Enter');
+            // NOTE: press, not only down - the key stayed down for the next tests
+            await popupWindow.keyboard.press('Enter');
             await lib.makeScreenshot(popupWindow,{path: 'screenshots/Adressbuch/10_adressbuch_kontakt_bearbeiten.png'});
         });
 
         test('parseAddress', async () => {
-            await expectPuppeteer(popupWindow).toMatchElement('button', {text: 'Adresse einlesen'});
-            await expectPuppeteer(popupWindow).toClick('button', {text: 'Adresse einlesen'});
-            await popupWindow.waitForSelector('.ext-mb-textarea');
-            await expectPuppeteer(popupWindow).toFill(
-                '.ext-mb-textarea textarea',
-                'Max Mustermann Beispielweg 1 354234 Musterdorf !'
-            );
+            const prompt = '.modal.vue-message-box.show';
+            await lib.clickOnElementWithLabel(popupWindow, 'button', 'Adresse einlesen');
+            await popupWindow.waitForSelector(`${prompt} .ext-mb-textarea textarea`, {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
+            await lib.formFillInputField(popupWindow, {selector: `${prompt} .ext-mb-textarea textarea`, value: 'Max Mustermann Beispielweg 1 354234 Musterdorf !'});
             await lib.makeScreenshot(popupWindow,{path: 'screenshots/Adressbuch/11_adressbuch_kontakt_neu_einlesen.png'});
-            await expectPuppeteer(popupWindow).toClick('button.btn-close', {visible: true});
+            // NOTE: in the CI the prompt was gone after the screenshot (light and dark mode) now and then - "button.btn-close
+            //       not found". The screenshot is the subject of the test: close the prompt if it is still shown.
+            if (await popupWindow.$(prompt)) {
+                await lib.clickOnElement(popupWindow, `${prompt} button.btn-close`);
+            }
+            await lib.waitForElement(popupWindow, '.modal.vue-message-box', {hidden: true});
         });
 
         // NOTE: Unskipping this test will break the 'save' test.

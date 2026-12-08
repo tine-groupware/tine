@@ -62,7 +62,7 @@ describe('Create and delete time sheet', () => {
         await selectOnlyRowForDelete(testDescription);
         await global.page.keyboard.press('Delete');
 
-        await verifyGridPanelDeleteRecordsWorks();
+        await verifyGridPanelDeleteRecordsWorks(testDescription);
 
         // Wait for modal confirmation dialog to appear, click on "Ja" and wait until the dialog disappears.
         try {
@@ -146,20 +146,29 @@ async function waitForDeleteButtonEnabled(timeout = lib.getEnvInt('TEST_TIMEOUT_
     }
 }
 
-async function verifyGridPanelDeleteRecordsWorks() {
+/**
+ * Regression guard for the GridPanel.deleteRecords scope fix: the grid reloads while the confirmation is open (like
+ * the reload by a broadcast of a change), which detaches the records of the rows - the confirmed delete must still
+ * delete the record selected before.
+ *
+ * NOTE: the row of the record is the marker, not the selected row: a reload of the grid before (e.g. by the broadcast
+ *       of the own change) may have cleared the selection already - in the CI the confirmation was open then, but no
+ *       row was selected any more ("no selected row found to mark for reload").
+ *
+ * @param {String} description - of the time sheet to delete
+ */
+async function verifyGridPanelDeleteRecordsWorks(description) {
     // Wait for the confirmation modal to open (ensures the selected records are captured before the reload below).
     await global.page.waitForSelector('.modal.vue-message-box', {visible: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
 
-    // Regression guard: simulate the broadcast-leak grid reload that detaches the selected record
-    // before deleting is confirmed (guards the GridPanel.deleteRecords scope fix).
-    const markerSet = await global.page.evaluate(() => {
-        window.__e2eReloadMarker = document.querySelector('.t-app-timetracker .x-grid3-row-selected');
+    // the row of the record may be re-rendered by a reload that is still running
+    const row = await global.page.waitForFunction((selector, text) => Array.from(document.querySelectorAll(selector))
+        .find((cell) => cell.textContent.replace(/\s+/g, ' ').trim() === text)?.closest('.x-grid3-row') || null,
+    {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, descriptionSelector, description);
+    await global.page.evaluate((marker) => {
+        window.__e2eReloadMarker = marker;
         window.postal.publish({channel: 'recordchange', topic: 'Timetracker.Timesheet.bulk', data: []});
-        return !!window.__e2eReloadMarker;
-    });
-    if (!markerSet) {
-        throw new Error('Regression guard: no selected row found to mark for reload');
-    }
+    }, row);
     // Wait until the grid re-rendered (old row node removed), proving the record was detached.
     await global.page.waitForFunction(() => {
         return window.__e2eReloadMarker && !document.contains(window.__e2eReloadMarker);

@@ -29,22 +29,28 @@ describe('mainScreen', () => {
         {text:'Stammdaten', id:'coredata'},
         {text:'Zeiterfassung', id:'timetracker'}
     ];
+    // NOTE: the CI hung after an app was opened: the click on the menu button hit while the app was still loading, the
+    //       menu didn't open and the wait for it (30 s default timeout) let the test run into its timeout - and the
+    //       other tests of the file after it. openAppMenu() waits until the button isn't covered and retries.
+    //       Apps that aren't installed are not in the menu: the test reads the apps of the menu once and opens only
+    //       these (a failed click waited 10 s; closing the menu again with Escape didn't work in the CI).
     test('all apps', async () => {
-        await page.waitForSelector('.action_menu.application-menu-btn');
-        for (let i = 0; i < Apps.length; i++) {
-            await expectPuppeteer(page).toClick('.action_menu.application-menu-btn');
-            await page.waitForSelector('.popover-body');
-            try {
-                await expectPuppeteer(page).toClick('.application-menu-item__text', {text: Apps[i].text});
-                await page.waitForSelector('#tine-docked-app-'+Apps[i].id);
-            } catch (e) {
-                //console.log('Application ' + Apps[i] + ' isn\'t install');
+        await lib.openAppMenu(page);
+        const menuApps = await page.$$eval('.application-menu-item__text',
+            (items) => items.filter((item) => item.offsetParent).map((item) => item.textContent.trim()));
+        for (const [index, app] of Apps.filter((app) => menuApps.includes(app.text)).entries()) {
+            // the click on an app closes the menu
+            if (index > 0) {
+                await lib.openAppMenu(page);
             }
+            await lib.clickOnElementWithLabel(page, '.application-menu-item__text', app.text);
+            await page.waitForSelector(`#tine-docked-app-${app.id}`, {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
         }
         await expectPuppeteer(page).toClick('#tine-docked-app-addressbook');
         await page.waitForSelector('.tine-bar__active-app' , {text: 'Adressbuch'});
         await lib.makeScreenshot(page, {path: 'screenshots/StandardBedienhinweise/1_standardbedienhinweise_alle_reiter.png'});
-    })
+    // NOTE: opens 19 apps - 25 seconds in the CI, the default timeout (60 seconds) is tight on a busy runner
+    }, 120000);
 });
 
 describe('usersettings', () => {

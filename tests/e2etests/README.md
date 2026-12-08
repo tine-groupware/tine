@@ -390,6 +390,7 @@ import lib from '../../lib/browser.js';
 | `waitForPageHeader(page, timeout)` | Wait until the main app (dock + bar) is present. |
 | `waitForAppReady(page, timeout)` | Wait until all loading masks are gone and the network is idle. |
 | `refreshGridAndWaitForReady(page, appSelector, timeout)` | Click the grid refresh button and wait until the grid is ready again (`formRefreshGrid` is an alias). |
+| `setQuickFilter(page, appSelector, value, timeout)` | Search the grid of the shown module with its quick filter and wait until it is loaded (`''` clears it). Filter it before looking for the row of a record of the test (many records of other tests, rows of a load before). |
 | `ensureFilterToolbarVisible(page, appSelector, {visible, timeout})` | Ensure the app's filter toolbar is shown or hidden. |
 | `isElementUnblocked(page, selector)` | True if the element is on top at its center (not covered by a modal/mask). |
 | `closeModalDialogs(page, timeoutOverall, timeoutDialogClosed)` | Close any open modal dialogs (used to unblock the app menu). |
