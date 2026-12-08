@@ -1504,9 +1504,12 @@ export default {
                 const el = document.querySelector(sel);
                 return !!el ? el.value.trim() : null;
             }, selector);
+            // JSON shows a list of accepted values as a list and makes empty strings visible.
+            const expectedText = JSON.stringify(expected);
+            const actualText = JSON.stringify(actualValue);
             const debug = isCombo
-                ? `formFillField: unexpected result: selector=${selector} | inputValue=${inputValue} | itemValue=${itemValue} | expected=${expected} | actual=${actualValue}`
-                : `formFillField: unexpected result: selector=${selector} | value=${value} | expected=${expected} | actual=${actualValue}`;
+                ? `formFillField: unexpected result: selector=${selector} | inputValue=${inputValue} | itemValue=${itemValue} | expected=${expectedText} | actual=${actualText}`
+                : `formFillField: unexpected result: selector=${selector} | value=${value} | expected=${expectedText} | actual=${actualText}`;
             console.error(debug);
             throw error;
         }
