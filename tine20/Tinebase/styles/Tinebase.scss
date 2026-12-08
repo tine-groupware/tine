@@ -596,13 +596,9 @@ input, button, select, optgroup, textarea {
   padding-left: 4px;
 }
 
-.dark-mode .tb-markdown-loading {
-  color: #999;
-}
-
+// NOTE: no own text colors in dark mode - its filter inverts the colors of the light mode, so both differ the same
 .dark-mode .tb-markdown-error {
   border-left-color: #ff6666;
-  color: #999;
 }
 
 /* ----- account renderer ------------------------------------------------------------*/
