@@ -2732,6 +2732,9 @@ msgstr "Störung des anzeige Services"
 msgid "Renumber Positions"
 msgstr "Positionen neu nummerieren"
 
+msgid "\"{title}\" without product"
+msgstr "„{title}“ ohne Produkt"
+
 #~ msgid "Manage Products"
 #~ msgstr "Produkte verwalten"
 

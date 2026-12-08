@@ -503,6 +503,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             minListWidth: 500,
             resizable: true,
             forceSelection: false,
+            // the list starts with the title typed (selected): enter adds a position without product, a product is
+            // taken with the arrow keys or the mouse
+            typedTextEntry: (text) => Ext.util.Format.htmlEncode(this.app.formatMessage('"{title}" without product', { title: text })),
         }))
         return this.productPicker
     },
