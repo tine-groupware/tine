@@ -22,12 +22,12 @@ jobs:
     strategy:
       matrix:
         operating-system: [ubuntu-24.04]
-        php-versions: ['8.3', '8.4']
+        php-versions: ['8.4', '8.5']
 
     name: PHP ${{ matrix.php-versions }} Test on ${{ matrix.operating-system }}
     steps:
     - name: Checkout
-      uses: actions/checkout@v2
+      uses: actions/checkout@v7
 
     - name: Install PHP
       uses: shivammathur/setup-php@v2
