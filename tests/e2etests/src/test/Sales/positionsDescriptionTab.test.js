@@ -105,7 +105,8 @@ describe('Tab order of a position: title, description, next cell', () => {
     });
 
     test('a new position: tab from its title edits its description', async () => {
-        // the quick add row: the title (product picker) of a new position, enter adds it and edits its title
+        // the quick add row: the title (product picker) of a new position, enter adds it and the focus stays in the
+        // add row for the next one (fluent add)
         const quickadd = await dialog.evaluateHandle(() => [...document.querySelectorAll('.x-grid3-row .x-grid3-col-title input')]
             .find((el) => el.offsetParent));
         await quickadd.click();
@@ -113,6 +114,13 @@ describe('Tab order of a position: title, description, next cell', () => {
         await dialog.keyboard.type('pos 3');
         await dialog.waitForFunction((el) => el.value === 'pos 3', {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, quickadd);
         await dialog.keyboard.press('Enter');
+        await dialog.waitForFunction((el) => document.activeElement === el && el.value === '',
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, quickadd);
+
+        // the title editor of the new position starts with a click on its title, like for the others
+        const title = await dialog.waitForFunction(() => [...document.querySelectorAll('.sales-document-positiongrid-title')]
+            .find((el) => el.offsetParent && el.textContent.trim() === 'pos 3'), {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
+        await title.click();
         await waitForFocus('cell', 'pos 3');
 
         await dialog.keyboard.press('Tab');
