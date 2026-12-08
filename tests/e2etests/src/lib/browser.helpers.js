@@ -1548,6 +1548,87 @@ export default {
     },
 
     /**
+     * Searches the grid of the shown module with its quick filter (search field of the filter toolbar) and waits until
+     * the grid is loaded with it. An empty value clears the quick filter.
+     *
+     * Use it before looking for the row of a record of the test: the grid may have many records of other tests and runs,
+     * and the rows shown may still be the ones of a load before (e.g. after a dialog saved the record). The load with
+     * the filter renders the rows again.
+     *
+     * @param {puppeteer.Page} page
+     * @param {string} appSelector - The selector of the current app, e.g. ".t-app-purchasing".
+     * @param {string} value - The search text, '' clears the quick filter.
+     * @param {number} timeout=TEST_TIMEOUT_GRID_UPDATED - Time in ms to wait for the grid to be loaded.
+     * @returns {Promise<void>}
+     */
+    setQuickFilter: async function (page, appSelector, value, timeout = this.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
+        this.assertNotAborted('setQuickFilter');
+
+        // NOTE: the toolbars and grids of other modules stay in the DOM as well, hidden by offsets (they have an
+        //       offsetParent) - the ones on the screen are used
+        const input = (await page.evaluateHandle((sel) => [...document.querySelectorAll(`${sel} input.x-form-search-trigger`)]
+            .find((el) => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.right > 0 && rect.bottom > 0; }) || null,
+        appSelector)).asElement();
+        if (!input) {
+            throw new Error(`setQuickFilter: no quick filter shown in "${appSelector}"`);
+        }
+
+        // NOTE: a load of the grid that is still running (e.g. after a dialog saved a record) sets the quick filter to
+        //       the filter it was started with when it is done, the cursor jumps - text typed key by key meanwhile ends
+        //       up garbled ("7846614-copy-existing-E2E-7846614-..."). The text is inserted at once (like pasted), and
+        //       again if a load replaced it.
+        const deadline = Date.now() + timeout;
+        for (;;) {
+            await input.click();
+            await page.keyboard.down('Control');
+            await page.keyboard.press('KeyA');
+            await page.keyboard.up('Control');
+            await page.keyboard.press('Backspace');
+            if (value) {
+                await page.keyboard.sendCharacter(value);
+            }
+            const typed = await page.waitForFunction((el, v) => el.value === v, {timeout: this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, input, value)
+                .then(() => true, () => false);
+            if (typed) {
+                break;
+            }
+            if (Date.now() >= deadline) {
+                throw new Error(`setQuickFilter: the quick filter of "${appSelector}" shows "${await input.evaluate((el) => el.value)}" instead of "${value}"`);
+            }
+        }
+
+        // wait for the load of the grid on the screen with this search (not for a load started before)
+        const loadId = await page.evaluate((sel, v) => {
+            const appEl = document.querySelector(sel);
+            const onScreen = (el) => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.right > 0 && rect.bottom > 0; };
+            const grid = window.Ext?.ComponentMgr.all.items.find((c) => c instanceof Tine.widgets.grid.GridPanel &&
+                c.rendered && c.store && appEl?.contains(c.getEl().dom) && c.getEl().isVisible(true) && onScreen(c.getEl().dom));
+            if (!grid) return null;
+            const id = `e2eQuickFilterLoad${Date.now()}`;
+            const done = (store, records, options) => {
+                if (v && !JSON.stringify(options?.params?.filter ?? store.lastOptions?.params?.filter ?? '').includes(JSON.stringify(v).slice(1, -1))) return;
+                window[id] = true;
+                grid.store.un('load', done);
+            };
+            grid.store.on('load', done);
+            grid.store.on('exception', () => { window[id] = true; }, null, {single: true});
+            return id;
+        }, appSelector, value);
+        if (!loadId) {
+            throw new Error(`setQuickFilter: no grid shown in "${appSelector}"`);
+        }
+        await page.keyboard.press('Enter');
+
+        try {
+            await page.waitForFunction((id) => window[id] === true, {timeout}, loadId);
+        } catch (err) {
+            const error = new Error(`setQuickFilter: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load with "${value}"`);
+            error.cause = err;
+            throw error;
+        }
+    },
+
+    /**
      * Clicks on the grid refresh button and waits until the grid is fully loaded again.
      *
      * Alias for refreshGridAndWaitForReady() to ensure compatibility with old tests.

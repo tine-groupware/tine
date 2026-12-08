@@ -25,7 +25,10 @@ const BUTTON = `${APP} .x-btn-text`;
 // NOTE: the grid stores the visible roles (keys) when a role column is toggled - roles not in there are hidden, so
 //       the roles of the next run (other keys) would be hidden if the state stayed
 const GRID_STATE_ID = 'CrewScheduling-EventMembersGrid';
-const clearGridState = () => global.page.evaluate((stateId) => Ext.state.Manager.clear(stateId), GRID_STATE_ID);
+// NOTE: waits for the clear on the server - Ext.state.Manager.clear() doesn't return the promise of the provider in
+//       all branches. The client reloads after it (beforeAll): a request still running then got no end in the CI,
+//       the network of the page didn't get idle ("pending requests: Tinebase.clearState").
+const clearGridState = () => global.page.evaluate((stateId) => Ext.state.Manager.getProvider().clear(stateId), GRID_STATE_ID);
 
 let data = null;
 
@@ -377,8 +380,10 @@ beforeAll(async () => {
     await page.reload({waitUntil: 'domcontentloaded'});
     await lib.waitForPageHeader(page);
     await lib.closeModalDialogs(page);
-    // Give it some extra time to prevent timeout issues in the CI.
-    await lib.waitForAppReady(page, {networkTimeout: lib.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT') * 2});
+    // NOTE: no wait for the network to get idle - requests of other apps run in the background after the start of the
+    //       client, e.g. Felamimail.cleanupDrafts (after 5 seconds) took 16 seconds in the CI. The app menu waits until
+    //       its button can be clicked, waitForCrewSchedulingLoaded() for the data of crew scheduling.
+    await lib.waitForElement(page, '.tine-viewport-waitcycle', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
 
     await lib.openAppMenu(page);
     await expectPuppeteer(page).toClick('div.application-menu-item__text', {text: 'Dienstplanung'});
