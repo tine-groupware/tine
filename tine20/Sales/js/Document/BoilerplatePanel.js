@@ -5,6 +5,7 @@
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  * @copyright   Copyright (c) 2021 Metaways Infosystems GmbH (http://www.metaways.de)
  */
+import MarkdownToolbarPlugin from "widgets/form/markdownEditor/MarkdownToolbarPlugin";
 
 const BoilerplatePanel = Ext.extend(Ext.Panel, {
     layout: 'form',
@@ -76,7 +77,9 @@ const BoilerplatePanel = Ext.extend(Ext.Panel, {
                     fieldLabel,
                     name,
                     enableKeyEvents: true,
-                    height: 140
+                    height: 140,
+                    // the boilerplates are markdown
+                    plugins: [new MarkdownToolbarPlugin()]
                 });
                 // @TODO sorting
                 this.add(field);

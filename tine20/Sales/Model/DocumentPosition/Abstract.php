@@ -334,6 +334,7 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
             self::FLD_DESCRIPTION               => [
                 self::LABEL                         => 'Description', // _('Description')
                 self::TYPE                          => self::TYPE_FULLTEXT,
+                self::SPECIAL_TYPE                  => self::SPECIAL_TYPE_MARKDOWN,
                 self::QUERY_FILTER                  => true,
                 self::NULLABLE                      => true,
                 self::SHY                           => true,

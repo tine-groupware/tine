@@ -45,7 +45,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             showGroupName: false,
             // enableNoGroups: false,
             enableGroupingMenu: false,
-            hideGroupedColumn: true
+            hideGroupedColumn: true,
+            // the description in the title cell is markdown: a click into its formatted text (e.g. an item of a nested
+            // list) is deeper in the cell than the default 4 levels
+            cellSelectorDepth: 12
         });
 
         // skip defaults
@@ -341,12 +344,13 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     onCellDblClick(grid, row, col, e) {
         // NOTE: Ext.EventObject is reused, remember the clicked element (title or description) now
-        const target = e?.getTarget?.();
+        // NOTE: the description is markdown, the target can be an element of its formatted text
+        const description = e?.getTarget?.('.sales-document-positiongrid-description', 10);
         this.cancelDelayedEditing();
         this.delayedEditing = setTimeout(() => {
             this.delayedEditing = null;
-            if (target && Ext.fly(target).hasClass('sales-document-positiongrid-description')) {
-                this.startDescriptionEditing(row, target);
+            if (description) {
+                this.startDescriptionEditing(row, description);
             } else {
                 this.startEditing(row, col);
             }
@@ -506,7 +510,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     titleRenderer(value, metadata, record) {
         let str = '<div class="sales-document-positiongrid-title">' + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
         if (record.get('description')) {
-            str += '<div class="sales-document-positiongrid-description">' + Tine.Tinebase.EncodingHelper.encode(record.get('description')) + '</div>';
+            // markdown
+            str += '<div class="sales-document-positiongrid-description">' + Tine.Tinebase.common.markdownRenderer(record.get('description')) + '</div>';
         }
         return str;
     },
