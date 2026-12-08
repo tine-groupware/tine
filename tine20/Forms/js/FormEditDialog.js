@@ -12,8 +12,22 @@ import './FormEditPanel'
 import './ResponsesPanel'
 
 /**
- * edit dialog of a form of the app Forms: tab "Form" (name, description, public link, open from / until), tab
- * "Questions" (Tine.Forms.FormEditPanel) and tab "Answers" (Tine.Forms.ResponsesPanel)
+ * the url of the page to fill in a form (Forms_Controller_PublicApi)
+ */
+export const getFormUrl = (formId) => Tine.Tinebase.common.getUrl().replace(/\/+$/, '') +
+  '/Forms/view/form/' + encodeURIComponent(formId)
+
+/**
+ * opens the page to fill in a form in a new tab of the browser (like the website actions of EventManager)
+ */
+export const openFormPage = (formId) => {
+  window.open(getFormUrl(formId), '_blank')
+}
+
+/**
+ * edit dialog of a form of the app Forms: the default dialog of the model (record form: name, public link, open from
+ * / until, template; description in the east panel) with the tabs "Questions" (Tine.Forms.FormEditPanel) and
+ * "Answers" (Tine.Forms.ResponsesPanel), and the actions "Fill in" / "Copy link" for the page to fill in the form
  */
 Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   appName: 'Forms',
@@ -23,8 +37,14 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
   initComponent () {
     this.app = Tine.Tinebase.appMgr.get('Forms')
+    this.formEditPanel = new Tine.Forms.FormEditPanel({ isFormField: false })
     // the form as stored on the server (onAfterRecordLoad())
     this.storedForm = null
+    this.responsesPanel = new Tine.Forms.ResponsesPanel({
+      // the answers belong to the stored questions - the server checks them against these, not against unsaved
+      // changes of the editor (a deleted / hidden question would delete its answer)
+      getForm: () => this.storedForm
+    })
     Tine.Forms.FormEditDialog.superclass.initComponent.call(this)
   },
 
@@ -48,23 +68,48 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     }
   },
 
-  /**
-   * the link of the page to fill in the form
-   */
-  getFormUrl () {
-    return this.record?.id && !this.record.phantom
-      ? Tine.Tinebase.common.getUrl().replace(/\/+$/, '') + '/Forms/view/form/' + this.record.id
-      : null
+  initActions () {
+    Tine.Forms.FormEditDialog.superclass.initActions.apply(this, arguments)
+    this.action_fillIn = new Ext.Action({
+      text: t('Fill in'),
+      tooltip: t('Opens the page to fill in the form in a new tab'),
+      iconCls: 'action_edit',
+      disabled: true,
+      handler: () => openFormPage(this.record.id)
+    })
+    this.action_copyLink = new Ext.Action({
+      text: t('Copy link'),
+      tooltip: t('Copies the link of the page to fill in the form'),
+      iconCls: 'action_copy',
+      disabled: true,
+      handler: () => this.copyLink()
+    })
+    // before the language picker (right) of the default toolbar
+    this.tbarItems = [this.action_fillIn, this.action_copyLink, ...(this.tbarItems || [])]
+  },
+
+  async copyLink () {
+    const url = getFormUrl(this.record.id)
+    try {
+      await navigator.clipboard.writeText(url)
+      // short notice without icon (an alert with its warning icon would look like an error)
+      Ext.ux.MessageBox.msg(t('Copy link'), t('The link was copied.'))
+    } catch (e) {
+      // no clipboard (e.g. not https): the link to copy it by hand
+      Ext.MessageBox.prompt(t('Copy link'), t('Link to fill in the form'), Ext.emptyFn, this, false, url)
+    }
   },
 
   onAfterRecordLoad () {
     Tine.Forms.FormEditDialog.superclass.onAfterRecordLoad.apply(this, arguments)
+    const saved = !!this.record.id && !this.record.phantom
+    this.action_fillIn.setDisabled(!saved || !!this.record.get('is_template'))
+    this.action_copyLink.setDisabled(!saved)
     this.formEditPanel.setValue(this.record.data)
     // a copy: the editor and the record change, this one stays as loaded
     this.storedForm = _.cloneDeep(this.record.data)
-    this.updateLink()
     // the responses are loaded when the tab "Answers" is opened
-    this.responsesPanel.setFormId(this.record.phantom ? null : this.record.id)
+    this.responsesPanel.setFormId(saved ? this.record.id : null)
     // e.g. saved with "Apply": the selected response with the stored questions, its changed answers stay
     this.responsesPanel.refreshForm()
     if (this.responsesPanel.isVisible()) {
@@ -77,101 +122,28 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     this.record.set('items', this.formEditPanel.getValue().items)
   },
 
-  updateLink () {
-    const url = this.getFormUrl()
-    const encode = Ext.util.Format.htmlEncode
-    this.linkBox.setValue(url
-      ? '<a href="' + encode(url) + '" target="_blank" rel="noopener">' + encode(url) + '</a>'
-      : encode(t('The link is available after the form is saved.')))
-  },
-
+  /**
+   * the default tabs of the model (record form, history) plus "Questions" and "Answers" after the first one
+   */
   getFormItems () {
-    const fieldManager = _.bind(
-      Tine.widgets.form.FieldManager.get,
-      Tine.widgets.form.FieldManager,
-      this.appName,
-      this.modelName,
-      _,
-      Tine.widgets.form.FieldManager.CATEGORY_EDITDIALOG
-    )
-
-    this.linkBox = new Ext.form.DisplayField({ fieldLabel: t('Link to fill in the form'), htmlEncode: false })
-    this.formEditPanel = new Tine.Forms.FormEditPanel({ isFormField: false })
-    this.responsesPanel = new Tine.Forms.ResponsesPanel({
-      // the answers belong to the stored questions - the server checks them against these, not against unsaved
-      // changes of the editor (a deleted / hidden question would delete its answer)
-      getForm: () => this.storedForm
-    })
-
-    return {
-      xtype: 'tabpanel',
+    const formItems = Tine.Forms.FormEditDialog.superclass.getFormItems.call(this)
+    formItems.items.splice(1, 0, {
+      title: t('Questions'),
       border: false,
-      plain: true,
-      activeTab: 0,
-      plugins: [{
-        ptype: 'ux.tabpanelkeyplugin'
-      }, {
-        ptype: 'ux.itemregistry',
-        key: [this.app.appName, this.recordClass.getMeta('modelName'), 'EditDialog-TabPanel'].join('-')
-      }],
-      items: [{
-        title: t('Form'),
-        border: false,
-        frame: true,
-        layout: 'form',
-        autoScroll: true,
-        labelAlign: 'top',
-        defaults: { anchor: '100%' },
-        items: [
-          fieldManager('name', { allowBlank: false }),
-          fieldManager('description', { height: 120 }),
-          {
-            xtype: 'fieldset',
-            title: t('Filling in'),
-            autoHeight: true,
-            defaults: { anchor: '100%' },
-            items: [
-              fieldManager('is_public', {
-                boxLabel: t('Anyone with the link may fill in the form (without login)'),
-                hideLabel: true
-              }),
-              {
-                xtype: 'box',
-                cls: 'forms-hint',
-                html: Ext.util.Format.htmlEncode(t('Without the public link only users who may read the form ' +
-                  'fill it in (logged in, one response per user).'))
-              },
-              this.linkBox,
-              fieldManager('valid_from', { anchor: '' }),
-              fieldManager('valid_until', { anchor: '' })
-            ]
-          },
-          fieldManager('is_template', {
-            boxLabel: t('Template (can be copied, not filled in)'),
-            hideLabel: true
-          })
-        ]
-      }, {
-        title: t('Questions'),
-        border: false,
-        frame: true,
-        layout: 'fit',
-        items: [this.formEditPanel]
-      }, {
-        title: t('Answers'),
-        border: false,
-        frame: true,
-        layout: 'fit',
-        items: [this.responsesPanel],
-        listeners: {
-          // the answers are shown with the stored questions (not the unsaved changes of the editor)
-          activate: () => this.responsesPanel.loadIfNeeded()
-        }
-      }, new Tine.widgets.activities.ActivitiesTabPanel({
-        app: this.appName,
-        record_id: this.record.id,
-        record_model: this.appName + '_Model_' + this.recordClass.getMeta('modelName')
-      })]
-    }
+      frame: true,
+      layout: 'fit',
+      items: [this.formEditPanel]
+    }, {
+      title: t('Answers'),
+      border: false,
+      frame: true,
+      layout: 'fit',
+      items: [this.responsesPanel],
+      listeners: {
+        // the answers are shown with the stored questions (not the unsaved changes of the editor)
+        activate: () => this.responsesPanel.loadIfNeeded()
+      }
+    })
+    return formItems
   }
 })

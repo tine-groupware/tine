@@ -145,11 +145,13 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_IS_TEMPLATE           => [
-                self::LABEL                     => 'Is Template', // _('Is Template')
+                self::LABEL                     => 'Template', // _('Template')
                 self::TYPE                      => self::TYPE_BOOLEAN,
                 self::DEFAULT_VAL               => false,
             ],
             self::FLD_ITEMS                 => [
+                // edited in the tab "Questions" of the edit dialog (Tine.Forms.FormEditPanel)
+                self::UI_CONFIG                 => [self::DISABLED => true],
                 self::LABEL                     => 'Items', // _('Items')
                 self::TYPE                      => self::TYPE_RECORDS,
                 self::CONFIG                    => [
