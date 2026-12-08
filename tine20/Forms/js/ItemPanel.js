@@ -8,7 +8,7 @@
  */
 
 import {
-  t, getItemTypes, getTypeName, renderKeyfield, getKeyfieldText, getText, setText, getAllowedFileTypes
+  translate, getItemTypes, getTypeName, renderKeyfield, getKeyfieldText, getText, setText, getAllowedFileTypes
 } from './common'
 import { getOperators } from './rules'
 import DDSortPlugin from 'ux/grid/DDSortPlugin'
@@ -16,13 +16,13 @@ import DDSortPlugin from 'ux/grid/DDSortPlugin'
 const MAX_LEVEL = 5
 
 const getConfigLabels = () => ({
-  max_length: t('Maximum length'),
-  min: t('Minimum'),
-  max: t('Maximum'),
-  integer: t('Whole numbers only'),
-  min_choices: t('Minimum number of answers'),
-  max_choices: t('Maximum number of answers'),
-  node_id: t('File')
+  max_length: translate('Maximum length'),
+  min: translate('Minimum'),
+  max: translate('Maximum'),
+  integer: translate('Whole numbers only'),
+  min_choices: translate('Minimum number of answers'),
+  max_choices: translate('Maximum number of answers'),
+  node_id: translate('File')
 })
 
 const localCombo = (config, data) => new Ext.form.ComboBox({
@@ -93,7 +93,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     const textListeners = { keyup: { fn: onTextChange, buffer: 300 }, change: onTextChange }
 
     this.emptyInfo = new Ext.BoxComponent({
-      html: '<div class="forms-item-empty">' + Ext.util.Format.htmlEncode(t('Select a question on the left or add a new one.')) + '</div>'
+      html: '<div class="forms-item-empty">' + Ext.util.Format.htmlEncode(translate('Select a question on the left or add a new one.')) + '</div>'
     })
 
     // the fields of the question: the record form fields of the model FormItem (Tine.widgets.form.RecordForm, in the
@@ -175,15 +175,15 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     const columns = [{
       id: 'item_id',
       dataIndex: 'item_id',
-      header: t('Question'),
+      header: translate('Question'),
       width: 200,
       editor: itemEditor,
       renderer: (value) => Ext.util.Format.htmlEncode(
-        getText(this.formEditPanel.getItemData(value)?.label, this.getLang()) || t('(unknown question)'))
+        getText(this.formEditPanel.getItemData(value)?.label, this.getLang()) || translate('(unknown question)'))
     }, {
       id: 'operator',
       dataIndex: 'operator',
-      header: t('Condition'),
+      header: translate('Condition'),
       width: 120,
       editor: operatorEditor,
       // keyfield ruleOperator of Forms (html encoded)
@@ -191,7 +191,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     }, {
       id: 'answer',
       dataIndex: 'answer',
-      header: t('Answer'),
+      header: translate('Answer'),
       renderer: (value, meta, record) => {
         const refItem = this.formEditPanel.getItemData(record.get('item_id'))
         if (this.itemTypes[refItem?.type]?.hasChoices) {
@@ -224,7 +224,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     }
 
     const grid = new Ext.grid.EditorGridPanel({
-      fieldLabel: t('Conditions'),
+      fieldLabel: translate('Conditions'),
       anchor: '100%',
       store,
       cm,
@@ -233,15 +233,15 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       autoExpandColumn: 'answer',
       disableOneColumnLayout: true,
       enableHdMenu: false,
-      viewConfig: { markDirty: false, emptyText: t('No rules yet.'), deferEmptyText: false },
+      viewConfig: { markDirty: false, emptyText: translate('No rules yet.'), deferEmptyText: false },
       sm: new Ext.grid.RowSelectionModel({ singleSelect: true }),
       tbar: [{
-        text: t('Add rule'),
+        text: translate('Add rule'),
         iconCls: 'action_add',
         handler: () => {
           const items = this.formEditPanel.getRuleItems(this.record?.get('id'))
           if (!items.length) {
-            Ext.Msg.alert(t('Rules'), t('There is no other question with an answer yet.'))
+            Ext.Msg.alert(translate('Rules'), translate('There is no other question with an answer yet.'))
             return
           }
           const refItem = items[0]
@@ -256,7 +256,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
           this.commit()
         }
       }, {
-        text: t('Delete rule'),
+        text: translate('Delete rule'),
         iconCls: 'action_delete',
         handler: () => {
           const selected = grid.getSelectionModel().getSelected()
@@ -332,7 +332,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     this.choiceLabelEditor = field('label', { isConfigured: true })
 
     const grid = new Tine.widgets.grid.QuickaddGridPanel({
-      fieldLabel: t('Answers'),
+      fieldLabel: translate('Answers'),
       anchor: '100%',
       height: 200,
       frame: false,
@@ -349,7 +349,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       enableDragDrop: true,
       ddGroup: 'forms-choices-' + Ext.id(),
       plugins: [new DDSortPlugin({ ddSortCol: 'sorting', onAfterSort: () => this.commit() })],
-      viewConfig: { markDirty: false, emptyText: t('No answers yet.'), deferEmptyText: false },
+      viewConfig: { markDirty: false, emptyText: translate('No answers yet.'), deferEmptyText: false },
       // own toolbar with the remove action only (no search combo of the picker grid)
       enableTbar: false,
       tbar: [],
@@ -362,7 +362,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
         column('price', { width: 90, editor: field('price'), quickaddField: field('price') }),
         column('total_places', {
           width: 90,
-          tooltip: t('Leave empty for an unlimited number of places.'),
+          tooltip: translate('Leave empty for an unlimited number of places.'),
           editor: field('total_places'),
           quickaddField: field('total_places')
         }),
@@ -417,7 +417,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
    */
   beforeRemoveChoice (record) {
     if (record.get('booked_places') > 0) {
-      Ext.Msg.alert(t('Delete answer'), t('This answer has been chosen and cannot be deleted.'))
+      Ext.Msg.alert(translate('Delete answer'), translate('This answer has been chosen and cannot be deleted.'))
       return false
     }
     const choiceId = record.get('id')
@@ -479,7 +479,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       layout: 'hbox',
       height: 26,
       items: [nameField, { xtype: 'spacer', width: 10 }, new Tine.widgets.form.FileUploadButton({
-        text: t('Upload file'),
+        text: translate('Upload file'),
         iconCls: 'action_attach',
         scale: 'small',
         iconAlign: 'left',
@@ -498,7 +498,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     field.setFileValue = (config) => {
       field.fileValue = { node_id: config?.node_id || null, file_name: config?.file_name || null }
       nameField.setValue(Ext.util.Format.htmlEncode(field.fileValue.file_name ||
-        (field.fileValue.node_id ? t('(file)') : t('No file yet'))))
+        (field.fileValue.node_id ? translate('(file)') : translate('No file yet'))))
     }
     return field
   },
@@ -547,9 +547,9 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       this.typeCombo.setValue(data.type)
       this.typeCombo.setDisabled(!this.formEditPanel.isNewItem(data.id))
 
-      const labelName = type.expectsAnswer ? t('Question') : (data.type === 'section' ? t('Section title') : t('Title'))
+      const labelName = type.expectsAnswer ? translate('Question') : (data.type === 'section' ? translate('Section title') : translate('Title'))
       this.setFieldLabel(this.labelField, labelName)
-      this.setFieldLabel(this.descriptionField, data.type === 'text' ? t('Text') : t('Description'))
+      this.setFieldLabel(this.descriptionField, data.type === 'text' ? translate('Text') : translate('Description'))
       const recordClass = Tine.Tinebase.data.RecordMgr.get('Forms', 'FormItem')
       for (const field of [this.labelField, this.descriptionField]) {
         field.configure(recordClass)

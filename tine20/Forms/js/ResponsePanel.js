@@ -11,7 +11,7 @@ import FormatMessage from 'format-message'
 import { createBootstrap } from 'bootstrap-vue-next'
 import FormFill from './vue/FormFill.vue'
 import {
-  getApp, t, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes
+  getApp, translate, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes
 } from './common'
 import { createAnswerState, toAnswers } from './vue/formFill'
 
@@ -128,7 +128,7 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
           return null
         }
         if (!(this.fillProps.form.items || []).length) {
-          return h('div', { class: 'forms-response-empty' }, t('The form has no questions yet.'))
+          return h('div', { class: 'forms-response-empty' }, translate('The form has no questions yet.'))
         }
         return h(FormFill, {
           ...this.fillProps,
@@ -221,7 +221,7 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
       if (url) {
         window.open(url, '_blank')
       } else {
-        Ext.Msg.alert(t('Open file'), t('The file could not be opened.'))
+        Ext.Msg.alert(translate('Open file'), translate('The file could not be opened.'))
       }
     }
   },

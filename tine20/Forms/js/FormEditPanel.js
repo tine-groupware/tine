@@ -10,7 +10,7 @@
 import DDSortPlugin from 'ux/grid/DDSortPlugin'
 import { getLocalizedLangPicker } from 'widgets/form/LocalizedLangPicker'
 import {
-  t, getItemTypes, getTypeNames, renderKeyfield, getText, getDefaultLanguage, getOriginalJson, getOriginalValue
+  translate, getItemTypes, getTypeNames, renderKeyfield, getText, getDefaultLanguage, getOriginalJson, getOriginalValue
 } from './common'
 import ItemPanel from './ItemPanel'
 import './ResponsePanel'
@@ -84,31 +84,31 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       }))
     })
     this.actionDelete = new Ext.Action({
-      text: t('Delete'),
+      text: translate('Delete'),
       iconCls: 'action_delete',
       disabled: true,
       handler: this.onDeleteItem,
       scope: this
     })
     this.actionOutdent = new Ext.Action({
-      text: t('Indent less'),
+      text: translate('Indent less'),
       disabled: true,
       handler: () => this.changeLevel(-1)
     })
     this.actionIndent = new Ext.Action({
-      text: t('Indent more'),
+      text: translate('Indent more'),
       disabled: true,
       handler: () => this.changeLevel(1)
     })
     this.previewButton = new Ext.Button({
-      text: t('Preview'),
+      text: translate('Preview'),
       iconCls: 'action_preview',
       enableToggle: true,
       toggleHandler: (btn, pressed) => this.showPreview(pressed)
     })
 
     this.tbar = [{
-      text: t('Add question'),
+      text: translate('Add question'),
       iconCls: 'action_add',
       menu: this.addMenu
     }, this.actionDelete, '-', this.actionOutdent, this.actionIndent, '-', this.previewButton]
@@ -176,7 +176,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       sm: new Ext.grid.RowSelectionModel({ singleSelect: true }),
       viewConfig: {
         markDirty: false,
-        emptyText: t('No questions yet - add one with "Add question".'),
+        emptyText: translate('No questions yet - add one with "Add question".'),
         deferEmptyText: false
       },
       columns: [{
@@ -188,12 +188,12 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       }, {
         id: 'label',
         dataIndex: 'label',
-        header: t('Question'),
+        header: translate('Question'),
         renderer: (value, meta, record) => this.renderItemLabel(record)
       }, {
         id: 'type',
         dataIndex: 'type',
-        header: t('Type'),
+        header: translate('Type'),
         width: 110,
         renderer: (value) => renderKeyfield('itemType', value)
       }],
@@ -212,10 +212,10 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     const indent = (Math.min(Math.max(parseInt(record.get('level'), 10) || 1, 1), MAX_LEVEL) - 1) * 16
     const flags = []
     if (type.expectsAnswer && record.get('required') === 'yes') {
-      flags.push('<span class="forms-flag-required" ext:qtip="' + t('Required') + '">*</span>')
+      flags.push('<span class="forms-flag-required" ext:qtip="' + translate('Required') + '">*</span>')
     }
     if (record.get('required') === 'if' || record.get('visibility') === 'if') {
-      flags.push('<span class="forms-flag-rules" ext:qtip="' + t('Has rules') + '">' + t('if') + '</span>')
+      flags.push('<span class="forms-flag-rules" ext:qtip="' + translate('Has rules') + '">' + translate('if') + '</span>')
     }
     const text = label
       ? Ext.util.Format.htmlEncode(label)
@@ -319,8 +319,8 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
 
     if (referencing.length) {
       Ext.MessageBox.confirm(
-        t('Delete question'),
-        t('Rules of other questions refer to this question. These rules will be deleted as well. Continue?'),
+        translate('Delete question'),
+        translate('Rules of other questions refer to this question. These rules will be deleted as well. Continue?'),
         (btn) => { if (btn === 'yes') doDelete() }
       )
     } else {
@@ -445,7 +445,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
   },
 
   markInvalid (msg) {
-    Ext.Msg.alert(t('Form'), msg)
+    Ext.Msg.alert(translate('Form'), msg)
   },
 
   clearInvalid: Ext.emptyFn,

@@ -1,0 +1,475 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Tine 2.0 - Forms\n"
+"POT-Creation-Date: 2008-05-17 22:12+0100\n"
+"PO-Revision-Date: 2008-07-29 21:14+0100\n"
+"Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
+"Language-Team: Tine 2.0 Translators\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Poedit-Language: German\n"
+"X-Poedit-Country: \n"
+"X-Poedit-SourceCharset: utf-8\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+msgid "Available Languages"
+msgstr "Verfügbare Sprachen"
+
+msgid "List of the languages in which the texts of forms are available."
+msgstr "Liste der Sprachen, in denen die Texte der Formulare verfügbar sind."
+
+msgid "Item Type"
+msgstr "Fragetyp"
+
+msgid "Types of the items of a form"
+msgstr "Typen der Fragen eines Formulars"
+
+msgid "Section"
+msgstr "Abschnitt"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Short answer"
+msgstr "Kurze Antwort"
+
+msgid "Paragraph"
+msgstr "Absatz"
+
+msgid "Number"
+msgstr "Zahl"
+
+msgid "Single choice"
+msgstr "Einfachauswahl"
+
+msgid "Multiple choice"
+msgstr "Mehrfachauswahl"
+
+msgid "Dropdown"
+msgstr "Auswahlliste"
+
+msgid "Consent"
+msgstr "Zustimmung"
+
+msgid "Acknowledge file"
+msgstr "Datei zur Kenntnisnahme"
+
+msgid "File upload"
+msgstr "Datei-Upload"
+
+msgid "Required"
+msgstr "Pflichtfrage"
+
+msgid "Whether an item of a form must be answered"
+msgstr "Ob eine Frage eines Formulars beantwortet werden muss"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "No"
+msgstr "Nein"
+
+msgid "If the rules match"
+msgstr "Wenn die Regeln zutreffen"
+
+msgid "Visibility"
+msgstr "Sichtbarkeit"
+
+msgid "When an item of a form is shown"
+msgstr "Wann eine Frage eines Formulars angezeigt wird"
+
+msgid "Always"
+msgstr "Immer"
+
+msgid "Rule Match"
+msgstr "Regelverknüpfung"
+
+msgid "How the rules of an item of a form are combined"
+msgstr "Wie die Regeln einer Frage eines Formulars verknüpft werden"
+
+msgid "One or more conditions are fulfilled"
+msgstr "Eine oder mehrere Bedingungen sind erfüllt"
+
+msgid "All conditions are fulfilled"
+msgstr "Alle Bedingungen sind erfüllt"
+
+msgid "Rule Operator"
+msgstr "Regeloperator"
+
+msgid "Operators of the rules of an item of a form"
+msgstr "Operatoren der Regeln einer Frage eines Formulars"
+
+msgid "is chosen"
+msgstr "ist ausgewählt"
+
+msgid "is not chosen"
+msgstr "ist nicht ausgewählt"
+
+msgid "is answered"
+msgstr "ist beantwortet"
+
+msgid "is not answered"
+msgstr "ist nicht beantwortet"
+
+msgid "is"
+msgstr "ist"
+
+msgid "is not"
+msgstr "ist nicht"
+
+msgid "greater or equal to"
+msgstr "größer oder gleich"
+
+msgid "smaller than"
+msgstr "kleiner als"
+
+#, python-format, php-format
+msgid "The question \"%s\" has answers and cannot be deleted."
+msgstr "Die Frage \"%s\" hat Antworten und kann nicht gelöscht werden."
+
+#, python-format, php-format
+msgid "The answer \"%s\" has been chosen and cannot be deleted."
+msgstr "Die Antwort \"%s\" wurde gewählt und kann nicht gelöscht werden."
+
+msgid "Please upload the file again."
+msgstr "Bitte laden Sie die Datei erneut hoch."
+
+msgid "This type of file is not allowed."
+msgstr "Dieser Dateityp ist nicht erlaubt."
+
+msgid "This answer does not belong to the form."
+msgstr "Diese Antwort gehört nicht zum Formular."
+
+msgid "Please answer this question."
+msgstr "Bitte beantworten Sie diese Frage."
+
+#, python-format, php-format
+msgid "There are no places left for \"%s\"."
+msgstr "Für \"%s\" sind keine Plätze mehr frei."
+
+msgid "Please check your answers"
+msgstr "Bitte prüfen Sie Ihre Antworten"
+
+msgid "Forms"
+msgstr "Formulare"
+
+msgid "Upload failed"
+msgstr "Hochladen fehlgeschlagen"
+
+msgid "The file could not be uploaded."
+msgstr "Die Datei konnte nicht hochgeladen werden."
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Indent less"
+msgstr "Weniger einrücken"
+
+msgid "Indent more"
+msgstr "Mehr einrücken"
+
+msgid "Preview"
+msgstr "Vorschau"
+
+msgid "Add question"
+msgstr "Frage hinzufügen"
+
+msgid "No questions yet - add one with \"Add question\"."
+msgstr "Noch keine Fragen - fügen Sie eine mit \"Frage hinzufügen\" hinzu."
+
+msgid "Question"
+msgstr "Frage"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "Has rules"
+msgstr "Hat Regeln"
+
+msgid "if"
+msgstr "wenn"
+
+msgid "Delete question"
+msgstr "Frage löschen"
+
+msgid "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
+msgstr "Regeln anderer Fragen beziehen sich auf diese Frage. Diese Regeln werden ebenfalls gelöscht. Fortfahren?"
+
+msgid "Form"
+msgid_plural "Forms"
+msgstr[0] "Formular"
+msgstr[1] "Formulare"
+
+msgid "equals"
+msgstr "ist gleich"
+
+msgid "does not equal"
+msgstr "ist ungleich"
+
+msgid "is at least"
+msgstr "ist mindestens"
+
+msgid "is less than"
+msgstr "ist kleiner als"
+
+msgid "Maximum length"
+msgstr "Maximale Länge"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Whole numbers only"
+msgstr "Nur ganze Zahlen"
+
+msgid "Minimum number of answers"
+msgstr "Mindestanzahl Antworten"
+
+msgid "Maximum number of answers"
+msgstr "Höchstanzahl Antworten"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "Select a question on the left or add a new one."
+msgstr "Wählen Sie links eine Frage aus oder fügen Sie eine neue hinzu."
+
+msgid "(unknown question)"
+msgstr "(unbekannte Frage)"
+
+msgid "Condition"
+msgstr "Bedingung"
+
+msgid "Answer"
+msgid_plural "Answers"
+msgstr[0] "Antwort"
+msgstr[1] "Antworten"
+
+msgid "Conditions"
+msgstr "Bedingungen"
+
+msgid "No rules yet."
+msgstr "Noch keine Regeln."
+
+msgid "Add rule"
+msgstr "Regel hinzufügen"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "There is no other question with an answer yet."
+msgstr "Es gibt noch keine andere Frage mit einer Antwort."
+
+msgid "Delete rule"
+msgstr "Regel löschen"
+
+msgid "Answers"
+msgstr "Antworten"
+
+msgid "No answers yet."
+msgstr "Noch keine Antworten."
+
+msgid "Leave empty for an unlimited number of places."
+msgstr "Leer lassen für eine unbegrenzte Anzahl an Plätzen."
+
+msgid "Delete answer"
+msgstr "Antwort löschen"
+
+msgid "This answer has been chosen and cannot be deleted."
+msgstr "Diese Antwort wurde gewählt und kann nicht gelöscht werden."
+
+msgid "Upload file"
+msgstr "Datei hochladen"
+
+msgid "(file)"
+msgstr "(Datei)"
+
+msgid "No file yet"
+msgstr "Noch keine Datei"
+
+msgid "Section title"
+msgstr "Abschnittstitel"
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "The form has no questions yet."
+msgstr "Das Formular hat noch keine Fragen."
+
+msgid "Open file"
+msgstr "Datei öffnen"
+
+msgid "The file could not be opened."
+msgstr "Die Datei konnte nicht geöffnet werden."
+
+#, python-brace-format
+msgid "Please enter at most {max} characters."
+msgstr "Bitte geben Sie höchstens {max} Zeichen ein."
+
+msgid "Please enter a number."
+msgstr "Bitte geben Sie eine Zahl ein."
+
+msgid "Please enter a whole number."
+msgstr "Bitte geben Sie eine ganze Zahl ein."
+
+#, python-brace-format
+msgid "Please enter a number of at least {min}."
+msgstr "Bitte geben Sie eine Zahl von mindestens {min} ein."
+
+#, python-brace-format
+msgid "Please enter a number of at most {max}."
+msgstr "Bitte geben Sie eine Zahl von höchstens {max} ein."
+
+#, python-brace-format
+msgid "Please choose at least {min} answers."
+msgstr "Bitte wählen Sie mindestens {min} Antworten."
+
+#, python-brace-format
+msgid "Please choose at most {max} answers."
+msgstr "Bitte wählen Sie höchstens {max} Antworten."
+
+msgid "There are no places left for this answer."
+msgstr "Für diese Antwort sind keine Plätze mehr frei."
+
+#, python-brace-format
+msgid "{booked} of {total} places booked"
+msgstr "{booked} von {total} Plätzen gebucht"
+
+msgid "fully booked"
+msgstr "ausgebucht"
+
+msgid "Download file"
+msgstr "Datei herunterladen"
+
+msgid "Uploaded file"
+msgstr "Hochgeladene Datei"
+
+msgid "Remove file"
+msgstr "Datei entfernen"
+
+msgid "Uploading ..."
+msgstr "Wird hochgeladen ..."
+
+msgid "GENDER_Answer"
+msgstr "female"
+
+msgid "Chosen Answers"
+msgstr "Gewählte Antworten"
+
+msgid "Yes / No"
+msgstr "Ja / Nein"
+
+msgid "Question (copy)"
+msgstr "Frage (Kopie)"
+
+msgid "Answer (copy)"
+msgstr "Antwort (Kopie)"
+
+msgid "GENDER_Choice"
+msgstr "female"
+
+msgid "Choice"
+msgid_plural "Choices"
+msgstr[0] "Antwortmöglichkeit"
+msgstr[1] "Antwortmöglichkeiten"
+
+msgid "Sorting"
+msgstr "Sortierung"
+
+msgid "Price"
+msgstr "Preis"
+
+msgid "Total Places"
+msgstr "Plätze gesamt"
+
+msgid "Booked Places"
+msgstr "Gebuchte Plätze"
+
+msgid "GENDER_Form Item"
+msgstr "female"
+
+msgid "Form Item"
+msgid_plural "Form Items"
+msgstr[0] "Frage"
+msgstr[1] "Fragen"
+
+msgid "Rules apply if"
+msgstr "Regeln gelten, wenn"
+
+msgid "Indentation"
+msgstr "Einrückung"
+
+msgid "Config"
+msgstr "Einstellungen"
+
+msgid "Choices"
+msgstr "Antwortmöglichkeiten"
+
+msgid "GENDER_Form"
+msgstr "neuter"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Is Template"
+msgstr "Vorlage"
+
+msgid "Items"
+msgstr "Fragen"
+
+msgid "GENDER_Form Response"
+msgstr "female"
+
+msgid "Form Response"
+msgid_plural "Form Responses"
+msgstr[0] "Rückmeldung"
+msgstr[1] "Rückmeldungen"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "GENDER_Rule"
+msgstr "female"
+
+msgid "Rule"
+msgid_plural "Rules"
+msgstr[0] "Regel"
+msgstr[1] "Regeln"
+
+msgid "Item"
+msgstr "Frage"
+
+msgid "Operator"
+msgstr "Operator"
+
+msgid "Value"
+msgstr "Wert"
+
+#~ msgid "Places"
+#~ msgstr "Plätze"
+
+#~ msgid "Empty: no limit"
+#~ msgstr "Leer: unbegrenzt"
+
+#~ msgid "Booked"
+#~ msgstr "Gebucht"
+
+#~ msgid "Add answer"
+#~ msgstr "Antwort hinzufügen"
+
+#~ msgid "Move up"
+#~ msgstr "Nach oben"
+
+#~ msgid "Move down"
+#~ msgstr "Nach unten"
+
+#, python-brace-format
+#~ msgid "{0} of {1} places booked"
+#~ msgstr "{0} von {1} Plätzen gebucht"

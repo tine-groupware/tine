@@ -112,10 +112,10 @@ const isNumber = (value) => String(value).trim() !== '' && isFinite(Number(value
 /**
  * the errors of the shown questions (item id => message), like the server checks them
  *
- * @param {Function} t (message, params) => translated message (format-message syntax)
+ * @param {Function} formatMessage (message, params) => translated message (format-message syntax)
  * @param {Set} storedChoiceIds choices of the stored answers (may be chosen also if full)
  */
-export const validate = (form, state, itemTypes, t, storedChoiceIds = new Set()) => {
+export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds = new Set()) => {
   const evaluator = createEvaluator(form, state, itemTypes)
   const errors = {}
   for (const item of getSortedItems(form)) {
@@ -126,7 +126,7 @@ export const validate = (form, state, itemTypes, t, storedChoiceIds = new Set())
     const config = item.config || {}
     if (isEmpty(item, values, itemTypes)) {
       if (evaluator.isRequired(item)) {
-        errors[item.id] = t('Please answer this question.')
+        errors[item.id] = formatMessage('Please answer this question.')
       }
       continue
     }
@@ -135,29 +135,29 @@ export const validate = (form, state, itemTypes, t, storedChoiceIds = new Set())
       case 'long_text': {
         const max = Number(config.max_length) || (item.type === 'short_text' ? 255 : 16383)
         if (String(values.value_text).length > max) {
-          errors[item.id] = t('Please enter at most {max} characters.', { max })
+          errors[item.id] = formatMessage('Please enter at most {max} characters.', { max })
         }
         break
       }
       case 'number': {
         const value = values.value_number
         if (!isNumber(value)) {
-          errors[item.id] = t('Please enter a number.')
+          errors[item.id] = formatMessage('Please enter a number.')
         } else if (config.integer && !Number.isInteger(Number(value))) {
-          errors[item.id] = t('Please enter a whole number.')
+          errors[item.id] = formatMessage('Please enter a whole number.')
         } else if (isNumber(config.min ?? '') && Number(value) < Number(config.min)) {
-          errors[item.id] = t('Please enter a number of at least {min}.', { min: config.min })
+          errors[item.id] = formatMessage('Please enter a number of at least {min}.', { min: config.min })
         } else if (isNumber(config.max ?? '') && Number(value) > Number(config.max)) {
-          errors[item.id] = t('Please enter a number of at most {max}.', { max: config.max })
+          errors[item.id] = formatMessage('Please enter a number of at most {max}.', { max: config.max })
         }
         break
       }
       case 'multi_choice': {
         const count = getChosenIds(values).length
         if (isNumber(config.min_choices ?? '') && count < Number(config.min_choices)) {
-          errors[item.id] = t('Please choose at least {min} answers.', { min: config.min_choices })
+          errors[item.id] = formatMessage('Please choose at least {min} answers.', { min: config.min_choices })
         } else if (isNumber(config.max_choices ?? '') && count > Number(config.max_choices)) {
-          errors[item.id] = t('Please choose at most {max} answers.', { max: config.max_choices })
+          errors[item.id] = formatMessage('Please choose at most {max} answers.', { max: config.max_choices })
         }
         break
       }
@@ -166,7 +166,7 @@ export const validate = (form, state, itemTypes, t, storedChoiceIds = new Set())
       const full = getSortedChoices(item)
         .find((choice) => getChosenIds(values).includes(choice.id) && isChoiceFull(choice, storedChoiceIds))
       if (full) {
-        errors[item.id] = t('There are no places left for this answer.')
+        errors[item.id] = formatMessage('There are no places left for this answer.')
       }
     }
   }
