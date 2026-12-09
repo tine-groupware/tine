@@ -14,16 +14,6 @@ const TYPED_TITLE = `Heading ${suffix}`;
 let ids = null;
 let dialog = null;
 
-// the quick filter of the module shown (the Sales app has one per module)
-const setQuickFilter = async (value) => {
-    const input = await global.page.evaluateHandle(() => [...document.querySelectorAll('.t-app-sales input.x-form-search-trigger')]
-        .find((el) => el.offsetParent));
-    await input.click({clickCount: 3});
-    await global.page.keyboard.press('Backspace');
-    if (value) await input.type(value);
-    await global.page.keyboard.press('Enter');
-};
-
 const getTitles = () => dialog.evaluate(() => [...document.querySelectorAll('.x-grid3-row .sales-document-positiongrid-title')]
     .filter((el) => el.offsetParent).map((el) => el.textContent.trim()));
 
@@ -81,11 +71,11 @@ beforeAll(async () => {
     }, {title: TITLE, productName: PRODUCT});
     await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Rechnungen');
     await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
-    await setQuickFilter(TITLE);
+    await lib.setQuickFilter(global.page, '.t-app-sales', TITLE);
 });
 
 afterAll(async () => {
-    await setQuickFilter('');
+    await lib.setQuickFilter(global.page, '.t-app-sales', '');
     await global.page.evaluate(async ({invoice, customer, product}) => {
         await Tine.Sales.deleteDocument_Invoices([invoice]);
         await Tine.Sales.deleteCustomers([customer]);
