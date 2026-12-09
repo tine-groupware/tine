@@ -1,10 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2018 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Export
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2018-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
  */
 
@@ -114,5 +115,33 @@ class Addressbook_Export_CsvTest extends TestCase
         } finally {
             fclose($fh);
         }
+    }
+
+    /**
+     * "CSV all data" (adb_csv)
+     */
+    public function testCsvExportWithoutDisabledCustomField()
+    {
+        $contact = $this->_createContactWithDisabledCustomField();
+
+        $export = new Addressbook_Export_Csv(new Addressbook_Model_ContactFilter([
+            ['field' => 'id', 'operator' => 'equals', 'value' => $contact->getId()],
+        ]), Addressbook_Controller_Contact::getInstance());
+        $filename = $export->generate();
+        $fh = fopen($filename, 'r');
+        try {
+            $header = fgetcsv($fh, 0, ',', '"', escape: '\\');
+            $row = fgetcsv($fh, 0, ',', '"', escape: '\\');
+        } finally {
+            fclose($fh);
+            unlink($filename);
+        }
+
+        static::assertNotContains('unittest_disabled_cf', $header);
+        // (the system note of the notes column contains the changed custom fields)
+        static::assertNotContains('disabled value', $row);
+        $positionIndex = array_search('unittest_enabled_cf', $header, true);
+        static::assertNotFalse($positionIndex, print_r($header, true));
+        static::assertSame('enabled value', $row[$positionIndex]);
     }
 }

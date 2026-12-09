@@ -1,14 +1,13 @@
 <?php
 
 /**
- * Tinebase Csv Export class
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Tinebase
- * @subpackage    Export
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @subpackage  Export
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * @copyright   Copyright (c) 2007-2021 Metaways Infosystems GmbH (http://www.metaways.de)
- *
  */
 
 /**
@@ -176,8 +175,16 @@ class Tinebase_Export_Csv extends Tinebase_Export_AbstractDeprecated implements 
             $fields = array();
             foreach ($record->getFields() as $key) {
                 if ($key === 'customfields') {
-                    foreach ($this->_getCustomFieldNames() as $cfName) {
-                        $fields[] = $cfName;
+                    // disabled custom fields are not exported
+                    $cfConfigs = Tinebase_CustomField::getInstance()->getCustomFieldsForApplication(
+                        $this->_applicationName,
+                        $this->_modelName
+                    );
+                    /** @var Tinebase_Model_CustomField_Config $cfConfig */
+                    foreach ($cfConfigs as $cfConfig) {
+                        if (! $cfConfig->isDisabled()) {
+                            $fields[] = $cfConfig->name;
+                        }
                     }
                 } else {
                     $fields[] = $key;

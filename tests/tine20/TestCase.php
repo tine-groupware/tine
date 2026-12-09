@@ -1,10 +1,10 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Tests
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2013-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2013-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -976,6 +976,30 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
         /** @var Tinebase_Model_CustomField_Config $result */
         return $result;
+    }
+
+    /**
+     * contact with the values 'enabled value' / 'disabled value' of the custom fields unittest_enabled_cf and
+     * unittest_disabled_cf (disabled in the admin), both without label: exports show the name
+     *
+     * @return Addressbook_Model_Contact
+     */
+    protected function _createContactWithDisabledCustomField(): Addressbook_Model_Contact
+    {
+        $this->_createCustomField('unittest_enabled_cf', definition: ['type' => 'string']);
+        $this->_createCustomField('unittest_disabled_cf', definition: [
+            'type' => 'string',
+            'uiconfig' => ['disabled' => true],
+        ]);
+
+        return Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given' => 'Test Contact',
+            'n_family' => 'Disabled Custom Field',
+            'customfields' => [
+                'unittest_enabled_cf' => 'enabled value',
+                'unittest_disabled_cf' => 'disabled value',
+            ],
+        ]));
     }
 
     /**
