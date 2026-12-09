@@ -503,8 +503,15 @@ var combo = new Ext.form.ComboBox({
                     this.focusClass = focusClass;
                     _.delay(() => {
                         // NOTE: we need to wait until quickadd handlers have run :-/
-                        this.hasFocus = true;
-                        this.startValue = this.getValue();
+                        // NOTE: only if the element still has the focus - it may have lost it meanwhile, e.g. after an
+                        //       add the quickadd row clears its field (select of ClearableComboBox.clearValue), the next
+                        //       title is typed and enter blurs the field: marked as focused again, the quickadd row
+                        //       didn't add that title
+                        const dom = this.el?.dom;
+                        if (dom && dom.ownerDocument.activeElement === dom) {
+                            this.hasFocus = true;
+                            this.startValue = this.getValue();
+                        }
                     }, 500);
                 }, 100)
             }, this);
