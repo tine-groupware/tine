@@ -201,7 +201,14 @@ Ext.ux.grid.QuickaddGridPanel = Ext.extend(Ext.grid.EditorGridPanel, {
                         // if (! column.quickaddField.rendered)
 
                         _.defer(() => {
-                            const cell = me.getView().getCell(row, col).firstElementChild;
+                            // NOTE: the row (and column) of the quickadd record when it was rendered can be another
+                            //       one now - e.g. the positions of a document are inserted before it after the dialog
+                            //       opened: the cell of the first position was emptied and its title was gone
+                            const rowIdx = me.store.indexOf(me.quickaddRecord);
+                            const colIdx = column.id ? me.colModel.getIndexById(column.id) : col;
+                            const cell = rowIdx < 0 || colIdx < 0 ? null
+                                : me.getView().getCell(rowIdx, colIdx)?.firstElementChild;
+                            if (!cell) return;
                             cell.innerHTML = '';
 
                             if (! column.quickaddField.rendered) {
