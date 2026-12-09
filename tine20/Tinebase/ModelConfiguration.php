@@ -360,6 +360,14 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
 
     protected $_isMetadataModelFor = null;
 
+    /**
+     * markdown fields of the model: a single line break is a line break (default of the model, see
+     * Tinebase_Markdown::hasBreaks())
+     *
+     * @var bool|null
+     */
+    protected $_markdownBreaks = null;
+
     protected $_denormalizationConfig = [];
 
     /**
@@ -845,7 +853,8 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
         'copyEditAction', 'copyOmitFields', 'copyResetProperties', 'recordName', 'recordsName', 'appName', 'modelName', 'createModule', 'moduleName',
         'isDependent', 'hasCustomFields', 'hasSystemCustomFields', 'modlogActive', 'hasNotes', 'hasAttachments', 'hasAlarms',
         'idProperty', 'splitButton', 'attributeConfig', 'hasPersonalContainer', 'import', 'export', 'virtualFields',
-        'group', 'multipleEdit', 'multipleEditRequiredRight', 'copyNoAppendTitle', 'denormalizationOf', 'isMetadataModelFor'
+        'group', 'multipleEdit', 'multipleEditRequiredRight', 'copyNoAppendTitle', 'denormalizationOf', 'isMetadataModelFor',
+        'markdownBreaks'
     );
 
     /**

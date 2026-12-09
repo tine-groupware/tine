@@ -223,10 +223,10 @@ Tine.widgets.grid.RendererManager = function() {
                         if (supportedACETypes.indexOf(fieldDefinition.specialType) >= 0) {
                             renderer = getACERenderer(fieldDefinition.specialType);
                         } else if (fieldDefinition.specialType === 'markdown') {
-                            renderer = Tine.Tinebase.common.markdownRenderer;
+                            renderer = Tine.Tinebase.common.getMarkdownRenderer(recordClass, fieldName);
                         }
                     } else if (fieldName === 'description') {
-                        renderer = Tine.Tinebase.common.markdownRenderer;
+                        renderer = Tine.Tinebase.common.getMarkdownRenderer(recordClass, fieldName);
                     }
 
                     break;
@@ -327,11 +327,12 @@ Tine.widgets.grid.RendererManager = function() {
                     const languagesAvailableDef = _.get(recordClass.getModelConfiguration(), 'languagesAvailable')
                     const keyFieldDef = Tine.Tinebase.widgets.keyfield.getDefinition(_.get(languagesAvailableDef, 'config.appName', appName), languagesAvailableDef.name)
                     const translationList = Locale.getTranslationList('Language')
-                    
+                    const markdownRenderer = Tine.Tinebase.common.getMarkdownRenderer(recordClass, fieldName);
+
                     renderer = function renderer(value, metaData, record, rowIndex, colIndex, store) {
                         const lang = store?.localizedLang || keyFieldDef.default
                         const localized = _.find(value, { language: lang })
-                        let text = Tine.Tinebase.common.markdownRenderer(_.get(localized, 'text', ''), metaData, record);
+                        let text = markdownRenderer(_.get(localized, 'text', ''), metaData, record);
 
                         const langCode = lang.toUpperCase();
                         const qtip = i18n._('This is a multilingual field:') + '<br />' + _.reduce(value, (text, localized) => {

@@ -8,6 +8,7 @@
  *
  */
 import { showMarkdownHelp } from './markdownHelpWindow';
+import { hasBreaks } from '../../../util/markdownBreaks';
 
 /**
  * plugin for textareas with markdown content: a wysiwyg editor (tiptap) instead of the textarea, with a toolbar for
@@ -16,7 +17,7 @@ import { showMarkdownHelp } from './markdownHelpWindow';
  * The textarea stays the field: it holds the markdown (getValue / setValue, also of localized fields) and is shown
  * instead of the editor in the source view.
  *
- * usage: fieldManager('description', { plugins: [new MarkdownEditorPlugin()] })
+ * usage: fieldManager('description', { plugins: [new MarkdownEditorPlugin({ model: recordClass, fieldName })] })
  *
  * works with plain and localized textareas (tw-localized-string-text-area), translations: Tinebase
  */
@@ -24,9 +25,27 @@ import { showMarkdownHelp } from './markdownHelpWindow';
 const loadEditor = () => import(/* webpackChunkName: "Tinebase/js/markdownEditor" */ './tiptapMarkdown');
 
 class MarkdownEditorPlugin {
-    constructor() {
+    /**
+     * @param {Object} [config]
+     * @param {String|Function} [config.model] the model of the field (php class name or record class) and
+     * @param {String} [config.fieldName] the field: the line breaks of the field (see util/markdownBreaks)
+     * @param {Boolean} [config.breaks] or the line breaks given: a single line break is a line break
+     */
+    constructor(config = {}) {
         this.i18n = window.i18n;
         this.sourceView = false;
+        this.model = config.model;
+        this.fieldName = config.fieldName;
+        this.breaks = config.breaks;
+    }
+
+    /**
+     * a single line break is a line break (or a space, commonmark)
+     *
+     * @return {Boolean}
+     */
+    hasBreaks() {
+        return typeof this.breaks === 'boolean' ? this.breaks : hasBreaks(this.model, this.fieldName);
     }
 
     init(field) {
@@ -67,6 +86,7 @@ class MarkdownEditorPlugin {
             this.editor = markdownEditor.createMarkdownEditor(this.editorEl.dom, {
                 // the value set meanwhile
                 content: field.getRawValue() || '',
+                markdownBreaks: this.hasBreaks(),
                 editable: this.isEditable() && !this.sourceView,
                 onUpdate: () => this.onEditorUpdate(),
                 onTransaction: () => this.updateButtonState(),
@@ -132,7 +152,7 @@ class MarkdownEditorPlugin {
                 '-',
                 {
                     text: i18n._('Markdown help'),
-                    handler: () => showMarkdownHelp(i18n)
+                    handler: () => showMarkdownHelp(i18n, { breaks: this.hasBreaks() })
                 }
             ]
         });

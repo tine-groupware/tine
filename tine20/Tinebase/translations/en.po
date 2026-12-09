@@ -141,6 +141,24 @@ msgstr "System"
 msgid "Disabled"
 msgstr "Disabled"
 
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Rendering of markdown fields"
+msgstr "Rendering of markdown fields"
+
+msgid "Line breaks"
+msgstr "Line breaks"
+
+msgid "A single line break in a markdown field is a line break (like in GitHub comments). Off: like the CommonMark standard, it is a space - a line break needs two spaces or a backslash at the end of the line."
+msgstr "A single line break in a markdown field is a line break (like in GitHub comments). Off: like the CommonMark standard, it is a space - a line break needs two spaces or a backslash at the end of the line."
+
+msgid "Line breaks per application, model or field"
+msgstr "Line breaks per application, model or field"
+
+msgid "Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field."
+msgstr "Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field."
+
 msgid "Accesslog rotation in days"
 msgstr "Accesslog rotation in days"
 
@@ -3390,9 +3408,6 @@ msgstr "Quote"
 msgid "Link"
 msgstr "Link"
 
-msgid "Markdown"
-msgstr "Markdown"
-
 msgid "Show the markdown source"
 msgstr "Show the markdown source"
 
@@ -3425,6 +3440,9 @@ msgstr "link text"
 
 msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
 msgstr "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+
+msgid "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
+msgstr "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
 
 msgid "You type"
 msgstr "You type"

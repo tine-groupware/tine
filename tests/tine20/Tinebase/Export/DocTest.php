@@ -656,6 +656,136 @@ class Tinebase_Export_DocTest extends TestCase
     }
 
     /**
+     * without breaks (commonmark): a single line break is a space, only the hard line breaks are line breaks
+     *
+     * @dataProvider renderMarkdownWithoutBreaksProvider
+     */
+    public function testRenderMarkdownWithoutBreaks(string $markdown, string $expected): void
+    {
+        $this->assertSame($expected, $this->_readableMarkers(
+            Tinebase_Export_Richtext_DocxMarkdown::toMarkedText($markdown, false)
+        ));
+    }
+
+    public static function renderMarkdownWithoutBreaksProvider(): array
+    {
+        return [
+            'soft line break' => ["a\nb", 'a b'],
+            'hard line breaks' => ["a\\\nb  \nc\nd", "a\nb\nc d"],
+            'paragraphs' => ["a\nb\n\nc", "a b\n\nc"],
+            'list items' => ["- a\n  b\n- c  \n  d", "<li>•\ta b¶<li>•\tc\nd"],
+            'a list interrupts a paragraph' => ["a\n- b", "a¶<li>•\tb"],
+            'heading of two lines' => ["a\nb\n==", '<h1>a b</h1>'],
+            'quote' => ["> a\n> b  \n> c", "\ta b\n\tc"],
+            'escaped backslash: no hard line break' => ["a\\\\\nb", 'a\\ b'],
+        ];
+    }
+
+    public function testRenderMarkdownHtmlWithoutBreaks(): void
+    {
+        $this->assertSame(
+            "<p>a b<br>\nc</p><p>d</p>",
+            Tinebase_Export_Richtext_DocxMarkdown::toHtml("a\nb  \nc\n\nd", false)
+        );
+    }
+
+    public function testRenderMarkdownPlainLinesWithoutBreaks(): void
+    {
+        $this->assertSame(
+            ['a b', 'c', 'd', '- e f', '', 'g'],
+            Tinebase_Export_Richtext_DocxMarkdown::toPlainLines("a\nb  \nc\\\nd\n- e\nf\n\ng", false)
+        );
+    }
+
+    /**
+     * the line breaks of a markdown field: installation overrides (field, model, app), the model config (field, model),
+     * the installation setting, true
+     */
+    public function testMarkdownHasBreaks(): void
+    {
+        $config = Tinebase_Config::getInstance();
+        $original = $config->get(Tinebase_Config::MARKDOWN)->toArray();
+        $modelConfig = Sales_Model_Boilerplate::getConfiguration();
+        $fields = $modelConfig->getFields();
+        $modelBreaks = new ReflectionProperty($modelConfig, '_markdownBreaks');
+        $field = Sales_Model_Boilerplate::FLD_BOILERPLATE;
+        $setConfig = function (bool $breaks, array $overrides) use ($config) {
+            $config->set(Tinebase_Config::MARKDOWN, [
+                Tinebase_Config::MARKDOWN_BREAKS => $breaks,
+                Tinebase_Config::MARKDOWN_BREAKS_OVERRIDES => $overrides,
+            ]);
+        };
+        try {
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(), 'default');
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'default');
+
+            $setConfig(false, []);
+            $this->assertFalse(Tinebase_Markdown::hasBreaks(), 'installation');
+            $this->assertFalse(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'installation');
+
+            // the model config (developer) wins over the installation setting
+            $modelBreaks->setValue($modelConfig, true);
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'model config');
+            $fieldsWithBreaks = $fields;
+            $fieldsWithBreaks[$field][Tinebase_ModelConfiguration_Const::MARKDOWN_BREAKS] = false;
+            $modelConfig->setFields($fieldsWithBreaks);
+            $this->assertFalse(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'field config');
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, 'name'), 'model config');
+
+            // the installation overrides win over the model config, the most specific one wins
+            $setConfig(false, ['Sales' => true]);
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'app');
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Product::class, 'description'), 'app');
+            $this->assertFalse(Tinebase_Markdown::hasBreaks(Addressbook_Model_Contact::class, 'note'), 'other app');
+            $setConfig(false, ['Sales' => true, Sales_Model_Boilerplate::class => false]);
+            $this->assertFalse(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'model');
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Product::class, 'description'), 'app');
+            $setConfig(false, [Sales_Model_Boilerplate::class => false, Sales_Model_Boilerplate::class . '.' . $field => true]);
+            $this->assertTrue(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, $field), 'field');
+            $this->assertFalse(Tinebase_Markdown::hasBreaks(Sales_Model_Boilerplate::class, 'name'), 'model');
+        } finally {
+            $modelBreaks->setValue($modelConfig, null);
+            $modelConfig->setFields($fields);
+            $config->set(Tinebase_Config::MARKDOWN, $original);
+        }
+    }
+
+    /**
+     * renderMarkdownField(): the line breaks of the field - renderMarkdown(): the installation setting or the given one
+     */
+    public function testRenderMarkdownFieldBreaks(): void
+    {
+        $config = Tinebase_Config::getInstance();
+        $original = $config->get(Tinebase_Config::MARKDOWN)->toArray();
+        try {
+            $config->set(Tinebase_Config::MARKDOWN, [
+                Tinebase_Config::MARKDOWN_BREAKS => true,
+                Tinebase_Config::MARKDOWN_BREAKS_OVERRIDES => [
+                    Sales_Model_Boilerplate::class . '.' . Sales_Model_Boilerplate::FLD_BOILERPLATE => false,
+                ],
+            ]);
+            $twig = new Tinebase_Twig(Tinebase_Core::getLocale(), Tinebase_Translation::getTranslation('Tinebase'), [
+                Tinebase_Twig::TWIG_AUTOESCAPE  => false,
+                Tinebase_Twig::TWIG_CACHE       => false,
+                Tinebase_Twig::TWIG_TEMPLATE_CONTEXT => Tinebase_Twig::TEMPLATE_CONTEXT_DOCX,
+                Tinebase_Twig::TWIG_LOADER      => new Twig\Loader\ArrayLoader([
+                    'markdown' => '{{ renderMarkdownField(boilerplate, "boilerplate") }}|'
+                        . '{{ renderMarkdownField(data, "boilerplate", "Sales_Model_Boilerplate") }}|'
+                        . '{{ renderMarkdown(boilerplate.boilerplate) }}|'
+                        . '{{ renderMarkdown(boilerplate.boilerplate, false) }}',
+                ]),
+            ]);
+            $boilerplate = new Sales_Model_Boilerplate([Sales_Model_Boilerplate::FLD_BOILERPLATE => "a\nb"], true);
+            $this->assertSame("a b|a b|a\nb|a b", $twig->load('markdown')->render([
+                'boilerplate' => $boilerplate,
+                'data' => $boilerplate->toArray(),
+            ]));
+        } finally {
+            $config->set(Tinebase_Config::MARKDOWN, $original);
+        }
+    }
+
+    /**
      * the paragraphs of the template paragraph "Note: <placeholder> :end" after the export
      *
      * @return DOMElement[]

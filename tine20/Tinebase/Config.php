@@ -1060,12 +1060,48 @@ class Tinebase_Config extends Tinebase_Config_Abstract
      */
     public const SCHEDULER_USER_TASK_FAIL_NOTIFICATION_THRESHOLD = 'userTaskFailNotificationThreshold';
 
+    /**
+     * markdown fields: line breaks (see Tinebase_Markdown::hasBreaks())
+     */
+    public const MARKDOWN = 'markdown';
+    public const MARKDOWN_BREAKS = 'breaks';
+    public const MARKDOWN_BREAKS_OVERRIDES = 'breaksOverrides';
+
 
     /**
      * (non-PHPdoc)
      * @see tine20/Tinebase/Config/Definition::$_properties
      */
     protected static $_properties = array(
+        self::MARKDOWN => [
+            //_('Markdown')
+            self::LABEL                 => 'Markdown',
+            //_('Rendering of markdown fields')
+            self::DESCRIPTION           => 'Rendering of markdown fields',
+            self::TYPE                  => self::TYPE_OBJECT,
+            self::CLASSNAME             => Tinebase_Config_Struct::class,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::CONTENT               => [
+                self::MARKDOWN_BREAKS           => [
+                    //_('Line breaks')
+                    self::LABEL                 => 'Line breaks',
+                    //_('A single line break in a markdown field is a line break (like in GitHub comments). Off: like the CommonMark standard, it is a space - a line break needs two spaces or a backslash at the end of the line.')
+                    self::DESCRIPTION           => 'A single line break in a markdown field is a line break (like in GitHub comments). Off: like the CommonMark standard, it is a space - a line break needs two spaces or a backslash at the end of the line.',
+                    self::TYPE                  => self::TYPE_BOOL,
+                    self::DEFAULT_STR           => true,
+                ],
+                self::MARKDOWN_BREAKS_OVERRIDES => [
+                    //_('Line breaks per application, model or field')
+                    self::LABEL                 => 'Line breaks per application, model or field',
+                    //_('Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field.')
+                    self::DESCRIPTION           => 'Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field.',
+                    self::TYPE                  => self::TYPE_ARRAY,
+                    self::DEFAULT_STR           => [],
+                ],
+            ],
+        ],
         self::ACCESS_LOG_ROTATION_DAYS => [
             //_('Accesslog rotation in days')
             self::LABEL => 'Accesslog rotation in days',

@@ -22,7 +22,9 @@
  *   strikethrough (~~text~~)
  * - a blank line starts a new paragraph
  * - a line break is a line break (like the web client: gfm with breaks), also the hard line breaks of commonmark
- *   (a backslash or two spaces at the end of the line - the backslash isn't printed)
+ *   (a backslash or two spaces at the end of the line - the backslash isn't printed). Without breaks ($breaks false,
+ *   see Tinebase_Markdown::hasBreaks()) like commonmark: a single line break is a space, only the hard line breaks are
+ *   line breaks
  * Everything else stays text as it is.
  *
  * Two steps, because the twig output of the docx exports gets escaped (json / html, htmlspecialchars) and a
@@ -131,20 +133,20 @@ class Tinebase_Export_Richtext_DocxMarkdown
     /**
      * markdown -> text with markers (step 1)
      */
-    public static function toMarkedText(string $markdown): string
+    public static function toMarkedText(string $markdown, bool $breaks = true): string
     {
         $markdown = preg_replace(self::MARKER_REGEX, '', str_replace(["\r\n", "\r"], "\n", $markdown));
-        return self::_blocks(explode("\n", $markdown));
+        return self::_blocks(explode("\n", $markdown), false, $breaks);
     }
 
     /**
      * markdown -> html: the same as toMarkedText(), as html elements (p, h1, h2, ul, ol, li, blockquote, strong, em, u,
      * s, br) - all text is escaped
      */
-    public static function toHtml(string $markdown): string
+    public static function toHtml(string $markdown, bool $breaks = true): string
     {
         $markdown = preg_replace(self::MARKER_REGEX, '', str_replace(["\r\n", "\r"], "\n", $markdown));
-        return self::_htmlBlocks(explode("\n", $markdown));
+        return self::_htmlBlocks(explode("\n", $markdown), $breaks);
     }
 
     /**
@@ -157,9 +159,9 @@ class Tinebase_Export_Richtext_DocxMarkdown
      *
      * @param string[] $lines
      */
-    protected static function _blocks(array $lines, bool $inQuote = false): string
+    protected static function _blocks(array $lines, bool $inQuote = false, bool $breaks = true): string
     {
-        $blocks = self::_parseBlocks($lines);
+        $blocks = self::_parseBlocks($lines, $breaks);
 
         $result = '';
         $indents = []; // the indents of the open list levels
@@ -212,7 +214,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
                     $result .= preg_replace(
                         '/(^|\n|' . self::PARAGRAPH . ')(?=[^\n' . self::PARAGRAPH . '])/u',
                         '$1' . self::TAB,
-                        self::_blocks($block['lines'], true)
+                        self::_blocks($block['lines'], true, $breaks)
                     );
                     break;
                 default:
@@ -227,7 +229,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
      *
      * @param string[] $lines
      */
-    protected static function _htmlBlocks(array $lines): string
+    protected static function _htmlBlocks(array $lines, bool $breaks = true): string
     {
         $html = '';
         $lists = []; // the open lists: [indent, tag]
@@ -235,7 +237,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
             [, $tag] = array_pop($lists);
             $html .= '</li></' . $tag . '>';
         };
-        foreach (self::_parseBlocks($lines) as $block) {
+        foreach (self::_parseBlocks($lines, $breaks) as $block) {
             if ('item' !== $block['type']) {
                 while ($lists) {
                     $closeList();
@@ -265,7 +267,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
                     $html .= '<' . $tag . '>' . self::_inlineHtml($block['text']) . '</' . $tag . '>';
                     break;
                 case 'quote':
-                    $html .= '<blockquote>' . self::_htmlBlocks($block['lines']) . '</blockquote>';
+                    $html .= '<blockquote>' . self::_htmlBlocks($block['lines'], $breaks) . '</blockquote>';
                     break;
                 default:
                     $html .= '<p>' . self::_inlineHtml($block['text']) . '</p>';
@@ -292,12 +294,12 @@ class Tinebase_Export_Richtext_DocxMarkdown
      * @param string[] $lines
      * @return array[]
      */
-    protected static function _parseBlocks(array $lines): array
+    protected static function _parseBlocks(array $lines, bool $breaks = true): array
     {
         $blocks = [];
         $gap = false;
-        foreach ($lines as $line) {
-            $line = rtrim($line);
+        foreach ($lines as $raw) {
+            $line = rtrim($raw);
             if ('' === $line) {
                 $gap = !empty($blocks);
                 continue;
@@ -305,7 +307,8 @@ class Tinebase_Export_Richtext_DocxMarkdown
             $last = array_key_last($blocks);
             // the type of the block this line can continue
             $previous = $gap || null === $last ? null : $blocks[$last]['type'];
-            if (preg_match('/^ {0,3}> ?(.*)$/', $line, $m)) {
+            // NOTE: the lines of a quote keep their spaces at the end (hard line breaks, see the recursion)
+            if (preg_match('/^ {0,3}> ?(.*)$/', $raw, $m)) {
                 if ('quote' === $previous) {
                     $blocks[$last]['lines'][] = $m[1];
                 } else {
@@ -318,15 +321,21 @@ class Tinebase_Export_Richtext_DocxMarkdown
                 $blocks[] = $item + ['gap' => $gap];
             } elseif ('quote' === $previous) {
                 // lazy continuation of the quote
-                $blocks[$last]['lines'][] = $line;
+                $blocks[$last]['lines'][] = $raw;
             } elseif ('paragraph' === $previous || 'item' === $previous) {
-                // line break within a paragraph / list item (like the web client: gfm with breaks) - also the hard
-                // line breaks of commonmark: two spaces at the end of the line (rtrim) and a backslash (removed)
-                $blocks[$last]['text'] = self::_withoutHardBreakBackslash($blocks[$last]['text']) . "\n"
-                    . ('item' === $previous ? ltrim($line) : $line);
+                // line break within a paragraph / list item: with breaks (like the web client: gfm with breaks) a line
+                // break - else (commonmark) only the hard line breaks are: two spaces at the end of the line (rtrim)
+                // and a backslash (removed). A soft line break is a space then.
+                $text = $blocks[$last]['text'];
+                $next = 'item' === $previous ? ltrim($line) : $line;
+                $blocks[$last]['text'] = $breaks || $blocks[$last]['hardBreak'] || self::_hasHardBreakBackslash($text)
+                    ? self::_withoutHardBreakBackslash($text) . "\n" . $next
+                    : $text . ' ' . ltrim($next);
             } else {
                 $blocks[] = ['type' => 'paragraph', 'text' => $line, 'gap' => $gap];
             }
+            // the last line of the block ends with a hard line break of two spaces (removed by rtrim)
+            $blocks[array_key_last($blocks)]['hardBreak'] = (bool) preg_match('/ {2,}$/', $raw);
             $gap = false;
         }
         return $blocks;
@@ -339,10 +348,24 @@ class Tinebase_Export_Richtext_DocxMarkdown
      *
      * @return string[]
      */
-    public static function toPlainLines(string $markdown): array
+    public static function toPlainLines(string $markdown, bool $breaks = true): array
     {
         $markdown = preg_replace('/^#{1,6}\s+/m', '', str_replace(["\r\n", "\r"], "\n", $markdown));
-        $lines = array_map('rtrim', explode("\n", $markdown));
+        $raws = explode("\n", $markdown);
+        $lines = [];
+        foreach ($raws as $i => $raw) {
+            $line = rtrim($raw);
+            $previous = $i > 0 ? $raws[$i - 1] : '';
+            if (
+                !$breaks && '' !== $line && '' !== trim($previous) && !preg_match('/ {2,}$/', $previous)
+                && !self::_hasHardBreakBackslash(rtrim($previous)) && !self::_startsBlock($line)
+            ) {
+                // without breaks (commonmark): a soft line break is a space
+                $lines[array_key_last($lines)] .= ' ' . ltrim($line);
+                continue;
+            }
+            $lines[] = $line;
+        }
         foreach ($lines as $i => $line) {
             // the backslash only before a following line of the paragraph
             if ('' !== ($lines[$i + 1] ?? '')) {
@@ -358,7 +381,24 @@ class Tinebase_Export_Richtext_DocxMarkdown
      */
     protected static function _withoutHardBreakBackslash(string $text): string
     {
-        return preg_match('/(?<!\\\\)(?:\\\\\\\\)*\\\\$/', $text) ? substr($text, 0, -1) : $text;
+        return self::_hasHardBreakBackslash($text) ? substr($text, 0, -1) : $text;
+    }
+
+    /**
+     * the text ends with a backslash that makes it a hard line break (commonmark) - not one escaped by a backslash
+     */
+    protected static function _hasHardBreakBackslash(string $text): bool
+    {
+        return (bool) preg_match('/(?<!\\\\)(?:\\\\\\\\)*\\\\$/', $text);
+    }
+
+    /**
+     * the line starts a block of its own, also right after a line of a paragraph: a list item, a quote, the underline
+     * of a heading
+     */
+    protected static function _startsBlock(string $line): bool
+    {
+        return (bool) preg_match('/^ {0,3}([-*+] |\d{1,9}[.)] |>|(=+|-+)$)/', $line);
     }
 
     /**

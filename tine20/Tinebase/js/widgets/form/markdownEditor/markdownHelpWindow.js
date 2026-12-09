@@ -44,16 +44,18 @@ const openLinksInNewTab = (el) => {
  * shows a cheat sheet with the markdown syntax (what you type / what you get)
  *
  * @param {Object} i18n gettext (Tinebase)
+ * @param {Object} [options]
+ * @param {Boolean} [options.breaks=true] a single line break is a line break (see util/markdownBreaks)
  * @return {Promise<Ext.Window>}
  */
-const showMarkdownHelp = async (i18n) => {
+const showMarkdownHelp = async (i18n, { breaks = true } = {}) => {
     const enc = Ext.util.Format.htmlEncode;
     const cellStyle = 'padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top;';
 
     const rows = await Promise.all(getExamples(i18n).map(async (markdown) => {
         let result;
         try {
-            result = await parsePurified(markdown);
+            result = await parsePurified(markdown, { breaks });
         } catch (e) {
             result = enc(markdown);
         }
@@ -63,7 +65,9 @@ const showMarkdownHelp = async (i18n) => {
         </tr>`;
     }));
 
-    const intro = i18n._('This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph.');
+    const intro = breaks
+        ? i18n._('This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph.')
+        : i18n._('This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph.');
     const youType = i18n._('You type');
     const youGet = i18n._('You get');
     const html = `<p style="margin-bottom: 10px;">${enc(intro)}</p>
