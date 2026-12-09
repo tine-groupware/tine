@@ -5015,3 +5015,21 @@ msgstr "Right side columns fractional"
 
 msgid "Neighbours only"
 msgstr "Neighbours only"
+
+msgid "Underline"
+msgstr "Underline"
+
+msgid "Strikethrough"
+msgstr "Strikethrough"
+
+msgid "Numbered list"
+msgstr "Numbered list"
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Show the markdown source"
+msgstr "Show the markdown source"
+
+msgid "Address (URL)"
+msgstr "Address (URL)"

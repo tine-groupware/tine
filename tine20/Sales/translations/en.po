@@ -2721,3 +2721,19 @@ msgstr "GENDER_Unit of measure"
 
 msgid "Row"
 msgstr "Row"
+
+msgid "Sorry, the Server did not respond with any data. Please reload your browser, try again or contact your administrator."
+msgstr "Sorry, the Server did not respond with any data. Please reload your browser, try again or contact your administrator."
+
+msgid "Renumber Positions"
+msgstr "Renumber Positions"
+
+#, python-brace-format
+msgid "\"{title}\""
+msgstr "\"{title}\""
+
+msgid "(without product)"
+msgstr "(without product)"
+
+msgid "Show inactive"
+msgstr "Show inactive"

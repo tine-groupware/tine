@@ -5015,3 +5015,21 @@ msgstr ""
 
 msgid "Neighbours only"
 msgstr ""
+
+msgid "Underline"
+msgstr ""
+
+msgid "Strikethrough"
+msgstr ""
+
+msgid "Numbered list"
+msgstr ""
+
+msgid "Markdown"
+msgstr ""
+
+msgid "Show the markdown source"
+msgstr ""
+
+msgid "Address (URL)"
+msgstr ""

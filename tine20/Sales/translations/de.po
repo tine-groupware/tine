@@ -2793,14 +2793,14 @@ msgstr "Erlaubt, die Nummer einer Rechnung im alten Rechnungsmodul manuell zu ve
 
 msgid "Unit of measure"
 msgid_plural "Units of measure"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Maßeinheit"
+msgstr[1] "Maßeinheiten"
 
 msgid "Active"
 msgstr ""
 
 msgid "GENDER_Unit of measure"
-msgstr ""
+msgstr "female"
 
 msgid "Row"
 msgstr "Zeile"
@@ -2824,8 +2824,15 @@ msgid "Renumber Positions"
 msgstr "Positionen neu nummerieren"
 
 #. a title typed in quotes
+#, python-brace-format
 msgid "\"{title}\""
 msgstr "„{title}“"
 
 msgid "(without product)"
 msgstr "(ohne Produkt)"
+
+msgid "Sorry, the Server did not respond with any data. Please reload your browser, try again or contact your administrator."
+msgstr ""
+
+msgid "Show inactive"
+msgstr "Inaktive anzeigen"

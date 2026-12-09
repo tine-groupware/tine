@@ -5035,5 +5035,20 @@ msgstr "Rechte Spalten anteilig"
 msgid "Neighbours only"
 msgstr "Nur Nachbarn"
 
-#~ msgid "Usage:&#160;"
-#~ msgstr "Verwendung:&#160;"
+msgid "Underline"
+msgstr "Unterstrichen"
+
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Show the markdown source"
+msgstr "Markdown-Quelltext anzeigen"
+
+msgid "Address (URL)"
+msgstr "Adresse (URL)"
