@@ -684,6 +684,44 @@ class HumanResources_Controller_DailyWTReportTests extends HumanResources_TestCa
         self::assertEquals(HumanResources_Model_WageType::ID_SICK, $result->working_times->getFirstRecord()->wage_type);
     }
 
+    /**
+     * calculateReportsForAccountId() calculates as cronuser and switches back to the user of the request. When it
+     * has to create cronuser (e.g. the first timesheet saved after an install), the user was not switched back:
+     * the rest of the request ran as cronuser, and the switch back happened at shutdown, where its log write failed
+     * on the closed log stream (output appended to the JSON response).
+     */
+    public function testCalculateReportsForAccountIdRestoresUserWhenCronuserIsCreated(): void
+    {
+        $db = Tinebase_Core::getDb();
+        $cronUserId = $db->fetchOne($db->select()->from(SQL_TABLE_PREFIX . 'accounts', ['id'])
+            ->where($db->quoteIdentifier('login_name') . ' = ?', Tinebase_User::SYSTEM_USER_CRON));
+        if ($cronUserId) {
+            // removed in the transaction of the test only - like a fresh install, where cronuser doesn't exist yet
+            $db->delete(
+                SQL_TABLE_PREFIX . 'group_members',
+                $db->quoteInto($db->quoteIdentifier('account_id') . ' = ?', $cronUserId)
+            );
+            $db->delete(
+                SQL_TABLE_PREFIX . 'accounts',
+                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $cronUserId)
+            );
+        }
+        Tinebase_Cache_PerRequest::getInstance()->reset();
+        Tinebase_Core::getCache()->clean();
+
+        $user = Tinebase_Core::getUser();
+        HumanResources_Controller_DailyWTReport::getInstance()->calculateReportsForAccountId(
+            $user->getId(),
+            Tinebase_DateTime::now()->format('Y-m-d')
+        );
+
+        self::assertSame(
+            $user->accountLoginName,
+            Tinebase_Core::getUser()->accountLoginName,
+            'the user of the request has to be restored after the calculation'
+        );
+    }
+
     protected function _createTimesheets()
     {
         // use TS importer (also creates TAs)
