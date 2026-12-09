@@ -1,11 +1,13 @@
 release_tag() {
     branch="$(echo "$CI_COMMIT_REF_NAME" | sed sI/I-Ig)"
-    tag_prefix="$branch-$(date '+%Y.%m.%d.')"
+    tag_prefix="$branch-$(date '+%Y.%m.%d')"
 
-    last_counter="$(curl -H "Authorization: Bearer $GITLAB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/tags?search=^$tag_prefix" | jq -r '.[].name' | sort --version-sort | tail -n 1 | awk -F '.' '{print $NF}')"
+    # tags are <branch>-<date>-<counter>, e.g. main-2026.12.09-1. Older tags have a dot before the counter
+    # (main-2026.12.09.1), tags made by hand may have either: count both, so no tag of the day is made twice
+    last_counter="$(curl -H "Authorization: Bearer $GITLAB_TOKEN" "$CI_API_V4_URL/projects/$CI_PROJECT_ID/repository/tags?search=^$tag_prefix&per_page=100" | jq -r --arg prefix "$tag_prefix" '.[].name | select(startswith($prefix)) | ltrimstr($prefix) | select(test("^[.-][0-9]+$")) | .[1:]' | sort -n | tail -n 1)"
     counter="$((${last_counter:-0}+1))"
 
-    tag="$tag_prefix$counter"
+    tag="$tag_prefix-$counter"
 
     echo "tag: $tag"
 
