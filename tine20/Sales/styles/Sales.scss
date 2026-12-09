@@ -138,8 +138,22 @@
     background-image:url(../../images/icon-set/icon_undo.svg) !important;
 }
 
+// long titles (e.g. of headings) wrap
 .sales-document-positiongrid-title {
     font-weight: bold;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+// inline editor of the title (DocumentPosition/AbstractGridPanel.js): a textarea as high as the title, the text wraps
+// like the title. NOTE: more specific than .ext-webkit .x-small-editor .x-form-field
+.x-grid-editor.sales-document-positiongrid-title-editor textarea.x-form-field {
+    font-weight: bold;
+    line-height: 13px;
+    overflow-wrap: anywhere;
+    min-height: 0;
+    resize: none;
+    overflow: hidden;
 }
 
 .sales-document-positiongrid-description {

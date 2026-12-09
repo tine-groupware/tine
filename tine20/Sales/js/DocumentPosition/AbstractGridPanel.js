@@ -9,7 +9,7 @@
 import './AbstractEditDialog';
 import DDSortPlugin from 'ux/grid/DDSortPlugin';
 import AbstractMixin from "../Model/Document/AbstractMixin";
-import { getAutoRanges, renumber, standardNumbers } from './numbering';
+import { getAutoRanges, hasSubPositions, renumber, standardNumbers } from './numbering';
 
 const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     autoHeight: true,
@@ -340,7 +340,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
         if (e.record.isProductType() && ['title', 'description'].indexOf(e.field) < 0
             // @FIXME product SET detection
-            && !e.record.get('gross_price') && this.store.find('pos_number', new RegExp(e.record.get('pos_number') + '\\..+')) >= 0) {
+            // NOTE: a position without number has no sub positions by number - an empty number matched all numbers with a
+            //       dot (e.g. a heading changed to a product could not be edited inline)
+            && !e.record.get('gross_price') && hasSubPositions(this.getNumberingPositions(), e.record.id)) {
             e.cancel = true;
         }
 
@@ -484,7 +486,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         this.columns = Object.keys(modelConfig.fields).reduce((columns, fieldName) => {
             const col = colMgr(fieldName, { sortable: false });
             if (col && ['document_id'].indexOf(fieldName) < 0) {
-                if (['type'].indexOf(fieldName) < 0) {
+                if (fieldName === 'title') {
+                    col.editor = this.getTitleEditor(fieldMgr(fieldName, { selectOnFocus: true, blurOnSelect: false }));
+                } else if (['type'].indexOf(fieldName) < 0) {
                     col.editor = Ext.ComponentMgr.create(fieldMgr(fieldName, { selectOnFocus: true, blurOnSelect: false }));
                 }
                 columns.push(col);
@@ -501,9 +505,81 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         Object.assign(this.columns.find((c) => c.dataIndex === 'position_discount_sum') || {},{ header: i18n._('Discount') });
         Object.assign(this.columns.find((c) => c.dataIndex === 'gross_price') || {},{ header: i18n._('Total') });
 
+        // headings, texts, page breaks show no quantity, unit and prices - also not the ones a position kept from a
+        // product type (e.g. a discount of 0, saved before computePrice cleared them)
+        const commercialFields = ['quantity', 'use_actual_quantity', 'unit'].concat(this.recordClass.priceFields);
+        this.columns.filter((col) => commercialFields.indexOf(col.dataIndex) >= 0).forEach((col) => {
+            const renderer = col.renderer || Tine.widgets.grid.RendererManager.prototype.defaultRenderer;
+            col.renderer = function (value, metadata, record) {
+                return record.isProductType() ? renderer.apply(this, arguments) : '';
+            };
+            // NOTE: the currency symbol is passed to the renderer of a money column via transformMetaData (see
+            //       setCurrencySymbol)
+            Object.defineProperty(col.renderer, 'transformMetaData', {
+                get: () => renderer.transformMetaData,
+                set: (fn) => { renderer.transformMetaData = fn; }
+            });
+        });
+
         const colModel = AbstractGridPanel.superclass.getColumnModel.call(this);
 
         return colModel;
+    },
+
+    /**
+     * titles are often long (e.g. of headings): they wrap (see titleRenderer) and are edited in a textarea as high as
+     * the title - a title has no line breaks: enter completes the edit (like in the other cells), pasted line breaks
+     * become spaces
+     *
+     * @param {Object} fieldConfig of the title field
+     * @return {Ext.grid.GridEditor}
+     */
+    getTitleEditor(fieldConfig) {
+        const lineBreaks = /\s*[\r\n]+\s*/g;
+        const field = Ext.ComponentMgr.create(Object.assign(fieldConfig, {
+            xtype: 'textarea',
+            // as high as its text, no extra line - at least as high as the other cell editors
+            grow: true,
+            growMin: 20,
+            growMax: 600,
+            growAppend: '',
+            enterIsSpecial: true,
+            getValue() {
+                const value = Ext.form.TextArea.prototype.getValue.call(this);
+                return _.isString(value) ? value.replace(lineBreaks, ' ') : value;
+            }
+        }));
+        field.on('render', () => {
+            field.el.on('input', () => {
+                const dom = field.el.dom;
+                if (!/[\r\n]/.test(dom.value)) return;
+                // the cursor stays behind the pasted text
+                const cursor = dom.value.slice(0, dom.selectionStart).replace(lineBreaks, ' ').length;
+                dom.value = dom.value.replace(lineBreaks, ' ');
+                dom.setSelectionRange(cursor, cursor);
+                field.autoSize();
+            });
+        });
+
+        const editor = new Ext.grid.GridEditor(field, {
+            cls: 'x-small-editor x-grid-editor sales-document-positiongrid-title-editor'
+        });
+        const getTitleEl = () => editor.boundEl?.child('.sales-document-positiongrid-title');
+        editor.on('startedit', () => {
+            // NOTE: autosize is fired only for a new height - the title of this row needs it as well
+            field.lastHeight = null;
+            field.autoSize();
+        });
+        // the row grows with the editor: the title (below the editor) keeps the height of the textarea, the description
+        // stays below. NOTE: the editor is on top of the cell (with its padding)
+        field.on('autosize', (field, height) => {
+            if (editor.editing && getTitleEl()) {
+                getTitleEl().setStyle('min-height', `${height - editor.boundEl.getPadding('tb')}px`);
+                editor.realign();
+            }
+        });
+        editor.on('hide', () => getTitleEl()?.setStyle('min-height', ''));
+        return editor;
     },
 
     getProductPicker() {

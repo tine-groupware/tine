@@ -232,10 +232,26 @@ const renumber = (positions, autoRangesBefore, moved = new Set()) => {
     return changed
 }
 
+/**
+ * the position has sub positions (e.g. the products of a set): positions with it as parent, or numbered below its
+ * number ("3.1", "3.2" below "3"). A position without number has no sub positions by number.
+ *
+ * @param {Array} positions
+ * @param {String} id of the position
+ * @return {Boolean}
+ */
+const hasSubPositions = (positions, id) => {
+    const number = String(positions.find((position) => position.id === id)?.pos_number ?? '').trim()
+    return positions.some((position) => position.id !== id && (position.parent_id === id
+        || (number !== '' && String(position.pos_number ?? '').startsWith(`${number}.`)
+            && String(position.pos_number).length > number.length + 1)))
+}
+
 export {
     parseNumber,
     formatNumber,
     standardNumbers,
     getAutoRanges,
-    renumber
+    renumber,
+    hasSubPositions
 }
