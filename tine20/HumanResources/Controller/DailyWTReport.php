@@ -1027,26 +1027,31 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
 
     public function calculateReportsForAccountId(string $accountId, string $date): void
     {
+        // Switch back explicitly instead of in the destructor of a Tinebase_RAII: when createSystemUser() has to
+        // create cronuser, it throws and catches an exception while this frame is on the stack. Xdebug (develop mode)
+        // keeps the local variables of the stack of an exception, so an RAII object here outlived its unset(): the
+        // rest of the request ran as cronuser, and the switch back failed at shutdown on the closed log stream.
         $oldUser = Tinebase_Core::getUser();
-        if ($oldUser->accountLoginName !== Tinebase_User::SYSTEM_USER_CRON) {
-            $oldUserRaii = new Tinebase_RAII(function() use($oldUser) {
+        $switchUser = $oldUser->accountLoginName !== Tinebase_User::SYSTEM_USER_CRON;
+        if ($switchUser) {
+            Tinebase_Core::setUser(Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_CRON));
+        }
+
+        try {
+            /** @var HumanResources_Model_Employee $employee */
+            $employee = HumanResources_Controller_Employee::getInstance()->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_Employee::class, [
+                    ['field' => 'account_id', 'operator' => 'equals', 'value' => $accountId],
+                ])
+            )->getFirstRecord();
+
+            if ($employee) {
+                $this->calculateReportsForEmployee($employee, new Tinebase_DateTime($date));
+            }
+        } finally {
+            if ($switchUser) {
                 Tinebase_Core::setUser($oldUser);
-            });
-            $cronUser = Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_CRON);
-            Tinebase_Core::setUser($cronUser);
+            }
         }
-
-        /** @var HumanResources_Model_Employee $employee */
-        $employee = HumanResources_Controller_Employee::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-            HumanResources_Model_Employee::class, [
-                ['field' => 'account_id', 'operator' => 'equals', 'value' => $accountId],
-            ]
-        ))->getFirstRecord();
-
-        if ($employee) {
-            $this->calculateReportsForEmployee($employee, new Tinebase_DateTime($date));
-        }
-
-        unset($oldUserRaii);
     }
 }
