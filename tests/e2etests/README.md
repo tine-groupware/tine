@@ -384,7 +384,7 @@ import lib from '../../lib/browser.js';
 | Helper | Purpose |
 |--------|---------|
 | `clickOnElement(page, selector, options)` | Wait for a visible element (first match) and click it. |
-| `clickOnElementWithLabel(page, selector, label, options)` | Wait for an element whose exact (whitespace-normalized) text equals `label` and click it; retries if the element is re-rendered between lookup and click. |
+| `clickOnElementWithLabel(page, selector, label, options)` | Wait for a visible element whose exact (whitespace-normalized) text equals `label` and click it (elements hidden by offsets, e.g. the grids of other modules, are skipped); retries if the element is re-rendered between lookup and click. |
 | `clickOnElementWaitPageClosed(page, selector, label, options)` | Like `clickOnElementWithLabel`, then waits until the page/popup closes. |
 | `waitForElement(page, selector, options)` | Wait for an element to `exist`, be `visible`, or be `hidden`. |
 | `waitForActionableButton(page, text, timeout, labelSelector)` | Wait until a button with the given text is enabled and laid out. |

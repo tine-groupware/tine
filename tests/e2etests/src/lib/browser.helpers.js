@@ -332,7 +332,8 @@ export default {
 
     /**
      * Waits for an element matching `selector` whose textContent exactly equals `label`
-     * (whitespace-normalized) and is laid out, then clicks it.
+     * (whitespace-normalized) and is laid out and visible, then clicks it. Elements hidden by offsets (e.g. the grids
+     * of the other modules of an app) are skipped.
      * If the element is re-rendered (detached from the document) between lookup and click,
      * the lookup is repeated until the timeout is reached.
      *
@@ -364,11 +365,14 @@ export default {
 
             let handle;
             try {
+                // NOTE: not the elements hidden by offsets (x-hide-offsets: visibility hidden, moved out of sight) - e.g.
+                //       the grids of the other modules of an app stay in the DOM: a row there with the same text (e.g. the
+                //       customer named like the invoice) came first, and clicking it failed until the timeout
                 handle = await page.waitForFunction(
                     (sel, lab) => Array.from(document.querySelectorAll(sel)).find((el) => {
                         const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
                         const r = el.getBoundingClientRect();
-                        return t === lab && r.width > 0 && r.height > 0;
+                        return t === lab && r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
                     }) || null,
                     {timeout: remaining},
                     selector, target
