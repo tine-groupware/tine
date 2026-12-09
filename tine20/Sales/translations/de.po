@@ -635,8 +635,8 @@ msgstr[1] "Zahlungsmittel"
 
 msgid "Unit of measure"
 msgid_plural "Units of measure"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Maßeinheit"
+msgstr[1] "Maßeinheiten"
 
 msgid "Divisions"
 msgstr "Geschäftsbereiche"
@@ -932,6 +932,9 @@ msgstr "Bitte geben Sie eine Beschreibung an"
 msgid "Please wait..."
 msgstr "Bitte warten..."
 
+msgid "Sorry, the Server did not respond with any data. Please reload your browser, try again or contact your administrator."
+msgstr ""
+
 msgid "Confirm Status Change"
 msgstr "Statusübergang bestätigen"
 
@@ -1191,6 +1194,9 @@ msgstr "Titel, Beschreibung, Einheit, Preis und Steuersatz des Produkts in diese
 msgid "Generic"
 msgstr "Generell"
 
+msgid "Renumber Positions"
+msgstr "Positionen neu nummerieren"
+
 msgid "Price"
 msgstr "Preis"
 
@@ -1199,6 +1205,13 @@ msgstr "Rabatt"
 
 msgid "Total"
 msgstr "Gesamt"
+
+#, python-brace-format
+msgid "\"{title}\""
+msgstr "„{title}“"
+
+msgid "(without product)"
+msgstr "(ohne Produkt)"
 
 msgid "Category"
 msgid_plural "Categories"
@@ -1279,6 +1292,9 @@ msgstr "Positionen ausklappen"
 
 msgid "Validate eDocument"
 msgstr "eDokument validieren"
+
+msgid "Show inactive"
+msgstr "Inaktive anzeigen"
 
 msgid "Close"
 msgstr "Schließen"
@@ -2411,7 +2427,7 @@ msgstr[0] "Kartenzahlung"
 msgstr[1] "Kartenzahlungen"
 
 msgid "GENDER_Unit of measure"
-msgstr ""
+msgstr "female"
 
 msgid "VAT exemption reason code"
 msgid_plural "VAT exemption reason codes"
@@ -2728,16 +2744,6 @@ msgstr "Der eDokument Typ wird nicht unterstützt"
 
 msgid "Service disruption of view service"
 msgstr "Störung des anzeige Services"
-
-msgid "Renumber Positions"
-msgstr "Positionen neu nummerieren"
-
-#. a title typed in quotes
-msgid "\"{title}\""
-msgstr "„{title}“"
-
-msgid "(without product)"
-msgstr "(ohne Produkt)"
 
 #~ msgid "Manage Products"
 #~ msgstr "Produkte verwalten"
