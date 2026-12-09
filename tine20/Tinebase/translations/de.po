@@ -3342,7 +3342,7 @@ msgid "Search for {0} ..."
 msgstr "Suche nach {0} ..."
 
 msgid "{recordGender, select, male {No matching {recordsName} found} female {No matching {recordsName} found} other {No matching {recordsName} found}}"
-msgstr "{recordGender, select, male {Kein passender {recordsName} gefunden} female {Keine passende {recordsName} gefunden} other {Kein passendes {recordsName} gefunden}}"
+msgstr "{recordGender, select, male {Keine passenden {recordsName} gefunden} female {Keine passenden {recordsName} gefunden} other {Keine passenden {recordsName} gefunden}}"
 
 msgid "Searching..."
 msgstr "Suche ..."
