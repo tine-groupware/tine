@@ -110,3 +110,4 @@ and follow the instructions of the repo.
 - Apache to version 2.4
 - Valkey to version 9.1
 - Redis to version 7.0
+- OnlyOffice Document Server version 10.0
