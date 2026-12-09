@@ -93,7 +93,7 @@ Neben den im Twig Standard enthaltenen [Funktionen](https://twig.symfony.com/doc
 
 * `relationTranslateModel($model)` 
 
-* `renderMarkdown($text)` gibt Text mit Markdown formatiert aus, z.B. ein Markdown-Feld wie die Beschreibung. Formatiert wird nur in Word-Exporten (docx), sonst wird der Text unverändert ausgegeben. Unterstützt werden nur:
+* `renderMarkdown($text, $breaks)` gibt Text mit Markdown formatiert aus, z.B. ein Markdown-Feld wie die Beschreibung. Formatiert wird nur in Word-Exporten (docx), sonst wird der Text unverändert ausgegeben. `$breaks` ist optional: `true` / `false` legt fest, ob ein einfacher Zeilenumbruch ein Zeilenumbruch ist (siehe unten), ohne Angabe gilt die Einstellung der Installation. Unterstützt werden nur:
     * Überschriften: eine Zeile, unterstrichen mit `===` (Ebene 1) oder `---` (Ebene 2) - fett und größer als der Text des Platzhalters
     * Aufzählungen: Zeilen, die mit `- `, `* ` oder `+ ` beginnen, eingerückt für Unterpunkte
     * nummerierte Listen: Zeilen, die mit `1. ` oder `1) ` beginnen, eingerückt für Unterpunkte; gezählt wird ab der Nummer des ersten Punkts
@@ -108,6 +108,7 @@ Neben den im Twig Standard enthaltenen [Funktionen](https://twig.symfony.com/doc
     Zeilenumbrüche und Absätze:
 
     * Ein Zeilenumbruch bleibt ein Zeilenumbruch, wie in der Anzeige im Web-Client. Ein `\` oder zwei Leerzeichen am Ende der Zeile (der "harte" Zeilenumbruch von Markdown) sind ebenfalls ein Zeilenumbruch, der `\` wird nicht ausgegeben.
+    * Ist die Einstellung "Zeilenumbrüche" für das Feld aus (siehe unten), gilt der CommonMark-Standard: ein einfacher Zeilenumbruch ist ein Leerzeichen, nur `\` oder zwei Leerzeichen am Zeilenende sind ein Zeilenumbruch.
     * Eine Leerzeile beginnt einen neuen Absatz. Jeder Absatz bekommt die Eigenschaften des Absatzes im Template, in dem der Platzhalter steht (Formatvorlage, Einzug, Ausrichtung …).
     * Abstand zwischen den Absätzen: der Wert "Abstand nach" des Template-Absatzes, wenn er direkt am Absatz eingestellt und größer als 0 ist (Absatz → Einzüge und Abstände → Abstand nach). Sonst sind es 4 pt. Ein Abstand aus der Absatzformatvorlage wird dafür nicht verwendet, ebenso wenig ein Abstand von 0.
     * Nach dem letzten Absatz gilt der Abstand des Template-Absatzes, wie ohne Markdown.
@@ -119,6 +120,18 @@ Neben den im Twig Standard enthaltenen [Funktionen](https://twig.symfony.com/doc
     ~~~
 
     Den Abstand zwischen den Absätzen der Beschreibung auf 6 pt setzen: im Template den Absatz mit dem Platzhalter markieren, Absatz → Einzüge und Abstände → Abstand nach: 6 pt. Dieser Abstand steht dann auch nach dem letzten Absatz.
+
+    Einstellung "Zeilenumbrüche" (Tinebase-Konfiguration `markdown`): ob ein einfacher Zeilenumbruch in Markdown-Feldern ein Zeilenumbruch ist (`breaks`, Standard: `true`, wie in GitHub-Kommentaren) oder ein Leerzeichen (`false`, CommonMark). Sie gilt für alle Darstellungen: Web-Client, Editor, Word-Exporte, HTML-Mails und Tabellen-Exporte. Unter `breaksOverrides` lässt sie sich pro Anwendung, Modell oder Feld abweichend festlegen; die genaueste Angabe gilt, auch vor einer Voreinstellung im Modell. Beispiel:
+    ~~~
+    php setup.php --setconfig -- configkey=markdown configvalue='{"breaks":true,"breaksOverrides":{"Sales":false,"Sales_Model_Document_Boilerplate.boilerplate":true}}'
+    ~~~
+
+* `renderMarkdownField($record, $field, $modelName)` wie `renderMarkdown()`, für ein Markdown-Feld eines Datensatzes: mit der Einstellung "Zeilenumbrüche" genau dieses Felds (`renderMarkdown()` kennt das Feld nicht und nimmt die Einstellung der Installation). `$modelName` ist nur nötig, wenn der Datensatz kein Record-Objekt ist.
+
+    Beispiel:  
+    ~~~
+    ${twig:renderMarkdownField(record, 'description')}
+    ~~~
 
 * `renderModel($modelName)` 
 
