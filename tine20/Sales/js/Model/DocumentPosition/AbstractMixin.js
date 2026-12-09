@@ -91,16 +91,7 @@ const AbstractMixin = {
     },
 
     clearPrice() {
-        this.set('unit_price_type', null);
-        this.set('unit_price', null);
-        this.set('position_price', null);
-        this.set('position_discount_type', null);
-        this.set('position_discount_sum', null);
-        this.set('position_discount_percentage', null);
-        this.set('net_price', null);
-        this.set('sales_tax_rate', null);
-        this.set('sales_tax', null);
-        this.set('gross_price', null);
+        this.constructor.priceFields.forEach((fieldName) => this.set(fieldName, null));
     },
 
     computePrice() {
@@ -136,6 +127,12 @@ const AbstractMixin = {
                 this.set('gross_price', this.constructor.toFixed(total + tax));
             }
             this.set('sales_tax', this.constructor.toFixed(tax));
+        } else if (this.get('type')) {
+            // headings, texts, page breaks: no quantity, unit and prices - also not the ones left from a product type
+            // (the position dialog leaves e.g. a discount of 0 when the type is changed)
+            ['quantity', 'unit'].concat(this.constructor.priceFields).forEach((fieldName) => {
+                if ([null, undefined].indexOf(this.get(fieldName)) < 0) this.set(fieldName, null);
+            });
         }
     },
 
@@ -145,6 +142,10 @@ const AbstractMixin = {
 
     statics: {
         toFixed: DocumentMixin.statics.toFixed,
+
+        // the fields of the price of a position (see clearPrice), only product types have them
+        priceFields: ['unit_price_type', 'unit_price', 'position_price', 'position_discount_type', 'position_discount_sum',
+            'position_discount_percentage', 'net_price', 'sales_tax_rate', 'sales_tax', 'gross_price'],
 
         /**
          * unit of a manual product position: piece (H87)

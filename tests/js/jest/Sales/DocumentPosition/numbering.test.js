@@ -1,4 +1,4 @@
-import { parseNumber, formatNumber, standardNumbers, getAutoRanges, renumber } from 'Sales/DocumentPosition/numbering'
+import { parseNumber, formatNumber, standardNumbers, getAutoRanges, renumber, hasSubPositions } from 'Sales/DocumentPosition/numbering'
 
 // positions from [id, pos_number, grouping, parent_id]
 const P = (rows) => rows.map(([id, pos_number, grouping, parent_id]) => ({ id, pos_number, grouping, parent_id }))
@@ -133,5 +133,17 @@ describe('Sales position numbering', () => {
             ['h2', null, '', null], ['s2', null, '', 'h2'], ['b', null, '', null],
         ]), ['h', 'h2']))
         expect([...numbers.entries()]).toEqual([['h', ''], ['a', '1'], ['s', '2'], ['s1', '2.1'], ['h2', ''], ['s2', '1'], ['b', '3']])
+    })
+
+    test('sub positions: by parent or numbered below the number of the position', () => {
+        const positions = P([['h', ''], ['a', '1'], ['s', '2'], ['s1', '2.1'], ['p', '3'], ['p1', null, '', 'p'], ['k', '11'], ['n', null]])
+        expect(hasSubPositions(positions, 's')).toBe(true)
+        expect(hasSubPositions(positions, 'p')).toBe(true)
+        expect(hasSubPositions(positions, 'a')).toBe(false)
+        // "1" has no sub positions in "11.1" or "1."
+        expect(hasSubPositions(P([['a', '1'], ['b', '11.1'], ['c', '1.']]), 'a')).toBe(false)
+        // a position without number (e.g. a heading changed to a product) has none by number
+        expect(hasSubPositions(positions, 'h')).toBe(false)
+        expect(hasSubPositions(positions, 'n')).toBe(false)
     })
 })
