@@ -271,6 +271,9 @@ msgstr ""
 msgid "Adding {0} contacts to lead"
 msgstr ""
 
+msgid "New Lead"
+msgstr ""
+
 msgid "Change type to Customer"
 msgstr ""
 
@@ -299,9 +302,6 @@ msgid "Phone"
 msgstr ""
 
 msgid "Cellphone"
-msgstr ""
-
-msgid "New Lead"
 msgstr ""
 
 msgid "Notifications are enabled"
@@ -353,6 +353,21 @@ msgid "Fax"
 msgstr ""
 
 msgid "Web"
+msgstr ""
+
+msgid "timeframe"
+msgstr ""
+
+msgid "summary"
+msgstr ""
+
+msgid "Total Leads"
+msgstr ""
+
+msgid "Total Turnover"
+msgstr ""
+
+msgid "Total Probable Turnover"
 msgstr ""
 
 msgid "Status"
@@ -451,6 +466,11 @@ msgstr ""
 
 msgid "Organizer"
 msgstr ""
+
+msgid "Lead list"
+msgid_plural "Leads lists"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "GENDER_Lead"
 msgstr ""

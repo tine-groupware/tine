@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=ASCII\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Poedit-Language: en\n"
 "X-Poedit-Country: GB\n"
@@ -271,6 +271,9 @@ msgstr "Select Role"
 msgid "Adding {0} contacts to lead"
 msgstr "Adding {0} contacts to lead"
 
+msgid "New Lead"
+msgstr "New Lead"
+
 msgid "Change type to Customer"
 msgstr "Change type to Customer"
 
@@ -300,9 +303,6 @@ msgstr "Phone"
 
 msgid "Cellphone"
 msgstr "Cellphone"
-
-msgid "New Lead"
-msgstr "New Lead"
 
 msgid "Notifications are enabled"
 msgstr "Notifications are enabled"
@@ -354,6 +354,21 @@ msgstr "Fax"
 
 msgid "Web"
 msgstr "Web"
+
+msgid "timeframe"
+msgstr "timeframe"
+
+msgid "summary"
+msgstr "summary"
+
+msgid "Total Leads"
+msgstr "Total Leads"
+
+msgid "Total Turnover"
+msgstr "Total Turnover"
+
+msgid "Total Probable Turnover"
+msgstr "Total Probable Turnover"
 
 msgid "Status"
 msgstr "Status"
@@ -451,6 +466,11 @@ msgstr "Percent"
 
 msgid "Organizer"
 msgstr "Organizer"
+
+msgid "Lead list"
+msgid_plural "Leads lists"
+msgstr[0] "Lead list"
+msgstr[1] "Leads lists"
 
 msgid "GENDER_Lead"
 msgstr "GENDER_Lead"

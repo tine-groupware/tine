@@ -65,7 +65,7 @@ class Crm_Model_Lead extends Tinebase_Record_NewAbstract
      */
     protected static $_modelConfiguration = [
         'containerName'     => 'Lead list',
-        'containersName'    => 'Leads lists',
+        'containersName'    => 'Leads lists', // ngettext('Lead list', 'Leads lists', n)
         'recordName'        => 'Lead',
         'recordsName'       => 'Leads', // ngettext('Lead', 'Leads', n)
         'hasRelations'      => true,

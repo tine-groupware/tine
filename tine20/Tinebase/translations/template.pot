@@ -488,6 +488,12 @@ msgstr ""
 msgid "LDAP TLS Certificate should not be checked"
 msgstr ""
 
+msgid "LDAP Network Timeout"
+msgstr ""
+
+msgid "LDAP network timeout in seconds (0 = no timeout)"
+msgstr ""
+
 msgid "Contact fields overwritten by LDAP"
 msgstr ""
 
@@ -1019,6 +1025,30 @@ msgstr ""
 msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
 msgstr ""
 
+msgid "External Monitoring"
+msgstr ""
+
+msgid "External Monitoring Service"
+msgstr ""
+
+msgid "Enable Service"
+msgstr ""
+
+msgid "Enables the External Monitoring Service."
+msgstr ""
+
+msgid "Server URL"
+msgstr ""
+
+msgid "Server URL of the External Monitoring Service."
+msgstr ""
+
+msgid "Request Timeout"
+msgstr ""
+
+msgid "External Monitoring Service Request Timeout (in Seconds)."
+msgstr ""
+
 msgid "Tine20 URL"
 msgstr ""
 
@@ -1138,6 +1168,10 @@ msgstr ""
 msgid "%s's personal container"
 msgstr ""
 
+#, php-format
+msgid "%1$s's personal %2$s"
+msgstr ""
+
 msgid "You are not allowed to delete your default container!"
 msgstr ""
 
@@ -1164,6 +1198,12 @@ msgid "Maximum number of users reached."
 msgstr ""
 
 msgid "The new password must be different from the old one."
+msgstr ""
+
+msgid "Shared folders"
+msgstr ""
+
+msgid "My folders"
 msgstr ""
 
 msgid "Bank Holiday Calendar"
@@ -3183,16 +3223,19 @@ msgstr ""
 msgid "Client states"
 msgstr ""
 
-msgid "{numSavedStates, plural, one {# saved state} other {# saved states}}"
-msgstr ""
-
 msgid "Edit states"
 msgstr ""
 
 msgid "Delete All States"
 msgstr ""
 
+msgid "{numSavedStates, plural, one {# saved state} other {# saved states}}"
+msgstr ""
+
 msgid "Delete All States?"
+msgstr ""
+
+msgid "Really delete all client states?"
 msgstr ""
 
 msgid "State List"
@@ -3319,6 +3362,63 @@ msgid "Gets assigned automatically"
 msgstr ""
 
 msgid "Some fields are multilingual. Click here to select the language to display."
+msgstr ""
+
+msgid "bold text"
+msgstr ""
+
+msgid "italic text"
+msgstr ""
+
+msgid "strikethrough text"
+msgstr ""
+
+msgid "Heading"
+msgstr ""
+
+msgid "Subheading"
+msgstr ""
+
+msgid "List item"
+msgstr ""
+
+msgid "First item"
+msgstr ""
+
+msgid "Second item"
+msgstr ""
+
+msgid "link text"
+msgstr ""
+
+msgid "Quote"
+msgstr ""
+
+msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+msgstr ""
+
+msgid "You type"
+msgstr ""
+
+msgid "You get"
+msgstr ""
+
+msgid "Markdown help"
+msgstr ""
+
+msgid "Bold"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Bulleted list"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Preview"
 msgstr ""
 
 msgid "Search for Model..."
@@ -4847,96 +4947,6 @@ msgstr ""
 msgid "Your %1$s Team"
 msgstr ""
 
-msgid "Terms of Service"
-msgstr ""
-
-msgid "Contact Us"
-msgstr ""
-
-msgid "Imprint"
-msgstr ""
-
-msgid "Shared folders"
-msgstr ""
-
-msgid "redirecting..."
-msgstr ""
-
-msgid "Right side columns fractional"
-msgstr ""
-
-msgid "Neighbours only"
-msgstr ""
-
-msgid "Preview"
-msgstr ""
-
-msgid "Really delete all client states?"
-msgstr ""
-
-msgid "LDAP Network Timeout"
-msgstr ""
-
-msgid "LDAP network timeout in seconds (0 = no timeout)"
-msgstr ""
-
-msgid "bold text"
-msgstr ""
-
-msgid "italic text"
-msgstr ""
-
-msgid "strikethrough text"
-msgstr ""
-
-msgid "Heading"
-msgstr ""
-
-msgid "Subheading"
-msgstr ""
-
-msgid "List item"
-msgstr ""
-
-msgid "First item"
-msgstr ""
-
-msgid "Second item"
-msgstr ""
-
-msgid "link text"
-msgstr ""
-
-msgid "Quote"
-msgstr ""
-
-msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
-msgstr ""
-
-msgid "You type"
-msgstr ""
-
-msgid "You get"
-msgstr ""
-
-msgid "Markdown help"
-msgstr ""
-
-msgid "Bold"
-msgstr ""
-
-msgid "Italic"
-msgstr ""
-
-msgid "Bulleted list"
-msgstr ""
-
-msgid "Link"
-msgstr ""
-
-msgid "My folders"
-msgstr ""
-
 msgid "No permission to add or change files"
 msgstr ""
 
@@ -4986,4 +4996,22 @@ msgid "Attempts"
 msgstr ""
 
 msgid "Last attempt"
+msgstr ""
+
+msgid "Terms of Service"
+msgstr ""
+
+msgid "Contact Us"
+msgstr ""
+
+msgid "Imprint"
+msgstr ""
+
+msgid "redirecting..."
+msgstr ""
+
+msgid "Right side columns fractional"
+msgstr ""
+
+msgid "Neighbours only"
 msgstr ""

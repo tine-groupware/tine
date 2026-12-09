@@ -795,8 +795,6 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
-     *
-     * @todo add record name to container name?
      */
     public function createDefaultContainer($recordClass, $applicationName, $account, $containerName = null)
     {
@@ -804,14 +802,13 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
             $account = Tinebase_User::getInstance()->getUserByPropertyFromSqlBackend('accountId', $account);
         }
 
+        if (! $containerName) {
+            $containerName = $this->_getDefaultContainerName($recordClass, $applicationName, $account);
+        }
+
         Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
             . ' Creating new default container ' . $containerName . ' for '
             . $account->accountFullName . ' for model ' . $recordClass);
-
-        if (! $containerName) {
-            $translation = Tinebase_Translation::getTranslation('Tinebase');
-            $containerName = sprintf($translation->_("%s's personal container"), $account->accountFullName);
-        }
 
         return $this->addContainer(new Tinebase_Model_Container(array(
             'name' => $containerName,
@@ -822,6 +819,42 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
             'color' => '#' . Tinebase_Record_Abstract::generateUID(6),
             'application_id' => Tinebase_Application::getInstance()->getApplicationByName($applicationName)->getId()
         )), null, false, true);
+    }
+
+    /**
+     * name of a new personal container: with the container name of the model (e.g. "Project list"), so the
+     * containers of the apps can be told apart; the generic name for models without one
+     *
+     * @param string $recordClass
+     * @param string $applicationName
+     * @param Tinebase_Model_User $account
+     * @return string
+     */
+    protected function _getDefaultContainerName($recordClass, $applicationName, $account): string
+    {
+        $tinebaseTranslation = Tinebase_Translation::getTranslation('Tinebase');
+
+        $modelConfig = is_string($recordClass) && class_exists($recordClass)
+            && is_callable([$recordClass, 'getConfiguration'])
+            ? $recordClass::getConfiguration()
+            : null;
+        $modelContainerName = $modelConfig ? $modelConfig->containerName : null;
+
+        if (! $modelContainerName) {
+            return sprintf($tinebaseTranslation->_("%s's personal container"), $account->accountFullName);
+        }
+
+        $appTranslation = Tinebase_Translation::getTranslation($applicationName);
+        $translatedContainerName = $modelConfig->containersName
+            ? $appTranslation->plural($modelContainerName, $modelConfig->containersName, 1)
+            : $appTranslation->_($modelContainerName);
+
+        // NOTE: German needs the gender of the container name for "personal" - the translation may leave it out
+        return sprintf(
+            $tinebaseTranslation->_('%1$s\'s personal %2$s'),
+            $account->accountFullName,
+            $translatedContainerName
+        );
     }
 
     /**
