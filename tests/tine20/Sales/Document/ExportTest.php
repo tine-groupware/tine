@@ -312,7 +312,7 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
             @unlink($tempfile);
         }
 
-        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FD}]/u', $xml, 'markers left');
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8EF}-\x{E8FF}]/u', $xml, 'markers left');
         $dom = new DOMDocument();
         $this->assertTrue($dom->loadXML($xml), 'document.xml is no valid xml');
         $xpath = new DOMXPath($dom);
@@ -333,12 +333,25 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
 
         // the blank lines: own paragraphs, the one before with 4pt spacing after (the templates have none)
         $paragraph = fn(string $text) => $xpath->query('//w:p[contains(., "' . $text . '")]')->item(0);
-        foreach ([['Dear', 'pre paragraph'], ['desc bold', 'desc paragraph']] as [$first, $second]) {
+        foreach ([['Dear', 'pre paragraph'], ['item b', 'desc paragraph']] as [$first, $second]) {
             $this->assertNotNull($paragraph($first), $first);
             $this->assertNotNull($paragraph($second), $second);
             $this->assertNotSame($paragraph($first), $paragraph($second), $first);
             $this->assertSame('80', $xpath->evaluate('string(w:pPr/w:spacing/@w:after)', $paragraph($first)), $first);
         }
+
+        // the list items: own paragraphs with a hanging indent, no spacing to the text before (no blank line)
+        $indent = Tinebase_Export_Richtext_DocxMarkdown::LIST_INDENT;
+        foreach (['item a', 'item b'] as $item) {
+            $this->assertNotSame($paragraph('desc bold'), $paragraph($item), $item);
+            $this->assertSame(
+                $indent . '/' . $indent,
+                $xpath->evaluate('string(w:pPr/w:ind/@w:left)', $paragraph($item)) . '/'
+                    . $xpath->evaluate('string(w:pPr/w:ind/@w:hanging)', $paragraph($item)),
+                $item
+            );
+        }
+        $this->assertSame('0', $xpath->evaluate('string(w:pPr/w:spacing/@w:after)', $paragraph('desc bold')));
     }
 
     public static function headerReferencesProvider(): array

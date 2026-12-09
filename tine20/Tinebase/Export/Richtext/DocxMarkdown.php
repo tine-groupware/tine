@@ -14,8 +14,10 @@
  *
  * Supported - and only these:
  * - headings: a paragraph underlined with === (level 1) or --- (level 2), bold and bigger than the template text
- * - bullet lists ("- ", "* ", "+ ") and numbered lists ("1. ", "1) "), indented for sub items
- * - block quotes (lines starting with >): indented by a tab (per level), their content can be formatted
+ * - bullet lists ("- ", "* ", "+ ") and numbered lists ("1. ", "1) "): a paragraph per item with a hanging indent
+ *   (bullet / number, then the text; its lines aligned), indented per level for sub items, no spacing between the items
+ * - block quotes (lines starting with >): indented by a tab (per level), their content can be formatted - lists in a
+ *   quote are lines of it (bullet / number and tab, indented by tabs)
  * - bold (**text**, __text__), italic (*text*, _text_), underlined (<u>text</u>, like the web client renders it) and
  *   strikethrough (~~text~~)
  * - a blank line starts a new paragraph
@@ -25,10 +27,11 @@
  * placeholder sits inside a run of the template, whose formatting (font, size ...) has to be kept:
  * 1. toMarkedText(): the twig function returns the text with markers (characters of the unicode private use area,
  *    they survive the escaping) for the formatting, bullets / numbers as "•" / "1." + tab, quotes indented by tabs,
- *    line breaks as "\n" (the exports turn them into <w:br/>), blank lines as a paragraph marker
+ *    line breaks as "\n" (the exports turn them into <w:br/>), blank lines as a paragraph marker, list items as a
+ *    list item marker (+ level markers) and paragraph markers without spacing around them
  * 2. applyMarkers(): after the export, the runs that contain markers are split into runs with the formatting added
  *    to the run properties of the template run, and the paragraphs with a paragraph marker into paragraphs with the
- *    properties of the template paragraph
+ *    properties of the template paragraph (list items: plus the hanging indent)
  *
  * toHtml() renders the same as html, e.g. for html mails.
  *
@@ -51,11 +54,21 @@ class Tinebase_Export_Richtext_DocxMarkdown
     public const HEADING2_ON = "\u{E8FB}";
     public const HEADING2_OFF = "\u{E8FC}";
     public const PARAGRAPH = "\u{E8FD}";
+    // a new paragraph without spacing to the one before (before and after a list item)
+    public const PARAGRAPH_TIGHT = "\u{E8FE}";
+    // the paragraph is a list item, followed by one LIST_LEVEL per level of a sub item
+    public const LIST_ITEM = "\u{E8FF}";
+    public const LIST_LEVEL = "\u{E8EF}";
 
     public const BULLET = "\u{2022}";
 
-    protected const MARKER_CLASS = '[\x{E8F0}-\x{E8FD}]';
+    protected const MARKER_CLASS = '[\x{E8EF}-\x{E8FF}]';
     protected const MARKER_REGEX = '/' . self::MARKER_CLASS . '/u';
+
+    /**
+     * the markers between the runs of a paragraph, see _splitRun() / _splitParagraph()
+     */
+    protected const PARAGRAPH_MARKERS = [self::PARAGRAPH, self::PARAGRAPH_TIGHT, self::LIST_ITEM, self::LIST_LEVEL];
 
     /**
      * spacing after (twentieths of a point) of the paragraphs split at a blank line, if the template paragraph has
@@ -64,11 +77,29 @@ class Tinebase_Export_Richtext_DocxMarkdown
     public const PARAGRAPH_SPACING_AFTER = 80;
 
     /**
+     * hanging indent (twentieths of a point) of a list item, per level: the bullet / number, then the text - 0.635 cm,
+     * like the bullets of word
+     */
+    public const LIST_INDENT = 360;
+
+    /**
+     * the paragraph properties (CT_PPrBase) after w:ind, w:ind is inserted before them
+     */
+    protected const PPR_AFTER_IND = ['w:contextualSpacing', 'w:mirrorIndents', 'w:suppressOverlap', 'w:jc',
+        'w:textDirection', 'w:textAlignment', 'w:textboxTightWrap', 'w:outlineLvl', 'w:divId', 'w:cnfStyle', 'w:rPr',
+        'w:sectPr', 'w:pPrChange'];
+
+    /**
      * the paragraph properties (CT_PPrBase) after w:spacing, w:spacing is inserted before them
      */
-    protected const PPR_AFTER_SPACING = ['w:ind', 'w:contextualSpacing', 'w:mirrorIndents', 'w:suppressOverlap',
-        'w:jc', 'w:textDirection', 'w:textAlignment', 'w:textboxTightWrap', 'w:outlineLvl', 'w:divId', 'w:cnfStyle',
-        'w:rPr', 'w:sectPr', 'w:pPrChange'];
+    protected const PPR_AFTER_SPACING = ['w:ind', ...self::PPR_AFTER_IND];
+
+    /**
+     * the paragraph properties (CT_PPrBase) after w:tabs, w:tabs is inserted before them
+     */
+    protected const PPR_AFTER_TABS = ['w:suppressAutoHyphens', 'w:kinsoku', 'w:wordWrap', 'w:overflowPunct',
+        'w:topLinePunct', 'w:autoSpaceDE', 'w:autoSpaceDN', 'w:bidi', 'w:adjustRightInd', 'w:snapToGrid', 'w:spacing',
+        ...self::PPR_AFTER_SPACING];
 
     /**
      * the inline markers as html
@@ -117,9 +148,14 @@ class Tinebase_Export_Richtext_DocxMarkdown
     /**
      * the blocks: paragraphs, headings (setext), list items and block quotes (their content recursively)
      *
+     * A list item is a paragraph of its own with a hanging indent per level (LIST_ITEM): the bullet / number, a tab,
+     * the text - its lines and sub items are aligned. Without a blank line there is no spacing between it and the
+     * paragraphs around it (PARAGRAPH_TIGHT). In a block quote ($inQuote) the items are lines of the quote paragraph
+     * instead: indented by tabs, like the quote.
+     *
      * @param string[] $lines
      */
-    protected static function _blocks(array $lines): string
+    protected static function _blocks(array $lines, bool $inQuote = false): string
     {
         $blocks = self::_parseBlocks($lines);
 
@@ -128,7 +164,13 @@ class Tinebase_Export_Richtext_DocxMarkdown
         $numbers = []; // per list level: the next number of a numbered list, null for a bullet list
         foreach ($blocks as $i => $block) {
             if ($i > 0) {
-                $result .= $block['gap'] ? self::PARAGRAPH : "\n";
+                if ($block['gap']) {
+                    $result .= self::PARAGRAPH;
+                } elseif (!$inQuote && ('item' === $block['type'] || 'item' === $blocks[$i - 1]['type'])) {
+                    $result .= self::PARAGRAPH_TIGHT;
+                } else {
+                    $result .= "\n";
+                }
             }
             if ('item' !== $block['type']) {
                 $indents = $numbers = [];
@@ -149,6 +191,11 @@ class Tinebase_Export_Richtext_DocxMarkdown
                         $numbers[$level] = $block['number'];
                     }
                     $marker = $numbered ? $numbers[$level]++ . '.' : self::BULLET;
+                    if (!$inQuote) {
+                        $result .= self::LIST_ITEM . str_repeat(self::LIST_LEVEL, $level) . $marker . self::TAB
+                            . self::_inline($block['text']);
+                        break;
+                    }
                     $indent = str_repeat(self::TAB, $level);
                     $result .= $indent . $marker . self::TAB
                         . str_replace("\n", "\n" . $indent . self::TAB, self::_inline($block['text']));
@@ -163,7 +210,7 @@ class Tinebase_Export_Richtext_DocxMarkdown
                     $result .= preg_replace(
                         '/(^|\n|' . self::PARAGRAPH . ')(?=[^\n' . self::PARAGRAPH . '])/u',
                         '$1' . self::TAB,
-                        self::_blocks($block['lines'])
+                        self::_blocks($block['lines'], true)
                     );
                     break;
                 default:
@@ -471,10 +518,11 @@ class Tinebase_Export_Richtext_DocxMarkdown
         );
 
         // the paragraph markers are between the runs now: innermost paragraphs only, like the runs
-        if (str_contains($xml, self::PARAGRAPH)) {
+        $paragraphMarkers = '/[' . self::PARAGRAPH . self::PARAGRAPH_TIGHT . self::LIST_ITEM . ']/u';
+        if (preg_match($paragraphMarkers, $xml)) {
             $xml = preg_replace_callback(
                 '/<w:p(\s[^>]*)?>((?:(?!<w:p[\s>]).)*?)<\/w:p>/su',
-                fn(array $m) => str_contains($m[2], self::PARAGRAPH) ? self::_splitParagraph($m[1], $m[2]) : $m[0],
+                fn(array $m) => preg_match($paragraphMarkers, $m[2]) ? self::_splitParagraph($m[1], $m[2]) : $m[0],
                 $xml
             );
         }
@@ -484,8 +532,11 @@ class Tinebase_Export_Richtext_DocxMarkdown
     }
 
     /**
-     * a paragraph per paragraph marker, all with the properties of the template paragraph. The paragraphs before the
-     * last one get a spacing after if the template paragraph has none, so that the blank line shows.
+     * a paragraph per paragraph marker, all with the properties of the template paragraph:
+     * - PARAGRAPH (blank line): the paragraph before it gets a spacing after if the template paragraph has none, so
+     *   that the blank line shows
+     * - PARAGRAPH_TIGHT: no spacing between the paragraphs before and after it
+     * - LIST_ITEM (+ LIST_LEVEL per level) in a paragraph: a hanging indent for the bullet / number
      */
     protected static function _splitParagraph(string $attributes, string $content): string
     {
@@ -495,45 +546,117 @@ class Tinebase_Export_Richtext_DocxMarkdown
             $content = substr($content, strlen($m[0]));
         }
         // the section properties belong to the last paragraph, the ids of a paragraph are unique
-        $splitProperties = self::_withSpacingAfter(preg_replace('/<w:sectPr\b.*?<\/w:sectPr>/s', '', $properties));
+        $splitProperties = preg_replace('/<w:sectPr\b.*?<\/w:sectPr>/s', '', $properties);
         $otherAttributes = preg_replace('/\s(?:w14:paraId|w14:textId)="[^"]*"/', '', $attributes);
 
-        $parts = explode(self::PARAGRAPH, $content);
-        $last = count($parts) - 1;
+        // the parts and the markers between them: part, marker, part, ...
+        $parts = preg_split(
+            '/([' . self::PARAGRAPH . self::PARAGRAPH_TIGHT . '])/u',
+            $content,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE
+        );
         $result = '';
-        foreach ($parts as $i => $part) {
-            $result .= '<w:p' . (0 === $i ? $attributes : $otherAttributes) . '>'
-                . ($i < $last ? $splitProperties : $properties) . $part . '</w:p>';
+        for ($i = 0; $i < count($parts); $i += 2) {
+            $part = $parts[$i];
+            $before = $parts[$i - 1] ?? null;
+            $after = $parts[$i + 1] ?? null;
+
+            $partProperties = null === $after ? $properties : $splitProperties;
+            if (self::PARAGRAPH === $after) {
+                $partProperties = self::_withSpacing($partProperties, 'after', self::PARAGRAPH_SPACING_AFTER, true);
+            } elseif (self::PARAGRAPH_TIGHT === $after) {
+                $partProperties = self::_withSpacing($partProperties, 'after', 0);
+            }
+            if (self::PARAGRAPH_TIGHT === $before) {
+                $partProperties = self::_withSpacing($partProperties, 'before', 0);
+            }
+            if (preg_match('/' . self::LIST_ITEM . '(' . self::LIST_LEVEL . '*)/u', $part, $m)) {
+                $partProperties = self::_withListIndent($partProperties, mb_strlen($m[1]));
+                $part = str_replace([self::LIST_ITEM, self::LIST_LEVEL], '', $part);
+            }
+
+            $result .= '<w:p' . (0 === $i ? $attributes : $otherAttributes) . '>' . $partProperties . $part . '</w:p>';
         }
         return $result;
     }
 
     /**
-     * the paragraph properties with a spacing after, if they have none (0 counts as none)
+     * the paragraph properties with a spacing before / after ($side) - with $keep, a spacing > 0 they have stays
      */
-    protected static function _withSpacingAfter(string $properties): string
+    protected static function _withSpacing(string $properties, string $side, int $value, bool $keep = false): string
     {
-        $spacing = ' w:after="' . self::PARAGRAPH_SPACING_AFTER . '"';
-        if ('' === $properties || preg_match('/^\s*<w:pPr\/>$/', $properties)) {
-            return '<w:pPr><w:spacing' . $spacing . '/></w:pPr>';
-        }
+        $spacing = ' w:' . $side . '="' . $value . '"';
         // NOTE: w:spacing in the run properties (w:rPr) is the character spacing
-        $rPrPos = strpos($properties, '<w:rPr');
-        $paragraphPart = false === $rPrPos ? $properties : substr($properties, 0, $rPrPos);
-        if (preg_match('/<w:spacing\b[^>]*?\/?>/', $paragraphPart, $m, PREG_OFFSET_CAPTURE)) {
-            if (preg_match('/\sw:after="([1-9]\d*)"/', $m[0][0])) {
+        if (preg_match('/<w:spacing\b[^>]*?\/?>/', self::_paragraphPart($properties), $m, PREG_OFFSET_CAPTURE)) {
+            if ($keep && preg_match('/\sw:' . $side . '="([1-9]\d*)"/', $m[0][0])) {
                 return $properties;
             }
-            $element = preg_replace('/\sw:(?:after|afterAutospacing)="[^"]*"/', '', $m[0][0]);
+            // auto spacing and the spacing in lines would win over the value
+            $element = preg_replace('/\sw:' . $side . '(?:Autospacing|Lines)?="[^"]*"/', '', $m[0][0]);
             $element = preg_replace('/^<w:spacing/', '<w:spacing' . $spacing, $element);
             return substr_replace($properties, $element, $m[0][1], strlen($m[0][0]));
         }
-        // a new w:spacing, in schema order
-        $after = implode('|', array_map(fn(string $name) => preg_quote($name, '/'), self::PPR_AFTER_SPACING));
-        if (preg_match('/<(?:' . $after . ')[\s\/>]/', $properties, $m, PREG_OFFSET_CAPTURE)) {
-            return substr_replace($properties, '<w:spacing' . $spacing . '/>', $m[0][1], 0);
+        return self::_insertProperty($properties, '<w:spacing' . $spacing . '/>', self::PPR_AFTER_SPACING);
+    }
+
+    /**
+     * the paragraph properties of a list item: a hanging indent per level (in addition to the indent of the template
+     * paragraph) and a tab stop at the text, for renderers that don't stop at the hanging indent
+     */
+    protected static function _withListIndent(string $properties, int $level): string
+    {
+        $left = 0;
+        $right = '';
+        if (preg_match('/<w:ind\b[^>]*?\/?>/', self::_paragraphPart($properties), $m, PREG_OFFSET_CAPTURE)) {
+            if (preg_match('/\sw:(?:left|start)="(-?\d+)"/', $m[0][0], $leftMatch)) {
+                $left = (int)$leftMatch[1];
+            }
+            if (preg_match('/\sw:(right|end)="(-?\d+)"/', $m[0][0], $rightMatch)) {
+                $right = ' w:' . $rightMatch[1] . '="' . $rightMatch[2] . '"';
+            }
+            $properties = substr_replace($properties, '', $m[0][1], strlen($m[0][0]));
         }
-        return preg_replace('/<\/w:pPr>$/', '<w:spacing' . $spacing . '/></w:pPr>', $properties);
+        $text = $left + ($level + 1) * self::LIST_INDENT;
+
+        $tab = '<w:tab w:val="left" w:pos="' . $text . '"/>';
+        if (preg_match('/<w:tabs\s*\/>|<w:tabs>/', self::_paragraphPart($properties), $m, PREG_OFFSET_CAPTURE)) {
+            // the tab stops of the template paragraph stay, an empty <w:tabs/> gets its end tag
+            $tabs = '<w:tabs>' . $tab . (str_ends_with($m[0][0], '/>') ? '</w:tabs>' : '');
+            $properties = substr_replace($properties, $tabs, $m[0][1], strlen($m[0][0]));
+        } else {
+            $properties = self::_insertProperty($properties, '<w:tabs>' . $tab . '</w:tabs>', self::PPR_AFTER_TABS);
+        }
+        return self::_insertProperty(
+            $properties,
+            '<w:ind w:left="' . $text . '"' . $right . ' w:hanging="' . self::LIST_INDENT . '"/>',
+            self::PPR_AFTER_IND
+        );
+    }
+
+    /**
+     * the paragraph properties without the run properties (w:rPr) of the paragraph mark
+     */
+    protected static function _paragraphPart(string $properties): string
+    {
+        $rPrPos = strpos($properties, '<w:rPr');
+        return false === $rPrPos ? $properties : substr($properties, 0, $rPrPos);
+    }
+
+    /**
+     * a new element in the paragraph properties, in schema order: before the first of the elements that follow it
+     * ($followers), w:pPr if there is none
+     */
+    protected static function _insertProperty(string $properties, string $element, array $followers): string
+    {
+        if ('' === $properties || preg_match('/^\s*<w:pPr\/>$/', $properties)) {
+            return '<w:pPr>' . $element . '</w:pPr>';
+        }
+        $names = implode('|', array_map(fn(string $name) => preg_quote($name, '/'), $followers));
+        if (preg_match('/<(?:' . $names . ')[\s\/>]/', $properties, $m, PREG_OFFSET_CAPTURE)) {
+            return substr_replace($properties, $element, $m[0][1], 0);
+        }
+        return preg_replace('/<\/w:pPr>$/', $element . '</w:pPr>', $properties);
     }
 
     protected static function _splitRun(string $attributes, string $content): string
@@ -588,10 +711,10 @@ class Tinebase_Export_Richtext_DocxMarkdown
                     $flush();
                     [$key, $delta] = $toggles[$segment];
                     $state[$key] = max(0, $state[$key] + $delta);
-                } elseif (self::PARAGRAPH === $segment) {
-                    // between the runs, the paragraph is split there (applyMarkers())
+                } elseif (in_array($segment, self::PARAGRAPH_MARKERS, true)) {
+                    // between the runs, the paragraph is split / indented there (applyMarkers())
                     $flush();
-                    $pieces[] = [null, self::PARAGRAPH];
+                    $pieces[] = [null, $segment];
                 } elseif (self::TAB === $segment) {
                     $current .= '<w:tab/>';
                 } else {
