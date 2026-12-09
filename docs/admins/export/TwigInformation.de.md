@@ -103,12 +103,22 @@ Neben den im Twig Standard enthaltenen [Funktionen](https://twig.symfony.com/doc
     * unterstrichen: `<u>Text</u>`
     * durchgestrichen: `~~Text~~`
 
-    Alles andere (Überschriften mit `#`, Links, Tabellen, Code …) bleibt Text. Zeilenumbrüche bleiben erhalten, eine Leerzeile bleibt eine Leerzeile. Schrift und Größe des Platzhalters im Template bleiben erhalten.
+    Alles andere (Überschriften mit `#`, Links, Tabellen, Code …) bleibt Text. Schrift und Größe des Platzhalters im Template bleiben erhalten.
+
+    Zeilenumbrüche und Absätze:
+
+    * Ein Zeilenumbruch bleibt ein Zeilenumbruch, wie in der Anzeige im Web-Client. Ein `\` oder zwei Leerzeichen am Ende der Zeile (der "harte" Zeilenumbruch von Markdown) sind ebenfalls ein Zeilenumbruch, der `\` wird nicht ausgegeben.
+    * Eine Leerzeile beginnt einen neuen Absatz. Jeder Absatz bekommt die Eigenschaften des Absatzes im Template, in dem der Platzhalter steht (Formatvorlage, Einzug, Ausrichtung …).
+    * Abstand zwischen den Absätzen: der Wert "Abstand nach" des Template-Absatzes, wenn er direkt am Absatz eingestellt und größer als 0 ist (Absatz → Einzüge und Abstände → Abstand nach). Sonst sind es 4 pt. Ein Abstand aus der Absatzformatvorlage wird dafür nicht verwendet, ebenso wenig ein Abstand von 0.
+    * Nach dem letzten Absatz gilt der Abstand des Template-Absatzes, wie ohne Markdown.
+    * Listenpunkte haben keinen Abstand zueinander, und auch nicht zum Text direkt davor oder danach (ohne Leerzeile).
 
     Beispiel:  
     ~~~
     ${twig:renderMarkdown(record.description)}
     ~~~
+
+    Den Abstand zwischen den Absätzen der Beschreibung auf 6 pt setzen: im Template den Absatz mit dem Platzhalter markieren, Absatz → Einzüge und Abstände → Abstand nach: 6 pt. Dieser Abstand steht dann auch nach dem letzten Absatz.
 
 * `renderModel($modelName)` 
 
