@@ -358,7 +358,7 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                     })],
                                     [
                                         fieldManager('description', {
-                                            plugins: [new MarkdownEditorPlugin()]
+                                            plugins: [new MarkdownEditorPlugin({model: this.recordClass, fieldName: 'description'})]
                                         })
                                     ],
                                 ]
