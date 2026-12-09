@@ -644,6 +644,18 @@ class Tinebase_Export_DocTest extends TestCase
     }
 
     /**
+     * the lines as plain text (e.g. spreadsheet cells): the line breaks like the other renderers
+     */
+    public function testRenderMarkdownPlainLines(): void
+    {
+        $this->assertSame(
+            // escaped backslashes stay (plain text), at the end of a paragraph the backslash is text
+            ['Title', 'a', 'b', 'c', '**d**\\\\', '', 'e\\\\', 'f\\'],
+            Tinebase_Export_Richtext_DocxMarkdown::toPlainLines("## Title\r\na\\\nb  \nc\n**d**\\\\\n\ne\\\\\\\nf\\")
+        );
+    }
+
+    /**
      * the paragraphs of the template paragraph "Note: <placeholder> :end" after the export
      *
      * @return DOMElement[]

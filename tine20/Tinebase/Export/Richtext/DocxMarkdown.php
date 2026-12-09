@@ -333,6 +333,26 @@ class Tinebase_Export_Richtext_DocxMarkdown
     }
 
     /**
+     * markdown -> its lines as plain text, e.g. the paragraphs of a spreadsheet cell: headings (#) without their
+     * markers, the hard line breaks (a backslash / two spaces at the end of the line) without the backslash / spaces,
+     * like the other renderers - the rest of the markdown stays text
+     *
+     * @return string[]
+     */
+    public static function toPlainLines(string $markdown): array
+    {
+        $markdown = preg_replace('/^#{1,6}\s+/m', '', str_replace(["\r\n", "\r"], "\n", $markdown));
+        $lines = array_map('rtrim', explode("\n", $markdown));
+        foreach ($lines as $i => $line) {
+            // the backslash only before a following line of the paragraph
+            if ('' !== ($lines[$i + 1] ?? '')) {
+                $lines[$i] = self::_withoutHardBreakBackslash($line);
+            }
+        }
+        return $lines;
+    }
+
+    /**
      * the text of a line without the backslash at its end that makes it a hard line break (commonmark) - not one
      * escaped by a backslash. Only before a following line: at the end of a paragraph the backslash is text.
      */
