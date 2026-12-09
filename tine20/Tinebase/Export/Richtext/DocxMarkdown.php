@@ -21,6 +21,8 @@
  * - bold (**text**, __text__), italic (*text*, _text_), underlined (<u>text</u>, like the web client renders it) and
  *   strikethrough (~~text~~)
  * - a blank line starts a new paragraph
+ * - a line break is a line break (like the web client: gfm with breaks), also the hard line breaks of commonmark
+ *   (a backslash or two spaces at the end of the line - the backslash isn't printed)
  * Everything else stays text as it is.
  *
  * Two steps, because the twig output of the docx exports gets escaped (json / html, htmlspecialchars) and a
@@ -318,14 +320,25 @@ class Tinebase_Export_Richtext_DocxMarkdown
                 // lazy continuation of the quote
                 $blocks[$last]['lines'][] = $line;
             } elseif ('paragraph' === $previous || 'item' === $previous) {
-                // line break within a paragraph / list item (like the web client: gfm with breaks)
-                $blocks[$last]['text'] .= "\n" . ('item' === $previous ? ltrim($line) : $line);
+                // line break within a paragraph / list item (like the web client: gfm with breaks) - also the hard
+                // line breaks of commonmark: two spaces at the end of the line (rtrim) and a backslash (removed)
+                $blocks[$last]['text'] = self::_withoutHardBreakBackslash($blocks[$last]['text']) . "\n"
+                    . ('item' === $previous ? ltrim($line) : $line);
             } else {
                 $blocks[] = ['type' => 'paragraph', 'text' => $line, 'gap' => $gap];
             }
             $gap = false;
         }
         return $blocks;
+    }
+
+    /**
+     * the text of a line without the backslash at its end that makes it a hard line break (commonmark) - not one
+     * escaped by a backslash. Only before a following line: at the end of a paragraph the backslash is text.
+     */
+    protected static function _withoutHardBreakBackslash(string $text): string
+    {
+        return preg_match('/(?<!\\\\)(?:\\\\\\\\)*\\\\$/', $text) ? substr($text, 0, -1) : $text;
     }
 
     /**

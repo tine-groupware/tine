@@ -461,6 +461,9 @@ class Tinebase_Export_DocTest extends TestCase
             ],
             'bullet and numbered lists alternate' => ["- a\n1. b\n- c", "<li>•\ta¶<li>1.\tb¶<li>•\tc"],
             'line break in an item' => ["1. a\nb", "<li>1.\ta\nb"],
+            // hard line breaks of commonmark: line breaks too, the backslash isn't printed
+            'hard line breaks' => ["a\\\nb  \nc\n- d\\\ne", "a\nb\nc¶<li>•\td\ne"],
+            'escaped backslash, backslash at the end' => ["a\\\\\nb\\\\\\\nc\\", "a\\\nb\\\nc\\"],
             'list after a heading' => ["Title\n===\n- a", "<h1>Title</h1>¶<li>•\ta"],
             'quote' => ["> quoted\n> text\nlazy\n\nafter", "\tquoted\n\ttext\n\tlazy\n\nafter"],
             'nested quotes' => ["> a\n>> b\n> > c", "\ta\n\t\tb\n\t\tc"],
@@ -619,6 +622,7 @@ class Tinebase_Export_DocTest extends TestCase
     {
         return [
             'paragraphs and line breaks' => ["a\nb\n\nc", "<p>a<br>\nb</p><p>c</p>"],
+            'hard line breaks' => ["a\\\nb  \nc\\", "<p>a<br>\nb<br>\nc\\</p>"],
             'inline' => [
                 '**b** *i* <u>u</u> ~~s~~ ***bi***',
                 '<p><strong>b</strong> <em>i</em> <u>u</u> <s>s</s> <em><strong>bi</strong></em></p>',
