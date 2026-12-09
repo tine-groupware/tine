@@ -528,6 +528,34 @@ T.Fill = Ext.extend(T.Item, {
 Ext.reg('tbfill', T.Fill);
 
 /**
+ * @class Ext.Toolbar.Center
+ * @extends Ext.Toolbar.Item
+ * A non-rendering placeholder item which instructs the Toolbar's Layout to put the items after it (up to a
+ * {@link Ext.Toolbar.Fill '->'}) in the middle of the toolbar - the items before it stay left aligned, the items after
+ * the fill right aligned.
+ * <pre><code>
+new Ext.Panel({
+    tbar : [
+        'left',
+        {xtype: 'tbcenter'},
+        'center',
+        '->',
+        'right'
+    ]
+});
+</code></pre>
+ * @constructor
+ * Creates a new Center
+ * @xtype tbcenter
+ */
+T.Center = Ext.extend(T.Item, {
+    // private
+    render : Ext.emptyFn,
+    isCenter : true
+});
+Ext.reg('tbcenter', T.Center);
+
+/**
  * @class Ext.Toolbar.TextItem
  * @extends Ext.Toolbar.Item
  * A simple class that renders text directly into a toolbar

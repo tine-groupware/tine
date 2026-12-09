@@ -37,6 +37,9 @@ Ext.layout.ToolbarLayout = Ext.extend(Ext.layout.ContainerLayout, {
             if(c.isFill){
                 side = this.rightTr;
                 pos = -1;
+            }else if(c.isCenter){
+                side = this.getCenterRow(target);
+                pos = -1;
             }else if(!c.rendered){
                 c.render(this.insertCell(c, side, pos));
             }else{
@@ -49,9 +52,30 @@ Ext.layout.ToolbarLayout = Ext.extend(Ext.layout.ContainerLayout, {
         }
         //strip extra empty cells
         this.cleanup(this.leftTr);
+        if (this.centerTr) this.cleanup(this.centerTr);
         this.cleanup(this.rightTr);
         this.cleanup(this.extrasTr);
         this.fitToSize(target);
+    },
+
+    /**
+     * the row of the items in the middle of the toolbar (after a {@link Ext.Toolbar.Center tbcenter}) - created with
+     * the first one: a cell between the left and the right cell, the two share the rest of the width equally (see css
+     * x-toolbar-has-center), so it is in the middle
+     *
+     * @private
+     */
+    getCenterRow : function(target){
+        if(!this.centerTr){
+            const leftCell = target.child('td.x-toolbar-left', true);
+            Ext.fly(leftCell.parentNode.parentNode.parentNode).addClass('x-toolbar-has-center');
+            const centerCell = Ext.DomHelper.insertAfter(leftCell, {
+                tag: 'td', cls: 'x-toolbar-center', align: 'center', html:
+                    '<table role="presentation" cellspacing="0"><tbody><tr class="x-toolbar-center-row"></tr></tbody></table>'
+            });
+            this.centerTr = Ext.fly(centerCell).child('tr.x-toolbar-center-row', true);
+        }
+        return this.centerTr;
     },
 
     cleanup : function(row){
@@ -315,6 +339,7 @@ Ext.layout.ToolbarLayout = Ext.extend(Ext.layout.ContainerLayout, {
     destroy : function(){
         Ext.destroy(this.more, this.moreMenu);
         delete this.leftTr;
+        delete this.centerTr;
         delete this.rightTr;
         delete this.extrasTr;
         Ext.layout.ToolbarLayout.superclass.destroy.call(this);
