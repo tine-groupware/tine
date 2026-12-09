@@ -523,12 +523,26 @@ class CrewScheduling_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
             }
             $this->_eventTypes[$shortName] = Calendar_Controller_EventType::getInstance()->create(new Calendar_Model_EventType([
                 'short_name' => $shortName,
-                'name' => static::_t($nameDe, $nameEn),
+                'name' => $this->_getFreeEventTypeName(static::_t($nameDe, $nameEn)),
                 'color' => $color,
                 'description' => static::_t($descDe, $descEn),
                 CrewScheduling_Config::CS_ROLE_CONFIGS => new Tinebase_Record_RecordSet(CrewScheduling_Model_EventTypeConfig::class, $configs),
             ]));
         }
+    }
+
+    /**
+     * event type names are unique, other apps may have created one with the same name already (e.g. "Konzert"):
+     * then the name of the venue is appended - the existing type stays as it is, it may have role configs of its own
+     */
+    protected function _getFreeEventTypeName(string $name): string
+    {
+        $taken = Calendar_Controller_EventType::getInstance()->searchCount(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Calendar_Model_EventType::class, [
+                ['field' => 'name', 'operator' => 'equals', 'value' => $name],
+            ])
+        ) > 0;
+        return $taken ? $name . ' (Kulturhalle)' : $name;
     }
 
     protected function _createCalendar(): void

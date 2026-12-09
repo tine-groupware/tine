@@ -33,11 +33,35 @@ class CrewScheduling_Setup_DemoDataTest extends TestCase
     }
 
     /**
+     * event type names are unique: a name another app has taken already gets the name of the venue appended
+     */
+    public function testEventTypeNameTaken(): void
+    {
+        $demoData = new class extends CrewScheduling_Setup_DemoData {
+            public function getFreeEventTypeName(string $name): string
+            {
+                return $this->_getFreeEventTypeName($name);
+            }
+        };
+        $name = 'Concert ' . Tinebase_Record_Abstract::generateUID(8);
+        $this->assertSame($name, $demoData->getFreeEventTypeName($name));
+
+        Calendar_Controller_EventType::getInstance()->create(new Calendar_Model_EventType([
+            'short_name' => 'CON',
+            'name' => $name,
+            'color' => '#808000',
+        ]));
+        $this->assertSame($name . ' (Kulturhalle)', $demoData->getFreeEventTypeName($name));
+    }
+
+    /**
      * creates the demo data as if it was created at $now (default: now) and asserts it
      */
     protected function _createAndAssertDemoData(?Tinebase_DateTime $now = null): void
     {
         $this->assertFalse(CrewScheduling_Setup_DemoData::hasBeenRun(), 'needs an installation without demo data');
+        // other apps may bring scheduling roles of their own
+        $numRolesBefore = CrewScheduling_Controller_SchedulingRole::getInstance()->getAll()->count();
 
         $demoData = new class ($now) extends CrewScheduling_Setup_DemoData {
             public function __construct(private ?Tinebase_DateTime $fixedNow)
@@ -71,7 +95,7 @@ class CrewScheduling_Setup_DemoDataTest extends TestCase
         $this->assertTrue(CrewScheduling_Setup_DemoData::hasBeenRun());
 
         $roles = CrewScheduling_Controller_SchedulingRole::getInstance()->getAll();
-        $this->assertSame(7, $roles->count());
+        $this->assertSame($numRolesBefore + 7, $roles->count());
         $this->assertNotNull($roles->find(CrewScheduling_Model_SchedulingRole::FLD_NAME, 'Shift Lead'));
 
         $events = $this->_getEvents();
