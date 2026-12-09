@@ -174,7 +174,67 @@ Ext.layout.ToolbarLayout = Ext.extend(Ext.layout.ContainerLayout, {
             && item.layout !== this;
     },
 
+    /**
+     * a button group with a table layout (e.g. columns: 4) - its buttons go into the overflow menu one by one, unless
+     * the group says overflowAsGroup: true
+     */
+    isTableGroup(item) {
+        return item.xtype === 'buttongroup'
+            && item.items?.items?.length
+            && item.layout instanceof Ext.layout.TableLayout
+            && !item.overflowAsGroup;
+    },
+
+    /**
+     * a button group with a table layout: as long as it doesn't fit, its buttons are hidden one by one - the ones with
+     * the lowest displayPriority first, of the same priority the last one first - and the group is measured again (the
+     * buttons are in rows: a button hidden makes the group narrower only if it was in its widest row). Nothing fits:
+     * the group is hidden as a whole.
+     */
+    resolveTableGroup(group, clipWidth, usedWidth, owner) {
+        const groupCell = group.getPositionEl?.().dom.parentNode;
+        if (!groupCell) return usedWidth;
+        // NOTE: buttons hidden by the app stay as they are
+        const buttons = group.items.items.filter((child) => !child.isFill && child.getPositionEl?.()
+            && (child.xtbHidden || !child.hidden));
+
+        // NOTE: a button group has a fixed width - the width of its table of buttons (see Ext.ButtonGroup.onAfterLayout)
+        const measure = () => {
+            group.onAfterLayout?.();
+            return groupCell.offsetWidth;
+        };
+
+        // all shown, then measured
+        if (group.xtbHidden) this.setItemHidden(owner, group, false);
+        buttons.forEach((button) => button.xtbHidden && this.setItemHidden(owner, button, false));
+        const fullWidth = measure();
+        if (usedWidth + fullWidth <= clipWidth) {
+            return usedWidth + fullWidth;
+        }
+
+        const byPriority = buttons.map((button, idx) => ({ button, idx, priority: button.displayPriority ?? 0 }))
+            .sort((a, b) => a.priority - b.priority || b.idx - a.idx);
+        let width = fullWidth;
+        for (const { button } of byPriority) {
+            this.setItemHidden(owner, button, true);
+            width = measure();
+            if (usedWidth + width <= clipWidth) break;
+        }
+
+        if (usedWidth + width > clipWidth || buttons.every((button) => button.xtbHidden)) {
+            // nothing of the group fits: hidden as a whole (its buttons in the overflow menu with it)
+            buttons.forEach((button) => this.setItemHidden(owner, button, false));
+            measure();
+            this.setItemHidden(owner, group, true);
+            return usedWidth + fullWidth;
+        }
+        return usedWidth + width;
+    },
+
     resolveItem(item, clipWidth, usedWidth, owner) {
+        if (this.isTableGroup(item)) {
+            return this.resolveTableGroup(item, clipWidth, usedWidth, owner);
+        }
         if (this.isOverflowGroup(item)) {
             const groupOwner = item.layout;
             for (const child of item.items.items) {
@@ -268,7 +328,10 @@ Ext.layout.ToolbarLayout = Ext.extend(Ext.layout.ContainerLayout, {
                 m.add(this.createMenuConfig(c, !c.menu));
             }else if(c.isXType('buttongroup')){
                 c.items.each(function(item){
-                     this.addComponentToMenu(m, item);
+                    // not the buttons hidden by the app
+                    if (!item.hidden || item.xtbHidden) {
+                        this.addComponentToMenu(m, item);
+                    }
                 }, this);
             }
         }
@@ -285,7 +348,12 @@ Ext.layout.ToolbarLayout = Ext.extend(Ext.layout.ContainerLayout, {
 
     // private
     beforeMoreShow : function(m){
-        var h = m.showAll ? this.container.items.items : this.hiddens,
+        // NOTE: the hidden items in the order of the toolbar (they are hidden by priority)
+        const position = (c) => c.getPositionEl?.()?.dom;
+        var h = m.showAll ? this.container.items.items : (this.hiddens || []).slice().sort((a, b) => {
+                const pa = position(a), pb = position(b);
+                return pa && pb ? (pa.compareDocumentPosition(pb) & Node.DOCUMENT_POSITION_PRECEDING ? 1 : -1) : 0;
+            }),
             len = h.length,
             c,
             prev,
