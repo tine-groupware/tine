@@ -109,3 +109,4 @@ and follow the instructions of the repo.
 - Nginx to version 1.26
 - Redis to version 7.0
 - Valkey to version 9.0
+- OnlyOffice Document Server version 10.0

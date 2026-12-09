@@ -140,7 +140,7 @@ services:
 #
 ############################################################################
 #  documentserver:
-#    image: onlyoffice/documentserver:latest
+#    image: onlyoffice/documentserver:10.0
 #    restart: always
 #    ports:
 #      - "4020:80"
