@@ -1,10 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2017 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Export
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Cornelius Weiß <c.weiss@metaways.de>
  */
 
@@ -360,6 +361,30 @@ class Addressbook_Export_DocTest extends TestCase
         $plain = $this->getPlainTextFromDocx($doc);
 
         static::assertStringContainsString($contactRelated->getTitle(), $plain);
+    }
+
+    /**
+     * "Word details" (adb_doc) lists all custom fields of the contact (${SUBRECORD_customfields})
+     */
+    public function testExportDetailDocWithoutDisabledCustomField()
+    {
+        $contact = $this->_createContactWithDisabledCustomField();
+
+        $export = new Addressbook_Export_Doc(new Addressbook_Model_ContactFilter([
+            ['field' => 'id', 'operator' => 'equals', 'value' => $contact->getId()],
+        ]), null, [
+            'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName('adb_doc')->getId(),
+        ]);
+
+        $doc = Tinebase_TempFile::getTempPath();
+        $export->generate();
+        $export->save($doc);
+
+        $plain = $this->getPlainTextFromDocx($doc);
+        static::assertStringContainsString('unittest_enabled_cf', $plain);
+        static::assertStringContainsString('enabled value', $plain);
+        static::assertStringNotContainsString('unittest_disabled_cf', $plain);
+        static::assertStringNotContainsString('disabled value', $plain);
     }
 
     public function testFactoryNoFilter()
