@@ -18,7 +18,7 @@ import 'widgets/form/UrlField';
 import 'widgets/form/EmailField';
 import 'widgets/TimezoneCombo';
 import {supportedTypes as supportedACETypes} from "./AceField";
-import MarkdownToolbarPlugin from 'widgets/form/markdownEditor/MarkdownToolbarPlugin';
+import MarkdownEditorPlugin from 'widgets/form/markdownEditor/MarkdownEditorPlugin';
 import 'widgets/form/NumberableField';
 
 /**
@@ -443,11 +443,11 @@ Tine.widgets.form.FieldManager = function() {
 
             Ext.apply(field, config);
 
-            // markdown: toolbar with formatting buttons, preview and cheat sheet - in edit dialogs, not in grids
+            // markdown: wysiwyg editor (formats, markdown source, cheat sheet) - in edit dialogs, not in grids
             if (fieldDefinition.specialType === 'markdown' && category === Tine.widgets.form.FieldManager.CATEGORY_EDITDIALOG
                 && ['textarea', 'tw-localized-string-text-area'].indexOf(field.xtype) >= 0
-                && !_.some([].concat(field.plugins || []), (plugin) => plugin instanceof MarkdownToolbarPlugin)) {
-                field.plugins = [].concat(field.plugins || [], new MarkdownToolbarPlugin());
+                && !_.some([].concat(field.plugins || []), (plugin) => plugin instanceof MarkdownEditorPlugin)) {
+                field.plugins = [].concat(field.plugins || [], new MarkdownEditorPlugin());
             }
 
             return field;

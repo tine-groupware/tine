@@ -1043,6 +1043,30 @@ msgstr ""
 msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
 msgstr ""
 
+msgid "External Monitoring"
+msgstr ""
+
+msgid "External Monitoring Service"
+msgstr ""
+
+msgid "Enable Service"
+msgstr ""
+
+msgid "Enables the External Monitoring Service."
+msgstr ""
+
+msgid "Server URL"
+msgstr ""
+
+msgid "Server URL of the External Monitoring Service."
+msgstr ""
+
+msgid "Request Timeout"
+msgstr ""
+
+msgid "External Monitoring Service Request Timeout (in Seconds)."
+msgstr ""
+
 msgid "Tine20 URL"
 msgstr "Tine20 URL"
 
@@ -1189,6 +1213,12 @@ msgstr "Maximale Anzahl von Benutzer*innen erreicht."
 
 msgid "The new password must be different from the old one."
 msgstr "Das neue Passwort muss sich vom alten unterscheiden."
+
+msgid "Shared folders"
+msgstr "Gemeinsame Ordner"
+
+msgid "My folders"
+msgstr "Meine Ordner"
 
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
@@ -3348,6 +3378,48 @@ msgstr "Wird automatisch zugewiesen"
 msgid "Some fields are multilingual. Click here to select the language to display."
 msgstr "Einige Felder sind mehrsprachig. Zum auswählen der Sprache hier klicken."
 
+msgid "Bold"
+msgstr "Fett"
+
+msgid "Italic"
+msgstr "Kursiv"
+
+msgid "Underline"
+msgstr "Unterstrichen"
+
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+msgid "Heading"
+msgstr "Überschrift"
+
+msgid "Subheading"
+msgstr "Zwischenüberschrift"
+
+msgid "Bulleted list"
+msgstr "Aufzählung"
+
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
+msgid "Quote"
+msgstr "Zitat"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Show the markdown source"
+msgstr "Markdown-Quelltext anzeigen"
+
+msgid "Markdown help"
+msgstr "Markdown-Hilfe"
+
+msgid "Address (URL)"
+msgstr "Adresse (URL)"
+
 msgid "bold text"
 msgstr "fetter Text"
 
@@ -3356,12 +3428,6 @@ msgstr "kursiver Text"
 
 msgid "strikethrough text"
 msgstr "durchgestrichener Text"
-
-msgid "Heading"
-msgstr "Überschrift"
-
-msgid "Subheading"
-msgstr "Zwischenüberschrift"
 
 msgid "List item"
 msgstr "Listeneintrag"
@@ -3375,9 +3441,6 @@ msgstr "Zweiter Eintrag"
 msgid "link text"
 msgstr "Linktext"
 
-msgid "Quote"
-msgstr "Zitat"
-
 msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
 msgstr "Dieses Feld unterstützt Markdown. Zeilenumbrüche bleiben erhalten, eine Leerzeile beginnt einen neuen Absatz."
 
@@ -3386,24 +3449,6 @@ msgstr "Eingabe"
 
 msgid "You get"
 msgstr "Ergebnis"
-
-msgid "Markdown help"
-msgstr "Markdown-Hilfe"
-
-msgid "Bold"
-msgstr "Fett"
-
-msgid "Italic"
-msgstr "Kursiv"
-
-msgid "Bulleted list"
-msgstr "Aufzählung"
-
-msgid "Link"
-msgstr "Link"
-
-msgid "Preview"
-msgstr "Vorschau"
 
 msgid "Search for Model..."
 msgstr "Suche nach Datentyp…"
@@ -4917,30 +4962,6 @@ msgstr "Danke"
 msgid "Your %1$s Team"
 msgstr "Ihr %1$s Team"
 
-msgid "Terms of Service"
-msgstr "Nutzungsbedingungen"
-
-msgid "Contact Us"
-msgstr "Kontakt"
-
-msgid "Imprint"
-msgstr "Impressum"
-
-msgid "Shared folders"
-msgstr "Gemeinsame Ordner"
-
-msgid "redirecting..."
-msgstr ""
-
-msgid "Right side columns fractional"
-msgstr "Rechte Spalten anteilig"
-
-msgid "Neighbours only"
-msgstr "Nur Nachbarn"
-
-msgid "My folders"
-msgstr "Meine Ordner"
-
 msgid "No permission to add or change files"
 msgstr "Keine Berechtigung zum Hinzufügen oder Ändern von Dateien"
 
@@ -4991,3 +5012,24 @@ msgstr "Versuche"
 
 msgid "Last attempt"
 msgstr "Letzter Versuch"
+
+msgid "Terms of Service"
+msgstr "Nutzungsbedingungen"
+
+msgid "Contact Us"
+msgstr "Kontakt"
+
+msgid "Imprint"
+msgstr "Impressum"
+
+msgid "redirecting..."
+msgstr ""
+
+msgid "Right side columns fractional"
+msgstr "Rechte Spalten anteilig"
+
+msgid "Neighbours only"
+msgstr "Nur Nachbarn"
+
+msgid "Preview"
+msgstr "Vorschau"
