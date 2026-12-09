@@ -398,6 +398,9 @@ class Tinebase_Export_DocTest extends TestCase
             Tinebase_Export_Richtext_DocxMarkdown::HEADING2_OFF     => '</h2>',
             Tinebase_Export_Richtext_DocxMarkdown::TAB              => "\t",
             Tinebase_Export_Richtext_DocxMarkdown::PARAGRAPH        => "\n\n",
+            Tinebase_Export_Richtext_DocxMarkdown::PARAGRAPH_TIGHT  => "¶",
+            Tinebase_Export_Richtext_DocxMarkdown::LIST_ITEM        => "<li>",
+            Tinebase_Export_Richtext_DocxMarkdown::LIST_LEVEL       => "+",
         ]);
     }
 
@@ -442,27 +445,28 @@ class Tinebase_Export_DocTest extends TestCase
             'heading of two lines' => ["a\nb\n==", "<h1>a\nb</h1>"],
             'heading formatted' => ["**Bold** title\n===", "<h1><b>Bold</b> title</h1>"],
             'no heading after a blank line' => ["text\n\n---", "text\n\n---"],
-            'bullet list' => ["- a\n- b\n  - sub\n\nafter", "•\ta\n•\tb\n\t•\tsub\n\nafter"],
-            'numbered list' => ["1. a\n2. b\n3. c", "1.\ta\n2.\tb\n3.\tc"],
-            'numbered from the first number' => ["1. a\n1. b\n1. c", "1.\ta\n2.\tb\n3.\tc"],
-            'numbered with start and )' => ["3) a\n7) b", "3.\ta\n4.\tb"],
+            'bullet list' => ["- a\n- b\n  - sub\n\nafter", "<li>•\ta¶<li>•\tb¶<li>+•\tsub\n\nafter"],
+            'numbered list' => ["1. a\n2. b\n3. c", "<li>1.\ta¶<li>2.\tb¶<li>3.\tc"],
+            'numbered from the first number' => ["1. a\n1. b\n1. c", "<li>1.\ta¶<li>2.\tb¶<li>3.\tc"],
+            'numbered with start and )' => ["3) a\n7) b", "<li>3.\ta¶<li>4.\tb"],
             'nested lists' => [
                 "1. a\n   - x\n   - y\n2. b\n   1. z",
-                "1.\ta\n\t•\tx\n\t•\ty\n2.\tb\n\t1.\tz",
+                "<li>1.\ta¶<li>+•\tx¶<li>+•\ty¶<li>2.\tb¶<li>+1.\tz",
             ],
-            'numbered over a blank line' => ["1. a\n\n2. b", "1.\ta\n\n2.\tb"],
-            'numbered again after a paragraph' => ["1. a\n\ntext\n\n1. b", "1.\ta\n\ntext\n\n1.\tb"],
+            'numbered over a blank line' => ["1. a\n\n2. b", "<li>1.\ta\n\n<li>2.\tb"],
+            'numbered again after a paragraph' => ["1. a\n\ntext\n\n1. b", "<li>1.\ta\n\ntext\n\n<li>1.\tb"],
             'only 1 interrupts a paragraph' => [
                 "in the year\n2026. it was\n1. first",
-                "in the year\n2026. it was\n1.\tfirst",
+                "in the year\n2026. it was¶<li>1.\tfirst",
             ],
-            'bullet and numbered lists alternate' => ["- a\n1. b\n- c", "•\ta\n1.\tb\n•\tc"],
-            'line break in an item' => ["1. a\nb", "1.\ta\n\tb"],
+            'bullet and numbered lists alternate' => ["- a\n1. b\n- c", "<li>•\ta¶<li>1.\tb¶<li>•\tc"],
+            'line break in an item' => ["1. a\nb", "<li>1.\ta\nb"],
+            'list after a heading' => ["Title\n===\n- a", "<h1>Title</h1>¶<li>•\ta"],
             'quote' => ["> quoted\n> text\nlazy\n\nafter", "\tquoted\n\ttext\n\tlazy\n\nafter"],
             'nested quotes' => ["> a\n>> b\n> > c", "\ta\n\t\tb\n\t\tc"],
             'blocks in a quote' => ["> Title\n> ---\n> - x\n> 1. y", "\t<h2>Title</h2>\n\t•\tx\n\t1.\ty"],
             'paragraphs in a quote' => ["> a\n>\n> b", "\ta\n\n\tb"],
-            'formatted quote, list after' => ["> **bold** quote\n- after", "\t<b>bold</b> quote\n•\tafter"],
+            'formatted quote, list after' => ["> **bold** quote\n- after", "\t<b>bold</b> quote¶<li>•\tafter"],
             'quote interrupts a paragraph' => ["text\n> quote", "text\n\tquote"],
             'stays text' => ["a > b\n# no heading\n[no link](x)", "a > b\n# no heading\n[no link](x)"],
         ];
@@ -490,14 +494,14 @@ class Tinebase_Export_DocTest extends TestCase
             unlink($template);
         }
 
-        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FD}]/u', $docXml, 'markers left');
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8EF}-\x{E8FF}]/u', $docXml, 'markers left');
         $dom = new DOMDocument();
         $this->assertTrue($dom->loadXML($docXml), 'document.xml is no valid xml');
         $xpath = new DOMXPath($dom);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
-        // the blank line before the quote: two paragraphs
+        // the headings, a paragraph per list item, the quote (after a blank line)
         $paragraphs = $this->_markdownParagraphs($xpath);
-        $this->assertCount(2, $paragraphs, $docXml);
+        $this->assertCount(4, $paragraphs, $docXml);
         $rPr = fn(string $text) => array_merge(...array_map(fn(DOMElement $paragraph) => array_map(
             fn(DOMElement $n) => $n->nodeName . $n->getAttribute('w:val'),
             iterator_to_array($xpath->query('w:r[w:t = "' . $text . '"]/w:rPr/*', $paragraph))
@@ -511,13 +515,14 @@ class Tinebase_Export_DocTest extends TestCase
         $this->assertSame(['w:sz18'], $rPr('quoted '));
         $this->assertSame(['w:b', 'w:sz18'], $rPr('bold'));
 
-        $text = $paragraphs[0]->textContent;
-        $this->assertStringContainsString('1.one', $text);
-        $this->assertStringContainsString('2.two', $text);
-        $this->assertStringStartsWith('quoted bold', $paragraphs[1]->textContent);
+        $this->assertSame('1.one', $paragraphs[1]->textContent);
+        $this->assertSame('2.two', $paragraphs[2]->textContent);
+        $this->assertStringStartsWith('quoted bold', $paragraphs[3]->textContent);
         // a tab after each number, one before the quote
-        $this->assertSame(2, $xpath->query('w:r/w:tab', $paragraphs[0])->length);
-        $this->assertSame(1, $xpath->query('w:r/w:tab', $paragraphs[1])->length);
+        $this->assertSame([0, 1, 1, 1], array_map(
+            fn(DOMElement $paragraph) => $xpath->query('w:r/w:tab', $paragraph)->length,
+            $paragraphs
+        ));
     }
 
     /**
@@ -557,6 +562,47 @@ class Tinebase_Export_DocTest extends TestCase
             $split('<w:pPr><w:pStyle w:val="1"/><w:jc w:val="left"/></w:pPr>')
         );
         $this->assertSame(2, substr_count($split(''), '<w:pPr><w:spacing w:after="80"/></w:pPr>'));
+    }
+
+    /**
+     * list items: a paragraph each, with a hanging indent per level in addition to the indent of the template
+     * paragraph, a tab stop at the text and no spacing between them and the paragraphs around them (no blank line)
+     */
+    public function testRenderMarkdownListParagraphs(): void
+    {
+        $marked = Tinebase_Export_Richtext_DocxMarkdown::toMarkedText("intro\n- a **b**\n  - c\n\nafter");
+        $pPr = '<w:pPr><w:pStyle w:val="1370"/><w:spacing w:before="57"/><w:ind w:left="200" w:right="100"/>'
+            . '<w:jc w:val="both"/><w:rPr><w:sz w:val="20"/></w:rPr></w:pPr>';
+        $itemPPr = fn(int $left, string $spacing) => '<w:pPr><w:pStyle w:val="1370"/><w:tabs>'
+            . '<w:tab w:val="left" w:pos="' . $left . '"/></w:tabs>' . $spacing
+            . '<w:ind w:left="' . $left . '" w:right="100" w:hanging="360"/>'
+            . '<w:jc w:val="both"/><w:rPr><w:sz w:val="20"/></w:rPr></w:pPr>';
+        $run = fn(string $content, string $rPr = '') => '<w:r w:rsidR="1"><w:rPr>' . $rPr
+            . '<w:sz w:val="20"/></w:rPr>' . $content . '</w:r>';
+        $text = fn(string $text) => '<w:t xml:space="preserve">' . $text . '</w:t>';
+
+        // no spacing after the intro: the list follows without a blank line
+        $introPPr = str_replace('<w:spacing w:before="57"/>', '<w:spacing w:after="0" w:before="57"/>', $pPr);
+        $expected = '<w:body>'
+            . '<w:p w14:paraId="0A1B2C3D">' . $introPPr . $run($text('x intro')) . '</w:p>'
+            . '<w:p>' . $itemPPr(560, '<w:spacing w:before="0" w:after="0"/>')
+            . $run($text('•') . '<w:tab/>' . $text('a ')) . $run($text('b'), '<w:b/>') . '</w:p>'
+            // the sub item one level more, the blank line after it: 4pt
+            . '<w:p>' . $itemPPr(920, '<w:spacing w:before="0" w:after="80"/>')
+            . $run($text('•') . '<w:tab/>' . $text('c')) . '</w:p>'
+            . '<w:p>' . $pPr . $run($text('after y')) . '</w:p>'
+            . '</w:body>';
+        $template = '<w:body><w:p w14:paraId="0A1B2C3D">' . $pPr . $run($text('x ' . $marked . ' y'))
+            . '</w:p></w:body>';
+        $this->assertSame($expected, Tinebase_Export_Richtext_DocxMarkdown::applyMarkers($template));
+
+        // the tab stops of the template paragraph stay; an item alone is a paragraph with the indent, too
+        $expected = '<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="360"/><w:tab w:val="right" w:pos="9000"/>'
+            . '</w:tabs><w:ind w:left="360" w:hanging="360"/></w:pPr><w:r>' . $text('1.') . '<w:tab/>' . $text('x')
+            . '</w:r></w:p>';
+        $template = '<w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9000"/></w:tabs></w:pPr><w:r><w:t>'
+            . Tinebase_Export_Richtext_DocxMarkdown::toMarkedText('1. x') . '</w:t></w:r></w:p>';
+        $this->assertSame($expected, Tinebase_Export_Richtext_DocxMarkdown::applyMarkers($template));
     }
 
     /**
@@ -649,18 +695,18 @@ class Tinebase_Export_DocTest extends TestCase
 
     protected function _assertMarkdownDocx(string $docXml): void
     {
-        $this->assertDoesNotMatchRegularExpression('/[\x{E8F0}-\x{E8FD}]/u', $docXml, 'markers left');
+        $this->assertDoesNotMatchRegularExpression('/[\x{E8EF}-\x{E8FF}]/u', $docXml, 'markers left');
 
         $dom = new DOMDocument();
         $this->assertTrue($dom->loadXML($docXml), 'document.xml is no valid xml');
         $xpath = new DOMXPath($dom);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
 
-        // the blank lines before and after the list: three paragraphs, the ones before the last with 4pt spacing
-        // after (the template paragraph has none)
+        // a paragraph before the list, one per item, one after it: 4pt spacing after at the blank lines (the template
+        // paragraph has none), none between the items
         $paragraphs = $this->_markdownParagraphs($xpath);
-        $this->assertCount(3, $paragraphs, $docXml);
-        $this->assertSame(['80', '80', ''], array_map(
+        $this->assertCount(5, $paragraphs, $docXml);
+        $this->assertSame(['80', '0', '0', '80', ''], array_map(
             fn(DOMElement $paragraph) => (string)$xpath->evaluate('string(w:pPr/w:spacing/@w:after)', $paragraph),
             $paragraphs
         ));
@@ -697,12 +743,23 @@ class Tinebase_Export_DocTest extends TestCase
             $this->assertStringNotContainsString($markdown, $text);
         }
 
-        // bullet list (the 2nd paragraph): bullet + tab per item, one more tab for the sub item; line breaks: 1 in the
-        // first paragraph, 1 between the items
-        $this->assertSame(3, substr_count($paragraphs[1]->textContent, Tinebase_Export_Richtext_DocxMarkdown::BULLET));
-        $this->assertStringStartsWith(Tinebase_Export_Richtext_DocxMarkdown::BULLET . 'item one', $paragraphs[1]->textContent);
-        $this->assertCount(4, $query('w:r/w:tab'));
-        $this->assertSame([1, 2, 0], array_map(
+        // bullet list: a paragraph per item, bullet + tab, a hanging indent (0.635cm per level, the sub item one more)
+        // with a tab stop at the text; line breaks: only the one in the first paragraph
+        $this->assertSame(
+            [Tinebase_Export_Richtext_DocxMarkdown::BULLET . 'item one', Tinebase_Export_Richtext_DocxMarkdown::BULLET
+                . 'item two', Tinebase_Export_Richtext_DocxMarkdown::BULLET . 'sub item'],
+            array_map(fn(DOMElement $paragraph) => $paragraph->textContent, array_slice($paragraphs, 1, 3))
+        );
+        $this->assertSame(['', '360/360/360', '360/360/360', '720/360/720', ''], array_map(
+            fn(DOMElement $paragraph) => $xpath->query('w:pPr/w:ind', $paragraph)->length ? implode('/', [
+                $xpath->evaluate('string(w:pPr/w:ind/@w:left)', $paragraph),
+                $xpath->evaluate('string(w:pPr/w:ind/@w:hanging)', $paragraph),
+                $xpath->evaluate('string(w:pPr/w:tabs/w:tab/@w:pos)', $paragraph),
+            ]) : '',
+            $paragraphs
+        ));
+        $this->assertCount(3, $query('w:r/w:tab'));
+        $this->assertSame([1, 0, 0, 0, 0], array_map(
             fn(DOMElement $paragraph) => $xpath->query('w:r/w:br', $paragraph)->length,
             $paragraphs
         ));
