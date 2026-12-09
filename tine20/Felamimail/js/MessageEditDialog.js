@@ -315,7 +315,6 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                             }),
                         ]
                     },
-                    '->',
                     {
                         xtype: 'buttongroup',
                         columns: 4,
