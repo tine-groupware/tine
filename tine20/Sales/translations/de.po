@@ -635,8 +635,8 @@ msgstr[1] "Zahlungsmittel"
 
 msgid "Unit of measure"
 msgid_plural "Units of measure"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Maßeinheit"
+msgstr[1] "Maßeinheiten"
 
 msgid "Divisions"
 msgstr "Geschäftsbereiche"
@@ -2411,7 +2411,7 @@ msgstr[0] "Kartenzahlung"
 msgstr[1] "Kartenzahlungen"
 
 msgid "GENDER_Unit of measure"
-msgstr ""
+msgstr "female"
 
 msgid "VAT exemption reason code"
 msgid_plural "VAT exemption reason codes"
