@@ -501,6 +501,22 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         Object.assign(this.columns.find((c) => c.dataIndex === 'position_discount_sum') || {},{ header: i18n._('Discount') });
         Object.assign(this.columns.find((c) => c.dataIndex === 'gross_price') || {},{ header: i18n._('Total') });
 
+        // headings, texts, page breaks show no quantity, unit and prices - also not the ones a position kept from a
+        // product type (e.g. a discount of 0, saved before computePrice cleared them)
+        const commercialFields = ['quantity', 'use_actual_quantity', 'unit'].concat(this.recordClass.priceFields);
+        this.columns.filter((col) => commercialFields.indexOf(col.dataIndex) >= 0).forEach((col) => {
+            const renderer = col.renderer || Tine.widgets.grid.RendererManager.prototype.defaultRenderer;
+            col.renderer = function (value, metadata, record) {
+                return record.isProductType() ? renderer.apply(this, arguments) : '';
+            };
+            // NOTE: the currency symbol is passed to the renderer of a money column via transformMetaData (see
+            //       setCurrencySymbol)
+            Object.defineProperty(col.renderer, 'transformMetaData', {
+                get: () => renderer.transformMetaData,
+                set: (fn) => { renderer.transformMetaData = fn; }
+            });
+        });
+
         const colModel = AbstractGridPanel.superclass.getColumnModel.call(this);
 
         return colModel;
