@@ -44,7 +44,8 @@ tinedockercompose_docservice_deploy_conf: true
 # tinedockercompose_docservice_version: "2.1"
 
 tinedockercompose_documentserver: false
-tinedockercompose_documentserver_version: "latest"
+# version of OnlyOffice Document Server supported by tine, see README.md (requirements)
+tinedockercompose_documentserver_version: "10.0"
 tinedockercompose_documentserver_secret: "change_me_also_define_in_tine_cfg"
 tinedockercompose_documentserver_publicurl: "http://localhost:4020/"
 tinedockercompose_documentserver_serverurl: true
