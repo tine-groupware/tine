@@ -19,6 +19,13 @@
   "dependencies": {
     "@popperjs/core": "^2.11.6",
     "@tabler/icons": "^3.29.0",
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-hard-break": "^3.35.2",
+    "@tiptap/extension-heading": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "@vueuse/core": "^10.3.0",
     "ace-builds": "^1.14.0",
     "ace-diff": "^3.0.3",

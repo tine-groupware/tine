@@ -1025,6 +1025,30 @@ msgstr ""
 msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
 msgstr ""
 
+msgid "External Monitoring"
+msgstr ""
+
+msgid "External Monitoring Service"
+msgstr ""
+
+msgid "Enable Service"
+msgstr ""
+
+msgid "Enables the External Monitoring Service."
+msgstr ""
+
+msgid "Server URL"
+msgstr ""
+
+msgid "Server URL of the External Monitoring Service."
+msgstr ""
+
+msgid "Request Timeout"
+msgstr ""
+
+msgid "External Monitoring Service Request Timeout (in Seconds)."
+msgstr ""
+
 msgid "Tine20 URL"
 msgstr ""
 
@@ -1170,6 +1194,12 @@ msgid "Maximum number of users reached."
 msgstr ""
 
 msgid "The new password must be different from the old one."
+msgstr ""
+
+msgid "Shared folders"
+msgstr ""
+
+msgid "My folders"
 msgstr ""
 
 msgid "Bank Holiday Calendar"
@@ -3330,6 +3360,48 @@ msgstr ""
 msgid "Some fields are multilingual. Click here to select the language to display."
 msgstr ""
 
+msgid "Bold"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Underline"
+msgstr ""
+
+msgid "Strikethrough"
+msgstr ""
+
+msgid "Heading"
+msgstr ""
+
+msgid "Subheading"
+msgstr ""
+
+msgid "Bulleted list"
+msgstr ""
+
+msgid "Numbered list"
+msgstr ""
+
+msgid "Quote"
+msgstr ""
+
+msgid "Link"
+msgstr ""
+
+msgid "Markdown"
+msgstr ""
+
+msgid "Show the markdown source"
+msgstr ""
+
+msgid "Markdown help"
+msgstr ""
+
+msgid "Address (URL)"
+msgstr ""
+
 msgid "bold text"
 msgstr ""
 
@@ -3337,12 +3409,6 @@ msgid "italic text"
 msgstr ""
 
 msgid "strikethrough text"
-msgstr ""
-
-msgid "Heading"
-msgstr ""
-
-msgid "Subheading"
 msgstr ""
 
 msgid "List item"
@@ -3357,9 +3423,6 @@ msgstr ""
 msgid "link text"
 msgstr ""
 
-msgid "Quote"
-msgstr ""
-
 msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
 msgstr ""
 
@@ -3367,24 +3430,6 @@ msgid "You type"
 msgstr ""
 
 msgid "You get"
-msgstr ""
-
-msgid "Markdown help"
-msgstr ""
-
-msgid "Bold"
-msgstr ""
-
-msgid "Italic"
-msgstr ""
-
-msgid "Bulleted list"
-msgstr ""
-
-msgid "Link"
-msgstr ""
-
-msgid "Preview"
 msgstr ""
 
 msgid "Search for Model..."
@@ -4898,30 +4943,6 @@ msgstr ""
 msgid "Your %1$s Team"
 msgstr ""
 
-msgid "Terms of Service"
-msgstr ""
-
-msgid "Contact Us"
-msgstr ""
-
-msgid "Imprint"
-msgstr ""
-
-msgid "Shared folders"
-msgstr ""
-
-msgid "redirecting..."
-msgstr ""
-
-msgid "Right side columns fractional"
-msgstr ""
-
-msgid "Neighbours only"
-msgstr ""
-
-msgid "My folders"
-msgstr ""
-
 msgid "No permission to add or change files"
 msgstr ""
 
@@ -4971,4 +4992,25 @@ msgid "Attempts"
 msgstr ""
 
 msgid "Last attempt"
+msgstr ""
+
+msgid "Terms of Service"
+msgstr ""
+
+msgid "Contact Us"
+msgstr ""
+
+msgid "Imprint"
+msgstr ""
+
+msgid "redirecting..."
+msgstr ""
+
+msgid "Right side columns fractional"
+msgstr ""
+
+msgid "Neighbours only"
+msgstr ""
+
+msgid "Preview"
 msgstr ""

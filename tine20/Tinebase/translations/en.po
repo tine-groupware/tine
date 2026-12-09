@@ -1025,6 +1025,30 @@ msgstr "Monitoring Emails Threshold"
 msgid "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
 msgstr "Minimum monitoring result level to trigger email notification (0=OK, 1=WARN, 2=CRIT)"
 
+msgid "External Monitoring"
+msgstr "External Monitoring"
+
+msgid "External Monitoring Service"
+msgstr "External Monitoring Service"
+
+msgid "Enable Service"
+msgstr "Enable Service"
+
+msgid "Enables the External Monitoring Service."
+msgstr "Enables the External Monitoring Service."
+
+msgid "Server URL"
+msgstr "Server URL"
+
+msgid "Server URL of the External Monitoring Service."
+msgstr "Server URL of the External Monitoring Service."
+
+msgid "Request Timeout"
+msgstr "Request Timeout"
+
+msgid "External Monitoring Service Request Timeout (in Seconds)."
+msgstr "External Monitoring Service Request Timeout (in Seconds)."
+
 msgid "Tine20 URL"
 msgstr "Tine20 URL"
 
@@ -1171,6 +1195,12 @@ msgstr "Maximum number of users reached."
 
 msgid "The new password must be different from the old one."
 msgstr "The new password must be different from the old one."
+
+msgid "Shared folders"
+msgstr "Shared folders"
+
+msgid "My folders"
+msgstr "My folders"
 
 msgid "Bank Holiday Calendar"
 msgid_plural "Bank Holiday Calendars"
@@ -3330,6 +3360,48 @@ msgstr "Gets assigned automatically"
 msgid "Some fields are multilingual. Click here to select the language to display."
 msgstr "Some fields are multilingual. Click here to select the language to display."
 
+msgid "Bold"
+msgstr "Bold"
+
+msgid "Italic"
+msgstr "Italic"
+
+msgid "Underline"
+msgstr "Underline"
+
+msgid "Strikethrough"
+msgstr "Strikethrough"
+
+msgid "Heading"
+msgstr "Heading"
+
+msgid "Subheading"
+msgstr "Subheading"
+
+msgid "Bulleted list"
+msgstr "Bulleted list"
+
+msgid "Numbered list"
+msgstr "Numbered list"
+
+msgid "Quote"
+msgstr "Quote"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Show the markdown source"
+msgstr "Show the markdown source"
+
+msgid "Markdown help"
+msgstr "Markdown help"
+
+msgid "Address (URL)"
+msgstr "Address (URL)"
+
 msgid "bold text"
 msgstr "bold text"
 
@@ -3338,12 +3410,6 @@ msgstr "italic text"
 
 msgid "strikethrough text"
 msgstr "strikethrough text"
-
-msgid "Heading"
-msgstr "Heading"
-
-msgid "Subheading"
-msgstr "Subheading"
 
 msgid "List item"
 msgstr "List item"
@@ -3357,9 +3423,6 @@ msgstr "Second item"
 msgid "link text"
 msgstr "link text"
 
-msgid "Quote"
-msgstr "Quote"
-
 msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
 msgstr "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
 
@@ -3368,24 +3431,6 @@ msgstr "You type"
 
 msgid "You get"
 msgstr "You get"
-
-msgid "Markdown help"
-msgstr "Markdown help"
-
-msgid "Bold"
-msgstr "Bold"
-
-msgid "Italic"
-msgstr "Italic"
-
-msgid "Bulleted list"
-msgstr "Bulleted list"
-
-msgid "Link"
-msgstr "Link"
-
-msgid "Preview"
-msgstr "Preview"
 
 msgid "Search for Model..."
 msgstr "Search for Model..."
@@ -4898,30 +4943,6 @@ msgstr "Thank you"
 msgid "Your %1$s Team"
 msgstr "Your %1$s Team"
 
-msgid "Terms of Service"
-msgstr "Terms of Service"
-
-msgid "Contact Us"
-msgstr "Contact Us"
-
-msgid "Imprint"
-msgstr "Imprint"
-
-msgid "Shared folders"
-msgstr "Shared folders"
-
-msgid "redirecting..."
-msgstr "redirecting..."
-
-msgid "Right side columns fractional"
-msgstr "Right side columns fractional"
-
-msgid "Neighbours only"
-msgstr "Neighbours only"
-
-msgid "My folders"
-msgstr "My folders"
-
 msgid "No permission to add or change files"
 msgstr "No permission to add or change files"
 
@@ -4972,3 +4993,24 @@ msgstr "Attempts"
 
 msgid "Last attempt"
 msgstr "Last attempt"
+
+msgid "Terms of Service"
+msgstr "Terms of Service"
+
+msgid "Contact Us"
+msgstr "Contact Us"
+
+msgid "Imprint"
+msgstr "Imprint"
+
+msgid "redirecting..."
+msgstr "redirecting..."
+
+msgid "Right side columns fractional"
+msgstr "Right side columns fractional"
+
+msgid "Neighbours only"
+msgstr "Neighbours only"
+
+msgid "Preview"
+msgstr "Preview"
