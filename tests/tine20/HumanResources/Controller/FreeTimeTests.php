@@ -49,6 +49,81 @@ class HumanResources_Controller_FreeTimeTests extends HumanResources_TestCase
         );
     }
 
+    protected function _createClearedDailyReport(string $date): void
+    {
+        $mwtr = HumanResources_Controller_MonthlyWTReport::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_MonthlyWTReport::class, [
+                ['field' => HumanResources_Model_MonthlyWTReport::FLDS_MONTH, 'operator' => 'equals',
+                    'value' => substr($date, 0, 7)],
+                ['field' => HumanResources_Model_MonthlyWTReport::FLDS_EMPLOYEE_ID, 'operator' => 'equals',
+                    'value' => $this->employee->getId()],
+            ])
+        )->getFirstRecord() ?: HumanResources_Controller_MonthlyWTReport::getInstance()->create(
+            new HumanResources_Model_MonthlyWTReport([
+                HumanResources_Model_MonthlyWTReport::FLDS_MONTH => substr($date, 0, 7),
+                HumanResources_Model_MonthlyWTReport::FLDS_EMPLOYEE_ID => $this->employee->getId(),
+            ])
+        );
+        $dwtrCtrl = HumanResources_Controller_DailyWTReport::getInstance();
+        $dwtr = $dwtrCtrl->create(new HumanResources_Model_DailyWTReport([
+            'employee_id' => $this->employee->getId(),
+            'monthlywtreport' => $mwtr->getId(),
+            'date' => $date,
+        ]));
+        // the clearance can't be set via the controller
+        $dwtr->is_cleared = true;
+        $dwtrCtrl->getBackend()->update($dwtr);
+    }
+
+    /**
+     * the days of a free time can be spread over several months: a booked (cleared) month between them must not block
+     * changes, only a booked day of the free time itself
+     */
+    public function testChangeFreeTimeAroundClearedMonth()
+    {
+        $this->_getAccount2018();
+        $ctrl = HumanResources_Controller_FreeTime::getInstance();
+        $accepted = HumanResources_Config::FREE_TIME_PROCESS_STATUS_ACCEPTED;
+        $freeTime = $ctrl->create(new HumanResources_Model_FreeTime([
+            'employee_id' => $this->employee->getId(),
+            'account_id' => $this->_account2018->getId(),
+            'type' => HumanResources_Model_FreeTimeType::ID_VACATION,
+            HumanResources_Model_FreeTime::FLD_PROCESS_STATUS => $accepted,
+            'freedays' => [
+                ['date' => '2018-07-31'],
+                ['date' => '2018-09-03'],
+            ]
+        ]));
+        // august is booked - no day of the free time in it
+        $this->_createClearedDailyReport('2018-08-15');
+
+        $freeTime = $ctrl->get($freeTime->getId());
+        $day = fn(string $date) => $freeTime->freedays->find(fn($d) => $d->date->format('Y-m-d') === $date, null);
+        $freeTime->freedays = HumanResources_Controller_FreeDay::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_FreeDay::class, [
+                ['field' => 'freetime_id', 'operator' => 'equals', 'value' => $freeTime->getId()],
+            ])
+        );
+        $day('2018-09-03')->date = '2018-09-04';
+        $freeTime = $ctrl->update($freeTime);
+        $this->assertSame('2018-09-04', $freeTime->lastday_date->format('Y-m-d'));
+
+        // a booked day of the free time itself still blocks changes
+        $this->_createClearedDailyReport('2018-07-31');
+        $freeTime->freedays = HumanResources_Controller_FreeDay::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_FreeDay::class, [
+                ['field' => 'freetime_id', 'operator' => 'equals', 'value' => $freeTime->getId()],
+            ])
+        );
+        $day('2018-09-04')->date = '2018-09-05';
+        try {
+            $ctrl->update($freeTime);
+            $this->fail('a free time with a booked day must not be changed');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            $this->assertStringContainsString('already booked', $tesg->getMessage());
+        }
+    }
+
     public function testAbsenceCal()
     {
         $this->_getAccount2018();
