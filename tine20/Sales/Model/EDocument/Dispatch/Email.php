@@ -100,7 +100,10 @@ class Sales_Model_EDocument_Dispatch_Email extends Sales_Model_EDocument_Dispatc
                 $body = 'see document attached';
             }
             // the boilerplates are markdown, the mail gets it as html (and as plain text)
-            $body = Tinebase_Export_Richtext_DocxMarkdown::toHtml($body);
+            $body = Tinebase_Export_Richtext_DocxMarkdown::toHtml($body, Tinebase_Markdown::hasBreaks(
+                $boilerPlate ? get_class($boilerPlate) : Sales_Model_Document_Boilerplate::class,
+                Sales_Model_Boilerplate::FLD_BOILERPLATE
+            ));
 
 
             $msg = new Felamimail_Model_Message([
