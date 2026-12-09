@@ -2217,7 +2217,7 @@ msgid "Please wait or contact your administrator"
 msgstr "Bitte warten Sie oder kontaktieren Sie den Administrator"
 
 msgid "Installation is in maintenance mode. Please try again later"
-msgstr ""
+msgstr "Wartungsmodus aktiv. Bitte versuchen Sie es später noch einmal."
 
 msgid "Your Client is Outdated"
 msgstr "Ihr Client ist veraltet"
@@ -2229,10 +2229,10 @@ msgid "tine needs to be updated or is not installed yet."
 msgstr "tine muss aktualisiert werden oder ist noch nicht komplett installiert."
 
 msgid "Could not load service map"
-msgstr ""
+msgstr "Konnte die Service Map nicht laden"
 
 msgid "You might have to clear the session/cookies and do the login again"
-msgstr ""
+msgstr "Möglicherweise müssen Sie die Session-Cookies löschen und sich neu einloggen"
 
 msgid "Translation Problem"
 msgstr "Übersetzungsproblem"

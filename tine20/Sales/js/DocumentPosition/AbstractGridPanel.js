@@ -237,15 +237,20 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             this.store.resumeEvents();
             this.store.applySort();
             this.checkGroupingState();
-            _.defer(() => {this.getView().refresh()});
+            _.defer(() => {
+                this.getView().refresh();
+                // the next position: the focus goes back to the add row (fluent add, like the quickadd grid does)
+                // NOTE: the title editor of the new position took the focus here - the next title typed went into it
+                // NOTE: after the refresh: it moves the fields of the add row into the new row, deferred (renderer of
+                //       Ext.ux.grid.QuickaddGridPanel) - moving the focused field blurs it. With a fixed delay the
+                //       focus got lost on a slow machine
+                _.defer(() => {
+                    if (!this.isDestroyed) this.getProductPicker().focus();
+                });
+            });
 
             let row = this.store.indexOf(position);
             this.selModel.selectRow(row);
-            // the next position: the focus goes back to the add row (fluent add, like the quickadd grid does)
-            // NOTE: the title editor of the new position took the focus here - the next title typed went into it
-            _.delay(() => {
-                this.getProductPicker().focus();
-            }, 100);
 
             positions.forEach((pos) => { pos.commit() });
             this.applyAutoNumbering();
