@@ -1,14 +1,35 @@
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import lib from '../../lib/browser.js';
 
-// TODO: Create a dummy time account in the test setup, use it for testing instead of relying on existing data, and delete it again.
+const APP = '.t-app-timetracker';
+const RANDOM = Math.round(Math.random() * 10000000);
+const testDescription = `test description ${RANDOM}`;
+
+// The test books on its own time account, so it doesn't need demo data. Number and title are unique, so the time
+// account combo of the dialog offers only this one when the number is typed.
+const TIMEACCOUNT = {number: `e2e-${RANDOM}`, title: `e2e time account ${RANDOM}`};
+const TIMEACCOUNT_LABEL = `${TIMEACCOUNT.number} - ${TIMEACCOUNT.title}`;
+let timeaccountId = null;
 
 beforeAll(async () => {
     await lib.getBrowser('Zeiterfassung', 'Stundenzettel');
+    timeaccountId = await global.page.evaluate(async (timeaccount) => (await Tine.Timetracker.saveTimeaccount(timeaccount)).id, TIMEACCOUNT);
+});
+
+afterAll(async () => {
+    // A test that failed before deleting its time sheet leaves it on the time account. The server refuses to delete a
+    // time account with time sheets without a confirmation, so delete them first.
+    await (timeaccountId && global.page?.evaluate(async (id) => {
+        const timesheets = await Tine.Timetracker.searchTimesheets([{field: 'timeaccount_id', operator: 'equals', value: id}], {});
+        if (timesheets.results.length) {
+            await Tine.Timetracker.deleteTimesheets(timesheets.results.map((timesheet) => timesheet.id));
+        }
+        await Tine.Timetracker.deleteTimeaccounts([id]);
+    }, timeaccountId).catch((err) => console.warn(`cleanup of time account ${TIMEACCOUNT.number} failed: ${err.message ?? err}`)));
+    await lib.closeBrowser();
 });
 
 describe('Create and delete time sheet', () => {
-    const testDescription = 'test description ' + Math.round(Math.random() * 10000000);
     let popupWindow = null;
 
     test('Open dialog', async () => {
@@ -17,7 +38,7 @@ describe('Create and delete time sheet', () => {
     });
 
     test('Select time account', async() => {
-        await lib.formFillComboField(popupWindow, {selector: 'input[name="timeaccount_id"]', inputValue: 'test', itemValue: '1 - Test Timeaccount 1'});
+        await lib.formFillComboField(popupWindow, {selector: 'input[name="timeaccount_id"]', inputValue: TIMEACCOUNT.number, itemValue: TIMEACCOUNT_LABEL});
     });
 
     test('Enter duration and end time', async() => {
@@ -48,13 +69,15 @@ describe('Create and delete time sheet', () => {
     });
 
     test('Check values in the grid', async() => {
-        // Refresh grid and compare the values.
-        await lib.refreshGridAndWaitForReady(global.page, '.t-app-timetracker');
-        await expectPuppeteer(global.page).toMatchElement('.t-app-timetracker div.x-grid3-col-timeaccount_id', {text: '1 - Test Timeaccount 1', visible: true});
-        await expectPuppeteer(global.page).toMatchElement('.t-app-timetracker div.x-grid3-col-description', {text: testDescription, visible: true});
-        await expectPuppeteer(global.page).toMatchElement('.t-app-timetracker div.x-grid3-col-duration span.duration-renderer-medium', {text: '3 Stunden, 30 Minuten'});
-        await expectPuppeteer(global.page).toMatchElement('.t-app-timetracker div.x-grid3-col-duration span.duration-renderer-small', {text: '3:30'});
-        await expectPuppeteer(global.page).toMatchElement('.t-app-timetracker div.x-grid3-col-accounting_time span.duration-renderer-medium', {text: '3 Stunden, 30 Minuten'});
+        // Show only the time sheet of the test: the grid has time sheets of other users and tests too, and the new
+        // one may not be on the first page. The quick filter reloads the grid and waits for its load.
+        await lib.setQuickFilter(global.page, APP, testDescription);
+        expect(await getRowValues(testDescription)).toEqual({
+            timeaccount: TIMEACCOUNT_LABEL,
+            duration: '3 Stunden, 30 Minuten',
+            durationShort: '3:30',
+            accountingTime: '3 Stunden, 30 Minuten',
+        });
     });
 
     test('Delete and confirm', async() => {
@@ -74,10 +97,37 @@ describe('Create and delete time sheet', () => {
         }
 
         // Refresh grid and check for absence of the entry.
-        await lib.refreshGridAndWaitForReady(global.page, '.t-app-timetracker');
+        await lib.refreshGridAndWaitForReady(global.page, APP);
         await expectPuppeteer(global.page).not.toMatchElement('.t-app-timetracker div.x-grid3-col-description', {text: testDescription});
+
+        // Clear the quick filter, so a shared debug browser shows all time sheets again.
+        await lib.setQuickFilter(global.page, APP, '');
     });
 });
+
+/**
+ * The cell texts of the grid row with the given description (whitespace-normalized). Waits for the row, the grid
+ * may still render it.
+ *
+ * @param {String} description
+ */
+async function getRowValues(description) {
+    const handle = await global.page.waitForFunction((selector, text) => {
+        const row = Array.from(document.querySelectorAll(selector))
+            .find((cell) => cell.textContent.replace(/\s+/g, ' ').trim() === text)?.closest('.x-grid3-row');
+        if (!row) {
+            return null;
+        }
+        const cellText = (sel) => (row.querySelector(sel)?.textContent ?? '').replace(/\s+/g, ' ').trim();
+        return {
+            timeaccount: cellText('.x-grid3-col-timeaccount_id'),
+            duration: cellText('.x-grid3-col-duration span.duration-renderer-medium'),
+            durationShort: cellText('.x-grid3-col-duration span.duration-renderer-small'),
+            accountingTime: cellText('.x-grid3-col-accounting_time span.duration-renderer-medium'),
+        };
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, descriptionSelector, description);
+    return handle.jsonValue();
+}
 
 const deleteButtonSelector = '.t-app-timetracker .tine-mainscreen-centerpanel-north .x-btn-image.action_delete';
 const descriptionSelector = '.t-app-timetracker div.x-grid3-col-description';
@@ -95,8 +145,9 @@ function getSelectedDescriptions() {
  *
  * NOTE: the rows of a day have no fixed order (sorted by date only) and the grid can be reloaded between looking up
  *       the row and the click (e.g. by the notification of the own change). The click then hits the coordinates of
- *       the row before - another row or nothing gets selected. Selecting and deleting another row deletes a time
- *       sheet of someone else (e.g. demo data), so the selection is checked and the row clicked again otherwise.
+ *       the row before - another row or nothing gets selected. Selecting and deleting another row would delete a
+ *       time sheet of someone else (the quick filter of the test hides the others, the check stays as a safeguard),
+ *       so the selection is checked and the row clicked again otherwise.
  * NOTE: the delete action is disabled while the grid (re)loads (GridPanel.onStoreBeforeload), the row still looks
  *       selected then and the Delete key does nothing. Like a user, press it when the delete button is enabled.
  *
@@ -174,7 +225,3 @@ async function verifyGridPanelDeleteRecordsWorks(description) {
         return window.__e2eReloadMarker && !document.contains(window.__e2eReloadMarker);
     }, {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
 }
-
-afterAll(async () => {
-    await lib.closeBrowser();
-});
