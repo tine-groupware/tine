@@ -193,10 +193,28 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         $contract = Sales_Controller_Contract::getInstance()->get($id);
         
         $date = new Tinebase_DateTime($date, 'UTC');
-    
+
         return Sales_Controller_Invoice::getInstance()->createAutoInvoices($date, $contract);
     }
-    
+
+    /**
+     * updates an auto invoice that is not booked yet, like the scheduler task does: its accounting (invoice positions)
+     * and service period are created again from the accountables of its contract, e.g. after timesheets were added. An
+     * auto invoice whose accountables changed can only be booked after it has been updated.
+     *
+     * @param string $id of the invoice
+     * @return array updated: whether the invoice changed, invoice: the invoice (like getDocument_Invoice())
+     */
+    public function updateAutoInvoice(string $id): array
+    {
+        $updated = Sales_Controller_Invoice::getInstance()->checkForUpdate($id);
+
+        return [
+            'updated' => !empty($updated),
+            'invoice' => $this->_get($id, Sales_Controller_Document_Invoice::getInstance()),
+        ];
+    }
+
     /**
      * Search for records matching given arguments
      *
