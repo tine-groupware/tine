@@ -9,7 +9,7 @@
 import './AbstractEditDialog';
 import DDSortPlugin from 'ux/grid/DDSortPlugin';
 import AbstractMixin from "../Model/Document/AbstractMixin";
-import { getAutoRanges, renumber, standardNumbers } from './numbering';
+import { getAutoRanges, hasSubPositions, renumber, standardNumbers } from './numbering';
 
 const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     autoHeight: true,
@@ -340,7 +340,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
         if (e.record.isProductType() && ['title', 'description'].indexOf(e.field) < 0
             // @FIXME product SET detection
-            && !e.record.get('gross_price') && this.store.find('pos_number', new RegExp(e.record.get('pos_number') + '\\..+')) >= 0) {
+            // NOTE: a position without number has no sub positions by number - an empty number matched all numbers with a
+            //       dot (e.g. a heading changed to a product could not be edited inline)
+            && !e.record.get('gross_price') && hasSubPositions(this.getNumberingPositions(), e.record.id)) {
             e.cancel = true;
         }
 
