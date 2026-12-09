@@ -38,6 +38,7 @@ import './Document/TrackAction';
 import './Document/SendToDatevAction';
 import './DocumentPosition/customerColumn';
 import './EDocument/QuickLookPanel';
+import './EDocument/UnitOfMeasurePickerCombo';
 import './numberableConfigProvider';
 import './Document/PurchaseInvoice/importPurchaseInvoiceAction';
 import './Document/PurchaseInvoice/EditDialog';

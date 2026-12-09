@@ -919,6 +919,9 @@ msgstr ""
 msgid "Please wait..."
 msgstr ""
 
+msgid "Sorry, the Server did not respond with any data. Please reload your browser, try again or contact your administrator."
+msgstr ""
+
 msgid "Confirm Status Change"
 msgstr ""
 
@@ -1178,6 +1181,9 @@ msgstr ""
 msgid "Generic"
 msgstr ""
 
+msgid "Renumber Positions"
+msgstr ""
+
 msgid "Price"
 msgstr ""
 
@@ -1185,6 +1191,13 @@ msgid "Discount"
 msgstr ""
 
 msgid "Total"
+msgstr ""
+
+#, python-brace-format
+msgid "\"{title}\""
+msgstr ""
+
+msgid "(without product)"
 msgstr ""
 
 msgid "Category"
@@ -1265,6 +1278,9 @@ msgid "Expand Positions"
 msgstr ""
 
 msgid "Validate eDocument"
+msgstr ""
+
+msgid "Show inactive"
 msgstr ""
 
 msgid "Close"
