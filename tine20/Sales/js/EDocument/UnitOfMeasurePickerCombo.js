@@ -26,7 +26,8 @@ const UnitOfMeasurePickerCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPic
     /**
      * @cfg {Number} minListWidth
      * the footer of the list (paging, language, "Show inactive") needs the room - e.g. the unit column of the positions
-     * grid is narrow, the button was in the overflow menu of the footer then
+     * grid is narrow, the button was in the overflow menu of the footer then. With wider fonts / longer texts it still
+     * may not fit: see displayPriority of the button.
      */
     minListWidth: 600,
 
@@ -48,6 +49,9 @@ const UnitOfMeasurePickerCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPic
                 field: 'active',
                 invert: true,
                 pressed: this.showInactive,
+                // a footer that doesn't fit moves the items of the lowest priority into its overflow menu first: refresh
+                // and language (0) before this button, the paging items (60 - 90) after it
+                displayPriority: 50,
                 scope: this,
                 handler: () => {
                     this.showInactive = this.showInactiveBtn.pressed;
