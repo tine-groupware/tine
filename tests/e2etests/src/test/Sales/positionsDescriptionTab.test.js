@@ -38,6 +38,21 @@ const waitForFocus = async (editor, value) => {
     }
 };
 
+// the focused description editor in the row of a position: at least one line high, below the title, inside the row
+const getDescriptionEditor = (title) => dialog.evaluate((title) => {
+    const row = [...document.querySelectorAll('.x-grid3-row')]
+        .find((el) => el.offsetParent && el.querySelector('.sales-document-positiongrid-title')?.textContent.trim() === title);
+    const titleBox = row.querySelector('.sales-document-positiongrid-title').getBoundingClientRect();
+    const rowBox = row.getBoundingClientRect();
+    const editor = document.activeElement;
+    const box = editor.getBoundingClientRect();
+    return {
+        oneLine: box.height >= parseFloat(getComputedStyle(editor).lineHeight),
+        belowTitle: box.top >= titleBox.bottom - 1,
+        insideRow: box.bottom <= rowBox.bottom + 1,
+    };
+}, title);
+
 // the description shown below the title of a position
 const getDescription = (title) => dialog.evaluate((title) => [...document.querySelectorAll('.x-grid3-row')]
     .find((row) => row.offsetParent && row.querySelector('.sales-document-positiongrid-title')?.textContent.trim() === title)
@@ -77,6 +92,7 @@ afterAll(async () => {
         await Tine.Sales.deleteDocument_Invoices([invoice]);
         await Tine.Sales.deleteCustomers([customer]);
     }, ids);
+    await lib.closeBrowser();
 });
 
 describe('Tab order of a position: title, description, next cell', () => {
@@ -89,6 +105,8 @@ describe('Tab order of a position: title, description, next cell', () => {
 
         await dialog.keyboard.press('Tab');
         await waitForFocus('description', '');
+        // the editor of the empty description is shown (it was 3px high), the row grows with it
+        expect(await getDescriptionEditor('pos 2')).toEqual({oneLine: true, belowTitle: true, insideRow: true});
         await dialog.keyboard.type('description of pos 2');
         await dialog.keyboard.press('Tab');
         await waitForFocus('cell', '1');

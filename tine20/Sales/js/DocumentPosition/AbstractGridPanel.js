@@ -439,6 +439,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         editor.editingRecord = e.record;
         editor.editingEvent = e;
         editor.startEdit(el, e.record.get('description') || '');
+        // NOTE: autosize is fired only for a new height - the (empty) description of this row needs it as well
+        editor.field.lastHeight = null;
         editor.field.autoSize();
         return true;
     },
@@ -487,8 +489,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
     getDescriptionEditor() {
         if (!this.descriptionEditor) {
-            // as high as its text, no extra line
-            const field = new Ext.form.TextArea({ grow: true, growMin: 0, growMax: 600, growAppend: '' });
+            // as high as its text, no extra line - at least one line (line-height + padding + border, see Sales.scss):
+            // the editor of an empty description (tab in the title) was 3px high otherwise
+            const field = new Ext.form.TextArea({ grow: true, growMin: 16, growMax: 600, growAppend: '' });
             const editor = this.descriptionEditor = new Ext.Editor(field, {
                 autoSize: 'width',
                 // on top of the description (below the title), not centered on it
