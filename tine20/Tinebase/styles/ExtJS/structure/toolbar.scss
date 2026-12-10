@@ -21,6 +21,13 @@
     width: 100%;
 }
 
+/* with a center area (Ext.Toolbar.Center): the left and the right cell share the rest of the width, the center cell is
+   in the middle */
+.x-toolbar-has-center > tbody > tr > td.x-toolbar-left,
+.x-toolbar-has-center > tbody > tr > td.x-toolbar-right {
+    width: 50%;
+}
+
 .x-toolbar .x-item-disabled .x-btn-icon {
     opacity: .35;
     -moz-opacity: .35;
