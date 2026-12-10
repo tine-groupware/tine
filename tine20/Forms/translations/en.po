@@ -401,6 +401,19 @@ msgstr "Unsaved answers"
 msgid "The changed answers have not been saved yet. Do you want to discard them?"
 msgstr "The changed answers have not been saved yet. Do you want to discard them?"
 
+msgid "These answers were sent anonymously."
+msgstr "These answers were sent anonymously."
+
+#, python-brace-format
+msgid "These are the answers of {0}."
+msgstr "These are the answers of {0}."
+
+msgid "Answers of someone else"
+msgstr "Answers of someone else"
+
+msgid "Do you want to save the changed answers?"
+msgstr "Do you want to save the changed answers?"
+
 msgid "Saving ..."
 msgstr "Saving ..."
 

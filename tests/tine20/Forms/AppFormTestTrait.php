@@ -178,12 +178,14 @@ trait Forms_AppFormTestTrait
     }
 
     /**
-     * a shared form folder: the test user may do everything, the persona the given grants
+     * a shared form folder: the test user may do everything, the persona (or user) the given grants
      *
      * @param array<string, bool> $personaGrants
      */
-    protected function _getSharedFormContainer(string $persona, array $personaGrants): Tinebase_Model_Container
-    {
+    protected function _getSharedFormContainer(
+        string|Tinebase_Model_User $persona,
+        array $personaGrants
+    ): Tinebase_Model_Container {
         $container = $this->_getTestContainer(Forms_Config::APP_NAME, Forms_Model_Form::class, true);
         $all = [
             Tinebase_Model_Grants::GRANT_READ   => true,
@@ -194,8 +196,8 @@ trait Forms_AppFormTestTrait
         ];
         $grants = [['account_id' => Tinebase_Core::getUser()->getId(), 'account_type' => 'user'] + $all];
         if ($personaGrants) {
-            $grants[] = ['account_id' => $this->_personas[$persona]->getId(), 'account_type' => 'user']
-                + $personaGrants;
+            $user = $persona instanceof Tinebase_Model_User ? $persona : $this->_personas[$persona];
+            $grants[] = ['account_id' => $user->getId(), 'account_type' => 'user'] + $personaGrants;
         }
         Tinebase_Container::getInstance()->setGrants(
             $container,

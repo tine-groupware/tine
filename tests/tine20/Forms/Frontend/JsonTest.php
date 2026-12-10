@@ -445,6 +445,46 @@ class Forms_Frontend_JsonTest extends TestCase
         self::assertCount(2, $stored->{Forms_Model_FormResponse::FLD_ANSWERS});
     }
 
+    /**
+     * read and edit grant of the folder (no admin): the answers of another user are changed - the response stays the
+     * one of its sender, the change is logged with the user who made it; deleting needs the delete grant
+     */
+    public function testEditGrantChangesAnswersOfOthers(): void
+    {
+        $editor = $this->_createTestUser();
+        $container = $this->_getSharedFormContainer($editor, [
+            Tinebase_Model_Grants::GRANT_READ => true,
+            Tinebase_Model_Grants::GRANT_EDIT => true,
+        ]);
+        $form = $this->_createAppForm($container->getId());
+        $response = $this->_createAppResponse($form, 'Anna');
+
+        Tinebase_Core::setUser($editor);
+        try {
+            $data = $this->_json->searchFormResponses($form->getId())['results'][0];
+            $data[Forms_Model_FormResponse::FLD_ANSWERS] = $this->_getAnswersData('Anne');
+            $saved = $this->_json->saveFormResponse($data);
+            $this->_assertDenied([
+                'deleteFormResponses'   => fn() => $this->_json->deleteFormResponses([$response->getId()]),
+            ]);
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+
+        $userId = fn($user) => is_array($user) ? $user['accountId'] : $user;
+        $texts = array_column(
+            $saved[Forms_Model_FormResponse::FLD_ANSWERS],
+            Forms_Model_Answer::FLD_VALUE_TEXT,
+            Forms_Model_Answer::FLD_ITEM_ID
+        );
+        self::assertSame('Anne', $texts[$this->_ids['name']] ?? null);
+        self::assertSame($this->_originalTestUser->getId(), $userId($saved['created_by']));
+        self::assertSame($editor->getId(), $userId($saved['last_modified_by']));
+        self::assertNotNull($this->_asOwner(
+            fn() => Forms_Controller_FormResponse::getInstance()->get($response->getId())
+        ));
+    }
+
     public function testResponsesOfOwnerFormsAreDenied(): void
     {
         $ownerForm = $this->_createOwnerForm();

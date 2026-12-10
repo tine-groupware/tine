@@ -400,6 +400,19 @@ msgstr ""
 msgid "The changed answers have not been saved yet. Do you want to discard them?"
 msgstr ""
 
+msgid "These answers were sent anonymously."
+msgstr ""
+
+#, python-brace-format
+msgid "These are the answers of {0}."
+msgstr ""
+
+msgid "Answers of someone else"
+msgstr ""
+
+msgid "Do you want to save the changed answers?"
+msgstr ""
+
 msgid "Saving ..."
 msgstr ""
 

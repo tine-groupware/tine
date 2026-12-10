@@ -10,10 +10,22 @@
 import { translate } from './common'
 import './ResponsePanel'
 
+// login name of the system user of the responses sent with the public link (Tinebase_User::SYSTEM_USER_ANONYMOUS)
+const ANONYMOUS_LOGIN_NAME = 'anonymoususer'
+
+/**
+ * the user who sent the response (created_by), null for an anonymous response (public link)
+ */
+const getSender = (createdBy) => {
+  // not expanded: the id of the user
+  const user = typeof createdBy === 'string' ? { accountId: createdBy } : createdBy
+  return user?.accountId && user.accountLoginName !== ANONYMOUS_LOGIN_NAME ? user : null
+}
+
 /**
  * the responses of a form of the app (tab "Answers" of Tine.Forms.FormEditDialog): the list of the responses on the
- * left, the answers of the selected one on the right (Tine.Forms.ResponsePanel) - users with edit grant change them,
- * with delete grant delete them (checked by the server)
+ * left, the answers of the selected one on the right (Tine.Forms.ResponsePanel) - users with edit grant change them
+ * (also the answers of others, after a warning), with delete grant delete them (checked by the server as well)
  */
 Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   layout: 'border',
@@ -23,6 +35,11 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
    * @cfg {Function} getForm () => data of the stored form (with the questions) - the answers are checked against it
    */
   getForm: null,
+
+  /**
+   * @cfg {Function} getGrants () => grants of the user on the form (account_grants of its folder)
+   */
+  getGrants: null,
 
   /**
    * @cfg {Number} pageSize responses per page
@@ -89,8 +106,8 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       columns: [column('creation_time', { header: translate('Received'), width: 120 }), {
         ...createdBy,
         header: translate('From'),
-        // responses of the public link have no user
-        renderer: (value, ...args) => value
+        // responses of the public link: the anonymous system user
+        renderer: (value, ...args) => getSender(value)
           ? createdBy.renderer(value, ...args)
           : Ext.util.Format.htmlEncode(translate('anonymous'))
       }]
@@ -226,16 +243,83 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     return this.responsesGrid.getSelectionModel().getSelected()
   },
 
+  /**
+   * the grant of the user on the form (the admin grant includes all)
+   */
+  hasGrant (grant) {
+    const grants = this.getGrants?.() || {}
+    return !!(grants[grant] || grants.adminGrant)
+  },
+
   updateActions () {
     const selected = !!this.getSelected()
-    this.actionSave.setDisabled(!selected || this.responsePanel.isUploading())
-    this.actionDelete.setDisabled(!selected)
+    const canEdit = this.hasGrant('editGrant')
+    this.actionSave.setDisabled(!selected || !canEdit || this.responsePanel.isUploading())
+    this.actionDelete.setDisabled(!selected || !this.hasGrant('deleteGrant'))
+    this.responsePanel.setReadOnly(!canEdit)
+  },
+
+  /**
+   * the warning that the selected response was sent by someone else (another user, anonymous with the public link) -
+   * null for the own response
+   */
+  getOthersWarning () {
+    const createdBy = this.getSelected()?.get('created_by')
+    const sender = getSender(createdBy)
+    if (!sender) {
+      return translate('These answers were sent anonymously.')
+    }
+    if (sender.accountId === Tine.Tinebase.registry.get('currentAccount').accountId) {
+      return null
+    }
+    return String.format(translate('These are the answers of {0}.'), Ext.util.Format.htmlEncode(
+      sender.accountDisplayName || sender.accountFullName || sender.accountLoginName
+    ))
+  },
+
+  /**
+   * asks before the changed answers of the selected response are saved: the answers of someone else only after a
+   * warning
+   *
+   * @param {Boolean} closing the dialog is closed: also the own answers are saved only after asking, "No" discards
+   *  the changes, "Cancel" keeps the dialog open
+   * @return {Promise<String>} 'yes': save them - 'no', 'cancel'
+   */
+  confirmSave (closing) {
+    const warning = this.getOthersWarning()
+    if (!warning && !closing) {
+      return Promise.resolve('yes')
+    }
+    return new Promise((resolve) => {
+      Ext.MessageBox.show({
+        title: warning ? translate('Answers of someone else') : translate('Unsaved answers'),
+        msg: (warning ? warning + ' ' : '') + translate('Do you want to save the changed answers?'),
+        buttons: closing ? Ext.MessageBox.YESNOCANCEL : Ext.MessageBox.YESNO,
+        icon: warning ? Ext.MessageBox.WARNING : Ext.MessageBox.QUESTION,
+        // closed with the close button of the box: 'cancel'
+        fn: (btn) => resolve(btn === 'yes' || btn === 'no' ? btn : 'cancel')
+      })
+    })
   },
 
   async onSave () {
+    if (!this.getSelected() || this.responsePanel.isUploading()) {
+      return
+    }
+    if (await this.confirmSave(false) === 'yes') {
+      await this.saveAnswers()
+    }
+  },
+
+  /**
+   * saves the answers of the selected response (without asking)
+   *
+   * @return {Promise<Boolean>} saved
+   */
+  async saveAnswers () {
     const record = this.getSelected()
     if (!record || this.responsePanel.isUploading()) {
-      return
+      return false
     }
     const mask = new Ext.LoadMask(this.getEl(), { msg: translate('Saving ...') })
     mask.show()
@@ -244,11 +328,13 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       record.data = { ...record.data, ...saved }
       record.commit()
       this.responsePanel.setForm(this.getForm(), { ...record.data })
+      return true
     } catch (e) {
       if (e?.data?.errors) {
         this.responsePanel.markErrors(e.data.errors)
       }
       Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+      return false
     } finally {
       mask.hide()
     }

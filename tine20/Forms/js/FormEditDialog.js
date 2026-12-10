@@ -40,12 +40,16 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   initComponent () {
     this.app = Tine.Tinebase.appMgr.get('Forms')
     this.formEditPanel = new Tine.Forms.FormEditPanel({ isFormField: false })
-    // the form as stored on the server (onAfterRecordLoad())
+    // the form as stored on the server and the grants of the user on it (onAfterRecordLoad())
     this.storedForm = null
+    this.storedGrants = null
     this.responsesPanel = new Tine.Forms.ResponsesPanel({
       // the answers belong to the stored questions - the server checks them against these, not against unsaved
       // changes of the editor (a deleted / hidden question would delete its answer)
-      getForm: () => this.storedForm
+      getForm: () => this.storedForm,
+      // the grants of the folder of the stored form (onAfterRecordLoad()): the answers are changed with the edit grant,
+      // deleted with the delete grant
+      getGrants: () => this.storedGrants
     })
     Tine.Forms.FormEditDialog.superclass.initComponent.call(this)
   },
@@ -63,9 +67,23 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     return Tine.Forms.FormEditDialog.superclass.onBeforeClose.apply(this, arguments)
   },
 
-  onSaveAndClose () {
+  /**
+   * changed answers of a response (tab "Answers"): saved before the form after asking (a warning if they are the
+   * answers of someone else), discarded with "No", "Cancel" keeps the dialog open
+   */
+  async onSaveAndClose () {
     const saveAndClose = () => Tine.Forms.FormEditDialog.superclass.onSaveAndClose.call(this)
-    if (this.responsesPanel.confirmDiscard(saveAndClose)) {
+    if (!this.responsesPanel.isDirty()) {
+      return saveAndClose()
+    }
+    const answer = await this.responsesPanel.confirmSave(true)
+    if (answer === 'yes') {
+      // not saved (e.g. an error of the server, shown at the answer): the dialog stays open
+      if (await this.responsesPanel.saveAnswers()) {
+        saveAndClose()
+      }
+    } else if (answer === 'no') {
+      this.responsesPanel.responsePanel.reset()
       saveAndClose()
     }
   },
@@ -128,8 +146,13 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     this.formEditPanel.setValue(this.record.data)
     // a copy: the editor and the record change, this one stays as loaded
     this.storedForm = _.cloneDeep(this.record.data)
+    // the grants of the loaded form: the server checks them on the stored form, and the record keeps only the id of
+    // the folder once the form of the dialog updated it
+    this.storedGrants = _.get(this.record, this.recordClass.getMeta('grantsPath')) ||
+      this.containerSelectCombo?.selectedContainer?.account_grants || null
     // the responses are loaded when the tab "Answers" is opened
     this.responsesPanel.setFormId(saved ? this.record.id : null)
+    this.responsesPanel.updateActions()
     // e.g. saved with "Apply": the selected response with the stored questions, its changed answers stay
     this.responsesPanel.refreshForm()
     if (this.responsesPanel.isVisible()) {

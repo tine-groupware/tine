@@ -401,6 +401,19 @@ msgstr "Ungespeicherte Antworten"
 msgid "The changed answers have not been saved yet. Do you want to discard them?"
 msgstr "Die geänderten Antworten wurden noch nicht gespeichert. Möchten Sie sie verwerfen?"
 
+msgid "These answers were sent anonymously."
+msgstr "Diese Antworten wurden anonym abgeschickt."
+
+#, python-brace-format
+msgid "These are the answers of {0}."
+msgstr "Dies sind die Antworten von {0}."
+
+msgid "Answers of someone else"
+msgstr "Antworten einer anderen Person"
+
+msgid "Do you want to save the changed answers?"
+msgstr "Möchten Sie die geänderten Antworten speichern?"
+
 msgid "Saving ..."
 msgstr "Wird gespeichert ..."
 

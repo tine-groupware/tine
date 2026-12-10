@@ -73,6 +73,8 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
     }
     // a file of an answer is uploaded (FormFill)
     this.uploading = false
+    // the answers can't be changed (setReadOnly())
+    this.readOnly = false
     this.addEvents(
       /**
        * @event answerchange
@@ -98,6 +100,7 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
       language: getDefaultLanguage(),
       defaultLanguage: getDefaultLanguage(),
       errors: {},
+      disabled: false,
       showBookedPlaces: !this.preview,
       uploadFile: (file) => uploadTempFile(file),
       acceptedFileTypes: getAllowedFileTypes().join(','),
@@ -195,6 +198,14 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
    */
   isUploading () {
     return this.uploading
+  },
+
+  /**
+   * the answers are shown, they can't be changed (e.g. no edit grant)
+   */
+  setReadOnly (readOnly) {
+    this.readOnly = !!readOnly
+    this.fillProps.disabled = this.readOnly
   },
 
   /**
