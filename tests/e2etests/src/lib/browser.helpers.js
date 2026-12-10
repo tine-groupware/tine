@@ -39,6 +39,8 @@ const requestsInFlight = new WeakMap();
 const requestCounts = new WeakMap();
 // all browsers: start time per request, also after its end - the log of a failed request tells how long it ran
 const requestStarts = new WeakMap();
+// a failed request that ran longer hung (e.g. until the timeout of the client): the log names the others still running
+const HUNG_REQUEST_MS = 30000;
 // static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
 const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
 // the version check of tine loads a script from this server on every load of the main window, see blockVersionCheck()
@@ -848,6 +850,16 @@ export default {
                     // the method of json api requests (instead of index.php?transactionid=...) and how long it ran:
                     // tells an aborted request (e.g. when its window closed) from one that hung until a timeout
                     simpleConsole.log(magenta(`${request.failure().errorText} ${this.describeRequest(request, requestStarts.get(request) ?? Date.now())}`))
+                    // a request that hung until the client gave up (e.g. Tinebase.setState after 90 s, then "Unable to
+                    // connect to the server."): the requests still running in this browser - one of them may hold what
+                    // the hung one waited for (e.g. a lock or the session of the user)
+                    const start = requestStarts.get(request);
+                    if (start !== undefined && Date.now() - start > HUNG_REQUEST_MS) {
+                        page.browser().pages().then((pages) => {
+                            const inFlight = pages.filter((p) => !p.isClosed()).flatMap((p) => this.describeRequestsInFlight(p));
+                            simpleConsole.log(magenta(`  still in flight in this browser: ${inFlight.join(', ') || 'none'}`));
+                        }).catch(() => {});
+                    }
                 }
             })
             // A native dialog blocks the page: all puppeteer calls on it (evaluate, click, screenshot) hang until the
