@@ -110,7 +110,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
         listeners: textListeners
       },
       description: { height: 70, enableKeyEvents: true, listeners: textListeners },
-      required: { listeners: { select: onChange } },
+      required: { listeners: { select: () => this.onRequiredChange() } },
       visibility: { listeners: { select: onChange } },
       rule_match: { listeners: { select: onChange } },
       indentation: { minValue: 1, maxValue: MAX_INDENTATION, anchor: '', width: 60, listeners: { change: onChange } }
@@ -149,8 +149,9 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       items: [this.choicesGrid]
     })
 
-    this.items = [this.emptyInfo, this.typeCombo, this.labelField, this.descriptionField, this.requiredCombo,
-      this.visibilityCombo, this.indentationField, this.rulesContainer, this.configContainer, this.choicesContainer]
+    // the indentation before required and visibility: both show the conditions below them
+    this.items = [this.emptyInfo, this.typeCombo, this.labelField, this.descriptionField, this.indentationField,
+      this.requiredCombo, this.visibilityCombo, this.rulesContainer, this.configContainer, this.choicesContainer]
 
     ItemPanel.superclass.initComponent.call(this)
     this.on('afterrender', () => this.loadItem(null), this, { single: true })
@@ -626,6 +627,20 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     }
     this.commit()
     this.updateVisibility()
+  },
+
+  /**
+   * required "if a condition is met": a question required under a condition is mostly shown only under it, so the
+   * visibility becomes "if a condition is met" too - only when required changes to it, the user can set it back
+   */
+  onRequiredChange () {
+    if (this.loading || !this.record) {
+      return
+    }
+    if (this.requiredCombo.getValue() === 'if' && this.record.get('required') !== 'if') {
+      this.visibilityCombo.setValue('if')
+    }
+    this.onFieldChange()
   },
 
   onTextChange () {
