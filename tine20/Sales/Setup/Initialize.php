@@ -594,6 +594,17 @@ class Sales_Setup_Initialize extends Setup_Initialize
         ));
     }
 
+    /**
+     * create the container on install, so that replicas get it from the primary together with the app
+     */
+    protected function _initializeSharedContractsContainer(): void
+    {
+        if (Tinebase_Core::isReplica()) {
+            return;
+        }
+        Sales_Controller_Contract::getSharedContractsContainer();
+    }
+
     protected function _initializeDefaultDivision(): void
     {
         $division = static::createDefaultDivision();
