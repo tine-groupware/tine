@@ -400,11 +400,12 @@ class Tinebase_Export_Spreadsheet_Ods extends Tinebase_Export_Spreadsheet_Abstra
                     unset($cellElement->children(OpenDocument_Document::NS_TEXT)[0]);
                 }
 
-                // strip markdown headings to plain text
-                $plainText = $cellValue;
-                $plainText = preg_replace('/^#{1,6}\s+/m', '', $plainText);
-
-                $lines = explode("\n", $plainText);
+                // plain text: without the markers of headings and hard line breaks
+                $breaks = Tinebase_Markdown::hasBreaks(
+                    $record instanceof Tinebase_Record_Interface ? get_class($record) : null,
+                    $field->identifier
+                );
+                $lines = Tinebase_Export_Richtext_DocxMarkdown::toPlainLines((string) $cellValue, $breaks);
                 foreach ($lines as $line) {
                     $cellElement->addChild(
                         'p',

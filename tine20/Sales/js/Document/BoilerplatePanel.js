@@ -79,7 +79,7 @@ const BoilerplatePanel = Ext.extend(Ext.Panel, {
                     enableKeyEvents: true,
                     height: 140,
                     // the boilerplates are markdown
-                    plugins: [new MarkdownEditorPlugin()]
+                    plugins: [new MarkdownEditorPlugin({model: this.recordClass, fieldName: 'boilerplate'})]
                 });
                 // @TODO sorting
                 this.add(field);

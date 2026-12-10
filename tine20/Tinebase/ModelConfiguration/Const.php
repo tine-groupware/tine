@@ -189,6 +189,12 @@ class Tinebase_ModelConfiguration_Const {
      */
     public const IS_METADATA_MODEL_FOR = 'isMetadataModelFor';
     /**
+     * markdown fields (SPECIAL_TYPE_MARKDOWN): a single line break is a line break (true) or a space (false,
+     * commonmark) - default of the model (model config) or of a field (field definition), see
+     * Tinebase_Markdown::hasBreaks()
+     */
+    public const MARKDOWN_BREAKS = 'markdownBreaks';
+    /**
      * valid vor type record - means the configured model is the parent of this record
      */
     public const IS_PARENT = 'isParent';

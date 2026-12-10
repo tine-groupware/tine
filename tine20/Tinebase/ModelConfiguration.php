@@ -88,6 +88,7 @@ use Tinebase_Model_Filter_Abstract as TMFA;
  * @property array      $modelConfiguration the backend properties holding the collected properties
  * @property array      $frontendConfiguration holds the collected values for the frontendconfig (autoset on first call of getFrontendConfiguration)
  * @property array      $filterConfiguration the backend properties holding the collected properties
+ * @property bool|null  $markdownBreaks markdown fields: a single line break is a line break (see Tinebase_Markdown)
  * @property array      $attributeConfig
  * @property array      $filterModelMapping This defines the filters use for all known types
  * @property array      $inputFilterDefaultMapping This maps field types to own validators, which will be instanciated in the constructor.
@@ -359,6 +360,14 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
     protected $_denormalizationOf = null;
 
     protected $_isMetadataModelFor = null;
+
+    /**
+     * markdown fields of the model: a single line break is a line break (default of the model, see
+     * Tinebase_Markdown::hasBreaks())
+     *
+     * @var bool|null
+     */
+    protected $_markdownBreaks = null;
 
     protected $_denormalizationConfig = [];
 
@@ -845,7 +854,8 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
         'copyEditAction', 'copyOmitFields', 'copyResetProperties', 'recordName', 'recordsName', 'appName', 'modelName', 'createModule', 'moduleName',
         'isDependent', 'hasCustomFields', 'hasSystemCustomFields', 'modlogActive', 'hasNotes', 'hasAttachments', 'hasAlarms',
         'idProperty', 'splitButton', 'attributeConfig', 'hasPersonalContainer', 'import', 'export', 'virtualFields',
-        'group', 'multipleEdit', 'multipleEditRequiredRight', 'copyNoAppendTitle', 'denormalizationOf', 'isMetadataModelFor'
+        'group', 'multipleEdit', 'multipleEditRequiredRight', 'copyNoAppendTitle', 'denormalizationOf', 'isMetadataModelFor',
+        'markdownBreaks'
     );
 
     /**
@@ -1432,7 +1442,9 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
                     self::DEFAULT_VAL           => 0,
                 ];
             }
-            if (isset($this->_denormalizationConfig[self::CASCADE]) && $this->_denormalizationConfig[self::CASCADE]) {
+            // replicas get the cascade customfield from the primary via replication - creating it here too would
+            // make the replication of the primary's customfield fail (duplicate entry)
+            if (!empty($this->_denormalizationConfig[self::CASCADE]) && !Tinebase_Core::isReplica()) {
                 if (null === Tinebase_CustomField::getInstance()->getCustomFieldsForApplication($app, $this->_denormalizationOf, Tinebase_Model_CustomField_Grant::GRANT_READ, true, true)
                         ->find('name', self::CASCADE . $this->_appName . $this->_modelName)) {
                     if (true === ($cascade = $this->_denormalizationConfig[self::CASCADE])) {

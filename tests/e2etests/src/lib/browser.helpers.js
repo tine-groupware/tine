@@ -472,6 +472,16 @@ export default {
     },
 
     /**
+     * an error of puppeteer because its page / target was closed during the call (e.g. by the click itself)
+     *
+     * @param {Error} err
+     * @returns {boolean}
+     */
+    isTargetClosedError: function (err) {
+        return err?.name === 'TargetCloseError' || /Target closed|Session closed/i.test(String(err?.message));
+    },
+
+    /**
      * Waits for an element without a specific label to be visible (first match!), clicks on it,
      * and then waits until the page is closed (e.g. a popup after saving).
      *
@@ -509,7 +519,15 @@ export default {
         });
 
         try {
-            await this.clickOnElementWithLabel(page, selector, label, options);
+            try {
+                await this.clickOnElementWithLabel(page, selector, label, options);
+            } catch (err) {
+                // the click closes the page: it can close before puppeteer finished the click (its mouse up), the click
+                // fails with "Target closed" although it did what it should - the page close decides then
+                if (!this.isTargetClosedError(err)) {
+                    throw err;
+                }
+            }
             await pageClosed;
         } catch (err) {
             // If the click failed, the close-watcher is orphaned: silence its
@@ -1578,6 +1596,7 @@ export default {
             // mark the refresh button of this grid
             const button = grid.getEl().dom.querySelector('.x-btn-image.x-tbar-loading');
             if (button) button.dataset.e2eRefresh = loadId;
+            grid.getEl().dom.dataset.e2eRefreshGrid = loadId;
             return {loadId, refreshMarked: !!button};
         }, appSelector);
 
@@ -1589,7 +1608,24 @@ export default {
             try {
                 await page.waitForFunction((id) => window[id] === true, {timeout}, loadId);
             } catch (err) {
-                const error = new Error(`refreshGridAndWaitForReady: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load`);
+                // what the page shows instead, e.g. another grid of the app on the screen now (a module switch still
+                // running when the refresh was clicked), the marked button gone, the grid still loading (mask)
+                const state = await page.evaluate((id, sel) => {
+                    const appEl = document.querySelector(sel);
+                    const onScreen = (el) => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.right > 0 && rect.bottom > 0; };
+                    const describe = (c) => (c.recordClass?.getMeta?.('modelName') || c.id) + (onScreen(c.getEl().dom) ? '' : ' (off screen)');
+                    const grids = (window.Ext?.ComponentMgr.all.items || []).filter((c) => c instanceof Tine.widgets.grid.GridPanel &&
+                        c.rendered && appEl?.contains(c.getEl().dom) && c.getEl().isVisible(true));
+                    const refreshed = grids.find((c) => c.getEl().dom.dataset.e2eRefreshGrid === id);
+                    const button = document.querySelector(`[data-e2e-refresh="${id}"]`);
+                    return {
+                        refreshedGrid: refreshed ? describe(refreshed) : 'not visible anymore',
+                        buttonOnScreen: !!button && onScreen(button),
+                        loadMask: !!refreshed?.getEl().dom.querySelector('.ext-el-mask-msg, .x-mask-loading'),
+                        visibleGrids: grids.map(describe),
+                    };
+                }, loadId, appSelector).catch((e) => ({stateError: String(e?.message)}));
+                const error = new Error(`refreshGridAndWaitForReady: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load - ${JSON.stringify(state)}`);
                 error.cause = err;
                 throw error;
             }

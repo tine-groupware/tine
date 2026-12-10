@@ -8,8 +8,9 @@
 
 // @see https://github.com/ericmorand/twing/issues/332
 // #if process.env.NODE_ENV !== 'unittest'
-import getTwingEnv from "twingEnv";
+import getTwingEnv, { TEMPLATE_CONTEXT_MARKDOWN } from "twingEnv";
 import { parsePurified } from "util/markdown";
+import { hasBreaks } from "util/markdownBreaks";
 // #endif
 
 import AbstractAction, { handleRequestError } from "./AbstractAction"
@@ -283,14 +284,14 @@ Promise.all([Tine.Tinebase.appMgr.isInitialised('Sales'),
                             const emailBoilerplate = _.find(record.get('boilerplates'), (bp) => { return bp.name === 'Email'})
                             let body = ''
                             if (emailBoilerplate) {
-                                this.twingEnv = getTwingEnv()
+                                this.twingEnv = getTwingEnv(TEMPLATE_CONTEXT_MARKDOWN)
                                 const loader = this.twingEnv.getLoader()
                                 loader.setTemplate(`${record.id}-email`, emailBoilerplate.boilerplate)
                                 // NOTE: twing needs data in same window context
                                 body = await this.twingEnv.render(`${record.id}-email`, {record: Tine.Tinebase.data.Record.clone(record).data})
                                 // the email boilerplate is markdown: html mails get it formatted, text mails as it is
                                 if (mailDefaults.content_type === 'text/html') {
-                                    body = await parsePurified(body)
+                                    body = await parsePurified(body, { breaks: hasBreaks('Sales_Model_Document_Boilerplate', 'boilerplate') })
                                 }
                             }
 

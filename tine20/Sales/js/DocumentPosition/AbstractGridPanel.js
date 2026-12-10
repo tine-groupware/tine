@@ -708,10 +708,12 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     titleRenderer(value, metadata, record) {
         let str = '<div class="sales-document-positiongrid-title">' + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
         // NOTE: also an empty description (hidden): the description editor is shown on top of it (tab in the title)
-        // the description is markdown
+        // the description is markdown, with the line breaks of the description field
+        this.descriptionRenderer = this.descriptionRenderer
+            || Tine.Tinebase.common.getMarkdownRenderer(record.constructor, 'description');
         str += '<div class="sales-document-positiongrid-description'
             + (record.get('description') ? '' : ' sales-document-positiongrid-description-empty') + '">'
-            + (record.get('description') ? Tine.Tinebase.common.markdownRenderer(record.get('description')) : '')
+            + (record.get('description') ? this.descriptionRenderer(record.get('description')) : '')
             + '</div>';
         return str;
     },

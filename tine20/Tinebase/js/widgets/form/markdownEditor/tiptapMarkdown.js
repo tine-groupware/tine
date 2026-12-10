@@ -17,8 +17,10 @@ import { escapeText, normalizeMarkdown } from './markdownText';
 
 /**
  * the wysiwyg editor of markdown fields (tiptap), writing the markdown of tine: what the web client (util/markdown,
- * marked with breaks) and the docx exports (Tinebase_Export_Richtext_DocxMarkdown) render the same
- * - line breaks are newlines, headings of level 1 and 2 are underlined with === / ---
+ * marked) and the docx exports (Tinebase_Export_Richtext_DocxMarkdown) render the same
+ * - line breaks (shift + enter) are newlines - in fields without breaks (see util/markdownBreaks: a single line break
+ *   is a space there, commonmark) newlines after two spaces
+ * - headings of level 1 and 2 are underlined with === / ---
  * - no html entities: text is escaped with backslashes
  */
 
@@ -32,9 +34,14 @@ const SetextHeading = Heading.extend({
     }
 });
 
-// a line break is a newline: the web client renders markdown with breaks, the docx exports too
-const NewlineHardBreak = HardBreak.extend({
-    renderMarkdown: () => '\n'
+/**
+ * a line break: with breaks a newline (the renderers show every newline as a line break) - else a hard line break of
+ * commonmark, two spaces and a newline
+ *
+ * @param {Boolean} breaks
+ */
+const lineBreak = (breaks) => HardBreak.extend({
+    renderMarkdown: () => (breaks ? '\n' : '  \n')
 });
 
 /**
@@ -42,18 +49,20 @@ const NewlineHardBreak = HardBreak.extend({
  *
  * NOTE: the toolbar offers the formats tine renders everywhere, but the editor knows more of markdown (links, images,
  *       code, rules, all heading levels): what it doesn't know, it would drop when loading existing markdown
+ *
+ * @param {Boolean} [breaks=true] a single line break is a line break (see util/markdownBreaks)
  */
-export const getExtensions = () => [
+export const getExtensions = (breaks = true) => [
     StarterKit.configure({
         heading: false,
         hardBreak: false,
         link: { openOnClick: false, autolink: false }
     }),
     SetextHeading,
-    NewlineHardBreak,
+    lineBreak(breaks),
     Image.configure({ inline: true }),
     Markdown.configure({
-        markedOptions: { gfm: true, breaks: true }
+        markedOptions: { gfm: true, breaks }
     })
 ];
 
@@ -61,15 +70,17 @@ export const getExtensions = () => [
  * a wysiwyg editor for markdown
  *
  * @param {HTMLElement} element
- * @param {Object} options tiptap editor options, e.g. content (markdown), editable, onUpdate
+ * @param {Object} options tiptap editor options, e.g. content (markdown), editable, onUpdate - and markdownBreaks:
+ *                         a single line break is a line break (default true, see util/markdownBreaks)
  * @return {Editor}
  */
 export const createMarkdownEditor = (element, options = {}) => {
+    const { markdownBreaks = true, ...editorOptions } = options;
     const editor = new Editor({
         element,
-        extensions: getExtensions(),
+        extensions: getExtensions(markdownBreaks !== false),
         contentType: 'markdown',
-        ...options
+        ...editorOptions
     });
 
     // NOTE: the markdown manager encodes text with html entities, see escapeText - code stays as it is
