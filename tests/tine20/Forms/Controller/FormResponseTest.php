@@ -593,6 +593,67 @@ class Forms_Controller_FormResponseTest extends TestCase
     }
 
     /**
+     * an app that owns forms is uninstalled: its forms and responses are deleted with their questions, options, texts
+     * and answers - the forms and responses of other owners stay
+     */
+    public function testFormsOfAnUninstalledOwnerAreDeleted(): void
+    {
+        $db = Tinebase_Core::getDb();
+        $table = fn(string $model) => SQL_TABLE_PREFIX . $model::getConfiguration()->getTableName();
+        $count = fn(string $model, string $column, array $ids) => (int)$db->fetchOne($db->select()
+            ->from($table($model), [new Zend_Db_Expr('COUNT(*)')])
+            ->where($db->quoteIdentifier($column) . ' IN (?)', $ids ?: ['-']));
+
+        // a form and a response of another owner
+        $otherForm = $this->_createForm();
+        $otherResponse = $this->_createResponse($otherForm, $this->_getValidAnswers());
+        $otherRecords = [Forms_Model_Form::class => $otherForm, Forms_Model_FormResponse::class => $otherResponse];
+        foreach ($otherRecords as $model => $record) {
+            $db->update(
+                $table($model),
+                [$model::FLD_OWNER_MODEL => 'OtherApp_Model_Owner'],
+                $db->quoteInto('id = ?', $record->getId())
+            );
+        }
+
+        // the form and the response of the owner of the test (Forms_Test_Owner)
+        $form = $this->_createForm();
+        $response = $this->_createResponse($form, $this->_getValidAnswers());
+        $itemIds = $form->{Forms_Model_Form::FLD_ITEMS}->getArrayOfIds();
+        $choiceIds = [$this->_ids['single'], $this->_ids['double'], $this->_ids['breakfast'], $this->_ids['dinner']];
+        self::assertSame(4, $count(Forms_Model_Choice::class, 'id', $choiceIds));
+        self::assertGreaterThan(0, $count(Forms_Model_ChoiceLocalization::class, 'record_id', $choiceIds));
+        self::assertGreaterThan(0, $count(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, [
+            $response->getId()
+        ]));
+
+        $uninstalledApp = new Tinebase_Model_Application(['name' => 'Forms_Test'], true);
+        Forms_Setup_Uninitialize::applicationUninstalled($uninstalledApp);
+
+        self::assertSame(0, $count(Forms_Model_Form::class, 'id', [$form->getId()]));
+        self::assertSame(0, $count(Forms_Model_FormItem::class, 'id', $itemIds));
+        self::assertSame(0, $count(Forms_Model_FormItemLocalization::class, 'record_id', $itemIds));
+        self::assertSame(0, $count(Forms_Model_Choice::class, 'id', $choiceIds));
+        self::assertSame(0, $count(Forms_Model_ChoiceLocalization::class, 'record_id', $choiceIds));
+        self::assertSame(0, $count(Forms_Model_FormResponse::class, 'id', [$response->getId()]));
+        self::assertSame(0, $count(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, [
+            $response->getId()
+        ]));
+
+        // the other owner keeps its form and response
+        self::assertSame(1, $count(Forms_Model_Form::class, 'id', [$otherForm->getId()]));
+        self::assertSame(
+            $otherForm->{Forms_Model_Form::FLD_ITEMS}->count(),
+            $count(Forms_Model_FormItem::class, Forms_Model_FormItem::FLD_FORM_ID, [$otherForm->getId()])
+        );
+        self::assertSame(1, $count(Forms_Model_FormResponse::class, 'id', [$otherResponse->getId()]));
+        self::assertSame(
+            $otherResponse->{Forms_Model_FormResponse::FLD_ANSWERS}->count(),
+            $count(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, [$otherResponse->getId()])
+        );
+    }
+
+    /**
      * items: name (required, max 5), nights (number 1-10, integer), room (single choice, required: single with 1
      * place, double), extras (multi choice, max 1: breakfast, dinner), car (shown / required if double room),
      * parking (number, required if car answered), consent (required)
