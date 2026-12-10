@@ -11,9 +11,13 @@ const MARKDOWN_DE = 'deutscher **Text**';
 let productId = null;
 let dialog = null;
 
-// the editor of the description (its ProseMirror element)
-const getEditor = () => dialog.waitForFunction(() => document.querySelector('.tb-markdown-editor .ProseMirror'),
-    {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+// the editor of the description (its ProseMirror element), once it shows the description of the product
+// NOTE: the editor can be there before the product is loaded (e.g. its code is cached from the dialog of the test
+//       before) - it shows an empty text then, and the description replaces it a moment later
+const getEditor = () => dialog.waitForFunction(() => {
+    const editor = document.querySelector('.tb-markdown-editor .ProseMirror');
+    return editor?.querySelector('h1')?.textContent === 'Title' && editor;
+}, {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
 
 // a button of the toolbar of the editor, by its text (the format buttons are first, the narrow panel shows them)
 const getToolbarButton = (html) => dialog.evaluateHandle((html) => [...document.querySelectorAll('.tb-markdown-editor-toolbar button')]
@@ -45,18 +49,14 @@ describe('Markdown editor of the product description', () => {
     beforeEach(async () => {
         // only this product (the grid may still show the rows of before, e.g. of other tests)
         await lib.setQuickFilter(global.page, '.t-app-sales', NAME);
-        // NOTE: the name cell of the grid shows the language too - the row is found by its text. The grids of the
-        //       other modules of the app stay in the DOM, moved out of sight (x-hide-offsets): rows on screen only
-        const row = await global.page.waitForFunction((name) => {
-            const rows = [...document.querySelectorAll('.t-app-sales .x-grid3-row')].filter((r) => {
-                const rect = r.getBoundingClientRect();
-                return rect.width > 0 && rect.right > 0 && rect.bottom > 0;
-            });
-            return rows.length === 1 && rows[0].textContent.includes(name) && rows[0];
-        }, {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, NAME);
-        const popup = lib.getNewWindow();
-        await row.click({count: 2});
-        dialog = await popup;
+        // NOTE: the name cell of the grid shows the language too (a second div) - the name is the first div of the
+        //       cell. getEditDialog() finds the cell again if the grid rendered its rows again meanwhile (the cell
+        //       found before is detached then).
+        dialog = await lib.getEditDialog(NAME, null, {
+            selector: '.t-app-sales .x-grid3-row .tine-grid-cell-action-fit > div:first-child',
+            clickCount: 2,
+            timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY'),
+        });
         await getEditor();
     });
 
@@ -66,8 +66,7 @@ describe('Markdown editor of the product description', () => {
     });
 
     test('the markdown is shown formatted', async () => {
-        await dialog.waitForFunction(() => document.querySelector('.tb-markdown-editor .ProseMirror h1')?.textContent === 'Title',
-            {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+        // the heading is shown (getEditor() waits for it)
         expect(await dialog.evaluate(() => {
             const editor = document.querySelector('.tb-markdown-editor .ProseMirror');
             return {

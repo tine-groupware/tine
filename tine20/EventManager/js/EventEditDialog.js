@@ -265,6 +265,8 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                             xtype: 'panel',
                             layout: 'hbox',
                             align: 'stretch',
+                            // grows with the form (e.g. a long description), the fieldset scrolls
+                            autoHeight: true,
                             items: [{
                                 flex: 1,
                                 xtype: 'columnform',
