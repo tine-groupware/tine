@@ -9,7 +9,7 @@ description: >-
 license: AGPL-3.0
 metadata:
   author: Cornelius Weiss with Claude Code
-  version: "1.2"
+  version: "1.3"
 ---
 
 # Contributing a change
@@ -91,8 +91,11 @@ The CI runs the full suites on every merge request pipeline. Locally run only wh
 
 A merge request that adds an e2e test (a new file or new test cases in `tests/e2etests`) is merged only after its
 pipeline passed **4 times in a row**, including the e2e job (`js-e2e-tests-source`). The same applies to a fix of
-a flaky e2e test. One green run doesn't show that a test is stable: flaky tests pass most of the time. The agent
-that creates or works on the merge request takes care of it:
+a flaky e2e test. One green run doesn't show that a test is stable: flaky tests pass most of the time. Not for
+diagnostics only: a merge request that only makes a flaky test report more on a failure (state, logs, requests in
+flight) - its steps, waits and checks stay the same - needs one green run like any other; say so in its
+description. A change of the steps, waits or checks is a fix (4 runs). The agent that creates or works on the merge
+request takes care of it:
 
 * Keep the merge request a draft until the 4 runs passed: don't mark it ready, don't merge it.
 * The runs count on the code that is merged. Retries of the e2e job and new pipelines of the same code count; a
@@ -100,9 +103,16 @@ that creates or works on the merge request takes care of it:
 * After each green run retry the e2e job, or start a new pipeline of the same code (e.g. a push of an amend
   without changes if the tools can't retry jobs), until 4 runs in a row passed.
 * A failed run starts the count again. If the new test failed, it is flaky: find the cause and fix it (see "Failed
-  pipeline", step 4), then count again. A failure of another test is a random fail, handled as described there.
-* Write the 4 runs (ids of the pipelines or jobs) into the description of the merge request, section "Tested".
-  Reviewers merge only with these 4 runs in the description.
+  pipeline", step 4), then count again.
+* A known random fail of another test doesn't start the count again - that run doesn't count either, retry the e2e
+  job. Known: a test the merge request doesn't touch failed the same way on other pipelines already (of the target
+  branch or of other merge requests), and the new / fixed test passed in that run (summary at the end of the job
+  log). Its fix: see "Failed pipeline", step 4 - or the merge request / issue that already works on it. A failure
+  of another test not seen elsewhere starts the count again: the new test may cause it (e.g. state left behind -
+  test files run in parallel with the same user).
+* Write the 4 runs (ids of the pipelines or jobs) into the description of the merge request, section "Tested", and
+  the runs skipped for a known random fail with the failed test and its fix. Reviewers merge only with these 4
+  runs in the description.
 
 ## Failed pipeline
 
