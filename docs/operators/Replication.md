@@ -2,7 +2,7 @@
 Replication
 =================
 
-Version: Pelle 2024.11
+Version: Liva 2025.11
 
 ## Podcast zum Thema
 
@@ -56,21 +56,99 @@ skip multiple (10 in the example) modlogs
 
 scheduler default settings: the replication is run on the replica every hour.
 
-herausfinden, auf welchem modlog-stand der replica gerade ist
+### How the replica keeps track of the primary
 
-    mysql> select * from tine20_applications where name = 'Tinebase';
-    +------------------------------------------+----------+---------+-------+---------+---------------------------------------------------------------------------------------------------+
-    | id                                       | name     | status  | order | version | state                                                                                             |
-    +------------------------------------------+----------+---------+-------+---------+---------------------------------------------------------------------------------------------------+
-    | 6bc1e6588ca6090124e89362cd6734c7528bf952 | Tinebase | enabled |    99 | 11.16   | {"replicationMasterId":"12303","filesystemRootSize":1998529,"filesystemRootRevisionSize":1286501} |
-    +------------------------------------------+----------+---------+-------+---------+---------------------------------------------------------------------------------------------------+
-    1 row in set (0.00 sec)
+* Every replicable change on the primary writes a modlog (table `timemachine_modlog`) with `instance_id` = the
+  instance id of the primary (= the id of its Tinebase application) and `instance_seq` = a sequence number
+  (auto increment of the modlog table, shared with the non-replicable modlogs that have `instance_id` NULL).
+* The replica fetches the modlogs with `instance_seq` > `replicationMasterId` from the primary, applies them and
+  stores the `instance_seq` of the last applied one as `replicationMasterId`.
+* `instance_seq` is local to each modlog table: `replicationMasterId` refers to the modlog table of the **primary**.
+  The modlogs written on the replica (also the ones of applied changes) get their own `instance_seq`.
 
-"replicationMasterId":"12303" -> this is the id of the latest modlog that has been replicated from primary.
+### Which modlog has the replica reached?
 
-to find the current modlog from primary:
+The replication state is stored in the table `application_states` (it used to be part of the JSON in the column
+`state` of the table `applications`, that column does not exist anymore):
 
-    mysql> select * from tine20_timemachine_modlog where instance_seq = 12303\G
+    replica> select s.name, s.state from tine20_application_states s
+        join tine20_applications a on a.id = s.id
+        where a.name = 'Tinebase' and s.name like 'replication%';
+    +------------------------+------------------------------------------+
+    | name                   | state                                    |
+    +------------------------+------------------------------------------+
+    | replicationMasterId    | 12303                                    |
+    | replicationPrimaryTBId | e98d6f36c477820d69cce83984f4d81c00f8e87d |
+    +------------------------+------------------------------------------+
+
+* `replicationMasterId`: the `instance_seq` of the latest primary modlog that has been applied on the replica
+  (`Tinebase.increaseReplicationMasterId` increases it to skip modlogs)
+* `replicationPrimaryTBId`: the instance id of the primary, saved by every replication run
+
+### Find the instance id of the primary
+
+On the primary it is the id of the Tinebase application:
+
+    primary> select id from tine20_applications where name = 'Tinebase';
+
+On the replica it is `replicationPrimaryTBId` (above) - or it can be read from the modlog table: the modlogs of
+applied changes keep the `instance_id` of the primary, the own replicable modlogs of the replica have the id of the
+replica's Tinebase application:
+
+    replica> select instance_id, count(*), max(modification_time) from tine20_timemachine_modlog
+        where instance_id is not null group by instance_id;
+    +------------------------------------------+----------+------------------------+
+    | instance_id                              | count(*) | max(modification_time) |
+    +------------------------------------------+----------+------------------------+
+    | 6bc1e6588ca6090124e89362cd6734c7528bf952 |    48211 | 2018-01-10 16:12:03    |
+    | e98d6f36c477820d69cce83984f4d81c00f8e87d |     9154 | 2018-01-10 15:00:12    |
+    +------------------------------------------+----------+------------------------+
+
+    replica> select id from tine20_applications where name = 'Tinebase';
+    +------------------------------------------+
+    | id                                       |
+    +------------------------------------------+
+    | 6bc1e6588ca6090124e89362cd6734c7528bf952 |
+    +------------------------------------------+
+
+-> the other `instance_id` (`e98d6f36...`) is the one of the primary. Note: a replica set up from a dump of the
+primary gets a new instance id, and the modlogs of the dump get it too - the primary's id shows up only in modlogs
+that have been replicated after the setup.
+
+### Current instance_seq of the primary / how far behind is the replica?
+
+The latest `instance_seq` of the primary - this is also the value a new replica gets as `replicationMasterId` when
+it is set up from a dump of the primary:
+
+    primary> select max(instance_seq) from tine20_timemachine_modlog
+        where instance_id = 'e98d6f36c477820d69cce83984f4d81c00f8e87d';
+
+Number of modlogs the replica still has to apply (`12303` = its `replicationMasterId`):
+
+    primary> select count(*) from tine20_timemachine_modlog
+        where instance_id = 'e98d6f36c477820d69cce83984f4d81c00f8e87d' and instance_seq > 12303;
+
+The difference of `max(instance_seq)` and `replicationMasterId` is no count of modlogs: the sequence is shared
+with the non-replicable modlogs.
+
+### Skip all current modlogs
+
+To skip all modlogs of the primary that a replica has not applied yet, set its `replicationMasterId` to the
+latest `instance_seq` of the primary's modlogs (the `max(instance_seq)` above, e.g. `13785`) - on each replica,
+while no replication is running:
+
+    replica> update tine20_application_states set state = '13785'
+        where name = 'replicationMasterId'
+        and id = (select id from tine20_applications where name = 'Tinebase');
+
+The next replication run then starts with the modlogs written on the primary after that. The skipped changes are
+not applied on the replica: fix the differences by hand if needed.
+
+### Find the modlogs on the primary
+
+The modlog the replica has applied last:
+
+    primary> select * from tine20_timemachine_modlog where instance_seq = 12303\G
     *************************** 1. row ***************************
                       id: 9d1f2c2b94575c88c4b55af3d7388e531e5f459a
              instance_id: e98d6f36c477820d69cce83984f4d81c00f8e87d
@@ -89,13 +167,15 @@ to find the current modlog from primary:
                   client: Tinebase_Server_Json - Mozilla/5.0 (Windows NT 6.1; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/63.0.3239.84 Safari/537.36
     1 row in set (0.00 sec)
 
-to find next (failing?) modlog from master
+The next (failing?) modlog - the one the replica fetches next:
 
-    mysql> select * from tine20_timemachine_modlog where instance_seq > 12303 limit 1\G
+    primary> select * from tine20_timemachine_modlog
+        where instance_id = 'e98d6f36c477820d69cce83984f4d81c00f8e87d' and instance_seq > 12303
+        order by instance_seq limit 1\G
 
-to find all master modlogs from a certain period (NOTE: only mods with instance_id are replicated):
+All replicated modlogs of the primary in a certain period (only modlogs with `instance_id` are replicated):
 
-    mysql> select record_id,instance_seq,instance_id,change_type,modification_time,record_type from tine20_timemachine_modlog where modification_time > '2018-01-10 16:37' and instance_id is not NULL order by instance_seq;
+    primary> select record_id,instance_seq,instance_id,change_type,modification_time,record_type from tine20_timemachine_modlog where modification_time > '2018-01-10 16:37' and instance_id = 'e98d6f36c477820d69cce83984f4d81c00f8e87d' order by instance_seq;
     +------------------------------------------+--------------+------------------------------------------+-------------+---------------------+--------------------------------+
     | record_id                                | instance_seq | instance_id                              | change_type | modification_time   | record_type                    |
     +------------------------------------------+--------------+------------------------------------------+-------------+---------------------+--------------------------------+
