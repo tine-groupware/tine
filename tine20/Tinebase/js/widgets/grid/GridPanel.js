@@ -576,7 +576,8 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
 
         // NOTE: custom proxies might search via other methods, we can only check the generic one
         if (this.recordProxy.searchRecords === Tine.Tinebase.data.RecordProxy.prototype.searchRecords) {
-            const services = _.get(Tine.Tinebase.registry.get('serviceMap'), 'services');
+            // peek: get() returns a deep clone of the whole service map (read only here, called on every load)
+            const services = _.get(Tine.Tinebase.registry.peek('serviceMap'), 'services');
             const method = `${this.recordProxy.appName}.search${this.recordProxy.modelName}s`;
             if (services && ! services.hasOwnProperty(method)) {
                 return false;
