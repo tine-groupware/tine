@@ -56,6 +56,8 @@ afterAll(async () => {
         await Tine.Sales.deleteDocument_Invoices([invoice]);
         await Tine.Sales.deleteCustomers([customer]);
     }, ids);
+    // otherwise jest doesn't exit (the browser keeps running)
+    await lib.closeBrowser();
 });
 
 describe('Drag and drop scrolls near the edges of the scrolled container', () => {
