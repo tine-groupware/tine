@@ -34,6 +34,11 @@ Tine.widgets.form.FileUploadButton = Ext.extend(Ext.Button, {
      * @cfg {String} uploadUrl
      */
     uploadUrl: 'index.php',
+    /**
+     * @cfg {Boolean} showFileName
+     * show the name and size of the uploaded file as text of the button
+     */
+    showFileName: true,
 
     /**
      * @property browsePlugin
@@ -82,6 +87,9 @@ Tine.widgets.form.FileUploadButton = Ext.extend(Ext.Button, {
             url: this.uploadUrl
         });
         this.upload.on('uploadcomplete', this.onUploadComplete, this);
+        this.upload.on('uploadfailure', this.onUploadFailure, this);
+        // the failure is handled by onUploadFailure - no unhandled rejection of the promise of the upload
+        this.upload.promise?.catch(() => {});
         
         this.setIconClass('x-btn-wait');
         this.upload.upload();
@@ -95,19 +103,34 @@ Tine.widgets.form.FileUploadButton = Ext.extend(Ext.Button, {
      */
     onUploadComplete: function(upload, fileRecord) {
         this.fileRecord = fileRecord;
-        
-        this.setText([fileRecord.get('name'), ' (', Tine.Tinebase.common.byteRenderer(fileRecord.get('size')), ')'].join(''));
-//        this.setIconClass(this.origIconCls);
-        this.setIconClass('action_saveAndClose');
-        
-        // autowidth does not work
-        this.setWidth(Ext.util.TextMetrics.measure(this.btnEl, this.text).width + 20);
-        
+
+        if (this.showFileName) {
+            this.setText([fileRecord.get('name'), ' (', Tine.Tinebase.common.byteRenderer(fileRecord.get('size')), ')'].join(''));
+            this.setIconClass('action_saveAndClose');
+            // autowidth does not work
+            this.setWidth(Ext.util.TextMetrics.measure(this.btnEl, this.text).width + 20);
+        } else {
+            this.setIconClass(this.origIconCls);
+        }
+
         if (Ext.isFunction(this.origHandler)) {
             this.origHandler.apply(this.origScope, arguments);
         }
     },
     
+    /**
+     * called when the upload failed: the button can be used again, the user gets a message
+     *
+     * @param {Ext.ux.file.Upload} upload
+     * @param {Ext.ux.file.Upload.file} fileRecord
+     */
+    onUploadFailure: function(upload, fileRecord) {
+        this.setIconClass(this.origIconCls);
+        Ext.MessageBox.alert(formatMessage('Upload Failed'),
+            formatMessage('Error while uploading "{fileName}". Please try again later.', {fileName: fileRecord.get('name')}));
+        this.fireEvent('uploadfailure', this, fileRecord);
+    },
+
     getTempFileId: function() {
         return this.fileRecord ? this.fileRecord.get('tempFile').id : null;
     }
