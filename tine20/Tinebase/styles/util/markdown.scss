@@ -1,3 +1,7 @@
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/mixins";
+
 /* some basics to let markdown work after css reset */
 .tb-markdown {
   /* Lists */
@@ -134,16 +138,34 @@
   }
 }
 
-/* the wysiwyg editor of markdown fields (widgets/form/markdownEditor/MarkdownEditorPlugin) - a textarea to look at */
+/* the wysiwyg editor of markdown fields (widgets/form/markdownEditor/MarkdownEditorPlugin) - looks like the textarea
+   it replaces (form-control): its focus and invalid state are the ones of the field */
 .tb-markdown-editor {
   overflow: auto;
   white-space: normal;
   cursor: text;
-  padding: 0;
+
+  &.form-control {
+    // the text (ProseMirror) fills the editor: a click below the text goes into it
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+
+  &.x-form-focus {
+    border-color: $input-focus-border-color;
+    box-shadow: $input-focus-box-shadow;
+  }
+
+  &.x-form-invalid {
+    background-color: #fee;
+    border-color: #ff7870;
+  }
 
   .ProseMirror {
-    min-height: 100%;
-    padding: 3px;
+    flex: 1 0 auto;
+    // like textarea.x-form-field
+    padding: 2px 3px;
     outline: none;
     box-sizing: border-box;
   }
