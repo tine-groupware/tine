@@ -87,10 +87,11 @@ const helpers = {
                     if (!btn) return false;
                     const style = window.getComputedStyle(btn);
                     // offsetParent !== null -> element is laid out; ensure not hidden or disabled
+                    // NOTE: Ext sets x-item-disabled on the table of a disabled button, not on the button itself
                     return btn.offsetParent !== null &&
                         style.display !== 'none' &&
                         !btn.disabled &&
-                        !btn.classList.contains('x-item-disabled');
+                        !btn.closest('.x-item-disabled');
                 },
                 {timeout},
                 labelSelector,
