@@ -572,7 +572,8 @@ viewConfig: {
             ws[idx] = this.getColumnWidth(idx);
             this.updateColumnStyle(idx, {'width': ws[idx]})
         })
-        
+
+        this.syncAutoHeightOverflow();
         this.onAllColumnWidthsUpdated(ws, tw);
     },
 
@@ -584,6 +585,7 @@ viewConfig: {
         this.mainBody.dom.style.width = tw;
         const w = this.getColumnWidth(col);
         this.updateColumnStyle(col, {'width': w});
+        this.syncAutoHeightOverflow();
         this.onColumnWidthUpdated(col, w, tw);
     },
 
@@ -899,12 +901,17 @@ viewConfig: {
         }
         
         if(g.autoHeight){
-            this.scroller.dom.style.overflow = 'visible';
-            if(Ext.isWebKit){
-                this.scroller.dom.style.position = 'static';
+            if (!this.autoHeightLayout) {
+                this.autoHeightLayout = true;
+                // NOTE: columns wider than the grid scroll horizontally (syncAutoHeightOverflow below)
+                this.setAutoHeightOverflow(false);
             }
             this.el.setSize(csize.width, 'auto');
             this.scroller.setSize(vw, 'auto');
+            if(this.innerHd){
+                // the header scrolls with the rows (syncHeaderScroll)
+                this.innerHd.style.width = (vw)+'px';
+            }
             if (g.minHeight) {
                 // grow with the rows, but keep the grid at least minHeight high
                 this.scroller.setStyle('min-height', '');
@@ -912,8 +919,10 @@ viewConfig: {
                 this.scroller.setStyle('min-height', Math.max(0, g.minHeight - chrome) + 'px');
             }
         }else{
-            if (this.scroller.dom.style.overflow === 'visible') {
+            if (this.autoHeightLayout) {
                 // was autoHeight before
+                this.autoHeightLayout = false;
+                this.autoHeightOverflow = undefined;
                 this.scroller.dom.style.overflow = '';
                 this.scroller.dom.style.position = '';
                 this.scroller.setStyle('min-height', '');
@@ -937,7 +946,35 @@ viewConfig: {
             this.autoExpand();
             this.syncHeaderScroll();
         }
+        this.syncAutoHeightOverflow();
         this.onLayout(vw, vh);
+    },
+
+    // private
+    // autoHeight grids grow with their rows (overflow visible). Columns wider than the grid scroll horizontally - the
+    // header follows (syncHeaderScroll). Before, the viewport (overflow hidden) cut them off.
+    syncAutoHeightOverflow : function(){
+        if (!this.autoHeightLayout || !this.scroller) return;
+        const dom = this.scroller.dom;
+        this.setAutoHeightOverflow(dom.scrollWidth > dom.clientWidth);
+    },
+
+    // private
+    setAutoHeightOverflow : function(overflow){
+        if (this.autoHeightOverflow === overflow) return;
+        this.autoHeightOverflow = overflow;
+        const style = this.scroller.dom.style;
+        if (overflow) {
+            // NOTE: overflow-x auto makes overflow-y auto too - hidden, the rows give the height. Only while the
+            //       columns overflow: otherwise editors higher than the last row stay visible (as before).
+            //       Relative: the editors (getEditorParent) scroll with the rows
+            Object.assign(style, {overflowX: 'auto', overflowY: 'hidden', position: 'relative'});
+        } else {
+            this.scroller.dom.scrollLeft = 0;
+            style.overflow = 'visible';
+            style.position = Ext.isWebKit ? 'static' : '';
+            this.syncHeaderScroll();
+        }
     },
     
     resolveStateIdResponsiveMode(stateId) {
