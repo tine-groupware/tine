@@ -576,7 +576,8 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
 
         // NOTE: custom proxies might search via other methods, we can only check the generic one
         if (this.recordProxy.searchRecords === Tine.Tinebase.data.RecordProxy.prototype.searchRecords) {
-            const services = _.get(Tine.Tinebase.registry.get('serviceMap'), 'services');
+            // peek: get() returns a deep clone of the whole service map (read only here, called on every load)
+            const services = _.get(Tine.Tinebase.registry.peek('serviceMap'), 'services');
             const method = `${this.recordProxy.appName}.search${this.recordProxy.modelName}s`;
             if (services && ! services.hasOwnProperty(method)) {
                 return false;
@@ -1964,7 +1965,7 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
 
             // roving tabindex: the selected row becomes the tab stop of the grid
             this.focusSelectedRowOnSync = true;
-            this.syncRovingTabIndex();
+            this.scheduleRovingTabIndexSync();
         }, this);
 
         if (this.usePagingToolbar) {
@@ -2177,12 +2178,31 @@ Ext.extend(Tine.widgets.grid.GridPanel, Ext.Panel, {
         const view = grid.getView();
 
         ['refresh', 'rowsinserted', 'rowupdated', 'rowremoved'].forEach((eventName) => {
-            view.on(eventName, this.syncRovingTabIndex, this);
+            view.on(eventName, this.scheduleRovingTabIndexSync, this);
         });
         view.mainBody.on('focusin', this.onGridBodyFocusIn, this);
         view.mainBody.on('focusout', this.onGridBodyFocusOut, this);
 
         this.syncRovingTabIndex();
+    },
+
+    /**
+     * syncs the roving tabindex once for all row changes of the current task: removing many records fires two events
+     * per row (rowremoved, selectionchange), and each sync touches all rows, cells and links of the grid body
+     *
+     * NOTE: the sync runs in a microtask, which runs before the next event (e.g. a key press) is handled - so the focus
+     *       is back in the grid before the next key. A delayed task lost keys pressed right after DEL.
+     *
+     * @return {void}
+     */
+    scheduleRovingTabIndexSync: function() {
+        if (this.rovingTabIndexSyncScheduled) return;
+
+        this.rovingTabIndexSyncScheduled = true;
+        queueMicrotask(() => {
+            this.rovingTabIndexSyncScheduled = false;
+            this.syncRovingTabIndex();
+        });
     },
 
     /**
