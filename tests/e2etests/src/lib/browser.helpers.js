@@ -430,13 +430,18 @@ export default {
             // records the click events (in the capture phase, before any handler can stop them)
             await page.evaluate((sel, lab, eventName) => {
                 const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+                // the clickable element around the label: a click on its icon reaches the button too (e.g. the icon of
+                // an Ext button lies over the center of its text element), a click on its layout cell doesn't
+                // NOTE: the outer element first - the text element of an Ext button is a <button> itself
+                const clickable = (el) => el.closest('table.x-btn') || el.closest('.x-grid3-row') || el.closest('.x-menu-item')
+                    || el.closest('button, a, [role=button]') || el;
                 if (window.__e2eClickCheckListener) {
                     document.removeEventListener(window.__e2eClickCheckListener.eventName, window.__e2eClickCheckListener, true);
                 }
                 const check = window.__e2eClickCheck = {landed: false, events: 0, target: null};
                 const listener = (e) => {
                     check.events++;
-                    if (Array.from(document.querySelectorAll(sel)).some((el) => el.contains(e.target) && norm(el.textContent) === lab)) {
+                    if (Array.from(document.querySelectorAll(sel)).some((el) => norm(el.textContent) === lab && clickable(el).contains(e.target))) {
                         check.landed = true;
                     } else {
                         const el = e.target;
