@@ -563,6 +563,46 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     }
 
     /**
+     * Sales.updateAutoInvoice() (e.g. "update invoice" in the accounting of an auto invoice): updates the accounting of
+     * the invoice, which can be booked then
+     */
+    public function testUpdateAutoInvoiceJson()
+    {
+        $result = $this->_createInvoiceUpdateRecreationFixtures();
+        $this->_commitFixtures();
+        // invoices of 01-01 and 04-01, the timesheet of 03-18 is in the second one
+        $invoiceId = $result['created'][1];
+        $json = new Sales_Frontend_Json();
+
+        // nothing changed
+        $response = $json->updateAutoInvoice($invoiceId);
+        $this->assertFalse($response['updated']);
+        $this->assertSame($invoiceId, $response['invoice']['id']);
+
+        $this->sharedTimesheet->id = null;
+        $this->_timesheetController->create($this->sharedTimesheet);
+
+        $response = $json->updateAutoInvoice($invoiceId);
+        $this->assertTrue($response['updated']);
+        $this->_checkInvoiceUpdateExistingTimeaccount($invoiceId);
+        // the invoice of the response is the updated one
+        $timeaccountPositions = array_filter(
+            $response['invoice']['invoice_positions'],
+            fn($position) => 'Timetracker_Model_Timeaccount' === $position['model']
+        );
+        $quantities = array_column($timeaccountPositions, 'quantity');
+        $this->assertEquals([4], $quantities);
+
+        // up to date now: no update, the booking is not refused
+        $this->assertFalse($json->updateAutoInvoice($invoiceId)['updated']);
+        $invoiceController = Sales_Controller_Document_Invoice::getInstance();
+        $invoice = $invoiceController->get($invoiceId);
+        $invoice->{Sales_Model_Document_Invoice::FLD_INVOICE_STATUS} = Sales_Model_Document_Invoice::STATUS_BOOKED;
+        $this->getProtectedMethod(Sales_Controller_Document_Invoice::class, '_checkAutoInvoiceForUpdateBeforeBooking')
+            ->invoke($invoiceController, $invoice);
+    }
+
+    /**
      * the invoice relevant fields of a contract (and its customer) are saved in its unbooked invoices
      */
     public function testContractUpdateUpdatesUnbookedInvoices()

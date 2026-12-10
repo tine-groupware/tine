@@ -1320,6 +1320,8 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 'failures_count' => 0,
                 'created'        => 0,
                 'created_count'  => 0,
+                'updated'        => [],
+                'updated_count'  => 0,
             ];
         }
 
@@ -1346,14 +1348,13 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Creating invoices for ' . $currentDate->toString());
         }
         
-        if ($checkUpdate) {
-            $this->checkForContractOrInvoiceUpdates($contract);
-        }
-        
         $this->_autoInvoiceIterationResults  = array();
         $this->_autoInvoiceIterationDetailResults = array();
+        // NOTE: before the check for updates, it adds its failures
         $this->_autoInvoiceIterationFailures = array();
-        
+
+        $updated = $checkUpdate ? $this->checkForContractOrInvoiceUpdates($contract) : [];
+
         $contractBackend = new Sales_Backend_Contract();
         $ids = $contract ? array($contract->getId()) : $contractBackend->getBillableContractIds($currentDate);
         
@@ -1379,7 +1380,10 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             'failures'       => $this->_autoInvoiceIterationFailures,
             'failures_count' => count($this->_autoInvoiceIterationFailures),
             'created'        => $this->_autoInvoiceIterationResults,
-            'created_count'  => count($this->_autoInvoiceIterationResults)
+            'created_count'  => count($this->_autoInvoiceIterationResults),
+            // the auto invoices updated by the check for updates
+            'updated'        => $updated,
+            'updated_count'  => count($updated),
         );
 
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
