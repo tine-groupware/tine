@@ -347,7 +347,8 @@ export default {
         });
         // marks the document: if it is gone after the click, the page was reloaded meanwhile
         await ctx.evaluate(() => { window.__e2eGetEditDialogClick = true; });
-        await this.clickOnElementWithLabel(ctx, selector, text, {clickCount});
+        // NOTE: a click that didn't reach the element (e.g. it moved meanwhile) is repeated
+        const click = await this.clickOnElementWithLabelChecked(ctx, selector, text, {clickCount});
         let popupWindow;
         try {
             popupWindow = await popupPromise;
@@ -355,7 +356,7 @@ export default {
             // No window after the click: report the state of the page, so that a random failure tells its cause.
             const state = await ctx.evaluate(this.getClickTargetState, selector, (text || '').replace(/\s+/g, ' ').trim())
                 .catch((e) => `not readable: ${e.message}`);
-            err.message += ` - state after the click on "${text}": ${JSON.stringify(state)}`;
+            err.message += ` - click: ${JSON.stringify(click)} - state after the click on "${text}": ${JSON.stringify(state)}`;
             throw err;
         }
         // proxyConsole was already attached by getNewWindow() (idempotent).
@@ -597,6 +598,7 @@ export default {
     assertNotAborted: helpers.assertNotAborted.bind(helpers),
     clickOnElement: helpers.clickOnElement.bind(helpers),
     clickOnElementWithLabel: helpers.clickOnElementWithLabel.bind(helpers),
+    clickOnElementWithLabelChecked: helpers.clickOnElementWithLabelChecked.bind(helpers),
     waitForElement: helpers.waitForElement.bind(helpers),
     isElementUnblocked: helpers.isElementUnblocked.bind(helpers),
     clickOnElementWaitPageClosed: helpers.clickOnElementWaitPageClosed.bind(helpers),
