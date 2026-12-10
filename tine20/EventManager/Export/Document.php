@@ -83,31 +83,17 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
 
     protected function _resolveLocalizedString($value): string
     {
-        if ($value instanceof Tinebase_Record_RecordSet) {
-            $value = $value->toArray();
-        }
-
-        if (!is_array($value)) {
+        if (!is_iterable($value)) {
             return (string)$value;
         }
 
+        // in the language of the locale (e.g. de_DE or de), otherwise the first text
         $locale = (string)Tinebase_Core::getLocale();
-        $localeShort = substr($locale, 0, 2);
-
-        $fallback = null;
-        foreach ($value as $item) {
-            $lang = is_array($item) ? ($item['language'] ?? null) : ($item->language ?? null);
-            $text = is_array($item) ? ($item['text'] ?? null)     : ($item->text ?? null);
-
-            if (null === $fallback) {
-                $fallback = $text;
-            }
-            if ($lang === $locale || $lang === $localeShort) {
-                return (string)$text;
-            }
-        }
-
-        return (string)$fallback;
+        return Tinebase_Record_PropertyLocalization::getLocalizedText(
+            $value,
+            [$locale, substr($locale, 0, 2)],
+            true
+        ) ?? '';
     }
     protected function _calculateDays($start, $end){
         if (!$start instanceof Tinebase_DateTime || !$end instanceof Tinebase_DateTime) {
