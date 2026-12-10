@@ -803,7 +803,9 @@ Tine.Tinebase.tineInit = {
             if (options.params && !options.isUpload) {
                 var params = {};
 
-                var def = Tine.Tinebase.registry.get('serviceMap') ? Tine.Tinebase.registry.get('serviceMap').services[options.params.method] : false;
+                // peek: get() returns a deep clone of the whole service map (read only here)
+                const serviceMap = Tine.Tinebase.registry.peek('serviceMap');
+                var def = serviceMap ? serviceMap.services[options.params.method] : false;
                 if (def) {
                     options.timeout = options.timeout || ((def.apiTimeout || 30)*1000);
                     // sort parms according to def

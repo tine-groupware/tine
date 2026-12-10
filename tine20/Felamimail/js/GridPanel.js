@@ -1054,26 +1054,44 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
                 nextRecord = this.getNextMessage(msgs);
         }
         
-        var increaseUnreadCountInTargetFolder = 0;
-        msgs.each(function(msg) {
-            var isSeen = msg.hasFlag('\\Seen'),
-                currFolder = this.app.getFolderStore().getById(msg.get('folder_id')),
-                diff = isSeen ? 0 : 1;
-            
-            if (currFolder) {
-                currFolder.set('cache_unreadcount', currFolder.get('cache_unreadcount') - diff);
-                currFolder.set('cache_totalcount', currFolder.get('cache_totalcount') - 1);
-                currFolder.set('cache_status', 'pending');
-                currFolder.commit();
-            }
-            increaseUnreadCountInTargetFolder += diff;
-           
-            msgsIds.push(msg.id);
-            if (! keepOriginalMessages) {
-                this.getStore().remove(msg);
-            }
-        },  this);
-        
+        var increaseUnreadCountInTargetFolder = 0,
+            // counts per source folder - they are updated once per folder, each update re-renders the folder node
+            // and the window title
+            folderCounts = new Map();
+
+        // the selection is updated once after all messages are removed: each removed row fired a selectionchange,
+        // and the details panel loaded the message that moved to the position of the last selected one
+        sm.suspendEvents();
+        try {
+            msgs.each(function(msg) {
+                var isSeen = msg.hasFlag('\\Seen'),
+                    currFolder = this.app.getFolderStore().getById(msg.get('folder_id')),
+                    diff = isSeen ? 0 : 1;
+
+                if (currFolder) {
+                    const counts = folderCounts.get(currFolder) || {unread: 0, total: 0};
+                    counts.unread += diff;
+                    counts.total += 1;
+                    folderCounts.set(currFolder, counts);
+                }
+                increaseUnreadCountInTargetFolder += diff;
+
+                msgsIds.push(msg.id);
+                if (! keepOriginalMessages) {
+                    this.getStore().remove(msg);
+                }
+            },  this);
+        } finally {
+            sm.resumeEvents();
+        }
+
+        folderCounts.forEach((counts, currFolder) => {
+            currFolder.set('cache_unreadcount', currFolder.get('cache_unreadcount') - counts.unread);
+            currFolder.set('cache_totalcount', currFolder.get('cache_totalcount') - counts.total);
+            currFolder.set('cache_status', 'pending');
+            currFolder.commit();
+        });
+
         if (folder) {
             // update unread count of target folder (only when moving)
             folder.set('cache_unreadcount', folder.get('cache_unreadcount') + increaseUnreadCountInTargetFolder);
@@ -1086,6 +1104,8 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
         }
         if (nextRecord !== null) {
             sm.selectRecords([nextRecord]);
+        } else if (! keepOriginalMessages) {
+            sm.fireEvent('selectionchange', sm);
         }
         
         this.app.checkMailsDelayedTask.delay(1000);
