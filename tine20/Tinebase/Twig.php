@@ -240,13 +240,40 @@ class Tinebase_Twig
      *
      * docx: headings (setext), bullet / numbered lists, block quotes, bold, italic, underlined (<u>) and strikethrough,
      * see Tinebase_Export_Richtext_DocxMarkdown
+     *
+     * @param bool|null $breaks a single line break is a line break - null: the installation setting, see
+     *                          Tinebase_Markdown::hasBreaks() (renderMarkdownField() knows model and field)
      */
-    public function renderMarkdown(?string $markdown): ?string
+    public function renderMarkdown(?string $markdown, ?bool $breaks = null): ?string
     {
         if (null === $markdown || self::TEMPLATE_CONTEXT_DOCX !== $this->_templateContext) {
             return $markdown;
         }
-        return Tinebase_Export_Richtext_DocxMarkdown::toMarkedText($markdown);
+        return Tinebase_Export_Richtext_DocxMarkdown::toMarkedText(
+            $markdown,
+            $breaks ?? Tinebase_Markdown::hasBreaks()
+        );
+    }
+
+    /**
+     * twig function renderMarkdownField(): the markdown field of a record, like renderMarkdown() - with the line breaks
+     * of the field (see Tinebase_Markdown::hasBreaks())
+     *
+     * @param Tinebase_Record_Interface|array|null $record
+     * @param string|null $modelName the model of the record, if it is an array
+     */
+    public function renderMarkdownField($record, string $field, ?string $modelName = null): ?string
+    {
+        if ($record instanceof Tinebase_Record_Interface) {
+            $modelName = get_class($record);
+            $markdown = $record->{$field};
+        } else {
+            $markdown = is_array($record) ? ($record[$field] ?? null) : null;
+        }
+        return $this->renderMarkdown(
+            null === $markdown ? null : (string) $markdown,
+            Tinebase_Markdown::hasBreaks($modelName, $field)
+        );
     }
 
     /**
@@ -367,7 +394,12 @@ class Tinebase_Twig
         }));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction(
             'renderMarkdown',
-            fn(?string $markdown) => $this->renderMarkdown($markdown)
+            fn(?string $markdown, ?bool $breaks = null) => $this->renderMarkdown($markdown, $breaks)
+        ));
+        $this->_twigEnvironment->addFunction(new \Twig\TwigFunction(
+            'renderMarkdownField',
+            fn($record, string $field, ?string $modelName = null) =>
+                $this->renderMarkdownField($record, $field, $modelName)
         ));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction('renderModel', fn($modelName) => $modelName::getConfiguration()->recordName));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction('renderTitle', function ($record, $modelName) {

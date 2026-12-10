@@ -13,6 +13,7 @@
 const { isObject, isArray, map, isString, get, escapeRegExp, each, find, compact, cloneDeep } = require('lodash')
 const { htmlEncode, htmlDecode, date: dateFormat, number, round, capitalize} = require('Ext/util/Format')
 const { parse, parsePurified, parseInline, parseInlinePurified, getDOMPurify } = require('util/markdown')
+const { hasBreaks } = require('util/markdownBreaks')
 
 /**
  * static common helpers
@@ -358,6 +359,41 @@ const common = {
      * @return {String} The formatted string.
      */
     markdownRenderer: function(v, metaData, record) {
+        // NOTE: the field isn't known here - the line breaks of the model (see getMarkdownRenderer)
+        return Tine.Tinebase.common.renderMarkdownCell(v, metaData,
+            hasBreaks(record?.constructor?.getPhpClassName ? record.constructor : undefined));
+    },
+
+    /**
+     * markdown fields: a single line break is a line break (or a space, commonmark) - see util/markdownBreaks
+     *
+     * @param {String|Function} [model] the php class name (e.g. Sales_Model_DocumentPosition_Offer) or the record class
+     * @param {String} [fieldName]
+     * @return {Boolean}
+     */
+    hasMarkdownBreaks: hasBreaks,
+
+    /**
+     * markdown renderer of a field: with the line breaks of the field (see util/markdownBreaks)
+     *
+     * @param {String|Function} model the php class name (e.g. Sales_Model_DocumentPosition_Offer) or the record class
+     * @param {String} fieldName
+     * @return {Function} renderer (v, metaData, record)
+     */
+    getMarkdownRenderer: function(model, fieldName) {
+        const breaks = hasBreaks(model, fieldName);
+        return (v, metaData) => Tine.Tinebase.common.renderMarkdownCell(v, metaData, breaks);
+    },
+
+    /**
+     * markdown as html for a cell: the text at once, the formatted markdown when it is rendered (async)
+     *
+     * @param {String} v
+     * @param {Object} metaData grid metadata object (maxRowHeight)
+     * @param {Boolean} breaks a single line break is a line break, see util/markdownBreaks
+     * @return {String}
+     */
+    renderMarkdownCell: function(v, metaData, breaks) {
         if ([null, undefined].indexOf(v) >= 0) {
             return '';
         }
@@ -369,7 +405,7 @@ const common = {
         ${Ext.util.Format.htmlEncode(v)}
         </div>`;
 
-        parsePurified(v).then(html => {
+        parsePurified(v, { breaks: breaks !== false }).then(html => {
             const element = document.getElementById(cellId);
             if (element) {
                 // rendered: no loading style any more

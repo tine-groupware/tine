@@ -20,6 +20,11 @@ const props = defineProps({
   content: {
     type: String,
     default: ''
+  },
+  // a single line break is a line break (else a space, commonmark) - see util/markdownBreaks
+  breaks: {
+    type: Boolean,
+    default: true
   }
 })
 
@@ -57,7 +62,7 @@ const renderMarkdown = async () => {
   try {
     const markedInstance = await getMarked()
     const purify = await getDOMPurify()
-    const html = await markedInstance.parse(props.content)
+    const html = await markedInstance.parse(props.content, { breaks: props.breaks })
     renderedHtml.value = purify.sanitize(html)
   } catch (error) {
     console.error('Error rendering markdown:', error)
@@ -70,7 +75,7 @@ onMounted(() => {
   renderMarkdown()
 })
 
-watch(() => props.content, () => {
+watch(() => [props.content, props.breaks], () => {
   renderMarkdown()
 })
 </script>

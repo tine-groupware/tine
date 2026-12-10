@@ -159,6 +159,24 @@ msgstr "System"
 msgid "Disabled"
 msgstr "Deaktiviert"
 
+msgid "Markdown"
+msgstr "Markdown"
+
+msgid "Rendering of markdown fields"
+msgstr "Darstellung von Markdown-Feldern"
+
+msgid "Line breaks"
+msgstr "Zeilenumbrüche"
+
+msgid "A single line break in a markdown field is a line break (like in GitHub comments). Off: like the CommonMark standard, it is a space - a line break needs two spaces or a backslash at the end of the line."
+msgstr "Ein einfacher Zeilenumbruch in einem Markdown-Feld ist ein Zeilenumbruch (wie in GitHub-Kommentaren). Aus: wie im CommonMark-Standard ist er ein Leerzeichen - ein Zeilenumbruch braucht dann zwei Leerzeichen oder einen Backslash am Zeilenende."
+
+msgid "Line breaks per application, model or field"
+msgstr "Zeilenumbrüche pro Anwendung, Modell oder Feld"
+
+msgid "Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field."
+msgstr "Abweichende Zeilenumbrüche: Anwendung (z. B. Sales), Modell (z. B. Sales_Model_Boilerplate) oder Feld (z. B. Sales_Model_DocumentPosition_Offer.description) => true / false. Die genaueste Angabe gilt, auch vor der Voreinstellung des Modells oder Felds."
+
 msgid "Accesslog rotation in days"
 msgstr "Zugriffslog-Rotation in Tagen"
 
@@ -3408,9 +3426,6 @@ msgstr "Zitat"
 msgid "Link"
 msgstr "Link"
 
-msgid "Markdown"
-msgstr "Markdown"
-
 msgid "Show the markdown source"
 msgstr "Markdown-Quelltext anzeigen"
 
@@ -3443,6 +3458,9 @@ msgstr "Linktext"
 
 msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
 msgstr "Dieses Feld unterstützt Markdown. Zeilenumbrüche bleiben erhalten, eine Leerzeile beginnt einen neuen Absatz."
+
+msgid "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
+msgstr "Dieses Feld unterstützt Markdown. Ein einfacher Zeilenumbruch ist ein Leerzeichen: Für einen Zeilenumbruch die Zeile mit zwei Leerzeichen oder einem Backslash beenden. Eine Leerzeile beginnt einen neuen Absatz."
 
 msgid "You type"
 msgstr "Eingabe"

@@ -11,10 +11,20 @@ import { TwingExtensionIntl } from 'twing-intl'
 import transliterate from 'util/transliterate'
 import { filter, upperFirst, compact } from 'lodash'
 import asString from './ux/asString'
+import { hasBreaks } from './util/markdownBreaks'
 
 const { date: dateFormat } = require('Ext/util/Format')
 
-let twingEnv
+/**
+ * what a template renders - functions like renderMarkdown() depend on it (like Tinebase_Twig on the server)
+ * - markdown: the output is markdown as a whole (e.g. the email boilerplate)
+ * - html: the output is html
+ */
+const TEMPLATE_CONTEXT_MARKDOWN = 'markdown'
+const TEMPLATE_CONTEXT_HTML = 'html'
+
+// the environments per template context
+const twingEnvs = {}
 
 /**
  * Expression is a string that does not get quoted in htmlEncode (@see Ext.util.Format.htmlEncode)
@@ -166,11 +176,19 @@ Object.assign(HTMLProxy, {
   }
 })
 
-const getTwingEnv = function () {
+/**
+ * the twing environment of a template context
+ *
+ * @param {String} [context] what the template renders: TEMPLATE_CONTEXT_HTML, TEMPLATE_CONTEXT_MARKDOWN or unknown
+ * @return {TwingEnvironment}
+ */
+const getTwingEnv = function (context) {
+  const key = context || 'default'
+  let twingEnv = twingEnvs[key]
   if (!twingEnv) {
     const loader = new TwingLoaderArray([])
 
-    twingEnv = new TwingEnvironment(loader, {
+    twingEnv = twingEnvs[key] = new TwingEnvironment(loader, {
       autoescape: false
     })
 
@@ -217,6 +235,40 @@ const getTwingEnv = function () {
     }))
 
     /**
+     * markdown for the template context, like renderMarkdown() on the server: html - sanitized html; markdown (the
+     * output becomes markdown as a whole afterwards) and unknown contexts - the text as it is
+     *
+     * @param {String} markdown
+     * @param {Boolean} [breaks] a single line break is a line break - default: the installation setting
+     */
+    const renderMarkdown = async (markdown, breaks) => {
+      if (markdown === null || markdown === undefined || context !== TEMPLATE_CONTEXT_HTML) {
+        return markdown
+      }
+      const { parsePurified } = await import(/* webpackChunkName: "Tinebase/js/markdown" */ './util/markdown')
+      return new Expression(await parsePurified(String(markdown), {
+        breaks: typeof breaks === 'boolean' ? breaks : hasBreaks()
+      }))
+    }
+
+    twingEnv.addFunction(new TwingFunction('renderMarkdown', function (markdown, breaks) {
+      return renderMarkdown(markdown, breaks)
+    }))
+
+    /**
+     * the markdown field of a record, like renderMarkdown() - with the line breaks of the field
+     *
+     * @param {Object} record the record (data)
+     * @param {String} fieldName
+     * @param {String} [modelName] the php class name of the record (e.g. Sales_Model_DocumentPosition_Offer)
+     */
+    twingEnv.addFunction(new TwingFunction('renderMarkdownField', function (record, fieldName, modelName) {
+      const data = record?.data || record
+      const model = modelName || record?.constructor?.getPhpClassName?.()
+      return renderMarkdown(data?.[fieldName], hasBreaks(model, fieldName))
+    }))
+
+    /**
      * render proxy which gets replaced after with rendered content
      *
      * @param context
@@ -231,4 +283,4 @@ const getTwingEnv = function () {
   return twingEnv
 }
 
-export { getTwingEnv as default, Expression, HTMLProxy }
+export { getTwingEnv as default, Expression, HTMLProxy, TEMPLATE_CONTEXT_MARKDOWN, TEMPLATE_CONTEXT_HTML }

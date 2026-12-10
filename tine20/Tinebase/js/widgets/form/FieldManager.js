@@ -447,7 +447,12 @@ Tine.widgets.form.FieldManager = function() {
             if (fieldDefinition.specialType === 'markdown' && category === Tine.widgets.form.FieldManager.CATEGORY_EDITDIALOG
                 && ['textarea', 'tw-localized-string-text-area'].indexOf(field.xtype) >= 0
                 && !_.some([].concat(field.plugins || []), (plugin) => plugin instanceof MarkdownEditorPlugin)) {
-                field.plugins = [].concat(field.plugins || [], new MarkdownEditorPlugin());
+                field.plugins = [].concat(field.plugins || [], new MarkdownEditorPlugin({
+                    // the line breaks of the field
+                    model: fieldDefinition.appName && fieldDefinition.modelName
+                        ? `${fieldDefinition.appName}_Model_${fieldDefinition.modelName}` : undefined,
+                    fieldName: fieldDefinition.fieldName
+                }));
             }
 
             return field;

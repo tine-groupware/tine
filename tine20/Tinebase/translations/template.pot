@@ -141,6 +141,24 @@ msgstr ""
 msgid "Disabled"
 msgstr ""
 
+msgid "Markdown"
+msgstr ""
+
+msgid "Rendering of markdown fields"
+msgstr ""
+
+msgid "Line breaks"
+msgstr ""
+
+msgid "A single line break in a markdown field is a line break (like in GitHub comments). Off: like the CommonMark standard, it is a space - a line break needs two spaces or a backslash at the end of the line."
+msgstr ""
+
+msgid "Line breaks per application, model or field"
+msgstr ""
+
+msgid "Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field."
+msgstr ""
+
 msgid "Accesslog rotation in days"
 msgstr ""
 
@@ -3390,9 +3408,6 @@ msgstr ""
 msgid "Link"
 msgstr ""
 
-msgid "Markdown"
-msgstr ""
-
 msgid "Show the markdown source"
 msgstr ""
 
@@ -3424,6 +3439,9 @@ msgid "link text"
 msgstr ""
 
 msgid "This field supports Markdown. Line breaks are kept, an empty line starts a new paragraph."
+msgstr ""
+
+msgid "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
 msgstr ""
 
 msgid "You type"
