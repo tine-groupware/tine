@@ -157,7 +157,19 @@ grid.on('validateedit', function(e) {
         Ext.grid.EditorGridPanel.superclass.initEvents.call(this);
 
         this.on('beforeedit', this.onBeforeEdit, this);
-        
+
+        // rows can change their height after the editor was aligned (e.g. markdown is rendered asynchronously after a
+        // refresh of the rows): the active editor follows its cell
+        if (window.ResizeObserver && this.getView().mainBody) {
+            this.rowsResizeObserver = new ResizeObserver(() => {
+                if (this.editing && this.activeEditor?.editing) {
+                    this.activeEditor.realign();
+                }
+            });
+            this.rowsResizeObserver.observe(this.getView().mainBody.dom);
+            this.on('destroy', () => this.rowsResizeObserver.disconnect());
+        }
+
         // this.getGridEl().on('mousewheel', this.stopEditing.createDelegate(this, [false]), this);
         this.on('columnresize', this.stopEditing, this, [true]);
         this.mon(Ext.getDoc(), {
@@ -331,6 +343,7 @@ grid.on('validateedit', function(e) {
                     });
                 }
                 Ext.apply(ed, {
+                    grid    : this,
                     row     : row,
                     col     : col,
                     record  : r
