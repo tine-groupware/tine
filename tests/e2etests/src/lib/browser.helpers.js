@@ -409,6 +409,63 @@ export default {
     },
 
     /**
+     * Like clickOnElementWithLabel(), but checks that the click (with clickCount 2: the double click) reached an element
+     * with the label - and clicks again if it didn't (at most twice).
+     *
+     * A click whose element moves between mouse down and mouse up (e.g. its toolbar is laid out again while the app
+     * loads) reaches no element: the browser fires no click event. The CI showed such clicks on "Konto hinzufügen": the
+     * button was pressed, no window opened, and the focus was not on the button. A click that reached the element is
+     * never repeated (it may have opened a window that is still loading).
+     *
+     * @param {puppeteer.Page} page
+     * @param {string} selector - CSS selector to search within
+     * @param {string} label - Exact textContent to match (whitespace-normalized)
+     * @param {Object} [options] - see clickOnElementWithLabel()
+     * @returns {Promise<Object>} what the (last) click reached: {landed, events, target}
+     */
+    clickOnElementWithLabelChecked: async function (page, selector, label, options) {
+        const eventName = options?.clickCount === 2 ? 'dblclick' : 'click';
+        const target = (label || '').replace(/\s+/g, ' ').trim();
+        for (let attempt = 1; ; attempt++) {
+            // records the click events (in the capture phase, before any handler can stop them)
+            await page.evaluate((sel, lab, eventName) => {
+                const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+                // the clickable element around the label: a click on its icon reaches the button too (e.g. the icon of
+                // an Ext button lies over the center of its text element), a click on its layout cell doesn't
+                // NOTE: the outer element first - the text element of an Ext button is a <button> itself
+                const clickable = (el) => el.closest('table.x-btn') || el.closest('.x-grid3-row') || el.closest('.x-menu-item')
+                    || el.closest('button, a, [role=button]') || el;
+                if (window.__e2eClickCheckListener) {
+                    document.removeEventListener(window.__e2eClickCheckListener.eventName, window.__e2eClickCheckListener, true);
+                }
+                const check = window.__e2eClickCheck = {landed: false, events: 0, target: null};
+                const listener = (e) => {
+                    check.events++;
+                    if (Array.from(document.querySelectorAll(sel)).some((el) => norm(el.textContent) === lab && clickable(el).contains(e.target))) {
+                        check.landed = true;
+                    } else {
+                        const el = e.target;
+                        check.target = el?.tagName ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${[...el.classList].join('.')}` : String(el);
+                    }
+                };
+                listener.eventName = eventName;
+                window.__e2eClickCheckListener = listener;
+                document.addEventListener(eventName, listener, true);
+            }, selector, target, eventName);
+
+            await this.clickOnElementWithLabel(page, selector, label, options);
+
+            const check = await page.evaluate(() => window.__e2eClickCheck).catch(() => ({landed: null, events: null}));
+            // landed, or the page changed (e.g. reloaded, closed): nothing to repeat
+            if (check?.landed !== false || attempt > 2) {
+                return check;
+            }
+            simpleConsole.log(magenta(`clickOnElementWithLabelChecked: the ${eventName} on "${label}" didn't reach it `
+                + `(${check.events} event(s), target: ${check.target || 'none'}) - clicking again`));
+        }
+    },
+
+    /**
      * Waits for at least one element to match the given selector.
      * If options.visible is set to "true", wait until all matching elements are visible.
      * If options.hidden is set to "true", wait until all matching elements are hidden.
