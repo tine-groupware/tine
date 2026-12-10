@@ -8,6 +8,7 @@
 
 require('../../../styles/widgets/PickerGridPanel.scss');
 const { getLocalizedLangPicker } = require("../form/LocalizedLangPicker");
+const { onCellClick: onBooleanControlClick } = require('./booleanControl');
 
 Ext.ns('Tine.widgets.grid');
 
@@ -223,6 +224,9 @@ Tine.widgets.grid.PickerGridPanel = Ext.extend(Ext.grid.EditorGridPanel, {
 
 
         this.on('celldblclick', this.onRowDblClick, this);
+        // boolean fields shown as switch / checkbox (uiconfig.switch) are toggled by a click, see ./booleanControl.js
+        // NOTE: the listener returns nothing - false would stop the other listeners (e.g. the editors of clicksToEdit 1)
+        this.on('cellclick', (grid, row, col) => { onBooleanControlClick(this, row, col); });
 
         if (! this.editDialogConfig?.mode) {
             this.editDialogConfig = this.editDialogConfig || {};
@@ -553,7 +557,10 @@ Tine.widgets.grid.PickerGridPanel = Ext.extend(Ext.grid.EditorGridPanel, {
                         var config = Tine.widgets.grid.ColumnManager.get(me.recordClass.getMeta('appName'), me.recordClass.getMeta('modelName'), col, 'editDialog');
                         if (config) {
                             me.columns[idx] = config;
-                            config.editor = fieldManager(col);
+                            // a switch / checkbox is toggled by a click (see ./booleanControl.js)
+                            if (!config.booleanControl) {
+                                config.editor = fieldManager(col);
+                            }
                         }
                     }
                 });
@@ -872,6 +879,9 @@ Tine.widgets.grid.PickerGridPanel = Ext.extend(Ext.grid.EditorGridPanel, {
 
     // NOTE: shared with Tine.widgets.grid.QuickaddGridPanel
     onRowDblClick: function(grid, row, col, e) {
+        // the two clicks toggled a switch / checkbox (see ./booleanControl.js), they don't open the record
+        if (this.colModel.getColumnAt(col)?.booleanControl) return;
+
         var me = this,
             editDialogClass = this.editDialogClass || Tine.widgets.dialog.EditDialog.getConstructor(me.recordClass),
             record = me.store.getAt(row),

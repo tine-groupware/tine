@@ -161,7 +161,10 @@ Tine.widgets.grid.QuickaddGridPanel = Ext.extend(Ext.ux.grid.QuickaddGridPanel, 
                         var addConfig = _.get(me, 'columnsConfig.' + col, {});
                         var config = Tine.widgets.grid.ColumnManager.get(me.recordClass.getMeta('appName'), me.recordClass.getMeta('modelName'), col, 'editDialog', addConfig);
                         // NOTE: in editor grids we need a type based certain min-width
-                        if (config) {
+                        // a switch / checkbox is toggled by a click (see ./booleanControl.js)
+                        if (config?.booleanControl) {
+                            me.columns[idx] = config;
+                        } else if (config) {
                             me.columns[idx] = config;
                             _.each(['quickaddField', 'editor'], function(prop) {
                                 config[prop] = Ext.ComponentMgr.create(Tine.widgets.form.FieldManager.getByModelConfig(
@@ -176,6 +179,14 @@ Tine.widgets.grid.QuickaddGridPanel = Ext.extend(Ext.ux.grid.QuickaddGridPanel, 
                     }
                 });
                 _.remove(me.columns, _.isString)
+
+                // the add row is no record yet: no switch / checkbox there
+                _.filter(me.columns, (col) => col.booleanControl && !col.quickaddField).forEach((col) => {
+                    const renderer = col.renderer;
+                    col.renderer = function(value, metaData, record) {
+                        return record === me.quickaddRecord ? '' : renderer.apply(this, arguments);
+                    };
+                });
             }
 
             this.colModel = new Ext.grid.ColumnModel({
