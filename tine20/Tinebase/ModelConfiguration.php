@@ -88,6 +88,7 @@ use Tinebase_Model_Filter_Abstract as TMFA;
  * @property array      $modelConfiguration the backend properties holding the collected properties
  * @property array      $frontendConfiguration holds the collected values for the frontendconfig (autoset on first call of getFrontendConfiguration)
  * @property array      $filterConfiguration the backend properties holding the collected properties
+ * @property bool|null  $markdownBreaks markdown fields: a single line break is a line break (see Tinebase_Markdown)
  * @property array      $attributeConfig
  * @property array      $filterModelMapping This defines the filters use for all known types
  * @property array      $inputFilterDefaultMapping This maps field types to own validators, which will be instanciated in the constructor.
