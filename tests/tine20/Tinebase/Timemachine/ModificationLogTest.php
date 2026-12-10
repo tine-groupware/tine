@@ -691,6 +691,82 @@ class Tinebase_Timemachine_ModificationLogTest extends \PHPUnit\Framework\TestCa
     }
 
     /**
+     * a replica might have created a container of the primary itself already, with another id (e.g. the Sales
+     * "Shared Contracts" container on first use) - an empty one is replaced by the replicated container
+     */
+    public function testContainerReplicationReplacesEmptyLocalDuplicate()
+    {
+        [$createMod, $container, $localContainer] = $this->_getContainerCreateModAndLocalDuplicate();
+
+        $result = Tinebase_Timemachine_ModificationLog::getInstance()->applyReplicationModLogs(
+            new Tinebase_Record_RecordSet(Tinebase_Model_ModificationLog::class, [$createMod])
+        );
+        static::assertTrue($result, 'applyReplicationModLogs failed');
+
+        $containerController = Tinebase_Container::getInstance();
+        static::assertSame($container->name, $containerController->get($container->getId())->name);
+        try {
+            $containerController->get($localContainer->getId());
+            static::fail('local duplicate should be deleted');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
+    /**
+     * a local duplicate with content is not deleted - the replication fails as before
+     */
+    public function testContainerReplicationKeepsLocalDuplicateWithContent()
+    {
+        [$createMod, , $localContainer] = $this->_getContainerCreateModAndLocalDuplicate();
+        $containerController = Tinebase_Container::getInstance();
+        $containerController->increaseContentSequence($localContainer->getId());
+
+        try {
+            $containerController->applyReplicationModificationLog($createMod);
+            static::fail('replication of the container should fail');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            static::assertSame('The container already exists', $tesg->getMessage());
+        }
+        static::assertSame($localContainer->name, $containerController->get($localContainer->getId())->name);
+    }
+
+    /**
+     * creates a container (primary), returns its create modlog, rolls it back and creates a container with the same
+     * name and another id (replica)
+     *
+     * @return array [create modlog, replicated container, local container]
+     */
+    protected function _getContainerCreateModAndLocalDuplicate(): array
+    {
+        $instance_seq = Tinebase_Timemachine_ModificationLog::getInstance()->getMaxInstanceSeq();
+        $containerController = Tinebase_Container::getInstance();
+        $newContainer = fn() => new Tinebase_Model_Container([
+            'name' => 'unittest replicated container',
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'sql',
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Calendar')->getId(),
+            'model' => Calendar_Model_Event::class,
+        ]);
+        $container = $containerController->addContainer($newContainer());
+
+        $createMod = Tinebase_Timemachine_ModificationLog::getInstance()
+            ->getReplicationModificationsByInstanceSeq($instance_seq)
+            ->filter('record_type', Tinebase_Model_Container::class)
+            ->filter('change_type', Tinebase_Timemachine_ModificationLog::CREATED)
+            ->getFirstRecord();
+        static::assertNotNull($createMod);
+
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        $containerController->resetClassCache();
+
+        $localContainer = $containerController->addContainer($newContainer());
+        static::assertNotSame($container->getId(), $localContainer->getId());
+
+        return [$createMod, $container, $localContainer];
+    }
+
+    /**
      * testGroupReplication
      */
     public function testGroupReplication()
