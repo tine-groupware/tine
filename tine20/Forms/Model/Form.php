@@ -147,7 +147,7 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
             self::FLD_ITEMS                 => [
                 // edited in the tab "Questions" of the edit dialog (Tine.Forms.FormEditPanel)
                 self::UI_CONFIG                 => [self::DISABLED => true],
-                self::LABEL                     => 'Items', // _('Items')
+                self::LABEL                     => 'Questions', // _('Questions')
                 self::TYPE                      => self::TYPE_RECORDS,
                 self::CONFIG                    => [
                     self::APP_NAME                  => Forms_Config::APP_NAME,

@@ -26,10 +26,10 @@ msgstr "Verfügbare Sprachen"
 msgid "List of the languages in which the texts of forms are available."
 msgstr "Liste der Sprachen, in denen die Texte der Formulare verfügbar sind."
 
-msgid "Item Type"
+msgid "Question Type"
 msgstr "Fragetyp"
 
-msgid "Types of the items of a form"
+msgid "Types of the questions of a form"
 msgstr "Typen der Fragen eines Formulars"
 
 msgid "Section"
@@ -62,7 +62,7 @@ msgstr "Auswahlliste"
 msgid "Consent"
 msgstr "Zustimmung"
 
-msgid "Acknowledge file"
+msgid "File to acknowledge"
 msgstr "Datei zur Kenntnisnahme"
 
 msgid "File upload"
@@ -71,7 +71,7 @@ msgstr "Datei-Upload"
 msgid "Required"
 msgstr "Pflichtfrage"
 
-msgid "Whether an item of a form must be answered"
+msgid "Whether a question of a form must be answered"
 msgstr "Ob eine Frage eines Formulars beantwortet werden muss"
 
 msgid "Yes"
@@ -80,35 +80,35 @@ msgstr "Ja"
 msgid "No"
 msgstr "Nein"
 
-msgid "If the rules match"
-msgstr "Wenn die Regeln zutreffen"
+msgid "If a condition or set of conditions is met"
+msgstr "Wenn eine Bedingung oder mehrere Bedingungen erfüllt sind"
 
 msgid "Visibility"
 msgstr "Sichtbarkeit"
 
-msgid "When an item of a form is shown"
+msgid "When a question of a form is shown"
 msgstr "Wann eine Frage eines Formulars angezeigt wird"
 
 msgid "Always"
 msgstr "Immer"
 
-msgid "Rule Match"
-msgstr "Regelverknüpfung"
+msgid "Condition Match"
+msgstr "Verknüpfung der Bedingungen"
 
-msgid "How the rules of an item of a form are combined"
-msgstr "Wie die Regeln einer Frage eines Formulars verknüpft werden"
+msgid "How the conditions of a question are combined"
+msgstr "Wie die Bedingungen einer Frage verknüpft werden"
 
-msgid "One or more conditions are fulfilled"
-msgstr "Eine oder mehrere Bedingungen sind erfüllt"
+msgid "At least one condition is met"
+msgstr "Mindestens eine Bedingung ist erfüllt"
 
-msgid "All conditions are fulfilled"
+msgid "All conditions are met"
 msgstr "Alle Bedingungen sind erfüllt"
 
-msgid "Rule Operator"
-msgstr "Regeloperator"
+msgid "Condition Operator"
+msgstr "Operator der Bedingung"
 
-msgid "Operators of the rules of an item of a form"
-msgstr "Operatoren der Regeln einer Frage eines Formulars"
+msgid "Operators of the conditions of a question"
+msgstr "Operatoren der Bedingungen einer Frage"
 
 msgid "is chosen"
 msgstr "ist ausgewählt"
@@ -139,8 +139,8 @@ msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr "Die Frage \"%s\" hat Antworten und kann nicht gelöscht werden."
 
 #, python-format, php-format
-msgid "The answer \"%s\" has been chosen and cannot be deleted."
-msgstr "Die Antwort \"%s\" wurde gewählt und kann nicht gelöscht werden."
+msgid "The option \"%s\" has been chosen and cannot be deleted."
+msgstr "Die Antwortmöglichkeit \"%s\" wurde gewählt und kann nicht gelöscht werden."
 
 msgid "Please upload the file again."
 msgstr "Bitte laden Sie die Datei erneut hoch."
@@ -216,13 +216,15 @@ msgid "No questions yet - add one with \"Add question\"."
 msgstr "Noch keine Fragen - fügen Sie eine mit \"Frage hinzufügen\" hinzu."
 
 msgid "Question"
-msgstr "Frage"
+msgid_plural "Questions"
+msgstr[0] "Frage"
+msgstr[1] "Fragen"
 
 msgid "Type"
 msgstr "Typ"
 
-msgid "Has rules"
-msgstr "Hat Regeln"
+msgid "Has conditions"
+msgstr "Hat Bedingungen"
 
 msgid "if"
 msgstr "wenn"
@@ -230,8 +232,8 @@ msgstr "wenn"
 msgid "Delete question"
 msgstr "Frage löschen"
 
-msgid "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
-msgstr "Regeln anderer Fragen beziehen sich auf diese Frage. Diese Regeln werden ebenfalls gelöscht. Fortfahren?"
+msgid "Conditions of other questions refer to this question. These conditions will be deleted as well. Continue?"
+msgstr "Bedingungen anderer Fragen beziehen sich auf diese Frage. Diese Bedingungen werden ebenfalls gelöscht. Fortfahren?"
 
 msgid "Form"
 msgid_plural "Forms"
@@ -250,11 +252,11 @@ msgstr "Maximum"
 msgid "Whole numbers only"
 msgstr "Nur ganze Zahlen"
 
-msgid "Minimum number of answers"
-msgstr "Mindestanzahl Antworten"
+msgid "Minimum number of chosen options"
+msgstr "Mindestanzahl gewählter Antwortmöglichkeiten"
 
-msgid "Maximum number of answers"
-msgstr "Höchstanzahl Antworten"
+msgid "Maximum number of chosen options"
+msgstr "Höchstanzahl gewählter Antwortmöglichkeiten"
 
 msgid "File"
 msgstr "Datei"
@@ -269,7 +271,9 @@ msgid "(unknown question)"
 msgstr "(unbekannte Frage)"
 
 msgid "Condition"
-msgstr "Bedingung"
+msgid_plural "Conditions"
+msgstr[0] "Bedingung"
+msgstr[1] "Bedingungen"
 
 msgid "Answer"
 msgid_plural "Answers"
@@ -279,32 +283,29 @@ msgstr[1] "Antworten"
 msgid "Conditions"
 msgstr "Bedingungen"
 
-msgid "No rules yet."
-msgstr "Noch keine Regeln."
+msgid "No conditions yet."
+msgstr "Noch keine Bedingungen."
 
-msgid "Add rule"
-msgstr "Regel hinzufügen"
-
-msgid "Rules"
-msgstr "Regeln"
+msgid "Add condition"
+msgstr "Bedingung hinzufügen"
 
 msgid "There is no other question with an answer yet."
 msgstr "Es gibt noch keine andere Frage mit einer Antwort."
 
-msgid "Delete rule"
-msgstr "Regel löschen"
+msgid "Delete condition"
+msgstr "Bedingung löschen"
 
-msgid "No answers yet."
-msgstr "Noch keine Antworten."
+msgid "No options yet."
+msgstr "Noch keine Antwortmöglichkeiten."
 
 msgid "Leave empty for an unlimited number of places."
 msgstr "Leer lassen für eine unbegrenzte Anzahl an Plätzen."
 
-msgid "Delete answer"
-msgstr "Antwort löschen"
+msgid "Delete option"
+msgstr "Antwortmöglichkeit löschen"
 
-msgid "This answer has been chosen and cannot be deleted."
-msgstr "Diese Antwort wurde gewählt und kann nicht gelöscht werden."
+msgid "This option has been chosen and cannot be deleted."
+msgstr "Diese Antwortmöglichkeit wurde gewählt und kann nicht gelöscht werden."
 
 msgid "Upload file"
 msgstr "Datei hochladen"
@@ -431,15 +432,15 @@ msgid "Please enter a date."
 msgstr "Bitte geben Sie ein Datum ein."
 
 #, python-brace-format
-msgid "Please choose at least {min} answers."
-msgstr "Bitte wählen Sie mindestens {min} Antworten."
+msgid "Please choose at least {min} options."
+msgstr "Bitte wählen Sie mindestens {min} Antwortmöglichkeiten."
 
 #, python-brace-format
-msgid "Please choose at most {max} answers."
-msgstr "Bitte wählen Sie höchstens {max} Antworten."
+msgid "Please choose at most {max} options."
+msgstr "Bitte wählen Sie höchstens {max} Antwortmöglichkeiten."
 
-msgid "There are no places left for this answer."
-msgstr "Für diese Antwort sind keine Plätze mehr frei."
+msgid "There are no places left for this option."
+msgstr "Für diese Antwortmöglichkeit sind keine Plätze mehr frei."
 
 #, python-brace-format
 msgid "{booked} of {total} places booked"
@@ -463,8 +464,8 @@ msgstr "Wird hochgeladen ..."
 msgid "GENDER_Answer"
 msgstr "female"
 
-msgid "Chosen Answers"
-msgstr "Gewählte Antworten"
+msgid "Chosen Options"
+msgstr "Gewählte Antwortmöglichkeiten"
 
 msgid "Yes / No"
 msgstr "Ja / Nein"
@@ -475,11 +476,11 @@ msgstr "Frage (Kopie)"
 msgid "Answer (copy)"
 msgstr "Antwort (Kopie)"
 
-msgid "GENDER_Choice"
+msgid "GENDER_Option"
 msgstr "female"
 
-msgid "Choice"
-msgid_plural "Choices"
+msgid "Option"
+msgid_plural "Options"
 msgstr[0] "Antwortmöglichkeit"
 msgstr[1] "Antwortmöglichkeiten"
 
@@ -495,24 +496,19 @@ msgstr "Plätze gesamt"
 msgid "Booked Places"
 msgstr "Gebuchte Plätze"
 
-msgid "GENDER_Form Item"
+msgid "GENDER_Question"
 msgstr "female"
 
-msgid "Form Item"
-msgid_plural "Form Items"
-msgstr[0] "Frage"
-msgstr[1] "Fragen"
-
-msgid "Rules apply if"
-msgstr "Regeln gelten, wenn"
+msgid "Applies if"
+msgstr "Gilt, wenn"
 
 msgid "Indentation"
 msgstr "Einrückung"
 
-msgid "Config"
+msgid "Settings"
 msgstr "Einstellungen"
 
-msgid "Choices"
+msgid "Options"
 msgstr "Antwortmöglichkeiten"
 
 msgid "GENDER_Form"
@@ -535,9 +531,6 @@ msgstr "Geöffnet ab"
 msgid "Open until"
 msgstr "Geöffnet bis"
 
-msgid "Items"
-msgstr "Fragen"
-
 msgid "GENDER_Form Response"
 msgstr "female"
 
@@ -549,22 +542,140 @@ msgstr[1] "Rückmeldungen"
 msgid "Language"
 msgstr "Sprache"
 
-msgid "GENDER_Rule"
+msgid "GENDER_Condition"
 msgstr "female"
-
-msgid "Rule"
-msgid_plural "Rules"
-msgstr[0] "Regel"
-msgstr[1] "Regeln"
-
-msgid "Item"
-msgstr "Frage"
 
 msgid "Operator"
 msgstr "Operator"
 
 msgid "Value"
 msgstr "Wert"
+
+#~ msgid "Item Type"
+#~ msgstr "Fragetyp"
+
+#~ msgid "Types of the items of a form"
+#~ msgstr "Typen der Fragen eines Formulars"
+
+#~ msgid "Acknowledge file"
+#~ msgstr "Datei zur Kenntnisnahme"
+
+#~ msgid "Whether an item of a form must be answered"
+#~ msgstr "Ob eine Frage eines Formulars beantwortet werden muss"
+
+#~ msgid "If the rules match"
+#~ msgstr "Wenn die Regeln zutreffen"
+
+#~ msgid "When an item of a form is shown"
+#~ msgstr "Wann eine Frage eines Formulars angezeigt wird"
+
+#~ msgid "Rule Match"
+#~ msgstr "Regelverknüpfung"
+
+#~ msgid "How the rules of an item of a form are combined"
+#~ msgstr "Wie die Regeln einer Frage eines Formulars verknüpft werden"
+
+#~ msgid "One or more conditions are fulfilled"
+#~ msgstr "Eine oder mehrere Bedingungen sind erfüllt"
+
+#~ msgid "All conditions are fulfilled"
+#~ msgstr "Alle Bedingungen sind erfüllt"
+
+#~ msgid "Rule Operator"
+#~ msgstr "Regeloperator"
+
+#~ msgid "Operators of the rules of an item of a form"
+#~ msgstr "Operatoren der Regeln einer Frage eines Formulars"
+
+#, python-format, php-format
+#~ msgid "The answer \"%s\" has been chosen and cannot be deleted."
+#~ msgstr "Die Antwort \"%s\" wurde gewählt und kann nicht gelöscht werden."
+
+#~ msgid "Has rules"
+#~ msgstr "Hat Regeln"
+
+#~ msgid "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
+#~ msgstr "Regeln anderer Fragen beziehen sich auf diese Frage. Diese Regeln werden ebenfalls gelöscht. Fortfahren?"
+
+#~ msgid "Minimum number of answers"
+#~ msgstr "Mindestanzahl Antworten"
+
+#~ msgid "Maximum number of answers"
+#~ msgstr "Höchstanzahl Antworten"
+
+#~ msgid "No rules yet."
+#~ msgstr "Noch keine Regeln."
+
+#~ msgid "Add rule"
+#~ msgstr "Regel hinzufügen"
+
+#~ msgid "Rules"
+#~ msgstr "Regeln"
+
+#~ msgid "Delete rule"
+#~ msgstr "Regel löschen"
+
+#~ msgid "No answers yet."
+#~ msgstr "Noch keine Antworten."
+
+#~ msgid "Delete answer"
+#~ msgstr "Antwort löschen"
+
+#~ msgid "This answer has been chosen and cannot be deleted."
+#~ msgstr "Diese Antwort wurde gewählt und kann nicht gelöscht werden."
+
+#, python-brace-format
+#~ msgid "Please choose at least {min} answers."
+#~ msgstr "Bitte wählen Sie mindestens {min} Antworten."
+
+#, python-brace-format
+#~ msgid "Please choose at most {max} answers."
+#~ msgstr "Bitte wählen Sie höchstens {max} Antworten."
+
+#~ msgid "There are no places left for this answer."
+#~ msgstr "Für diese Antwort sind keine Plätze mehr frei."
+
+#~ msgid "Chosen Answers"
+#~ msgstr "Gewählte Antworten"
+
+#~ msgid "GENDER_Choice"
+#~ msgstr "female"
+
+#~ msgid "Choice"
+#~ msgid_plural "Choices"
+#~ msgstr[0] "Antwortmöglichkeit"
+#~ msgstr[1] "Antwortmöglichkeiten"
+
+#~ msgid "GENDER_Form Item"
+#~ msgstr "female"
+
+#~ msgid "Form Item"
+#~ msgid_plural "Form Items"
+#~ msgstr[0] "Frage"
+#~ msgstr[1] "Fragen"
+
+#~ msgid "Rules apply if"
+#~ msgstr "Regeln gelten, wenn"
+
+#~ msgid "Config"
+#~ msgstr "Einstellungen"
+
+#~ msgid "Choices"
+#~ msgstr "Antwortmöglichkeiten"
+
+#~ msgid "Items"
+#~ msgstr "Fragen"
+
+#~ msgid "GENDER_Rule"
+#~ msgstr "female"
+
+#~ msgid "Rule"
+#~ msgid_plural "Rules"
+#~ msgstr[0] "Regel"
+#~ msgstr[1] "Regeln"
+
+#~ msgid "Item"
+#~ msgstr "Frage"
 
 #~ msgid "Upload failed"
 #~ msgstr "Hochladen fehlgeschlagen"

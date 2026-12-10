@@ -93,7 +93,7 @@ describe('Forms public form', () => {
     expect(validate(form, state, itemTypes, t)).toEqual({
       car: 'Please enter at most 5 characters.',
       nights: 'Please enter a whole number.',
-      extras: 'Please choose at most 1 answers.'
+      extras: 'Please choose at most 1 options.'
     })
 
     state.nights.value_number = '20'
@@ -113,7 +113,7 @@ describe('Forms public form', () => {
     const state = createAnswerState(form, [], itemTypes)
     state.room.value_choices = ['single']
     state.consent.value_bool = true
-    expect(validate(form, state, itemTypes, t).room).toBe('There are no places left for this answer.')
+    expect(validate(form, state, itemTypes, t).room).toBe('There are no places left for this option.')
     expect(validate(form, state, itemTypes, t, getStoredChoiceIds(stored)).room).toBeUndefined()
   })
 

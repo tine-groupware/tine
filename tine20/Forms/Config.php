@@ -65,8 +65,8 @@ class Forms_Config extends Tinebase_Config_Abstract
             ],
         ],
         self::ITEM_TYPE => [
-            self::LABEL                 => 'Item Type', //_('Item Type')
-            self::DESCRIPTION           => 'Types of the items of a form', //_('Types of the items of a form')
+            self::LABEL                 => 'Question Type', //_('Question Type')
+            self::DESCRIPTION           => 'Types of the questions of a form', //_('Types of the questions of a form')
             self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => false,
@@ -83,8 +83,8 @@ class Forms_Config extends Tinebase_Config_Abstract
                     //_('Multiple choice')
                     ['id' => Forms_Model_FormItem::TYPE_DROPDOWN,      'value' => 'Dropdown'], //_('Dropdown')
                     ['id' => Forms_Model_FormItem::TYPE_CONSENT,       'value' => 'Consent'], //_('Consent')
-                    ['id' => Forms_Model_FormItem::TYPE_FILE_ACK,      'value' => 'Acknowledge file'],
-                    //_('Acknowledge file')
+                    ['id' => Forms_Model_FormItem::TYPE_FILE_ACK,      'value' => 'File to acknowledge'],
+                    //_('File to acknowledge')
                     ['id' => Forms_Model_FormItem::TYPE_FILE_UPLOAD,   'value' => 'File upload'], //_('File upload')
                 ],
                 self::DEFAULT_STR           => Forms_Model_FormItem::TYPE_SHORT_TEXT,
@@ -92,8 +92,8 @@ class Forms_Config extends Tinebase_Config_Abstract
         ],
         self::REQUIRED_TYPE => [
             self::LABEL                 => 'Required', //_('Required')
-            self::DESCRIPTION           => 'Whether an item of a form must be answered',
-            //_('Whether an item of a form must be answered')
+            self::DESCRIPTION           => 'Whether a question of a form must be answered',
+            //_('Whether a question of a form must be answered')
             self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => false,
@@ -101,48 +101,55 @@ class Forms_Config extends Tinebase_Config_Abstract
                 self::RECORDS               => [
                     ['id' => Forms_Model_FormItem::REQUIRED_YES, 'value' => 'Yes'], //_('Yes')
                     ['id' => Forms_Model_FormItem::REQUIRED_NO,  'value' => 'No'], //_('No')
-                    ['id' => Forms_Model_FormItem::REQUIRED_IF,  'value' => 'If the rules match'],
-                    //_('If the rules match')
+                    [
+                        'id'    => Forms_Model_FormItem::REQUIRED_IF,
+                        'value' => 'If a condition or set of conditions is met',
+                    ],
+                    //_('If a condition or set of conditions is met')
                 ],
                 self::DEFAULT_STR           => Forms_Model_FormItem::REQUIRED_NO,
             ],
         ],
         self::VISIBILITY_TYPE => [
             self::LABEL                 => 'Visibility', //_('Visibility')
-            self::DESCRIPTION           => 'When an item of a form is shown', //_('When an item of a form is shown')
+            self::DESCRIPTION           => 'When a question of a form is shown',
+            //_('When a question of a form is shown')
             self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => false,
             self::DEFAULT_STR           => [
                 self::RECORDS               => [
                     ['id' => Forms_Model_FormItem::VISIBILITY_ALWAYS, 'value' => 'Always'], //_('Always')
-                    ['id' => Forms_Model_FormItem::VISIBILITY_IF,     'value' => 'If the rules match'],
-                    //_('If the rules match')
+                    [
+                        'id'    => Forms_Model_FormItem::VISIBILITY_IF,
+                        'value' => 'If a condition or set of conditions is met',
+                    ],
+                    //_('If a condition or set of conditions is met')
                 ],
                 self::DEFAULT_STR           => Forms_Model_FormItem::VISIBILITY_ALWAYS,
             ],
         ],
         self::RULE_MATCH => [
-            self::LABEL                 => 'Rule Match', //_('Rule Match')
-            self::DESCRIPTION           => 'How the rules of an item of a form are combined',
-            //_('How the rules of an item of a form are combined')
+            self::LABEL                 => 'Condition Match', //_('Condition Match')
+            self::DESCRIPTION           => 'How the conditions of a question are combined',
+            //_('How the conditions of a question are combined')
             self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => false,
             self::DEFAULT_STR           => [
                 self::RECORDS               => [
-                    ['id' => Forms_Model_FormItem::RULE_MATCH_ANY, 'value' => 'One or more conditions are fulfilled'],
-                    //_('One or more conditions are fulfilled')
-                    ['id' => Forms_Model_FormItem::RULE_MATCH_ALL, 'value' => 'All conditions are fulfilled'],
-                    //_('All conditions are fulfilled')
+                    ['id' => Forms_Model_FormItem::RULE_MATCH_ANY, 'value' => 'At least one condition is met'],
+                    //_('At least one condition is met')
+                    ['id' => Forms_Model_FormItem::RULE_MATCH_ALL, 'value' => 'All conditions are met'],
+                    //_('All conditions are met')
                 ],
                 self::DEFAULT_STR           => Forms_Model_FormItem::RULE_MATCH_ANY,
             ],
         ],
         self::RULE_OPERATOR => [
-            self::LABEL                 => 'Rule Operator', //_('Rule Operator')
-            self::DESCRIPTION           => 'Operators of the rules of an item of a form',
-            //_('Operators of the rules of an item of a form')
+            self::LABEL                 => 'Condition Operator', //_('Condition Operator')
+            self::DESCRIPTION           => 'Operators of the conditions of a question',
+            //_('Operators of the conditions of a question')
             self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => false,

@@ -215,7 +215,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       flags.push('<span class="forms-flag-required" ext:qtip="' + translate('Required') + '">*</span>')
     }
     if (record.get('required') === 'if' || record.get('visibility') === 'if') {
-      flags.push('<span class="forms-flag-rules" ext:qtip="' + translate('Has rules') + '">' + translate('if') + '</span>')
+      flags.push('<span class="forms-flag-rules" ext:qtip="' + translate('Has conditions') + '">' + translate('if') + '</span>')
     }
     const text = label
       ? Ext.util.Format.htmlEncode(label)
@@ -320,7 +320,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     if (referencing.length) {
       Ext.MessageBox.confirm(
         translate('Delete question'),
-        translate('Rules of other questions refer to this question. These rules will be deleted as well. Continue?'),
+        translate('Conditions of other questions refer to this question. These conditions will be deleted as well. Continue?'),
         (btn) => { if (btn === 'yes') doDelete() }
       )
     } else {

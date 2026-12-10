@@ -20,8 +20,8 @@ const getConfigLabels = () => ({
   min: translate('Minimum'),
   max: translate('Maximum'),
   integer: translate('Whole numbers only'),
-  min_choices: translate('Minimum number of answers'),
-  max_choices: translate('Maximum number of answers'),
+  min_choices: translate('Minimum number of chosen options'),
+  max_choices: translate('Maximum number of chosen options'),
   node_id: translate('File'),
   with_time: translate('With time')
 })
@@ -234,15 +234,15 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       autoExpandColumn: 'answer',
       disableOneColumnLayout: true,
       enableHdMenu: false,
-      viewConfig: { markDirty: false, emptyText: translate('No rules yet.'), deferEmptyText: false },
+      viewConfig: { markDirty: false, emptyText: translate('No conditions yet.'), deferEmptyText: false },
       sm: new Ext.grid.RowSelectionModel({ singleSelect: true }),
       tbar: [{
-        text: translate('Add rule'),
+        text: translate('Add condition'),
         iconCls: 'action_add',
         handler: () => {
           const items = this.formEditPanel.getRuleItems(this.record?.get('id'))
           if (!items.length) {
-            Ext.Msg.alert(translate('Rules'), translate('There is no other question with an answer yet.'))
+            Ext.Msg.alert(translate('Conditions'), translate('There is no other question with an answer yet.'))
             return
           }
           const refItem = items[0]
@@ -257,7 +257,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
           this.commit()
         }
       }, {
-        text: translate('Delete rule'),
+        text: translate('Delete condition'),
         iconCls: 'action_delete',
         handler: () => {
           const selected = grid.getSelectionModel().getSelected()
@@ -350,7 +350,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       enableDragDrop: true,
       ddGroup: 'forms-choices-' + Ext.id(),
       plugins: [new DDSortPlugin({ ddSortCol: 'sorting', onAfterSort: () => this.commit() })],
-      viewConfig: { markDirty: false, emptyText: translate('No answers yet.'), deferEmptyText: false },
+      viewConfig: { markDirty: false, emptyText: translate('No options yet.'), deferEmptyText: false },
       // own toolbar with the remove action only (no search combo of the picker grid)
       enableTbar: false,
       tbar: [],
@@ -418,7 +418,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
    */
   beforeRemoveChoice (record) {
     if (record.get('booked_places') > 0) {
-      Ext.Msg.alert(translate('Delete answer'), translate('This answer has been chosen and cannot be deleted.'))
+      Ext.Msg.alert(translate('Delete option'), translate('This option has been chosen and cannot be deleted.'))
       return false
     }
     const choiceId = record.get('id')

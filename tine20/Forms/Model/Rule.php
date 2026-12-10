@@ -44,8 +44,8 @@ class Forms_Model_Rule extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::RECORD_NAME               => 'Rule', // gettext('GENDER_Rule')
-        self::RECORDS_NAME              => 'Rules', // ngettext('Rule', 'Rules', n)
+        self::RECORD_NAME               => 'Condition', // gettext('GENDER_Condition')
+        self::RECORDS_NAME              => 'Conditions', // ngettext('Condition', 'Conditions', n)
         self::MODLOG_ACTIVE             => false,
         self::IS_DEPENDENT              => true,
         self::EXPOSE_JSON_API           => false,
@@ -55,7 +55,7 @@ class Forms_Model_Rule extends Tinebase_Record_NewAbstract
 
         self::FIELDS                    => [
             self::FLD_ITEM_ID               => [
-                self::LABEL                     => 'Item', // _('Item')
+                self::LABEL                     => 'Question', // _('Question')
                 self::TYPE                      => self::TYPE_STRING,
                 self::LENGTH                    => 40,
                 self::VALIDATORS                => [
@@ -64,7 +64,7 @@ class Forms_Model_Rule extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_CHOICE_ID             => [
-                self::LABEL                     => 'Choice', // _('Choice')
+                self::LABEL                     => 'Option', // _('Option')
                 self::TYPE                      => self::TYPE_STRING,
                 self::LENGTH                    => 40,
                 self::NULLABLE                  => true,

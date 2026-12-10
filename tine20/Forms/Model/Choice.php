@@ -37,8 +37,8 @@ class Forms_Model_Choice extends Tinebase_Record_NewAbstract
      */
     protected static $_modelConfiguration = [
         self::VERSION                   => 1,
-        self::RECORD_NAME               => 'Choice', // gettext('GENDER_Choice')
-        self::RECORDS_NAME              => 'Choices', // ngettext('Choice', 'Choices', n)
+        self::RECORD_NAME               => 'Option', // gettext('GENDER_Option')
+        self::RECORDS_NAME              => 'Options', // ngettext('Option', 'Options', n)
         self::TITLE_PROPERTY            => self::FLD_LABEL,
         self::DEFAULT_SORT_INFO         => [self::FIELD => self::FLD_SORTING],
         self::IS_DEPENDENT              => true,
@@ -89,7 +89,7 @@ class Forms_Model_Choice extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_LABEL                 => [
-                self::LABEL                     => 'Answer', // _('Answer')
+                self::LABEL                     => 'Option', // _('Option')
                 self::TYPE                      => self::TYPE_LOCALIZED_STRING,
                 self::CONFIG                    => [
                     self::TYPE                      => self::TYPE_FULLTEXT,

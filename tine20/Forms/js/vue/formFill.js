@@ -179,9 +179,9 @@ export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds 
       case 'multi_choice': {
         const count = getChosenIds(values).length
         if (isNumber(config.min_choices ?? '') && count < Number(config.min_choices)) {
-          errors[item.id] = formatMessage('Please choose at least {min} answers.', { min: config.min_choices })
+          errors[item.id] = formatMessage('Please choose at least {min} options.', { min: config.min_choices })
         } else if (isNumber(config.max_choices ?? '') && count > Number(config.max_choices)) {
-          errors[item.id] = formatMessage('Please choose at most {max} answers.', { max: config.max_choices })
+          errors[item.id] = formatMessage('Please choose at most {max} options.', { max: config.max_choices })
         }
         break
       }
@@ -190,7 +190,7 @@ export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds 
       const full = getSortedChoices(item)
         .find((choice) => getChosenIds(values).includes(choice.id) && isChoiceFull(choice, storedChoiceIds))
       if (full) {
-        errors[item.id] = formatMessage('There are no places left for this answer.')
+        errors[item.id] = formatMessage('There are no places left for this option.')
       }
     }
   }

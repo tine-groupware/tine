@@ -128,7 +128,7 @@ class Forms_Model_Answer extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_VALUE_CHOICES         => [
-                self::LABEL                     => 'Chosen Answers', // _('Chosen Answers')
+                self::LABEL                     => 'Chosen Options', // _('Chosen Options')
                 self::TYPE                      => self::TYPE_JSON,
                 self::NULLABLE                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],

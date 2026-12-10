@@ -25,10 +25,10 @@ msgstr ""
 msgid "List of the languages in which the texts of forms are available."
 msgstr ""
 
-msgid "Item Type"
+msgid "Question Type"
 msgstr ""
 
-msgid "Types of the items of a form"
+msgid "Types of the questions of a form"
 msgstr ""
 
 msgid "Section"
@@ -61,7 +61,7 @@ msgstr ""
 msgid "Consent"
 msgstr ""
 
-msgid "Acknowledge file"
+msgid "File to acknowledge"
 msgstr ""
 
 msgid "File upload"
@@ -70,7 +70,7 @@ msgstr ""
 msgid "Required"
 msgstr ""
 
-msgid "Whether an item of a form must be answered"
+msgid "Whether a question of a form must be answered"
 msgstr ""
 
 msgid "Yes"
@@ -79,34 +79,34 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-msgid "If the rules match"
+msgid "If a condition or set of conditions is met"
 msgstr ""
 
 msgid "Visibility"
 msgstr ""
 
-msgid "When an item of a form is shown"
+msgid "When a question of a form is shown"
 msgstr ""
 
 msgid "Always"
 msgstr ""
 
-msgid "Rule Match"
+msgid "Condition Match"
 msgstr ""
 
-msgid "How the rules of an item of a form are combined"
+msgid "How the conditions of a question are combined"
 msgstr ""
 
-msgid "One or more conditions are fulfilled"
+msgid "At least one condition is met"
 msgstr ""
 
-msgid "All conditions are fulfilled"
+msgid "All conditions are met"
 msgstr ""
 
-msgid "Rule Operator"
+msgid "Condition Operator"
 msgstr ""
 
-msgid "Operators of the rules of an item of a form"
+msgid "Operators of the conditions of a question"
 msgstr ""
 
 msgid "is chosen"
@@ -138,7 +138,7 @@ msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr ""
 
 #, python-format, php-format
-msgid "The answer \"%s\" has been chosen and cannot be deleted."
+msgid "The option \"%s\" has been chosen and cannot be deleted."
 msgstr ""
 
 msgid "Please upload the file again."
@@ -215,12 +215,14 @@ msgid "No questions yet - add one with \"Add question\"."
 msgstr ""
 
 msgid "Question"
-msgstr ""
+msgid_plural "Questions"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Type"
 msgstr ""
 
-msgid "Has rules"
+msgid "Has conditions"
 msgstr ""
 
 msgid "if"
@@ -229,7 +231,7 @@ msgstr ""
 msgid "Delete question"
 msgstr ""
 
-msgid "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
+msgid "Conditions of other questions refer to this question. These conditions will be deleted as well. Continue?"
 msgstr ""
 
 msgid "Form"
@@ -249,10 +251,10 @@ msgstr ""
 msgid "Whole numbers only"
 msgstr ""
 
-msgid "Minimum number of answers"
+msgid "Minimum number of chosen options"
 msgstr ""
 
-msgid "Maximum number of answers"
+msgid "Maximum number of chosen options"
 msgstr ""
 
 msgid "File"
@@ -268,7 +270,9 @@ msgid "(unknown question)"
 msgstr ""
 
 msgid "Condition"
-msgstr ""
+msgid_plural "Conditions"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Answer"
 msgid_plural "Answers"
@@ -278,31 +282,28 @@ msgstr[1] ""
 msgid "Conditions"
 msgstr ""
 
-msgid "No rules yet."
+msgid "No conditions yet."
 msgstr ""
 
-msgid "Add rule"
-msgstr ""
-
-msgid "Rules"
+msgid "Add condition"
 msgstr ""
 
 msgid "There is no other question with an answer yet."
 msgstr ""
 
-msgid "Delete rule"
+msgid "Delete condition"
 msgstr ""
 
-msgid "No answers yet."
+msgid "No options yet."
 msgstr ""
 
 msgid "Leave empty for an unlimited number of places."
 msgstr ""
 
-msgid "Delete answer"
+msgid "Delete option"
 msgstr ""
 
-msgid "This answer has been chosen and cannot be deleted."
+msgid "This option has been chosen and cannot be deleted."
 msgstr ""
 
 msgid "Upload file"
@@ -430,14 +431,14 @@ msgid "Please enter a date."
 msgstr ""
 
 #, python-brace-format
-msgid "Please choose at least {min} answers."
+msgid "Please choose at least {min} options."
 msgstr ""
 
 #, python-brace-format
-msgid "Please choose at most {max} answers."
+msgid "Please choose at most {max} options."
 msgstr ""
 
-msgid "There are no places left for this answer."
+msgid "There are no places left for this option."
 msgstr ""
 
 #, python-brace-format
@@ -462,7 +463,7 @@ msgstr ""
 msgid "GENDER_Answer"
 msgstr ""
 
-msgid "Chosen Answers"
+msgid "Chosen Options"
 msgstr ""
 
 msgid "Yes / No"
@@ -474,11 +475,11 @@ msgstr ""
 msgid "Answer (copy)"
 msgstr ""
 
-msgid "GENDER_Choice"
+msgid "GENDER_Option"
 msgstr ""
 
-msgid "Choice"
-msgid_plural "Choices"
+msgid "Option"
+msgid_plural "Options"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -494,24 +495,19 @@ msgstr ""
 msgid "Booked Places"
 msgstr ""
 
-msgid "GENDER_Form Item"
+msgid "GENDER_Question"
 msgstr ""
 
-msgid "Form Item"
-msgid_plural "Form Items"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "Rules apply if"
+msgid "Applies if"
 msgstr ""
 
 msgid "Indentation"
 msgstr ""
 
-msgid "Config"
+msgid "Settings"
 msgstr ""
 
-msgid "Choices"
+msgid "Options"
 msgstr ""
 
 msgid "GENDER_Form"
@@ -534,9 +530,6 @@ msgstr ""
 msgid "Open until"
 msgstr ""
 
-msgid "Items"
-msgstr ""
-
 msgid "GENDER_Form Response"
 msgstr ""
 
@@ -548,15 +541,7 @@ msgstr[1] ""
 msgid "Language"
 msgstr ""
 
-msgid "GENDER_Rule"
-msgstr ""
-
-msgid "Rule"
-msgid_plural "Rules"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "Item"
+msgid "GENDER_Condition"
 msgstr ""
 
 msgid "Operator"

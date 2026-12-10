@@ -299,7 +299,7 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
             $removedChosen = array_intersect(Forms_ItemType_SingleChoice::getChosenIds($answer), $removedChoiceIds);
             if (count($removedChosen) > 0) {
                 throw new Tinebase_Exception_SystemGeneric(sprintf(
-                    $translate->_('The answer "%s" has been chosen and cannot be deleted.'),
+                    $translate->_('The option "%s" has been chosen and cannot be deleted.'),
                     Forms_Controller::getLocalizedText(
                         Forms_Controller_ChoiceLocalization::getInstance()->search(
                             Tinebase_Model_Filter_FilterGroup::getFilterForModel(

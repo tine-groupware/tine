@@ -26,11 +26,11 @@ msgstr "Available Languages"
 msgid "List of the languages in which the texts of forms are available."
 msgstr "List of the languages in which the texts of forms are available."
 
-msgid "Item Type"
-msgstr "Item Type"
+msgid "Question Type"
+msgstr "Question Type"
 
-msgid "Types of the items of a form"
-msgstr "Types of the items of a form"
+msgid "Types of the questions of a form"
+msgstr "Types of the questions of a form"
 
 msgid "Section"
 msgstr "Section"
@@ -62,8 +62,8 @@ msgstr "Dropdown"
 msgid "Consent"
 msgstr "Consent"
 
-msgid "Acknowledge file"
-msgstr "Acknowledge file"
+msgid "File to acknowledge"
+msgstr "File to acknowledge"
 
 msgid "File upload"
 msgstr "File upload"
@@ -71,8 +71,8 @@ msgstr "File upload"
 msgid "Required"
 msgstr "Required"
 
-msgid "Whether an item of a form must be answered"
-msgstr "Whether an item of a form must be answered"
+msgid "Whether a question of a form must be answered"
+msgstr "Whether a question of a form must be answered"
 
 msgid "Yes"
 msgstr "Yes"
@@ -80,35 +80,35 @@ msgstr "Yes"
 msgid "No"
 msgstr "No"
 
-msgid "If the rules match"
-msgstr "If the rules match"
+msgid "If a condition or set of conditions is met"
+msgstr "If a condition or set of conditions is met"
 
 msgid "Visibility"
 msgstr "Visibility"
 
-msgid "When an item of a form is shown"
-msgstr "When an item of a form is shown"
+msgid "When a question of a form is shown"
+msgstr "When a question of a form is shown"
 
 msgid "Always"
 msgstr "Always"
 
-msgid "Rule Match"
-msgstr "Rule Match"
+msgid "Condition Match"
+msgstr "Condition Match"
 
-msgid "How the rules of an item of a form are combined"
-msgstr "How the rules of an item of a form are combined"
+msgid "How the conditions of a question are combined"
+msgstr "How the conditions of a question are combined"
 
-msgid "One or more conditions are fulfilled"
-msgstr "One or more conditions are fulfilled"
+msgid "At least one condition is met"
+msgstr "At least one condition is met"
 
-msgid "All conditions are fulfilled"
-msgstr "All conditions are fulfilled"
+msgid "All conditions are met"
+msgstr "All conditions are met"
 
-msgid "Rule Operator"
-msgstr "Rule Operator"
+msgid "Condition Operator"
+msgstr "Condition Operator"
 
-msgid "Operators of the rules of an item of a form"
-msgstr "Operators of the rules of an item of a form"
+msgid "Operators of the conditions of a question"
+msgstr "Operators of the conditions of a question"
 
 msgid "is chosen"
 msgstr "is chosen"
@@ -139,8 +139,8 @@ msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr "The question \"%s\" has answers and cannot be deleted."
 
 #, python-format, php-format
-msgid "The answer \"%s\" has been chosen and cannot be deleted."
-msgstr "The answer \"%s\" has been chosen and cannot be deleted."
+msgid "The option \"%s\" has been chosen and cannot be deleted."
+msgstr "The option \"%s\" has been chosen and cannot be deleted."
 
 msgid "Please upload the file again."
 msgstr "Please upload the file again."
@@ -216,13 +216,15 @@ msgid "No questions yet - add one with \"Add question\"."
 msgstr "No questions yet - add one with \"Add question\"."
 
 msgid "Question"
-msgstr "Question"
+msgid_plural "Questions"
+msgstr[0] "Question"
+msgstr[1] "Questions"
 
 msgid "Type"
 msgstr "Type"
 
-msgid "Has rules"
-msgstr "Has rules"
+msgid "Has conditions"
+msgstr "Has conditions"
 
 msgid "if"
 msgstr "if"
@@ -230,8 +232,8 @@ msgstr "if"
 msgid "Delete question"
 msgstr "Delete question"
 
-msgid "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
-msgstr "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
+msgid "Conditions of other questions refer to this question. These conditions will be deleted as well. Continue?"
+msgstr "Conditions of other questions refer to this question. These conditions will be deleted as well. Continue?"
 
 msgid "Form"
 msgid_plural "Forms"
@@ -250,11 +252,11 @@ msgstr "Maximum"
 msgid "Whole numbers only"
 msgstr "Whole numbers only"
 
-msgid "Minimum number of answers"
-msgstr "Minimum number of answers"
+msgid "Minimum number of chosen options"
+msgstr "Minimum number of chosen options"
 
-msgid "Maximum number of answers"
-msgstr "Maximum number of answers"
+msgid "Maximum number of chosen options"
+msgstr "Maximum number of chosen options"
 
 msgid "File"
 msgstr "File"
@@ -269,7 +271,9 @@ msgid "(unknown question)"
 msgstr "(unknown question)"
 
 msgid "Condition"
-msgstr "Condition"
+msgid_plural "Conditions"
+msgstr[0] "Condition"
+msgstr[1] "Conditions"
 
 msgid "Answer"
 msgid_plural "Answers"
@@ -279,32 +283,29 @@ msgstr[1] "Answers"
 msgid "Conditions"
 msgstr "Conditions"
 
-msgid "No rules yet."
-msgstr "No rules yet."
+msgid "No conditions yet."
+msgstr "No conditions yet."
 
-msgid "Add rule"
-msgstr "Add rule"
-
-msgid "Rules"
-msgstr "Rules"
+msgid "Add condition"
+msgstr "Add condition"
 
 msgid "There is no other question with an answer yet."
 msgstr "There is no other question with an answer yet."
 
-msgid "Delete rule"
-msgstr "Delete rule"
+msgid "Delete condition"
+msgstr "Delete condition"
 
-msgid "No answers yet."
-msgstr "No answers yet."
+msgid "No options yet."
+msgstr "No options yet."
 
 msgid "Leave empty for an unlimited number of places."
 msgstr "Leave empty for an unlimited number of places."
 
-msgid "Delete answer"
-msgstr "Delete answer"
+msgid "Delete option"
+msgstr "Delete option"
 
-msgid "This answer has been chosen and cannot be deleted."
-msgstr "This answer has been chosen and cannot be deleted."
+msgid "This option has been chosen and cannot be deleted."
+msgstr "This option has been chosen and cannot be deleted."
 
 msgid "Upload file"
 msgstr "Upload file"
@@ -431,15 +432,15 @@ msgid "Please enter a date."
 msgstr "Please enter a date."
 
 #, python-brace-format
-msgid "Please choose at least {min} answers."
-msgstr "Please choose at least {min} answers."
+msgid "Please choose at least {min} options."
+msgstr "Please choose at least {min} options."
 
 #, python-brace-format
-msgid "Please choose at most {max} answers."
-msgstr "Please choose at most {max} answers."
+msgid "Please choose at most {max} options."
+msgstr "Please choose at most {max} options."
 
-msgid "There are no places left for this answer."
-msgstr "There are no places left for this answer."
+msgid "There are no places left for this option."
+msgstr "There are no places left for this option."
 
 #, python-brace-format
 msgid "{booked} of {total} places booked"
@@ -463,8 +464,8 @@ msgstr "Uploading ..."
 msgid "GENDER_Answer"
 msgstr "GENDER_Answer"
 
-msgid "Chosen Answers"
-msgstr "Chosen Answers"
+msgid "Chosen Options"
+msgstr "Chosen Options"
 
 msgid "Yes / No"
 msgstr "Yes / No"
@@ -475,13 +476,13 @@ msgstr "Question (copy)"
 msgid "Answer (copy)"
 msgstr "Answer (copy)"
 
-msgid "GENDER_Choice"
-msgstr "GENDER_Choice"
+msgid "GENDER_Option"
+msgstr "GENDER_Option"
 
-msgid "Choice"
-msgid_plural "Choices"
-msgstr[0] "Choice"
-msgstr[1] "Choices"
+msgid "Option"
+msgid_plural "Options"
+msgstr[0] "Option"
+msgstr[1] "Options"
 
 msgid "Sorting"
 msgstr "Sorting"
@@ -495,25 +496,20 @@ msgstr "Total Places"
 msgid "Booked Places"
 msgstr "Booked Places"
 
-msgid "GENDER_Form Item"
-msgstr "GENDER_Form Item"
+msgid "GENDER_Question"
+msgstr "GENDER_Question"
 
-msgid "Form Item"
-msgid_plural "Form Items"
-msgstr[0] "Form Item"
-msgstr[1] "Form Items"
-
-msgid "Rules apply if"
-msgstr "Rules apply if"
+msgid "Applies if"
+msgstr "Applies if"
 
 msgid "Indentation"
 msgstr "Indentation"
 
-msgid "Config"
-msgstr "Config"
+msgid "Settings"
+msgstr "Settings"
 
-msgid "Choices"
-msgstr "Choices"
+msgid "Options"
+msgstr "Options"
 
 msgid "GENDER_Form"
 msgstr "GENDER_Form"
@@ -535,9 +531,6 @@ msgstr "Open from"
 msgid "Open until"
 msgstr "Open until"
 
-msgid "Items"
-msgstr "Items"
-
 msgid "GENDER_Form Response"
 msgstr "GENDER_Form Response"
 
@@ -549,16 +542,8 @@ msgstr[1] "Form Responses"
 msgid "Language"
 msgstr "Language"
 
-msgid "GENDER_Rule"
-msgstr "GENDER_Rule"
-
-msgid "Rule"
-msgid_plural "Rules"
-msgstr[0] "Rule"
-msgstr[1] "Rules"
-
-msgid "Item"
-msgstr "Item"
+msgid "GENDER_Condition"
+msgstr "GENDER_Condition"
 
 msgid "Operator"
 msgstr "Operator"

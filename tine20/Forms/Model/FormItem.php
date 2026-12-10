@@ -84,8 +84,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
      */
     protected static $_modelConfiguration = [
         self::VERSION                   => 1,
-        self::RECORD_NAME               => 'Form Item', // gettext('GENDER_Form Item')
-        self::RECORDS_NAME              => 'Form Items', // ngettext('Form Item', 'Form Items', n)
+        self::RECORD_NAME               => 'Question', // gettext('GENDER_Question')
+        self::RECORDS_NAME              => 'Questions', // ngettext('Question', 'Questions', n)
         self::TITLE_PROPERTY            => self::FLD_LABEL,
         self::DEFAULT_SORT_INFO         => [self::FIELD => self::FLD_SORTING],
         self::IS_DEPENDENT              => true,
@@ -202,7 +202,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_RULE_MATCH            => [
-                self::LABEL                     => 'Rules apply if', // _('Rules apply if')
+                self::LABEL                     => 'Applies if', // _('Applies if')
                 self::TYPE                      => self::TYPE_KEY_FIELD,
                 self::NAME                      => Forms_Config::RULE_MATCH,
                 // values and default of the keyfield
@@ -214,7 +214,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
             self::FLD_RULES                 => [
                 // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
                 self::UI_CONFIG                 => [self::DISABLED => true],
-                self::LABEL                     => 'Rules', // _('Rules')
+                self::LABEL                     => 'Conditions', // _('Conditions')
                 self::TYPE                      => self::TYPE_RECORDS,
                 self::CONFIG                    => [
                     self::APP_NAME                  => Forms_Config::APP_NAME,
@@ -248,7 +248,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
             self::FLD_CONFIG                => [
                 // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
                 self::UI_CONFIG                 => [self::DISABLED => true],
-                self::LABEL                     => 'Config', // _('Config')
+                self::LABEL                     => 'Settings', // _('Settings')
                 self::TYPE                      => self::TYPE_JSON,
                 self::NULLABLE                  => true,
                 self::SHY                       => true,
@@ -257,7 +257,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
             self::FLD_CHOICES               => [
                 // edited by the form editor itself (Tine.Forms.FormEditPanel), not as field of the question
                 self::UI_CONFIG                 => [self::DISABLED => true],
-                self::LABEL                     => 'Choices', // _('Choices')
+                self::LABEL                     => 'Options', // _('Options')
                 self::TYPE                      => self::TYPE_RECORDS,
                 self::CONFIG                    => [
                     self::APP_NAME                  => Forms_Config::APP_NAME,
