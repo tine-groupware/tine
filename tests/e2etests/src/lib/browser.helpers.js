@@ -39,8 +39,11 @@ const requestsInFlight = new WeakMap();
 const requestCounts = new WeakMap();
 // all browsers: start time per request, also after its end - the log of a failed request tells how long it ran
 const requestStarts = new WeakMap();
-// a failed request that ran longer hung (e.g. until the timeout of the client): the log names the others still running
+// a request running longer hangs: it is logged with the others running (see proxyConsole)
 const HUNG_REQUEST_MS = 30000;
+// the pages of the browser of this test file with request tracking, and the hung requests logged already
+const watchedPages = new Set();
+const reportedHungRequests = new WeakSet();
 // static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
 const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
 // the version check of tine loads a script from this server on every load of the main window, see blockVersionCheck()
@@ -797,6 +800,31 @@ export default {
             .on('requestfinished', request => inFlight.delete(request))
             .on('requestfailed', request => inFlight.delete(request));
 
+        // A request that hangs (e.g. Tinebase.setState for 90 s, then "Unable to connect to the server.") is logged
+        // while it runs, once, with the other requests running in the windows of this browser - one of them may hold
+        // what it waits for (e.g. a lock or the session of the user). NOTE: not when it fails - it may be aborted only
+        // when the browser closes after the timeout of the test, and the log of the abort comes too late then.
+        watchedPages.add(page);
+        const watchdog = setInterval(() => {
+            const now = Date.now();
+            for (const [request, start] of inFlight) {
+                if (now - start > HUNG_REQUEST_MS && !reportedHungRequests.has(request)) {
+                    reportedHungRequests.add(request);
+                    const others = Array.from(watchedPages).filter((p) => !p.isClosed())
+                        .flatMap((p) => Array.from(requestsInFlight.get(p) || []))
+                        .filter(([other]) => other !== request)
+                        .map(([other, otherStart]) => this.describeRequest(other, otherStart));
+                    simpleConsole.log(magenta(`HUNG REQUEST ${this.describeRequest(request, start)} - also in flight: ${others.join(', ') || 'none'}`));
+                }
+            }
+        }, 5000);
+        // the interval doesn't keep jest from exiting
+        watchdog.unref?.();
+        page.once('close', () => {
+            clearInterval(watchdog);
+            watchedPages.delete(page);
+        });
+
         const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
         const printStacktraces = this.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');
         page
@@ -850,16 +878,6 @@ export default {
                     // the method of json api requests (instead of index.php?transactionid=...) and how long it ran:
                     // tells an aborted request (e.g. when its window closed) from one that hung until a timeout
                     simpleConsole.log(magenta(`${request.failure().errorText} ${this.describeRequest(request, requestStarts.get(request) ?? Date.now())}`))
-                    // a request that hung until the client gave up (e.g. Tinebase.setState after 90 s, then "Unable to
-                    // connect to the server."): the requests still running in this browser - one of them may hold what
-                    // the hung one waited for (e.g. a lock or the session of the user)
-                    const start = requestStarts.get(request);
-                    if (start !== undefined && Date.now() - start > HUNG_REQUEST_MS) {
-                        page.browser().pages().then((pages) => {
-                            const inFlight = pages.filter((p) => !p.isClosed()).flatMap((p) => this.describeRequestsInFlight(p));
-                            simpleConsole.log(magenta(`  still in flight in this browser: ${inFlight.join(', ') || 'none'}`));
-                        }).catch(() => {});
-                    }
                 }
             })
             // A native dialog blocks the page: all puppeteer calls on it (evaluate, click, screenshot) hang until the
