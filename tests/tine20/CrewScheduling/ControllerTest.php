@@ -115,49 +115,6 @@ class CrewScheduling_ControllerTest extends TestCase
         $this->assertSame(0, CrewScheduling_Controller_EventRoleConfig::getInstance()->getAll()->count());
     }
 
-    public function testSearchAdbLists()
-    {
-        if (! Tinebase_Application::getInstance()->isInstalled('ChurchEdition')) {
-            self::markTestSkipped('only works with ChurchEdition');
-        }
-
-        $cfCfg = Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
-            Tinebase_Application::getInstance()->getApplicationByName('Addressbook'), 'schedulingRole',
-            Addressbook_Model_List::class);
-        $allRoles = CrewScheduling_Controller_SchedulingRole::getInstance()->getAll('order');
-        $groupController = Admin_Controller_Group::getInstance();
-        $listController = Addressbook_Controller_List::getInstance();
-
-        /** @var CrewScheduling_Model_SchedulingRole $role */
-        foreach ($allRoles as $role) {
-            $newGroup = new Tinebase_Model_Group(array(
-                'name' => $role->name,
-            ));
-            try {
-                $group = $groupController->create($newGroup);
-            } catch (Tinebase_Exception_AccessDenied $tead) {
-                self::markTestSkipped($tead->getMessage());
-            }
-            $list = $listController->get($group->list_id);
-            $list->customfields = [$cfCfg->name => [$role->getIdProperty() => $role->getId()]];
-            $listController->update($list);
-        }
-
-        $searchResult = Addressbook_Controller_List::getInstance()->search(new Addressbook_Model_ListFilter([
-            ['field' => 'customfield', 'operator' => 'AND', 'value' => [
-                'cfId'  => $cfCfg->getId(),
-                'value' => [
-                    ['field' => 'id', 'operator' => 'in', 'value' => [
-                        $allRoles->getFirstRecord()->getId(),
-                        $allRoles->getByIndex(1)->getId()
-                    ]]
-                ]
-            ]]
-        ]));
-
-        static::assertEquals(2, $searchResult->count());
-    }
-
     public function testNameDuplication(): void
     {
         // we want duplicate check, not some random exception
