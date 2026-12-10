@@ -146,4 +146,50 @@ class Tinebase_ModelConfigurationTest extends TestCase
             self::assertArrayNotHasKey('invoice', $inventoryMC->jsonExpander['properties'], print_r($inventoryMC->jsonExpander, true));
         }
     }
+
+    /**
+     * replicas must not create the cascade customfield of denormalized models themselves - they get it from the
+     * primary via replication (else applying the primary's modlog fails with a duplicate entry)
+     */
+    public function testNoDenormalizationCascadeCustomFieldOnReplica()
+    {
+        if (! Tinebase_Application::getInstance()->isInstalled('Sales')) {
+            self::markTestSkipped('Sales is needed for the test');
+        }
+
+        $db = Tinebase_Core::getDb();
+        $cfTable = SQL_TABLE_PREFIX . 'customfield_config';
+        $salesAppId = Tinebase_Application::getInstance()->getApplicationByName(Sales_Config::APP_NAME)->getId();
+        $cfName = Tinebase_ModelConfiguration::CASCADE . Sales_Config::APP_NAME
+            . Sales_Model_Document_Boilerplate::MODEL_NAME_PART;
+        $where = [
+            $db->quoteInto($db->quoteIdentifier('application_id') . ' = ?', $salesAppId),
+            $db->quoteInto($db->quoteIdentifier('model') . ' = ?', Sales_Model_Boilerplate::class),
+            $db->quoteInto($db->quoteIdentifier('name') . ' = ?', $cfName),
+        ];
+        $countCascadeCf = fn() => (int)$db->select()->from($cfTable, 'COUNT(*)')->where(implode(' AND ', $where))
+            ->query()->fetchColumn();
+
+        // state of a replica before the primary's customfield got replicated
+        self::assertSame(1, $countCascadeCf(), 'cascade customfield should exist on the primary');
+        $db->delete($cfTable, $where);
+        Tinebase_CustomField::getInstance()->clearCacheForConfig();
+
+        $replicaProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationSlave');
+        $primaryProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationMaster');
+        $oldReplica = $replicaProp->getValue();
+        $oldPrimary = $primaryProp->getValue();
+        try {
+            $replicaProp->setValue(null, true);
+            $primaryProp->setValue(null, false);
+
+            Sales_Model_Document_Boilerplate::resetConfiguration();
+            self::assertNotNull(Sales_Model_Document_Boilerplate::getConfiguration());
+        } finally {
+            $replicaProp->setValue(null, $oldReplica);
+            $primaryProp->setValue(null, $oldPrimary);
+        }
+
+        self::assertSame(0, $countCascadeCf(), 'replica must not create the cascade customfield');
+    }
 }
