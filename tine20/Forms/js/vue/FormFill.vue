@@ -16,7 +16,7 @@
       :id="domId('item', item.id)"
       class="forms-fill-item"
       :class="['forms-type-' + item.type, { 'forms-fill-invalid': hasError(item) }]"
-      :style="{ marginLeft: (getLevel(item) - 1) * 2 + 'em' }"
+      :style="{ marginLeft: (getIndentation(item) - 1) * 2 + 'em' }"
     >
       <h5 v-if="item.type === 'section'" class="forms-fill-section">{{ getLabel(item) }}</h5>
       <div v-else-if="!isCheckType(item)" class="forms-fill-label">
@@ -247,7 +247,7 @@ const evaluator = computed(() => createEvaluator(props.form, state, props.itemTy
 const getText = (localizations) => getLocalizedText(localizations, props.language, props.defaultLanguage)
 const getLabel = (item) => getText(item.label)
 const getDescription = (item) => getText(item.description)
-const getLevel = (item) => Math.min(Math.max(parseInt(item.level, 10) || 1, 1), 5)
+const getIndentation = (item) => Math.min(Math.max(parseInt(item.indentation, 10) || 1, 1), 5)
 const isRequired = (item) => evaluator.value.isRequired(item)
 const isCheckType = (item) => item.type === 'consent' || item.type === 'file_ack'
 const getChoices = (item) => getSortedChoices(item)

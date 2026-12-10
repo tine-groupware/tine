@@ -140,7 +140,7 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
      * @param string|null $language default: language of the response
      * @param bool $includeEmpty also the items without an answer (e.g. for the columns of an export)
      * @param Forms_Model_Form|null $form the expanded form of the response, if the caller has it (many responses)
-     * @return array<int, array{item_id: string, type: string, level: int, label: string, value: string}>
+     * @return array<int, array{item_id: string, type: string, indentation: int, label: string, value: string}>
      */
     public function getAnswerList(
         Forms_Model_FormResponse $response,
@@ -185,11 +185,11 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
                 : Forms_Controller::getLocalizedText($item->{Forms_Model_FormItem::FLD_LABEL}, $language);
 
             $list[] = [
-                'item_id'   => $item->getId(),
-                'type'      => $item->{Forms_Model_FormItem::FLD_TYPE},
-                'level'     => (int)$item->{Forms_Model_FormItem::FLD_LEVEL},
-                'label'     => $label,
-                'value'     => $value,
+                'item_id'       => $item->getId(),
+                'type'          => $item->{Forms_Model_FormItem::FLD_TYPE},
+                'indentation'   => (int)$item->{Forms_Model_FormItem::FLD_INDENTATION},
+                'label'         => $label,
+                'value'         => $value,
             ];
         }
         return $list;

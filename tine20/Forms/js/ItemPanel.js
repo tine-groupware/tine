@@ -13,7 +13,7 @@ import {
 import { getOperators } from './rules'
 import DDSortPlugin from 'ux/grid/DDSortPlugin'
 
-const MAX_LEVEL = 5
+const MAX_INDENTATION = 5
 
 const getConfigLabels = () => ({
   max_length: translate('Maximum length'),
@@ -113,7 +113,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       required: { listeners: { select: onChange } },
       visibility: { listeners: { select: onChange } },
       rule_match: { listeners: { select: onChange } },
-      level: { minValue: 1, maxValue: MAX_LEVEL, anchor: '', width: 60, listeners: { change: onChange } }
+      indentation: { minValue: 1, maxValue: MAX_INDENTATION, anchor: '', width: 60, listeners: { change: onChange } }
     }
     const recordClass = Tine.Tinebase.data.RecordMgr.get('Forms', 'FormItem')
     const interceptor = (fieldName, config) => Object.assign(config, {
@@ -131,7 +131,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     this.descriptionField = this.recordFields.description
     this.requiredCombo = this.recordFields.required
     this.visibilityCombo = this.recordFields.visibility
-    this.levelField = this.recordFields.level
+    this.indentationField = this.recordFields.indentation
     this.ruleMatchCombo = this.recordFields.rule_match
     this.rulesGrid = this.createRulesGrid()
     this.rulesContainer = new Ext.Container({
@@ -150,7 +150,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     })
 
     this.items = [this.emptyInfo, this.typeCombo, this.labelField, this.descriptionField, this.requiredCombo,
-      this.visibilityCombo, this.levelField, this.rulesContainer, this.configContainer, this.choicesContainer]
+      this.visibilityCombo, this.indentationField, this.rulesContainer, this.configContainer, this.choicesContainer]
 
     ItemPanel.superclass.initComponent.call(this)
     this.on('afterrender', () => this.loadItem(null), this, { single: true })
@@ -542,7 +542,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     const lang = this.getLang()
 
     setShown(this.emptyInfo, !record)
-    _.forEach([this.typeCombo, this.labelField, this.descriptionField, this.levelField], (f) => setShown(f, !!record))
+    _.forEach([this.typeCombo, this.labelField, this.descriptionField, this.indentationField], (f) => setShown(f, !!record))
 
     if (record) {
       this.typeCombo.setValue(data.type)
@@ -560,7 +560,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
 
       this.requiredCombo.setValue(data.required || 'no')
       this.visibilityCombo.setValue(data.visibility || 'always')
-      this.levelField.setValue(data.level || 1)
+      this.indentationField.setValue(data.indentation || 1)
       this.ruleMatchCombo.setValue(data.rule_match || 'any')
       this.rulesGrid.store.loadData((data.rules || []).map((rule) => ({ ...rule })))
 
@@ -651,7 +651,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       return
     }
     const type = this.itemTypes[record.get('type')] || {}
-    const level = Math.min(Math.max(parseInt(this.levelField.getValue(), 10) || 1, 1), MAX_LEVEL)
+    const indentation = Math.min(Math.max(parseInt(this.indentationField.getValue(), 10) || 1, 1), MAX_INDENTATION)
 
     const values = {
       label: this.getLocalizations(this.labelField),
@@ -660,7 +660,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       visibility: this.visibilityCombo.getValue() || 'always',
       rule_match: this.ruleMatchCombo.getValue() || 'any',
       rules: this.rulesGrid.store.getRange().map((r) => _.pick(r.data, ['item_id', 'choice_id', 'operator', 'value'])),
-      level,
+      indentation,
       config: this.getConfigValues(),
       choices: type.hasChoices
         ? this.choicesGrid.getFromStoreAsArray().map((choice, idx) => ({ ...choice, sorting: idx + 1 }))

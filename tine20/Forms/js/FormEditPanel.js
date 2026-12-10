@@ -17,12 +17,12 @@ import './ResponsePanel'
 
 Ext.ns('Tine.Forms')
 
-export const MAX_LEVEL = 5
+export const MAX_INDENTATION = 5
 
 // the data of a question sent to the server - with the meta data: the server checks concurrent changes by seq /
 // last_modified_time (a question without them would count as changed since its creation)
 const ITEM_FIELDS = ['id', 'form_id', 'type', 'label', 'description', 'required', 'visibility', 'rule_match',
-  'rules', 'level', 'sorting', 'config', 'choices',
+  'rules', 'indentation', 'sorting', 'config', 'choices',
   'seq', 'created_by', 'creation_time', 'last_modified_by', 'last_modified_time']
 
 /**
@@ -93,12 +93,12 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     this.actionOutdent = new Ext.Action({
       text: translate('Indent less'),
       disabled: true,
-      handler: () => this.changeLevel(-1)
+      handler: () => this.changeIndentation(-1)
     })
     this.actionIndent = new Ext.Action({
       text: translate('Indent more'),
       disabled: true,
-      handler: () => this.changeLevel(1)
+      handler: () => this.changeIndentation(1)
     })
     this.previewButton = new Ext.Button({
       text: translate('Preview'),
@@ -209,7 +209,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
   renderItemLabel (record) {
     const type = this.itemTypes[record.get('type')] || {}
     const label = getText(record.get('label'), this.getLang())
-    const indent = (Math.min(Math.max(parseInt(record.get('level'), 10) || 1, 1), MAX_LEVEL) - 1) * 16
+    const indent = (Math.min(Math.max(parseInt(record.get('indentation'), 10) || 1, 1), MAX_INDENTATION) - 1) * 16
     const flags = []
     if (type.expectsAnswer && record.get('required') === 'yes') {
       flags.push('<span class="forms-flag-required" ext:qtip="' + translate('Required') + '">*</span>')
@@ -229,7 +229,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     this.itemPanel.commit()
     this.itemPanel.loadItem(record)
     this.actionDelete.setDisabled(!record)
-    this.updateLevelActions()
+    this.updateIndentationActions()
   },
 
   onItemChange (record) {
@@ -239,23 +239,23 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     }
   },
 
-  updateLevelActions () {
+  updateIndentationActions () {
     const record = this.itemsGrid.getSelectionModel().getSelected()
-    const level = parseInt(record?.get('level'), 10) || 1
-    this.actionOutdent.setDisabled(!record || level <= 1)
-    this.actionIndent.setDisabled(!record || level >= MAX_LEVEL)
+    const indentation = parseInt(record?.get('indentation'), 10) || 1
+    this.actionOutdent.setDisabled(!record || indentation <= 1)
+    this.actionIndent.setDisabled(!record || indentation >= MAX_INDENTATION)
   },
 
-  changeLevel (diff) {
+  changeIndentation (diff) {
     const record = this.itemsGrid.getSelectionModel().getSelected()
     if (!record) {
       return
     }
     this.itemPanel.commit()
-    const level = Math.min(Math.max((parseInt(record.get('level'), 10) || 1) + diff, 1), MAX_LEVEL)
-    record.set('level', level)
+    const indentation = Math.min(Math.max((parseInt(record.get('indentation'), 10) || 1) + diff, 1), MAX_INDENTATION)
+    record.set('indentation', indentation)
     this.itemPanel.loadItem(record)
-    this.updateLevelActions()
+    this.updateIndentationActions()
   },
 
   addItem (type) {
@@ -274,7 +274,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       visibility: 'always',
       rule_match: 'any',
       rules: [],
-      level: selected ? selected.get('level') : 1,
+      indentation: selected ? selected.get('indentation') : 1,
       sorting: maxSorting + 1,
       config: _.mapValues(typeDef.config || {}, (def) => def.default),
       choices: []

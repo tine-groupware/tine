@@ -31,7 +31,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
     public const FLD_VISIBILITY = 'visibility';
     public const FLD_RULE_MATCH = 'rule_match';
     public const FLD_RULES = 'rules';
-    public const FLD_LEVEL = 'level';
+    public const FLD_INDENTATION = 'indentation';
     public const FLD_SORTING = 'sorting';
     public const FLD_CONFIG = 'config';
     public const FLD_CHOICES = 'choices';
@@ -224,7 +224,7 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::NULLABLE                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
-            self::FLD_LEVEL                 => [
+            self::FLD_INDENTATION           => [
                 self::LABEL                     => 'Indentation', // _('Indentation')
                 self::TYPE                      => self::TYPE_INTEGER,
                 self::DEFAULT_VAL               => 1,
