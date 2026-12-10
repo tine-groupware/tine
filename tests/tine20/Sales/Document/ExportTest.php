@@ -531,4 +531,65 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         $this->assertEquals(3, $allRows->length, '1 purchase invoice should be exported');
         $this->assertContains(Tinebase_Core::getUser()->getTitle(), $tableData[2]);
     }
+
+    /**
+     * feature documentPositionActive: an inactive position is not exported (and not in the sums)
+     */
+    public function testExportInactivePosition(): void
+    {
+        $config = Sales_Config::getInstance();
+        $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE);
+        try {
+            $customerData = $this->_createCustomer()->toArray();
+            $position = fn(string $title, float $price, int $sorting, bool $active) => [
+                Sales_Model_DocumentPosition_Offer::FLD_TITLE => $title,
+                Sales_Model_DocumentPosition_Offer::FLD_SORTING => $sorting,
+                Sales_Model_DocumentPosition_Offer::FLD_TYPE => Sales_Model_DocumentPosition_Offer::POS_TYPE_PRODUCT,
+                Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 1,
+                Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => $price,
+                Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE => 19,
+                Sales_Model_DocumentPosition_Offer::FLD_ACTIVE => $active,
+            ];
+            $document = (new Sales_Frontend_Json())->saveDocument_Offer([
+                Sales_Model_Document_Offer::FLD_DOCUMENT_LANGUAGE => 'de',
+                Sales_Model_Document_Offer::FLD_CUSTOMER_ID => $customerData,
+                Sales_Model_Document_Offer::FLD_RECIPIENT_ID => $customerData['postal'],
+                Sales_Model_Document_Offer::FLD_OFFER_STATUS => Sales_Model_Document_Offer::STATUS_DRAFT,
+                Sales_Model_Document_Offer::FLD_POSITIONS => [
+                    $position('pos active one', 10, 10000, true),
+                    $position('pos inactive two', 20, 20000, false),
+                    $position('pos active three', 30, 30000, true),
+                ],
+            ]);
+            $this->assertEquals(40, $document[Sales_Model_Document_Offer::FLD_NET_SUM]);
+
+            $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Offer::class, [
+                ['field' => 'id', 'operator' => 'equals', 'value' => $document['id']]
+            ]);
+            $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('document_offer_docx');
+            $doc = new Sales_Export_Document($filter, null, ['definitionId' => $definition->getId()]);
+            // the shipped template (the installed copy in the file system is updated by setup --update)
+            (new ReflectionProperty($doc, '_templateFileName'))->setValue(
+                $doc,
+                dirname(__DIR__, 4) . '/tine20/Sales/Export/templates/sales_document_offer.docx'
+            );
+            $tempfile = tempnam(Tinebase_Core::getTempDir(), __METHOD__ . '_') . '.docx';
+            try {
+                $doc->generate();
+                $doc->save($tempfile);
+                $text = strip_tags(file_get_contents('zip://' . $tempfile . '#word/document.xml'));
+            } finally {
+                @unlink($tempfile);
+            }
+
+            $this->assertStringContainsString('pos active one', $text);
+            $this->assertStringContainsString('pos active three', $text);
+            $this->assertStringNotContainsString('pos inactive two', $text);
+            $this->assertStringContainsString('40,00', $text);
+            $this->assertStringNotContainsString('60,00', $text);
+        } finally {
+            $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE, false);
+        }
+    }
 }

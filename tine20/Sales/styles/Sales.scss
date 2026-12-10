@@ -161,6 +161,12 @@
     white-space: normal;
 }
 
+// inactive positions (feature documentPositionActive, DocumentPosition/active.js) are dimmed - except the cell that
+// activates them again
+.sales-document-position-inactive .x-grid3-cell:not(.x-grid3-td-active) {
+    opacity: .4;
+}
+
 // inline editor of the description (DocumentPosition/AbstractGridPanel.js): same metrics as the description, so the
 // row doesn't jump when the editor starts
 .sales-document-positiongrid-description-editor textarea.x-form-field {

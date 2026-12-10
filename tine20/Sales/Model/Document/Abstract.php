@@ -1025,6 +1025,21 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
         }
     }
 
+    /**
+     * the positions that are part of the document (export, eDocument, sums), see
+     * Sales_Model_DocumentPosition_Abstract::isActive()
+     *
+     * @return Tinebase_Record_RecordSet<Sales_Model_DocumentPosition_Abstract>
+     */
+    public function getActivePositions(): Tinebase_Record_RecordSet
+    {
+        $positions = $this->{self::FLD_POSITIONS};
+        if (!$positions instanceof Tinebase_Record_RecordSet) {
+            return new Tinebase_Record_RecordSet($this->_getPositionClassName(static::class), []);
+        }
+        return $positions->filter(fn (Sales_Model_DocumentPosition_Abstract $position) => $position->isActive());
+    }
+
     public function calculatePricesIncludingPositions()
     {
         /** @var Sales_Model_DocumentPosition_Abstract $position */
@@ -1068,6 +1083,10 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
 
         /** @var Sales_Model_DocumentPosition_Abstract $position */
         foreach ($this->{self::FLD_POSITIONS} ?? [] as $position) {
+            // inactive positions keep their own prices, but they are not part of the document
+            if (!$position->isActive()) {
+                continue;
+            }
             $this->{self::FLD_POSITIONS_NET_SUM} = $this->{self::FLD_POSITIONS_NET_SUM}
                 + floatval($position->{Sales_Model_DocumentPosition_Abstract::FLD_NET_PRICE});
             $this->{self::FLD_POSITIONS_GROSS_SUM} = $this->{self::FLD_POSITIONS_GROSS_SUM}

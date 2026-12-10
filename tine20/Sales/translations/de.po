@@ -584,6 +584,12 @@ msgstr "Lieferantenmodul"
 msgid "Purchase Invoice Module"
 msgstr "Eingangsrechnungsmodul"
 
+msgid "Active Document Positions"
+msgstr "Aktive Belegpositionen"
+
+msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
+msgstr "Positionen von Belegen können deaktiviert werden: inaktive Positionen werden nicht exportiert, sind nicht im E-Dokument und nicht in den Summen."
+
 msgid "Contact person filter"
 msgstr "Kontaktperson Filter"
 
@@ -1205,6 +1211,9 @@ msgstr "Rabatt"
 
 msgid "Total"
 msgstr "Gesamt"
+
+msgid "Active"
+msgstr "Aktiv"
 
 #, python-brace-format
 msgid "\"{title}\""
@@ -2361,9 +2370,6 @@ msgid "GENDER_Electronic Address Schema"
 msgstr "other"
 
 msgid "Code"
-msgstr ""
-
-msgid "Active"
 msgstr ""
 
 msgid "Remark"
