@@ -74,11 +74,19 @@ class MarkdownEditorPlugin {
         // position themselves in the .x-form-field-wrap and take its height - the toolbar has to be outside
         this.wrapEl = field.el.wrap({ tag: 'div', cls: 'x-form-field-wrap' });
         this.toolbarCt = this.wrapEl.insertSibling({ tag: 'div' }, 'before');
+        // the look of the textarea (form-control)
         this.editorEl = field.el.insertSibling({
             tag: 'div',
-            cls: 'x-form-field x-form-textarea tb-markdown tb-markdown-editor'
+            cls: 'x-form-field x-form-textarea form-control tb-markdown tb-markdown-editor'
         }, 'after');
+        // without a height (layout, config) the editor grows with its text, like a textarea with grow
+        this.editorEl.setStyle({ 'min-height': `${field.growMin}px`, 'max-height': `${field.growMax}px` });
         field.el.setDisplayed(false);
+
+        // field triggers (e.g. the language badge of localized fields) make room for themselves with the padding of
+        // the textarea - the text of the editor needs it
+        this.paddingObserver = new MutationObserver(() => this.syncTriggerPadding());
+        this.paddingObserver.observe(field.el.dom, { attributes: true, attributeFilter: ['style'] });
 
         loadEditor().then((markdownEditor) => {
             if (this.destroyed) return;
@@ -96,6 +104,7 @@ class MarkdownEditorPlugin {
                 },
                 onBlur: () => this.onEditorBlur()
             });
+            this.syncTriggerPadding();
             this.updateButtonState();
         });
 
@@ -164,6 +173,8 @@ class MarkdownEditorPlugin {
 
     onFieldResize(field, width, height) {
         if (this.editorEl && Ext.isNumber(height)) {
+            // the height of the layout: the editor scrolls
+            this.editorEl.setStyle({ 'min-height': '', 'max-height': '' });
             this.editorEl.setSize(width, height);
         }
         if (this.toolbar) {
@@ -180,8 +191,15 @@ class MarkdownEditorPlugin {
         }
     }
 
+    syncTriggerPadding() {
+        if (this.editor) {
+            this.editor.view.dom.style.paddingRight = this.field.el.dom.style.paddingRight;
+        }
+    }
+
     onFieldDestroy() {
         this.destroyed = true;
+        this.paddingObserver?.disconnect();
         if (this.toolbar) {
             this.toolbar.destroy();
         }
