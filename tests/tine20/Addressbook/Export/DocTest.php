@@ -373,7 +373,13 @@ class Addressbook_Export_DocTest extends TestCase
         $export = new Addressbook_Export_Doc(new Addressbook_Model_ContactFilter([
             ['field' => 'id', 'operator' => 'equals', 'value' => $contact->getId()],
         ]), null, [
-            'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName('adb_doc')->getId(),
+            // by label, not by name: an installation may replace adb_doc with its own "Word details" definition
+            'definitionId' => Tinebase_ImportExportDefinition::getInstance()->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_ImportExportDefinition::class, [
+                    'model' => Addressbook_Model_Contact::class,
+                    'format' => 'docx',
+                    'label' => 'Word details',
+                ]))->getFirstRecord()->getId(),
         ]);
 
         $doc = Tinebase_TempFile::getTempPath();
