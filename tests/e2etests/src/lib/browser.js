@@ -1,4 +1,4 @@
-import helpers from './browser.helpers.js';
+import helpers, {internal} from './browser.helpers.js';
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import { setDefaultOptions } from 'expect-puppeteer';
 import dotenv from 'dotenv';
@@ -24,18 +24,18 @@ export default {
      * @returns {Promise<void>}
      */
     getBrowser: async function (app, module) {
-        helpers.initExpect(setDefaultOptions);
+        internal.initExpect(setDefaultOptions);
 
         // Assign the global variables.
-        global.browser = await helpers.launchBrowser();
-        global.page = await helpers.createConfiguredPage(global.browser);
+        global.browser = await internal.launchBrowser();
+        global.page = await internal.createConfiguredPage(global.browser);
         const page = global.page;
 
         await this.gotoBrowserPage(page);
-        await helpers.switchToGermanIfNeeded(page);
-        await helpers.quietClientLogInFirefox(page);
+        await internal.switchToGermanIfNeeded(page);
+        await internal.quietClientLogInFirefox(page);
 
-        await helpers.login(page, {
+        await internal.login(page, {
             user: this.getEnvStr('TEST_USERNAME'),
             pass: this.getEnvStr('TEST_PASSWORD')
         });
@@ -74,11 +74,11 @@ export default {
      * @returns {Promise<void>} A promise that resolves when the setup process is complete.
      */
     getSetup: async function () {
-        helpers.initExpect(setDefaultOptions);
+        internal.initExpect(setDefaultOptions);
 
         // Assign the global variables.
-        global.browser = await helpers.launchBrowser();
-        global.page = await helpers.createConfiguredPage(global.browser,{
+        global.browser = await internal.launchBrowser();
+        global.page = await internal.createConfiguredPage(global.browser,{
             auth: {
                 username: this.getEnvStr('HTACCESS_USERNAME'),
                 password: this.getEnvStr('HTACCESS_PASSWORD')
@@ -87,10 +87,10 @@ export default {
         const page = global.page;
 
         await this.gotoBrowserPage(page, this.getEnvStr('TEST_URL') + '/setup.php');
-        await helpers.switchToGermanIfNeeded(page);
-        await helpers.quietClientLogInFirefox(page);
+        await internal.switchToGermanIfNeeded(page);
+        await internal.quietClientLogInFirefox(page);
 
-        await helpers.login(page, {
+        await internal.login(page, {
             user: this.getEnvStr('SETUP_USERNAME'),
             pass: this.getEnvStr('SETUP_PASSWORD')
         });
@@ -124,7 +124,7 @@ export default {
         if (global.browser) {
             try {
                 // Close all pages to ensure clean shutdown, except when the browser was already running (TEST_BROWSER_URL is set).
-                if (!helpers.isConnectedBrowser()) {
+                if (!internal.isConnectedBrowser()) {
                     const pages = await global.browser.pages();
                     await Promise.all(pages.map(p => p.close()));
                 }
@@ -173,7 +173,7 @@ export default {
         };
         await client.send('Page.setDownloadBehavior', downloadBehaviorConfig);
         await expectPuppeteer(page).toClick(selector, option);
-        let filename = await helpers.waitForFileToDownload(fs, downloadPath);
+        let filename = await internal.waitForFileToDownload(fs, downloadPath);
         return path.resolve(downloadPath, filename);
     },
 
@@ -195,7 +195,7 @@ export default {
 
         const inputUploadHandle = await page.waitForSelector(selector);
 
-        if (!helpers.isConnectedBrowser()) {
+        if (!internal.isConnectedBrowser()) {
             await inputUploadHandle.uploadFile(file);
             return;
         }
@@ -250,11 +250,11 @@ export default {
                     // Attach the console/pageerror proxy as early as possible so that
                     // errors during the initial load are not missed (idempotent).
                     await this.proxyConsole(newPage);
-                    if (this.isFirefox()) {
+                    if (internal.isFirefox()) {
                         await this.waitForLoadedDocumentInFirefox(newPage);
                     }
                     // Simulate slow network and CPU throttling.
-                    await this.applyThrottling(newPage, {mode: 'popup', displayInfo: 'New Window'});
+                    await internal.applyThrottling(newPage, {mode: 'popup', displayInfo: 'New Window'});
                     resolve(newPage);
                 } catch (err) {
                     reject(err);
@@ -348,7 +348,7 @@ export default {
         // marks the document: if it is gone after the click, the page was reloaded meanwhile
         await ctx.evaluate(() => { window.__e2eGetEditDialogClick = true; });
         // NOTE: a click that didn't reach the element (e.g. it moved meanwhile) is repeated
-        const click = await this.clickOnElementWithLabelChecked(ctx, selector, text, {clickCount});
+        const click = await internal.clickOnElementWithLabelChecked(ctx, selector, text, {clickCount});
         let popupWindow;
         try {
             popupWindow = await popupPromise;
@@ -589,46 +589,8 @@ export default {
         }, text);
     },
 
-    // --- Include helper methods from browser.helpers.js ---
-    waitForFileToDownload: helpers.waitForFileToDownload.bind(helpers),
-    waitForActionableButton: helpers.waitForActionableButton.bind(helpers),
-    waitForPageHeader: helpers.waitForPageHeader.bind(helpers),
-    waitForAppReady: helpers.waitForAppReady.bind(helpers),
-    raceWithPageError: helpers.raceWithPageError.bind(helpers),
-    assertNotAborted: helpers.assertNotAborted.bind(helpers),
-    clickOnElement: helpers.clickOnElement.bind(helpers),
-    clickOnElementWithLabel: helpers.clickOnElementWithLabel.bind(helpers),
-    clickOnElementWithLabelChecked: helpers.clickOnElementWithLabelChecked.bind(helpers),
-    waitForElement: helpers.waitForElement.bind(helpers),
-    isElementUnblocked: helpers.isElementUnblocked.bind(helpers),
-    clickOnElementWaitPageClosed: helpers.clickOnElementWaitPageClosed.bind(helpers),
-    answerMessageBox: helpers.answerMessageBox.bind(helpers),
-    makeScreenshot: helpers.makeScreenshot.bind(helpers),
-    proxyConsole: helpers.proxyConsole.bind(helpers),
-    isFirefox: helpers.isFirefox.bind(helpers),
-    waitForNetworkIdle: helpers.waitForNetworkIdle.bind(helpers),
-    describeRequestsInFlight: helpers.describeRequestsInFlight.bind(helpers),
-    initExpect: helpers.initExpect.bind(helpers),
-    launchBrowser: helpers.launchBrowser.bind(helpers),
-    createConfiguredPage: helpers.createConfiguredPage.bind(helpers),
-    switchToGermanIfNeeded: helpers.switchToGermanIfNeeded.bind(helpers),
-    login: helpers.login.bind(helpers),
-    applyThrottling: helpers.applyThrottling.bind(helpers),
-    baseGetEnv: helpers.baseGetEnv.bind(helpers),
-    getEnvInt: helpers.getEnvInt.bind(helpers),
-    getEnvStr: helpers.getEnvStr.bind(helpers),
-    getEnv: helpers.getEnv.bind(helpers),
-    getEnvBool: helpers.getEnvBool.bind(helpers),
-    getEnvJson: helpers.getEnvJson.bind(helpers),
-    safeNumber: helpers.safeNumber.bind(helpers),
-    freezeDurationSpinnerReformat: helpers.freezeDurationSpinnerReformat.bind(helpers),
-    thawDurationSpinnerReformat: helpers.thawDurationSpinnerReformat.bind(helpers),
-    formFillField: helpers.formFillField.bind(helpers),
-    formFillInputField: helpers.formFillInputField.bind(helpers),
-    formFillComboField: helpers.formFillComboField.bind(helpers),
-    refreshGridAndWaitForReady: helpers.refreshGridAndWaitForReady.bind(helpers),
-    setQuickFilter: helpers.setQuickFilter.bind(helpers),
-    formRefreshGrid: helpers.formRefreshGrid.bind(helpers),
-    ensureFilterToolbarVisible: helpers.ensureFilterToolbarVisible.bind(helpers),
-    assertFormInputValue: helpers.assertFormInputValue.bind(helpers),
+    // --- Include the public helper methods from browser.helpers.js ---
+    // Spread instead of a list of bound methods: IDEs resolve lib.<helper> to its JSDoc in browser.helpers.js,
+    // and new helpers are available without registering them here. The helpers of `internal` are not included.
+    ...helpers,
 };

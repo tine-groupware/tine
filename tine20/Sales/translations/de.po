@@ -2842,3 +2842,18 @@ msgstr "Aktive Belegpositionen"
 
 msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
 msgstr "Positionen von Belegen können deaktiviert werden: inaktive Positionen werden nicht exportiert, sind nicht im E-Dokument und nicht in den Summen."
+
+msgid "Total before Discount"
+msgstr "Gesamtpreis vor Rabatt"
+
+msgid "Total (net)"
+msgstr "Gesamtpreis netto"
+
+msgid "VAT Rate"
+msgstr "MwSt.-Satz"
+
+msgid "VAT Amount"
+msgstr "MwSt.-Betrag"
+
+msgid "Total (gross)"
+msgstr "Gesamtpreis brutto"

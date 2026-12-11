@@ -519,4 +519,36 @@ class HumanResources_Controller_Employee extends Tinebase_Controller_Record_Abst
             ]))->getFirstRecord();
         return $employee;
     }
+
+    /**
+     * whether the date is a working day of the employee: the working time scheme of the contract valid at the date has
+     * working time on its weekday, and the date is no feast day (feast calendar of the contract) - absences (vacation,
+     * sickness, ...) don't count here
+     *
+     * NOTE: without acl checks - users without rights of HumanResources book timesheets too
+     *
+     * @param HumanResources_Model_Employee $employee
+     * @param Tinebase_DateTime $date
+     * @return ?bool null: unknown - no contract at the date, or its working time scheme has no weekdays
+     */
+    public function isWorkingDay(HumanResources_Model_Employee $employee, Tinebase_DateTime $date): ?bool
+    {
+        $contractController = HumanResources_Controller_Contract::getInstance();
+        $raii = [
+            new Tinebase_RAII($contractController->assertPublicUsage()),
+            new Tinebase_RAII(HumanResources_Controller_WorkingTimeScheme::getInstance()->assertPublicUsage()),
+        ];
+
+        // the day without time (getDatesToWorkOn changes the dates it gets)
+        $day = new Tinebase_DateTime($date->format('Y-m-d'));
+        $contract = $contractController->getValidContract($employee->getId(), $day->getClone());
+        if (! $contract || empty($contract->getWorkingTimeJson()['days'] ?? null)) {
+            return null;
+        }
+
+        $datesToWorkOn = $contractController->getDatesToWorkOn($contract, $day->getClone(), $day->getClone());
+        $isWorkingDay = ! empty($datesToWorkOn['results']);
+        unset($raii);
+        return $isWorkingDay;
+    }
 }

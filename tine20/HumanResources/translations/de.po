@@ -321,6 +321,10 @@ msgstr "Der Kontakt gehört zu einem Mitarbeitenden, bitte die Qualifikation dem
 msgid "The qualification is assigned to persons and can not be deleted."
 msgstr "Die Qualifikation ist Personen zugeordnet und kann nicht gelöscht werden."
 
+#, php-format
+msgid "%1$s is not a working day of %2$s."
+msgstr "%1$s ist kein Arbeitstag von %2$s."
+
 msgid "HR Employee Working Time"
 msgstr "HR Mitarbeitende Arbeitszeit"
 

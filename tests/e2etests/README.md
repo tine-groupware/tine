@@ -356,11 +356,17 @@ Each app has its own test file(s), mirroring the app structure. Screenshot tests
 
 ## Core Library
 
-`src/lib/browser.js` is the single entry point: all helpers of `browser.helpers.js` are re-exported, so one import is enough:
+`src/lib/browser.js` is the single entry point: the helpers of `browser.helpers.js` (object `helpers`) are re-exported, so one import is enough. Helpers used only by the lib itself (browser launch, login, env parsing, ...) are in the object `internal` and not part of `lib`:
 
 ```javascript
 import lib from '../../lib/browser.js';
 ```
+
+Adding a helper to `browser.helpers.js`:
+
+- **`helpers`** if tests call it - add a row to the tables below (they are the list of the public helpers).
+- **`internal`** if only the lib calls it (`browser.js`, other helpers) - tests can't reach it, so it can be changed without touching tests.
+- Helpers call each other via `helpers.<name>` / `internal.<name>`, never `this.<name>`: `this` is `lib` when a test calls a helper, and `lib` doesn't contain the internal ones - such a call fails only when that code path runs.
 
 ### Main functions
 
@@ -390,6 +396,7 @@ import lib from '../../lib/browser.js';
 | `waitForActionableButton(page, text, timeout, labelSelector)` | Wait until a button with the given text is enabled and laid out. |
 | `waitForPageHeader(page, timeout)` | Wait until the main app (dock + bar) is present. |
 | `waitForAppReady(page, timeout)` | Wait until all loading masks are gone and the network is idle. |
+| `waitForNetworkIdle(page, {timeout, idleTime})` | Wait until the page had no request for `idleTime` ms (in Firefox only non-static requests count). |
 | `refreshGridAndWaitForReady(page, appSelector, timeout)` | Click the grid refresh button and wait until the grid is ready again (`formRefreshGrid` is an alias). |
 | `setQuickFilter(page, appSelector, value, timeout)` | Search the grid of the shown module with its quick filter and wait until it is loaded (`''` clears it). Filter it before looking for the row of a record of the test (many records of other tests, rows of a load before). |
 | `ensureFilterToolbarVisible(page, appSelector, {visible, timeout})` | Ensure the app's filter toolbar is shown or hidden. |
@@ -397,6 +404,7 @@ import lib from '../../lib/browser.js';
 | `closeModalDialogs(page, timeoutOverall, timeoutDialogClosed)` | Close any open modal dialogs (used to unblock the app menu). |
 | `openAppMenu(page, attempts)` | Robustly open the application menu, retrying while a modal blocks it. |
 | `answerMessageBox(page, button, {title, timeout, closeTimeout, pageCloses})` | Wait for a message box (optionally with a specific title), click `yes`/`no`/`ok`/`cancel`, and wait until the box and its backdrop are gone. With `pageCloses: true` wait until the page is closed instead (e.g. "Seite verlassen?" of a popup with unsaved changes). Returns the normalized `{title, message}`. |
+| `formFillField(page, {selector, value, inputValue, itemValue, expectedValue, typingDelay, freezeReformat})` | Implementation of the two helpers below: combo mode when `itemValue` is given, plain input otherwise. Prefer the two wrappers in tests. |
 | `formFillInputField(page, {selector, value, expectedValue, typingDelay})` | Type into an `<input>`/`<textarea>` with a human-like delay and wait until the field shows the expected value. |
 | `formFillComboField(page, {selector, inputValue, itemValue, expectedValue, typingDelay})` | Type into a combo field, click the matching dropdown item, and wait until the field shows the expected value. |
 | `assertFormInputValue(page, selector, expectedValue, {timeout})` | Wait until an `<input>`/`<textarea>` shows exactly the expected string (trimmed), fail with the actual value otherwise. |
@@ -407,6 +415,14 @@ Notes:
 - The `formFill*` helpers handle ExtJS quirks: they focus and select the field, type with a delay, unfocus to trigger validation, and auto-detect `DurationSpinner` fields (their reformatting is frozen while typing). With `TEST_BYPASS_INPUT_EXTJS_VALIDATION=true`, `formFillInputField()` sets the DOM value directly instead of typing.
 - `getBrowser()` navigates with `waitUntil: 'domcontentloaded'`, waits for the page header, closes blocking modal dialogs, and opens the app menu with retries.
 - `getNewWindow()` attaches the console/page-error proxy as early as possible and guards against unhandled rejections.
+
+### Page errors and diagnostics
+
+| Helper | Purpose |
+|--------|---------|
+| `assertNotAborted(context)` | Throw at once if an uncaught page error was recorded, so a loop or long step fails fast instead of running into timeouts. |
+| `proxyConsole(page)` | Forward the console messages and page errors of a page to the test output (idempotent; `getBrowser()` / `getNewWindow()` do it already). |
+| `describeRequestsInFlight(page)` | The requests of the page without a response yet, for error messages (e.g. why a dialog doesn't get ready). |
 
 ### Environment access
 

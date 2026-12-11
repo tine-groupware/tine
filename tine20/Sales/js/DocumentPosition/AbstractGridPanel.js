@@ -622,9 +622,7 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         });
         // @TODO product_id picker nur sales produkte die noch aktiv
         Object.assign(this.columns.find((c) => c.dataIndex === 'title'),{ quickaddField: this.getProductPicker(), renderer: _.bind(this.titleRenderer, this) });
-        Object.assign(this.columns.find((c) => c.dataIndex === 'unit_price') || {},{ header: i18n._('Price') });
-        Object.assign(this.columns.find((c) => c.dataIndex === 'position_discount_sum') || {},{ header: i18n._('Discount') });
-        Object.assign(this.columns.find((c) => c.dataIndex === 'gross_price') || {},{ header: i18n._('Total') });
+        // NOTE: the price columns have the labels of their fields (as in the position dialog)
 
         // headings, texts, page breaks show no quantity, unit and prices - also not the ones a position kept from a
         // product type (e.g. a discount of 0, saved before computePrice cleared them)
