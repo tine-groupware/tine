@@ -92,6 +92,7 @@ class Filemanager_Acl_Rights extends Tinebase_Acl_Rights_Abstract
         $addRights = array(
             Tinebase_Acl_Rights::MANAGE_SHARED_FOLDERS,
             Tinebase_Acl_Rights::USE_PERSONAL_TAGS,
+            self::CREATE_DOWNLOADLINKS,
             self::MANAGE_DOWNLOADLINKS,
             self::MANAGE_SHARED_NODE_FAVORITES
         );
