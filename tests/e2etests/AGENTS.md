@@ -39,7 +39,8 @@ E2E tests verify what a user sees and does.
 
 ## Test File Basics
 
-- **Single entry point:** `import lib from '../../lib/browser.js'` - all helpers are re-exported there (JSDoc in `browser.js` / `browser.helpers.js`, full list in `README.md`).
+- **Single entry point:** `import lib from '../../lib/browser.js'` - the helpers for tests are re-exported there, lib-internal ones (`internal` in `browser.helpers.js`) are not (JSDoc in `browser.js` / `browser.helpers.js`, full list in `README.md`).
+- **New helpers:** into `helpers` of `browser.helpers.js` if tests call it (plus a row in the tables of `README.md` "Core Library"), into `internal` if only the lib calls it. Helpers call each other via `helpers.<name>` / `internal.<name>`, never `this.<name>` (`this` is `lib`, which has no internal helpers - the call fails only when that path runs).
 - **Language:** the UI runs in German (`--lang=de-DE`), so button/label texts in tests are German.
 - **Navigation:** `getBrowser(app, module)` in `beforeAll`, `await lib.closeBrowser()` in `afterAll`. Avoid manual menu clicks. `global.page` is the main page; popup windows are the page objects returned by `getEditDialog()` / `getNewWindow()`.
 - **Selectors:** scope generic selectors in page context to the app: `.t-app-<appname> ...`, also for `getEditDialog(text, page, {selector})` - hidden main screens of previously opened apps stay in the DOM. Details: `.agents/skills/e2etests/SKILL.md`.
