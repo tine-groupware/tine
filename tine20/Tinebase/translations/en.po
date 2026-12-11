@@ -5057,3 +5057,15 @@ msgstr "Overrides of the line breaks: application (e.g. Sales), model (e.g. Sale
 
 msgid "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
 msgstr "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
+
+msgid "Generate easy to read user passwords"
+msgstr "Generate easy to read user passwords"
+
+msgid "Generated user passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr "Generated user passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+
+msgid "Generate easy to read download link passwords"
+msgstr "Generate easy to read download link passwords"
+
+msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."

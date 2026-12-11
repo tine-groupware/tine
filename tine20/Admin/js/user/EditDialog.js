@@ -1049,6 +1049,7 @@ Tine.Admin.UserEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                         passwordsMatch: true,
                         enableKeyEvents: true,
                         hasPwGen: true,
+                        pwGenReadable: Tine.Tinebase.configManager.get('userPwGeneratorReadable'),
                         listeners: {
                             scope: this,
                             blur: function (field) {

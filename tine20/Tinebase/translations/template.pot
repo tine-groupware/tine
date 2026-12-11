@@ -5057,3 +5057,15 @@ msgstr ""
 
 msgid "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
 msgstr ""
+
+msgid "Generate easy to read user passwords"
+msgstr ""
+
+msgid "Generated user passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr ""
+
+msgid "Generate easy to read download link passwords"
+msgstr ""
+
+msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr ""

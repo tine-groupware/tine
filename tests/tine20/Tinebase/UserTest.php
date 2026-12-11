@@ -263,6 +263,107 @@ class Tinebase_UserTest extends TestCase
         $this->_assertPolicy('sclever', '', true);
     }
 
+    public static function generatedPasswordPolicyProvider(): array
+    {
+        return [
+            'defaults' => [[
+                Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH             => 12,
+                Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS         => 5,
+                Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS    => 1,
+                Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS      => 1,
+                Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS            => 1,
+            ]],
+            'strict' => [[
+                Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH             => 30,
+                Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS         => 10,
+                Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS    => 4,
+                Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS      => 5,
+                Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS            => 7,
+            ]],
+            'many numbers' => [[
+                Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH             => 8,
+                Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS         => 1,
+                Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS    => 0,
+                Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS      => 0,
+                Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS            => 20,
+            ]],
+        ];
+    }
+
+    /**
+     * @dataProvider generatedPasswordPolicyProvider
+     */
+    public function testGeneratedPasswordsFulfillPolicy(array $policies)
+    {
+        $this->_setPwPolicies($policies + [Tinebase_Config::PASSWORD_POLICY_ONLYASCII => true]);
+        $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
+
+        foreach ([true, false] as $readable) {
+            for ($i = 0; $i < 200; ++$i) {
+                $pw = Tinebase_User_PasswordPolicy::generatePolicyConformPassword([], $readable);
+                try {
+                    Tinebase_User_PasswordPolicy::checkPasswordPolicy($pw, $sclever);
+                } catch (Tinebase_Exception_PasswordPolicyViolation $tppv) {
+                    $this->fail('generated pw ' . $pw . ' violates policy: ' . $tppv->getMessage());
+                }
+                if ($readable) {
+                    $this->assertMatchesRegularExpression('/^[a-zA-Z0-9]{5}(-[a-zA-Z0-9]{5}){2,}$/', $pw);
+                }
+            }
+        }
+    }
+
+    public function testGeneratedPasswordReadableConfig()
+    {
+        $readablePattern = '/^[a-zA-Z0-9]{5}(-[a-zA-Z0-9]{5}){2,}$/';
+
+        // default: off
+        $this->assertFalse(Tinebase_Config::getInstance()->{Tinebase_Config::USER_PASSWORD_GENERATOR_READABLE});
+        $this->assertFalse(Tinebase_Config::getInstance()->{Tinebase_Config::DOWNLOAD_PASSWORD_GENERATOR_READABLE});
+        $pw = Tinebase_User_PasswordPolicy::generatePolicyConformPassword();
+        $this->assertDoesNotMatchRegularExpression($readablePattern, $pw);
+
+        Tinebase_Config::getInstance()->set(Tinebase_Config::USER_PASSWORD_GENERATOR_READABLE, true);
+        $pw = Tinebase_User_PasswordPolicy::generateUserPassword();
+        $this->assertMatchesRegularExpression($readablePattern, $pw);
+        $this->assertDoesNotMatchRegularExpression(
+            '/[ilo01]/i',
+            $pw,
+            'readable pw must not contain easily confused chars'
+        );
+
+        // passwords nobody reads (e.g. of the replication user) stay random
+        $pw = Tinebase_User_PasswordPolicy::generatePolicyConformPassword();
+        $this->assertDoesNotMatchRegularExpression($readablePattern, $pw);
+
+        // import definitions use the generator name as string
+        $user = new Tinebase_Model_FullUser(['accountLoginName' => 'readabletest'], true);
+        $pw = $user->applyOptionsAndGeneratePassword([
+            'passwordGenerator' => '\Tinebase_User_PasswordPolicy::generateUserPassword',
+        ]);
+        $this->assertMatchesRegularExpression($readablePattern, $pw);
+    }
+
+    public function testGeneratedPasswordInactivePolicy()
+    {
+        $policy = Tinebase_Config::getInstance()->get(Tinebase_Config::USER_PASSWORD_POLICY);
+        $policy->{Tinebase_Config::PASSWORD_POLICY_ACTIVE} = false;
+        foreach (array_keys(Tinebase_User_PasswordPolicy::GENERATOR_POLICY_FALLBACKS) as $key) {
+            $policy->{$key} = 0;
+        }
+
+        // no lowercase only passwords - also the user backends (e.g. AD) might have their own policy
+        for ($i = 0; $i < 20; ++$i) {
+            $pw = Tinebase_User_PasswordPolicy::generatePolicyConformPassword();
+            $this->assertSame(16, strlen($pw), $pw);
+            $this->assertMatchesRegularExpression('/[A-Z]/', $pw);
+            $this->assertMatchesRegularExpression('/[^a-zA-Z0-9]/', $pw);
+
+            $pw = Tinebase_User_PasswordPolicy::generatePolicyConformPassword([], true);
+            $this->assertMatchesRegularExpression('/^[A-Z][a-z]{4}(-[a-z]{5}){2}$/', $pw);
+        }
+    }
+
     /**
      * the admin user already exists (e.g. in the ldap after a reinstall): its email user is kept
      */

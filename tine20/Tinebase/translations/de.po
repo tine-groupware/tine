@@ -5109,3 +5109,15 @@ msgstr "Das Recht, den Wert dieses Zusatzfeldes zu sehen"
 
 msgid "The grant to change the value of this custom field"
 msgstr "Das Recht, den Wert dieses Zusatzfeldes zu ändern"
+
+msgid "Generate easy to read user passwords"
+msgstr "Leicht lesbare Benutzer*innenpasswörter erzeugen"
+
+msgid "Generated user passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr "Erzeugte Benutzer*innenpasswörter bestehen aus durch Bindestriche getrennten Buchstabengruppen, z.B. \"Adgrg-hfner-hndf7\", statt aus zufälligen Zeichen."
+
+msgid "Generate easy to read download link passwords"
+msgstr "Leicht lesbare Passwörter für Download-Links erzeugen"
+
+msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr "Erzeugte Passwörter für Download-Links bestehen aus durch Bindestriche getrennten Buchstabengruppen, z.B. \"Adgrg-hfner-hndf7\", statt aus zufälligen Zeichen."

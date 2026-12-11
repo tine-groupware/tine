@@ -51,6 +51,13 @@ Tine.Tinebase.widgets.dialog.PasswordDialog = Ext.extend(Tine.widgets.dialog.Mod
 
     policyConfig: null,
 
+    /**
+     * @cfg {Boolean} pwGenReadable
+     * generate easy to read passwords
+     * e.g. user passwords: Tine.Tinebase.configManager.get('userPwGeneratorReadable')
+     */
+    pwGenReadable: false,
+
 
     /**
      * Constructor.
