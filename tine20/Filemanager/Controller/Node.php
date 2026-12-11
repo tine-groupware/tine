@@ -356,6 +356,9 @@ class Filemanager_Controller_Node extends Tinebase_Controller_Record_Abstract
         /** @var Tinebase_Model_Tree_Node $record */
         $record = parent::get($_id, $_containerId, $_getRelatedData, $_getDeleted, $_aclProtect);
 
+        if ($record->isHiddenByAvScan()) {
+            throw new Tinebase_Exception_NotFound('Node not found');
+        }
         if ($record->is_quarantined) {
             throw new Filemanager_Exception_Quarantined();
         }
@@ -719,6 +722,12 @@ class Filemanager_Controller_Node extends Tinebase_Controller_Record_Abstract
         }
         
         $node = $this->_backend->stat($_path->statpath, $_revision);
+        if ($node->isHiddenByAvScan()) {
+            throw new Tinebase_Exception_NotFound('File does not exist,');
+        }
+        if ($node->isContentBlockedByAvScan()) {
+            throw new Filemanager_Exception_AVScanPending();
+        }
         if ($node->is_quarantined) {
             throw new Filemanager_Exception_Quarantined();
         }

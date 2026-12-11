@@ -43,6 +43,9 @@ class Tinebase_Frontend_WebDAV_File extends Tinebase_Frontend_WebDAV_Node implem
         if ($node->is_quarantined) {
             throw new Sabre\DAV\Exception\Forbidden('File is quarantined: ' . $this->_path);
         }
+        if ($node->isContentBlockedByAvScan()) {
+            throw new Tinebase_WebDav_Exception_AVScanPending($this->_path);
+        }
 
         if (false === ($handle = Tinebase_FileSystem::getInstance()->fopen($this->_path, 'r'))) {
             // if we have a file without content / revision yet

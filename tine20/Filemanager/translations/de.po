@@ -110,6 +110,12 @@ msgstr "Ungültige Zeichen gefunden"
 msgid "Quarantined File"
 msgstr "In Quarantäne gestellte Datei"
 
+msgid "Virus scan pending"
+msgstr "Virenprüfung läuft"
+
+msgid "The file is being scanned for viruses, please try again later."
+msgstr "Die Datei wird auf Viren geprüft, bitte versuchen Sie es später noch einmal."
+
 msgid "The Download link has expired"
 msgstr "Der Download Link ist abgelaufen"
 

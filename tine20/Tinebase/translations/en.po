@@ -2477,6 +2477,12 @@ msgstr "This file could potentially harm your computer. Therefore it has been qu
 msgid "quarantined"
 msgstr "quarantined"
 
+msgid "The file is being scanned for viruses. Until the scan is done, only you can see it."
+msgstr "The file is being scanned for viruses. Until the scan is done, only you can see it."
+
+msgid "This version is being scanned for viruses. Until the scan is done, only its uploader can download it."
+msgstr "This version is being scanned for viruses. Until the scan is done, only its uploader can download it."
+
 msgid "(paused)"
 msgstr "(paused)"
 

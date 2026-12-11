@@ -530,6 +530,10 @@ Tine.Filemanager.nodeActions.Download = {
     },
     actionUpdater: function(action, grants, records, isFilterSelect) {
         const isQuarantined = !action.initialConfig.allowQuarantined && records[0] && !!+records[0].get('is_quarantined');
+        // new version in the virus scan, only its uploader can download it (Tinebase_Model_Tree_Node::isContentBlockedByAvScan())
+        const isAvScanBlocked = records[0] && +(records[0].get('avscan_pending') || 0) > 0
+            && (records[0].get('revision_created_by') || _.get(records[0].get('created_by'), 'accountId', records[0].get('created_by')))
+                !== Tine.Tinebase.registry.get('currentAccount').accountId;
         const enabled = !isFilterSelect
             && records && records.length === 1
             && (
@@ -538,7 +542,7 @@ Tine.Filemanager.nodeActions.Download = {
                 || _.get(records, '[0].json.input', false)
             );
 
-        action.setDisabled(!enabled || isQuarantined);
+        action.setDisabled(!enabled || isQuarantined || isAvScanBlocked);
     }
 };
 

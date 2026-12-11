@@ -2894,7 +2894,7 @@
         </table>
         <table>
             <name>tree_filerevisions</name>
-            <version>5</version>
+            <version>6</version>
             <declaration>
                 <field>
                     <name>id</name>
@@ -2954,6 +2954,12 @@
                 <field>
                     <name>is_quarantined</name>
                     <type>boolean</type>
+                    <notnull>true</notnull>
+                    <default>0</default>
+                </field>
+                <field>
+                    <name>avscan_pending</name>
+                    <type>integer</type>
                     <notnull>true</notnull>
                     <default>0</default>
                 </field>

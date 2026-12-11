@@ -485,4 +485,61 @@ class Sales_CustomersTest extends TestCase
 
         $this->assertSame(0, $result['totalcount']);
     }
+
+    /**
+     * no division grants access to a customer without debitors (its delegated acl field is an empty record set): only
+     * the admins of Sales may access it - before, everybody could get, update and delete it. Creating a customer
+     * without debitors stays possible (it gets a default debitor after it is created).
+     */
+    public function testCustomerWithoutDebitorsOnlyForAdmins(): void
+    {
+        // the customer gets a default debitor, the admin removes it
+        $customer = $this->_json->saveCustomer(
+            $this->_createCustomer(null, [Sales_Model_Customer::FLD_DEBITORS => []])
+        );
+        $this->assertCount(1, $customer[Sales_Model_Customer::FLD_DEBITORS], 'default debitor');
+        $customer[Sales_Model_Customer::FLD_DEBITORS] = [];
+        $customer = $this->_json->saveCustomer($customer);
+        $this->assertSame([], $customer[Sales_Model_Customer::FLD_DEBITORS]);
+        $controller = Sales_Controller_Customer::getInstance();
+
+        // the user may manage customers, but is no admin of Sales anymore
+        $originalRoleRights = $this->_removeRoleRight(Sales_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN);
+        $user = Tinebase_Core::getUser();
+        $this->assertFalse($user->hasRight(Sales_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN));
+        $this->assertTrue($user->hasRight(Sales_Config::APP_NAME, Sales_Acl_Rights::MANAGE_CUSTOMERS));
+
+        try {
+            $controller->get($customer['id']);
+            $this->fail('get of a customer without debitors should be denied');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+        // NOTE: update / delete via the grant check - their AccessDenied would roll back all transactions, also the
+        //       one of the test
+        $aclChecks = $controller->doContainerACLChecks(false);
+        try {
+            $record = $controller->get($customer['id']);
+        } finally {
+            $controller->doContainerACLChecks($aclChecks);
+        }
+        foreach (['update', 'delete'] as $action) {
+            $this->assertFalse(
+                $controller->checkGrant($record, $action, false),
+                $action . ' of a customer without debitors should be denied'
+            );
+        }
+        // creating a customer without debitors is not affected (it gets a default debitor afterwards)
+        $this->assertTrue($controller->checkGrant(new Sales_Model_Customer([
+            'name' => 'unittest',
+            Sales_Model_Customer::FLD_DEBITORS => [],
+        ]), 'create', false));
+
+        // the admin of Sales may access it
+        foreach ($originalRoleRights as $roleId => $rights) {
+            Tinebase_Acl_Roles::getInstance()->setRoleRights($roleId, $rights);
+        }
+        Tinebase_Acl_Roles::getInstance()->resetClassCache();
+        $this->assertSame($customer['id'], $controller->get($customer['id'])->getId());
+        $this->assertTrue($controller->checkGrant($record, 'update', false));
+    }
 }

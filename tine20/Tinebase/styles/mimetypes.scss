@@ -22,6 +22,22 @@
     background-image: url(../../images/icon-set/icon_link.svg);
 }
 
+/* the first virus scan is queued: clock badge on the file icon, see Ext.ux.PercentRendererWithName */
+.x-grid3-cell .mime-icon-overlay.mime-icon-avscan-pending {
+    top: 8px;
+    left: 8px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background-color: #fff;
+    background-image: url(../../images/icon-set/icon_time.svg);
+    background-size: 11px 11px;
+}
+
+.avscan-pending-name {
+    opacity: 0.6;
+}
+
 /**folder**/
 .mime-icon-folder,
 .mime-type-application-slash-vnd-dot-sss-cod,
