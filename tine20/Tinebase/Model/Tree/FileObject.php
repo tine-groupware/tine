@@ -28,9 +28,19 @@ use Doctrine\ORM\Mapping\ClassMetadataInfo;
  * @property  integer           $preview_error_count
  * @property  Tinebase_DateTime $lastavscan_time
  * @property  boolean           $is_quarantined
+ * @property  integer           $avscan_pending  AVSCAN_PENDING_*
  */
 class Tinebase_Model_Tree_FileObject extends Tinebase_Record_Abstract
 {
+    /**
+     * the first avscan of the content is queued
+     */
+    public const AVSCAN_PENDING_NONE = 0;
+    // new file: only visible to its uploader
+    public const AVSCAN_PENDING_NEW_FILE = 1;
+    // new revision of a file: only its uploader can get the content
+    public const AVSCAN_PENDING_NEW_REVISION = 2;
+
     public const TABLE_NAME = 'tree_fileobjects';
 
     public const DEFAULT_CONTENT_TYPE = 'application/octet-stream';
@@ -272,6 +282,12 @@ class Tinebase_Model_Tree_FileObject extends Tinebase_Record_Abstract
             ],
             'is_quarantined'                => [
                 self::TYPE                      => self::TYPE_BOOLEAN,
+                self::DOCTRINE_IGNORE           => true,
+                self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
+            ],
+            // AVSCAN_PENDING_*
+            'avscan_pending'                => [
+                self::TYPE                      => self::TYPE_INTEGER,
                 self::DOCTRINE_IGNORE           => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],

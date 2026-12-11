@@ -736,6 +736,83 @@ class Filemanager_Frontend_JsonTests extends TestCase
     }
 
     /**
+     * the first avscan of a new file is queued: only its creator sees it
+     */
+    public function testAVScanPendingNewFileOnlyVisibleToCreator()
+    {
+        $oldConfig = clone Tinebase_Core::getConfig()->{Tinebase_Config::FILESYSTEM};
+        Tinebase_Core::getConfig()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_AVSCAN_MODE} = 'unittest';
+        Tinebase_Core::getConfig()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_AVSCAN_QUEUE_FSIZE} = 1;
+        Tinebase_FileSystem_AVScan_Factory::registerScanner('unittest', Tinebase_FileSystem_TestAVScanner::class);
+        Tinebase_FileSystem_TestAVScanner::$desiredResult = null;
+
+        try {
+            $filepaths = $this->testCreateFileNodes(true);
+            $names = function () use ($filepaths) {
+                $names = array_column($this->_getUit()->searchNodes([
+                    ['field' => 'path', 'operator' => 'equals', 'value' => dirname($filepaths[0])],
+                ], [])['results'], 'name');
+                sort($names);
+                return $names;
+            };
+            $this->assertSame(['file1', 'file2'], $names(), 'the creator sees the pending files');
+
+            // file1 of another user
+            $file1 = $this->_createdNodesJson[0];
+            $this->assertEquals(1, $file1['avscan_pending']);
+            $db = Tinebase_Core::getDb();
+            $db->update(SQL_TABLE_PREFIX . 'tree_filerevisions', ['created_by' => $this->_personas['sclever']->getId()],
+                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $file1['object_id']));
+            Tinebase_FileSystem::getInstance()->clearStatCache();
+            $this->assertSame(['file2'], $names(), 'pending file of another user should be hidden');
+            $webdavNames = fn() => array_map(fn($n) => $n->getName(), (new Sabre\DAV\Tree(new Tinebase_WebDav_Root()))
+                ->getNodeForPath('/webdav/Filemanager' . rtrim(dirname($filepaths[0]), '/'))->getChildren());
+            $this->assertSame(['file2'], $webdavNames(), 'pending file of another user should be hidden in webdav');
+            try {
+                Filemanager_Controller_Node::getInstance()->get($file1['id']);
+                $this->fail('pending file of another user should not be found');
+            } catch (Tinebase_Exception_NotFound) {}
+
+            // queued avscan done
+            Tinebase_TransactionManager::getInstance()->unitTestExecCallBacks();
+            Tinebase_FileSystem::getInstance()->clearStatCache();
+            $this->assertSame(['file1', 'file2'], $names());
+
+            // new revision of file2 of another user: still visible, only its uploader can get the content
+            $path = Tinebase_Model_Tree_Node_Path::createFromPath(Filemanager_Controller_Node::getInstance()->addBasePath($filepaths[1]));
+            $fs = Tinebase_FileSystem::getInstance();
+            $fh = $fs->fopen($path->statpath, 'w');
+            fwrite($fh, 'new revision');
+            $fs->fclose($fh);
+            $fs->clearStatCache();
+            $file2 = $fs->stat($path->statpath);
+            $this->assertSame(Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION, (int)$file2->avscan_pending);
+            $this->assertFalse($file2->isContentBlockedByAvScan(), 'the uploader gets the content');
+            $db->update(SQL_TABLE_PREFIX . 'tree_filerevisions', ['created_by' => $this->_personas['sclever']->getId()],
+                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $file2->object_id) . ' AND '
+                . $db->quoteInto($db->quoteIdentifier('revision') . ' = ?', $file2->revision));
+            $fs->clearStatCache();
+            $this->assertSame(['file1', 'file2'], $names(), 'a new revision does not hide the file');
+            try {
+                Filemanager_Controller_Node::getInstance()->getFileNode($path);
+                $this->fail('the content of the pending revision of another user should be blocked');
+            } catch (Filemanager_Exception_AVScanPending) {}
+            try {
+                (new Sabre\DAV\Tree(new Tinebase_WebDav_Root()))->getNodeForPath('/webdav/Filemanager' . $filepaths[1])->get();
+                $this->fail('webdav: the content of the pending revision of another user should be blocked');
+            } catch (Tinebase_WebDav_Exception_AVScanPending $e) {
+                $this->assertSame(423, $e->getHTTPCode());
+            }
+
+            Tinebase_TransactionManager::getInstance()->unitTestExecCallBacks();
+            $fs->clearStatCache();
+            $this->assertSame('file2', Filemanager_Controller_Node::getInstance()->getFileNode($path)->name);
+        } finally {
+            Tinebase_Core::getConfig()->{Tinebase_Config::FILESYSTEM} = $oldConfig;
+        }
+    }
+
+    /**
      * @see 0013838: generic attachment renderer with previews
      */
     public function testAddAttachmentFromFilemanager()

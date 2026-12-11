@@ -2769,7 +2769,10 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         $filePart = $pathParts[count($pathParts) - 1];
         $originalHash = $dirPart . $filePart;
 
-        Tinebase_FileSystem::getInstance()->_updateAvScanOfFileHash($originalHash, $avResult->result);
+        // not scanned (scanner error): the periodic avscan retries it, a new file stays pending
+        if (Tinebase_FileSystem_AVScan_Result::RESULT_ERROR !== $avResult->result) {
+            Tinebase_FileSystem::getInstance()->_updateAvScanOfFileHash($originalHash, $avResult->result);
+        }
 
         return true;
     }

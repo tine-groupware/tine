@@ -100,6 +100,12 @@ msgstr ""
 msgid "Quarantined File"
 msgstr ""
 
+msgid "Virus scan pending"
+msgstr ""
+
+msgid "The file is being scanned for viruses, please try again later."
+msgstr ""
+
 msgid "The Download link has expired"
 msgstr ""
 

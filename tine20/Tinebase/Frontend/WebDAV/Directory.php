@@ -45,7 +45,8 @@ class Tinebase_Frontend_WebDAV_Directory extends Tinebase_Frontend_WebDAV_Node i
         try {
             foreach (Tinebase_FileSystem::getInstance()->scanDir($this->_path) as $node) {
                 if (Tinebase_Core::getUser()->hasGrant($node, Tinebase_Model_Grants::GRANT_READ) &&
-                        Tinebase_Core::getUser()->hasGrant($node, Tinebase_Model_Grants::GRANT_SYNC)) {
+                        Tinebase_Core::getUser()->hasGrant($node, Tinebase_Model_Grants::GRANT_SYNC) &&
+                    ($node instanceof Tinebase_Model_Tree_Node && !$node->isHiddenByAvScan())) {
                     $children[] = $this->getChild($node->name);
                 }
             }
@@ -81,6 +82,9 @@ class Tinebase_Frontend_WebDAV_Directory extends Tinebase_Frontend_WebDAV_Node i
         try {
             $childNode = Tinebase_FileSystem::getInstance()->stat($this->_path . '/' . $name);
         } catch (Tinebase_Exception_NotFound) {
+            throw new Sabre\DAV\Exception\NotFound('file not found: ' . $this->_path . '/' . $name);
+        }
+        if ($childNode->isHiddenByAvScan()) {
             throw new Sabre\DAV\Exception\NotFound('file not found: ' . $this->_path . '/' . $name);
         }
 

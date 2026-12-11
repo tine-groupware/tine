@@ -100,6 +100,12 @@ msgstr "Invalid Characters Found"
 msgid "Quarantined File"
 msgstr "Quarantined File"
 
+msgid "Virus scan pending"
+msgstr "Virus scan pending"
+
+msgid "The file is being scanned for viruses, please try again later."
+msgstr "The file is being scanned for viruses, please try again later."
+
 msgid "The Download link has expired"
 msgstr "The Download link has expired"
 

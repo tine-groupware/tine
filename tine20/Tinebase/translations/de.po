@@ -2509,6 +2509,12 @@ msgstr "Diese Datei kann Ihren Computer potenziell schädigen. Daher wurde Sie q
 msgid "quarantined"
 msgstr "quarantänisiert"
 
+msgid "The file is being scanned for viruses. Until the scan is done, only you can see it."
+msgstr "Die Datei wird auf Viren geprüft. Bis die Prüfung abgeschlossen ist, sehen nur Sie die Datei."
+
+msgid "This version is being scanned for viruses. Until the scan is done, only its uploader can download it."
+msgstr "Diese Version wird auf Viren geprüft. Bis die Prüfung abgeschlossen ist, kann nur die Person, die sie hochgeladen hat, sie herunterladen."
+
 msgid "(paused)"
 msgstr "(pausiert)"
 

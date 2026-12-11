@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <application>
     <name>Tinebase</name>
-    <version>19.8</version>
+    <version>19.9</version>
     <order>0</order>
     <minimumRequiredVersion>12.28</minimumRequiredVersion>
     <tables>
@@ -2884,7 +2884,7 @@
         </table>
         <table>
             <name>tree_filerevisions</name>
-            <version>5</version>
+            <version>6</version>
             <declaration>
                 <field>
                     <name>id</name>
@@ -2944,6 +2944,12 @@
                 <field>
                     <name>is_quarantined</name>
                     <type>boolean</type>
+                    <notnull>true</notnull>
+                    <default>0</default>
+                </field>
+                <field>
+                    <name>avscan_pending</name>
+                    <type>integer</type>
                     <notnull>true</notnull>
                     <default>0</default>
                 </field>
