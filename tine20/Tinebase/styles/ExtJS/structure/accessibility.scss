@@ -32,6 +32,14 @@
   position: absolute !important;
 }
 
+// the focus elements of windows and menus are positioned absolutely too (window.scss, menu.scss): relative, the one of a
+// window is in the flow at its bottom - its focus scrolls the page (a window as high as the page) and the window moves
+// under the mouse, a click on its buttons gets lost. NOTE: focus-visible e.g. after a key was pressed
+.x-dlg-focus:focus-visible,
+.x-menu-focus:focus-visible {
+  position: absolute !important;
+}
+
 //standard focus border
 .user-on-keyboard :where(*:not(html, body, .x-viewport, .x-body, .modal, input, textarea, .x-grid3-focus)):focus::after {
   content: "" !important;
