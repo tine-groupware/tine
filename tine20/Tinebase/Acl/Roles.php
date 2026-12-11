@@ -22,6 +22,11 @@
 class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
 {
     /**
+     * cache tag of the cached rights (results of Tinebase_Controller_Abstract::checkRight())
+     */
+    public const RIGHTS_CACHE_TAG = 'rights';
+
+    /**
      * @var Zend_Db_Adapter_Abstract
      */
     protected $_db;
@@ -379,7 +384,7 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
         try {
             $this->delete($ids);
             
-            $this->resetClassCache();
+            $this->clearRightsCache();
             
         } catch (Exception $e) {
             Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' error while deleting role ' . $e->__toString());
@@ -595,7 +600,7 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
 
         $this->_writeModLogForRole($oldRole);
         
-        $this->resetClassCache();
+        $this->clearRightsCache();
     }
 
     /**
@@ -675,7 +680,7 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
             // account is already member of this group
         }
         
-        $this->resetClassCache();
+        $this->clearRightsCache();
     }
 
     protected function _writeModLogForRole(Tinebase_Model_Role $_oldRole)
@@ -715,12 +720,22 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
             $this->_writeModLogForRole($oldRole);
         }
         
-        $this->resetClassCache();
+        $this->clearRightsCache();
     }
     
     /**
+     * clear the cached rights of all users (the results of checkRight() of the application controllers) and the
+     * class cache - after a change that can take away a right: role members, role rights, deleted roles, group members
+     */
+    public function clearRightsCache(): void
+    {
+        Tinebase_Core::getCache()->clean(Zend_Cache::CLEANING_MODE_MATCHING_TAG, [self::RIGHTS_CACHE_TAG]);
+        $this->resetClassCache();
+    }
+
+    /**
      * reset class cache
-     * 
+     *
      * @param string $key
      * @return Tinebase_Acl_Roles
      */
@@ -843,7 +858,7 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
 
         $this->_writeModLogForRole($oldRole);
         
-        $this->resetClassCache();
+        $this->clearRightsCache();
     }
     
     /**

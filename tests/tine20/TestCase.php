@@ -177,6 +177,11 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         
         Addressbook_Controller_Contact::getInstance()->setGeoDataForContacts(true);
 
+        // the cached group memberships and rights may have been read within the rolled back test transaction - e.g. a
+        // test that removed the admin from the admin group would take away the admin rights from the next tests
+        Tinebase_Group::getInstance()->resetClassCache();
+        Tinebase_Acl_Roles::getInstance()->clearRightsCache();
+
         if ($this->_invalidateRolesCache) {
             Tinebase_Acl_Roles::getInstance()->resetClassCache();
         }
