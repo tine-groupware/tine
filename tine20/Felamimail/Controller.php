@@ -227,6 +227,22 @@ class Felamimail_Controller extends Tinebase_Controller_Event
         }
     }
 
+    /**
+     * the providers of the origin of rights and grants (Tinebase_Acl_Provenance): the grants of mail accounts
+     *
+     * @return Tinebase_Acl_Provenance_ProviderInterface[]
+     */
+    public function getAclProvenanceProviders(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Provider_RecordGrants(
+                'mailaccount',
+                Felamimail_Controller_Account::class,
+                'felamimail_account_acl'
+            ),
+        ];
+    }
+
     public function handleAccountLogin(Tinebase_Model_FullUser $_account, $pwd)
     {
         try {
