@@ -50,6 +50,12 @@ Tine.Tinebase.widgets.form.PasswordTriggerField = Ext.extend(Ext.form.TextField,
     revealPasswordFn: null,
     record: null,
     policyConfig: null,
+    /**
+     * @cfg {Boolean} pwGenReadable
+     * generate easy to read passwords
+     * e.g. user passwords: Tine.Tinebase.configManager.get('userPwGeneratorReadable')
+     */
+    pwGenReadable: false,
 
     initComponent: function() {
         // NOTE: we need to have this in the instance - otherwise we'd overwrite the prototype
@@ -100,11 +106,13 @@ Tine.Tinebase.widgets.form.PasswordTriggerField = Ext.extend(Ext.form.TextField,
         const policyConfig = this.policyConfig || Tine.Tinebase.configManager.get('userPwPolicy');
 
         let config = {
-            minLength: policyConfig ? policyConfig.pwPolicyMinLength : 12,
-            minWordChars: policyConfig ? policyConfig.pwPolicyMinWordChars : 5,
-            minUppercaseChars: policyConfig ? policyConfig.pwPolicyMinUppercaseChars : 1,
-            minSpecialChars: policyConfig ? policyConfig.pwPolicyMinSpecialChars : 1,
-            minNumericalChars: policyConfig ? policyConfig.pwPolicyMinNumbers : 1
+            // empty values: defaults of the PasswordGenerator
+            minLength: policyConfig?.pwPolicyMinLength,
+            minWordChars: policyConfig?.pwPolicyMinWordChars,
+            minUppercaseChars: policyConfig?.pwPolicyMinUppercaseChars,
+            minSpecialChars: policyConfig?.pwPolicyMinSpecialChars,
+            minNumericalChars: policyConfig?.pwPolicyMinNumbers,
+            readable: !!this.pwGenReadable
         };
 
         const gen = new Tine.Tinebase.PasswordGenerator(config);

@@ -2040,7 +2040,8 @@ Tine.Felamimail.MessageEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
             if (attachmentStore.find('attachment_type', 'download_protected_fm') !== -1) {
                 var dialog = new Tine.Tinebase.widgets.dialog.PasswordDialog({
-                    policyConfig: Tine.Tinebase.configManager.get('downloadPwPolicy')
+                    policyConfig: Tine.Tinebase.configManager.get('downloadPwPolicy'),
+                    pwGenReadable: !!Tine.Tinebase.configManager.get('downloadPwGeneratorReadable')
                 });
                 dialog.openWindow();
 

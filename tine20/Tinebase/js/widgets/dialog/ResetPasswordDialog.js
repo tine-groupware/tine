@@ -84,6 +84,7 @@ Tine.Tinebase.widgets.dialog.ResetPasswordDialog = Ext.extend(Tine.Tinebase.dial
                                 ref: '../../../../passwordField',
                                 value: this.record.get('accountPassword'),
                                 hasPwGen: true,
+                                pwGenReadable: Tine.Tinebase.configManager.get('userPwGeneratorReadable'),
                                 listeners: {
                                     scope: this,
                                     paste: this.onChange,

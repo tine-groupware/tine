@@ -605,6 +605,15 @@ class Tinebase_Config extends Tinebase_Config_Abstract
      */
     public const USER_PASSWORD_POLICY= 'userPwPolicy';
 
+    /**
+     * USER_PASSWORD_GENERATOR_READABLE
+     *
+     * generate user passwords in an easy to read pattern like "Adgrg-hfner-hndf7"
+     *
+     * @var string
+     */
+    public const USER_PASSWORD_GENERATOR_READABLE = 'userPwGeneratorReadable';
+
     public const CHECK_AT_LOGIN = 'checkAtLogin';
 
     /**
@@ -613,6 +622,15 @@ class Tinebase_Config extends Tinebase_Config_Abstract
      * @var string
      */
     public const DOWNLOAD_PASSWORD_POLICY= 'downloadPwPolicy';
+
+    /**
+     * DOWNLOAD_PASSWORD_GENERATOR_READABLE
+     *
+     * generate download link passwords in an easy to read pattern like "Adgrg-hfner-hndf7"
+     *
+     * @var string
+     */
+    public const DOWNLOAD_PASSWORD_GENERATOR_READABLE = 'downloadPwGeneratorReadable';
 
     /**
      * PASSWORD_MANDATORY
@@ -2750,6 +2768,28 @@ class Tinebase_Config extends Tinebase_Config_Abstract
                 ),
             ],
         ),
+        self::USER_PASSWORD_GENERATOR_READABLE => [
+            //_('Generate easy to read user passwords')
+            self::LABEL                 => 'Generate easy to read user passwords',
+            //_('Generated user passwords consist of groups of letters separated by hyphens, e.g. "Adgrg-hfner-hndf7", instead of random characters.')
+            self::DESCRIPTION           => 'Generated user passwords consist of groups of letters separated by hyphens, e.g. "Adgrg-hfner-hndf7", instead of random characters.',
+            self::TYPE                  => self::TYPE_BOOL,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::DEFAULT_STR           => false,
+        ],
+        self::DOWNLOAD_PASSWORD_GENERATOR_READABLE => [
+            //_('Generate easy to read download link passwords')
+            self::LABEL                 => 'Generate easy to read download link passwords',
+            //_('Generated download link passwords consist of groups of letters separated by hyphens, e.g. "Adgrg-hfner-hndf7", instead of random characters.')
+            self::DESCRIPTION           => 'Generated download link passwords consist of groups of letters separated by hyphens, e.g. "Adgrg-hfner-hndf7", instead of random characters.',
+            self::TYPE                  => self::TYPE_BOOL,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::DEFAULT_STR           => false,
+        ],
         self::WEBFINGER_REL_HANDLER => [
             self::LABEL                 => 'Webfinder Rel Handler',
             self::TYPE                  => self::TYPE_ARRAY,

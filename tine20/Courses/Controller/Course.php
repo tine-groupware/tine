@@ -650,7 +650,7 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
             'accountHomeDirectoryPrefix'    => (isset($this->_config->basehomedir)) ? $this->_config->basehomedir . $schoolName . '/'. $course->name . '/' : '',
             'userNameSchema'                => $this->_config->get(Courses_Config::STUDENTS_USERNAME_SCHEMA, 1),
             'passwordGenerator'             => function(Tinebase_Model_FullUser $user) {
-                $pwd = Tinebase_User_PasswordPolicy::generatePolicyConformPassword();
+                $pwd = Tinebase_User_PasswordPolicy::generateUserPassword();
                 $user->xprops()['autoGenPwd'] = $pwd;
                 return $pwd;
             },

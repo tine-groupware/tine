@@ -671,6 +671,18 @@ msgstr ""
 msgid "Users need to change their passwords after defined number of days"
 msgstr ""
 
+msgid "Generate easy to read user passwords"
+msgstr ""
+
+msgid "Generated user passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr ""
+
+msgid "Generate easy to read download link passwords"
+msgstr ""
+
+msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+msgstr ""
+
 msgid "Download password policy"
 msgstr ""
 
