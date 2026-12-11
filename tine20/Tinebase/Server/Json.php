@@ -19,6 +19,24 @@
 class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_Server_Interface
 {
     /**
+     * methods that may be called without json key (e.g. before the login)
+     */
+    protected const ANONYMOUS_METHODS = [
+        '', //empty method
+        'Tinebase.authenticate',
+        'Tinebase.getRegistryData',
+        'Tinebase.getAllRegistryData',
+        'Tinebase.login',
+        'Tinebase.logout',
+        'Tinebase.getAvailableTranslations',
+        'Tinebase.setLocale',
+        'Tinebase.checkAuthToken',
+        'Tinebase_AreaLock.unlock',
+        'Tinebase.getWebAuthnAuthenticateOptionsForMFA',
+        'Tinebase.getWebAuthnAuthenticateOptionsForLogin',
+    ];
+
+    /**
      * handled request methods
      * 
      * @var array
@@ -549,26 +567,12 @@ class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_
      */
     protected function _checkJsonKey($method, $jsonKey)
     {
-        $anonymnousMethods = array(
-            '', //empty method
-            'Tinebase.authenticate',
-            'Tinebase.getRegistryData',
-            'Tinebase.getAllRegistryData',
-            'Tinebase.login',
-            'Tinebase.logout',
-            'Tinebase.openIDCLogin',
-            'Tinebase.getAvailableTranslations',
-            'Tinebase.getTranslations',
-            'Tinebase.setLocale',
-            'Tinebase.checkAuthToken',
-            'Tinebase_AreaLock.unlock',
-            'Tinebase.getWebAuthnAuthenticateOptionsForMFA',
-            'Tinebase.getWebAuthnAuthenticateOptionsForLogin',
-        );
-
         // check json key for all methods but some exceptions
-        if ( !(in_array($method, $anonymnousMethods)) && ($jsonKey !== Tinebase_Core::get('jsonKey') || !self::userIsRegistered())
-                && ('Tinebase_AreaLock.triggerMFA' !== $method || !is_object(Tinebase_Core::getUser()))) {
+        if (
+            !in_array($method, self::ANONYMOUS_METHODS)
+            && ($jsonKey !== Tinebase_Core::get('jsonKey') || !self::userIsRegistered())
+            && ('Tinebase_AreaLock.triggerMFA' !== $method || !is_object(Tinebase_Core::getUser()))
+        ) {
             $request = Tinebase_Core::getRequest();
             if (!self::userIsRegistered()) {
                 if (is_object(Tinebase_Core::getUser())) {
