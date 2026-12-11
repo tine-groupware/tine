@@ -42,6 +42,16 @@ class Addressbook_Model_ContactGrants extends Tinebase_Model_Grants
         ]);
     }
 
+    public static function getAllGrantsMC(): array
+    {
+        return array_merge(parent::getAllGrantsMC(), [
+            self::GRANT_PRIVATE_DATA => [
+                self::LABEL         => 'Private', // _('Private')
+                self::DESCRIPTION   => 'The grant to access contacts private information', // _('The grant to access contacts private information')
+            ],
+        ]);
+    }
+
     protected static $_modelConfiguration = null;
 
     /**

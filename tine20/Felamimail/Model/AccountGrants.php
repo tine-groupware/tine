@@ -42,6 +42,32 @@ class Felamimail_Model_AccountGrants extends Tinebase_Model_Grants
         return $allGrants;
     }
 
+    public static function getAllGrantsMC(): array
+    {
+        return array_merge(parent::getAllGrantsMC(), [
+            self::GRANT_READ    => [
+                self::LABEL         => 'Use', // _('Use')
+                self::DESCRIPTION   => 'The grant uses the shared email account', // _('The grant uses the shared email account')
+            ],
+            self::GRANT_ADD     => [
+                self::LABEL         => 'Send Emails', // _('Send Emails')
+                self::DESCRIPTION   => 'The grant to send emails via the email account', // _('The grant to send emails via the email account')
+            ],
+            self::GRANT_EDIT    => [
+                self::LABEL         => 'Edit', // _('Edit')
+                self::DESCRIPTION   => 'The grant edits the shared email account', // _('The grant edits the shared email account')
+            ],
+            self::GRANT_DELETE  => [
+                self::LABEL         => 'Delete', // _('Delete')
+                self::DESCRIPTION   => 'The grant to delete the shared email account', // _('The grant to delete the shared email account')
+            ],
+            self::GRANT_ADMIN   => [
+                self::LABEL         => 'Admin', // _('Admin')
+                self::DESCRIPTION   => 'The grant to administrate the shared email account', // _('The grant to administrate the shared email account')
+            ],
+        ]);
+    }
+
     /**
      * return default grants with read for user group, write/admin for current user and write/admin for admin group
      *

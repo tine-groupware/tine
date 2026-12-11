@@ -76,7 +76,39 @@ class Tinebase_Model_TagRight extends Tinebase_Record_Abstract
         }
         parent::__construct($_data, $_bypassFilters, $_convertDates);
     }
-    
+
+    /**
+     * get all possible rights
+     *
+     * @return array
+     */
+    public static function getAllGrants(): array
+    {
+        return [
+            self::VIEW_RIGHT,
+            self::USE_RIGHT,
+        ];
+    }
+
+    /**
+     * label and description of each right of getAllGrants()
+     *
+     * @return array
+     */
+    public static function getAllGrantsMC(): array
+    {
+        return [
+            self::VIEW_RIGHT => [
+                self::LABEL         => 'View', // _('View')
+                self::DESCRIPTION   => 'The right to see this tag', // _('The right to see this tag')
+            ],
+            self::USE_RIGHT => [
+                self::LABEL         => 'Use', // _('Use')
+                self::DESCRIPTION   => 'The right to attach this tag to records', // _('The right to attach this tag to records')
+            ],
+        ];
+    }
+
     /**
      * Applies the requierd params for tags acl to the given select object
      * 

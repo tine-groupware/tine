@@ -57,7 +57,7 @@ class Timetracker_Model_TimeaccountGrants extends Tinebase_Model_Grants
 
     public static function getAllGrantsMC(): array
     {
-        return [
+        return array_merge(parent::getAllGrantsMC(), [
             self::READ_OWN    => [
                 self::LABEL         => 'Read Own', // _('Read Own')
                 self::DESCRIPTION   => 'Permission to read own timesheets in this time account.', // _('Permission to read own timesheets in this time account.')
@@ -82,7 +82,7 @@ class Timetracker_Model_TimeaccountGrants extends Tinebase_Model_Grants
                 self::LABEL         => 'Manage Clearing', // _('Manage Clearing')
                 self::DESCRIPTION   => 'Permission to manage clearing of Timesheets', // _('Permission to manage clearing of Timesheets')
             ],
-        ];
+        ]);
     }
 
     /**

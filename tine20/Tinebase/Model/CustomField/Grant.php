@@ -91,7 +91,26 @@ class Tinebase_Model_CustomField_Grant extends Tinebase_Record_Abstract
             self::GRANT_READ,
             self::GRANT_WRITE,
         );
-    
+
         return $allGrants;
+    }
+
+    /**
+     * label and description of each grant of getAllGrants()
+     *
+     * @return array
+     */
+    public static function getAllGrantsMC(): array
+    {
+        return [
+            self::GRANT_READ    => [
+                self::LABEL         => 'View', // _('View')
+                self::DESCRIPTION   => 'The grant to see the value of this custom field', // _('The grant to see the value of this custom field')
+            ],
+            self::GRANT_WRITE   => [
+                self::LABEL         => 'Use', // _('Use')
+                self::DESCRIPTION   => 'The grant to change the value of this custom field', // _('The grant to change the value of this custom field')
+            ],
+        ];
     }
 }
