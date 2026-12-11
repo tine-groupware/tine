@@ -10,10 +10,10 @@
     </div>
   </div>
   <div v-if="poll">
-    <div class="table-container" ref="table">
+    <div class="table-container" :class="{'sticky-header': stickyHeader}" ref="table">
 <!--      Because native HTML tables do not scroll themselves.-->
       <table class="poll" id="poll-table" ref="innerTable">
-        <PollHeader :dates="events" :show_site="!poll.site">
+        <PollHeader :dates="events" :show_site="!poll.site" :sticky="stickyHeader">
           <template v-slot:top-left>
             <div class="group" v-if="poll.scheduling_role">
               <span class="group-dot" :style="poll.scheduling_role.color ? {backgroundColor: poll.scheduling_role.color} : {}">&nbsp;</span><span class="group-name">{{poll.scheduling_role.name}}</span>
@@ -62,7 +62,11 @@ export default defineComponent({
     userId: {type: String, default: null},
     loading: Boolean,
     allowJoin: {type: Boolean, default: true},
-    additionalData: {type: Object, default: null}
+    additionalData: {type: Object, default: null},
+    // true: the event header sticks to the top of the viewport. The table container doesn't scroll then (a scroll
+    // container would catch the sticky header) - wide polls need a page which scrolls horizontally, see
+    // SinglePageApplication staticHeaderFooter
+    stickyHeader: {type: Boolean, default: false}
   },
   emits: ['saveReply', 'resetPoll', 'swapParticipant', 'addParticipant'],
   data () {
@@ -155,6 +159,10 @@ export default defineComponent({
 
   .table-container {
     overflow-x: auto;
+  }
+
+  .table-container.sticky-header {
+    overflow: visible;
   }
 
   .is-closed-message {

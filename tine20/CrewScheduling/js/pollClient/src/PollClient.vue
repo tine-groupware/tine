@@ -1,6 +1,7 @@
 <template>
-  <div class="container">
+  <div class="container poll-container">
     <Poll :poll="poll"
+          sticky-header
           :events="events"
           :userId="participantId"
           :loading="loading"
@@ -270,5 +271,10 @@ export default {
 
   div.alert p {
     margin-bottom: 0;
+  }
+
+  /* wide polls: as wide as the table (the page scrolls horizontally, see App staticHeaderFooter) */
+  .poll-container {
+    min-width: min-content;
   }
 </style>
