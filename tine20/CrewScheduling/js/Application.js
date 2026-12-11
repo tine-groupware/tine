@@ -91,36 +91,3 @@ Tine.Addressbook.Model.ContactMixin.statics.favorite_day = {
         return this;
     }
 };
-
-/**
-
-* auto fill event site if resource of type room having a SITE relation is added
-
-* // @TODO remove on EBHH #1690 cleanup
-
-*/
-
-Tine.Calendar.Model.Event.site = {
-    initComponent: function() {
-        Tine.Tinebase.widgets.form.RecordPickerComboBox.prototype.initComponent.call(this);
-        if (Tine.Tinebase.featureEnabled('featureSite')) return;
-        this.editDialog.attendeeGridPanel.on('beforenewattendee', function( attendeeGridPanel, newAttendee, event) {
-            this.autoAddSiteIf(this.editDialog, event);
-        }, this);
-    },
-    autoAddSiteIf: function(editDialog, record) {
-        var _  = window.lodash;
-        editDialog.attendeeGridPanel.store.each(_.bind(function(attendee) {
-            if (attendee.get('user_type') == 'resource'
-                && Tine.Tinebase.widgets.keyfield.StoreMgr.get('Calendar', 'resourceTypes')
-                    .getById(attendee.get('user_id').type).get('is_location')
-                && attendee.get('user_id').relations) {
-                _.each(attendee.get('user_id').relations, _.bind(function (relation) {
-                    if (relation.type == 'SITE') {
-                        this.setValue(relation.related_record);
-                    }
-                }, this));
-            }
-        }, this));
-    }
-};
