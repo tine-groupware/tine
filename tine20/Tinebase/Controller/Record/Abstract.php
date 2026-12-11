@@ -2883,7 +2883,20 @@ abstract class Tinebase_Controller_Record_Abstract
         $ctrl = $ctrl::getInstance();
         if ($_record->{$mc->delegateAclField} instanceof Tinebase_Record_RecordSet) {
             if (count($_record->{$mc->delegateAclField}) === 0) {
-                return true;
+                // no delegate (e.g. a customer without debitors): no grant protects the record. Creating it stays
+                // possible (a customer gets a default debitor after it is created), otherwise only the admins of the
+                // application may access it
+                $user = Tinebase_Core::getUser();
+                $isAdmin = $user instanceof Tinebase_Model_User
+                    && $user->hasRight($this->_applicationName, Tinebase_Acl_Rights::ADMIN);
+                if (self::ACTION_CREATE === $_action || $isAdmin) {
+                    return true;
+                }
+                if ($_throw) {
+                    throw new Tinebase_Exception_AccessDenied($_errorMessage ?: 'acl delegation field '
+                        . $mc->delegateAclField . ' is empty, only admins may access the record');
+                }
+                return false;
             }
             foreach ($_record->{$mc->delegateAclField} as $delegateRec) {
                 if ($ctrl->checkGrant($delegateRec, $_action, false, $_errorMessage, $_oldRecord?->
