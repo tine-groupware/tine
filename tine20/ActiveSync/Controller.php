@@ -166,4 +166,26 @@ class ActiveSync_Controller extends Tinebase_Controller_Event
                 break;
         }
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'ActiveSync.ownDevices',
+                'ActiveSync',
+                'Own devices', // _('Own devices')
+                'Users manage their own devices.', // _('Users manage their own devices.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                ActiveSync_Model_Device::class,
+                [],
+                'The device belongs to the user.' // _('The device belongs to the user.')
+            ),
+        ];
+    }
 }

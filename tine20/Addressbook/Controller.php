@@ -319,4 +319,26 @@ class Addressbook_Controller extends Tinebase_Controller_Event implements Tineba
     {
         return new \Laminas\Diactoros\Response(status: 301, headers: ['Location' => '/addressbooks']);
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'Addressbook.ownContact',
+                'Addressbook',
+                'Own contact', // _('Own contact')
+                'Users see the private data of their own contact.', // _('Users see the private data of their own contact.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Addressbook_Model_Contact::class,
+                [Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA],
+                'The contact is the one of the user.' // _('The contact is the one of the user.')
+            ),
+        ];
+    }
 }

@@ -353,4 +353,25 @@ class Felamimail_Controller extends Tinebase_Controller_Event
             [TMFA::FIELD => SSO_Model_RelyingParty::FLD_NAME, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => 'email.' . Tinebase_Core::getUrl(Tinebase_Core::GET_URL_HOST)],
         ]));
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'Felamimail.manageAccounts',
+                'Felamimail',
+                'Manage accounts', // _('Manage accounts')
+                'All grants on all email accounts.', // _('All grants on all email accounts.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
+                Felamimail_Model_Account::class,
+                requiredRight: ['Felamimail', Felamimail_Acl_Rights::MANAGE_ACCOUNTS]
+            ),
+        ];
+    }
 }

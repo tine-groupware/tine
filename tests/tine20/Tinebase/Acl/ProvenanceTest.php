@@ -649,6 +649,71 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
     }
 
     /**
+     * the rules: declared by Tinebase and the applications, generated from the model configurations (delegated acl,
+     * field grants) - each one complete and consistent with the applications, models and rights
+     */
+    public function testRules(): void
+    {
+        $provenance = Tinebase_Acl_Provenance::getInstance();
+        $appCtrl = Tinebase_Application::getInstance();
+        $rules = [];
+        $problems = [];
+        foreach ($provenance->getRules() as $rule) {
+            $rules[$rule->id] = $rule;
+            $array = $rule->toArray();
+            if (empty($array['label']) || empty($array['description'])) {
+                $problems[] = $rule->id . ': no label / description';
+            }
+            if (!$appCtrl->isInstalled($rule->app)) {
+                $problems[] = $rule->id . ': application not installed: ' . $rule->app;
+            }
+            if (null !== $rule->appliesTo && !class_exists($rule->appliesTo)) {
+                $problems[] = $rule->id . ': unknown model ' . $rule->appliesTo;
+            }
+            if (null !== $rule->requiredRight) {
+                [$app, $right] = $rule->requiredRight;
+                if (!in_array($right, $appCtrl->getAllRights($appCtrl->getApplicationByName($app)->getId()), true)) {
+                    $problems[] = $rule->id . ': unknown right ' . $app . '.' . $right;
+                }
+            }
+        }
+        $this->assertSame([], $problems);
+
+        $this->assertArrayHasKey('Tinebase.ownFavorites', $rules);
+        $this->assertContains(
+            Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA,
+            $rules['fieldgrants:' . Addressbook_Model_Contact::class]->permissions
+        );
+        if ($appCtrl->isInstalled('HumanResources', true)) {
+            $this->assertSame(
+                'division_id -> ' . HumanResources_Model_Division::class,
+                $rules['delegated:' . HumanResources_Model_Employee::class]->condition
+            );
+        }
+        if ($appCtrl->isInstalled('Calendar', true)) {
+            $this->assertContains('Calendar.organizer', array_map(
+                fn (Tinebase_Acl_Provenance_Rule $rule) => $rule->id,
+                $provenance->getRulesForModel(Calendar_Model_Event::class)
+            ));
+        }
+
+        // the rules for a user: of Tinebase and the applications the user may run, with a required right only if
+        // the user has it
+        $getRules = function (int $i) use ($provenance): array {
+            $result = [];
+            foreach ($provenance->getRulesForSubject(Tinebase_Acl_Provenance_Subject::user($this->_users[$i])) as $item) {
+                $result[$item['rule']->id] = $item['applies'];
+            }
+            return $result;
+        };
+        $user0 = $getRules(0);
+        $this->assertTrue($user0['Tinebase.ownFavorites']);
+        $this->assertFalse($user0['Admin.manageContainers'] ?? false, 'user 0 has no Admin right manage containers');
+        $user1 = $getRules(1);
+        $this->assertTrue($user1['Admin.manageContainers'], 'user 1 is admin of Admin');
+    }
+
+    /**
      * @param Tinebase_Acl_Provenance_EffectivePermission[] $permissions
      * @return array<string, Tinebase_Acl_Provenance_EffectivePermission>
      */

@@ -437,4 +437,25 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
         // See Other
         return $response->withStatus(303);
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'CrewScheduling.openRoles',
+                'CrewScheduling',
+                'Scheduling roles', // _('Scheduling roles')
+                'Everybody can get the scheduling roles.', // _('Everybody can get the scheduling roles.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_OPEN,
+                CrewScheduling_Model_SchedulingRole::class,
+                [Tinebase_Model_Grants::GRANT_READ]
+            ),
+        ];
+    }
 }

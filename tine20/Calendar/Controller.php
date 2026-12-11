@@ -780,4 +780,92 @@ class Calendar_Controller extends Tinebase_Controller_Event implements
             ]
         ]);
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.organizer',
+                'Calendar',
+                'Organizer', // _('Organizer')
+                'The organizer has all grants on the event except delete (configuration "organizer implicit edit grant").', // _('The organizer has all grants on the event except delete (configuration "organizer implicit edit grant").')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Calendar_Model_Event::class,
+                [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_EDIT,
+                    Tinebase_Model_Grants::GRANT_EXPORT, Tinebase_Model_Grants::GRANT_SYNC,
+                    Calendar_Model_EventPersonalGrants::GRANT_PRIVATE],
+                'The user is the organizer of the event.' // _('The user is the organizer of the event.')
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.attendee',
+                'Calendar',
+                'Attendee', // _('Attendee')
+                'Attendees read, sync and export the event, also if it is private.', // _('Attendees read, sync and export the event, also if it is private.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Calendar_Model_Event::class,
+                [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_SYNC,
+                    Tinebase_Model_Grants::GRANT_EXPORT, Calendar_Model_EventPersonalGrants::GRANT_PRIVATE],
+                'The user is an attendee of the event.' // _('The user is an attendee of the event.')
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.displayCalendar',
+                'Calendar',
+                'Display calendar of an attendee', // _('Display calendar of an attendee')
+                'The grants on the display calendar of an attendee count for the event.', // _('The grants on the display calendar of an attendee count for the event.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Calendar_Model_Event::class,
+                [],
+                'The user has grants on the display calendar of an attendee.' // _('The user has grants on the display calendar of an attendee.')
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.externalOrganizer',
+                'Calendar',
+                'External organizer', // _('External organizer')
+                'Events with an external organizer skip the grant check.', // _('Events with an external organizer skip the grant check.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_SPECIAL,
+                Calendar_Model_Event::class
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.freeBusy',
+                'Calendar',
+                'Free/busy of attendees', // _('Free/busy of attendees')
+                'The free/busy information of every attendee can be read (conflict check).', // _('The free/busy information of every attendee can be read (conflict check).')
+                Tinebase_Acl_Provenance_Rule::SOURCE_OPEN,
+                Calendar_Model_Event::class,
+                [Calendar_Model_EventPersonalGrants::GRANT_FREEBUSY]
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.statusAuthkey',
+                'Calendar',
+                'Status link of the invitation', // _('Status link of the invitation')
+                'Attendees change their status with the link of the invitation, without login.', // _('Attendees change their status with the link of the invitation, without login.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_SPECIAL,
+                Calendar_Model_Event::class
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.privateEvents',
+                'Calendar',
+                'Private events', // _('Private events')
+                'Private events need the private grant, the organizer or an attendee - the admin grant of the calendar does not include it.', // _('Private events need the private grant, the organizer or an attendee - the admin grant of the calendar does not include it.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_SPECIAL,
+                Calendar_Model_Event::class,
+                [Calendar_Model_EventPersonalGrants::GRANT_PRIVATE]
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Calendar.manageResources',
+                'Calendar',
+                'Manage resources', // _('Manage resources')
+                'All grants on all resources.', // _('All grants on all resources.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
+                Calendar_Model_Resource::class,
+                requiredRight: ['Calendar', Calendar_Acl_Rights::MANAGE_RESOURCES]
+            ),
+        ];
+    }
 }
