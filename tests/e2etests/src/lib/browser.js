@@ -19,8 +19,9 @@ export default {
      * Switches the browser language to German if not already set.
      * Waits for all loading indicators to disappear.
      *
-     * @param {string} app optional app to open after login
-     * @param {string} module optional module to open after login (requires app)
+     * @param {string} app optional app to open after login: its title in the app menu, e.g. 'Zeiterfassung'
+     * @param {string} module optional module to open after login (requires app): the exact text of the module in
+     *                        the west panel of that app, e.g. 'Stundenzettel' (waits until it is selected and loaded)
      * @returns {Promise<void>}
      */
     getBrowser: async function (app, module) {
@@ -61,8 +62,28 @@ export default {
             });
         }
         if (app && module) {
-            await expectPuppeteer(page).toMatchElement('.tine-mainscreen-centerpanel-west-modules span', { text: 'Module' });
-            await expectPuppeteer(page).toClick('.tine-mainscreen-centerpanel-west .x-tree-node a span', {text: module});
+            // Auto-detect app class and select the desired module.
+            const timeout = this.getEnvInt('TEST_TIMEOUT_CONTENT_READY');
+            let appClass;
+            try {
+                appClass = await page.waitForFunction((title) => {
+                    const active = Tine.Tinebase.MainScreen?.getActiveApp();
+                    return active?.getTitle() === title ? `t-app-${active.appName.toLowerCase()}` : false;
+                }, {timeout}, app).then((handle) => handle.jsonValue());
+            } catch (err) {
+                throw new Error(`getBrowser: the active app is not "${app}" after ${timeout}ms`, {cause: err});
+            }
+
+            const westSelector = `.${appClass} .tine-mainscreen-centerpanel-west`;
+            await this.clickOnElementWithLabel(page, `${westSelector} .x-tree-node a span`, module);
+            try {
+                await page.waitForFunction((sel, label) => Array.from(document.querySelectorAll(`${sel} .x-tree-selected`))
+                    .some((node) => node.textContent.replace(/\s+/g, ' ').trim() === label),
+                {timeout}, westSelector, module);
+            } catch (err) {
+                throw new Error(`getBrowser: module "${module}" of "${app}" is not selected after ${timeout}ms`, {cause: err});
+            }
+            await this.waitForAppReady(page);
         }
     },
 

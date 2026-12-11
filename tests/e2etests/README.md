@@ -372,7 +372,7 @@ Adding a helper to `browser.helpers.js`:
 
 | Function | Purpose |
 |----------|---------|
-| `getBrowser(app, module)` | Launch the browser, log in, and optionally open the given app and module. Assigns `global.browser` and `global.page` (the main page). |
+| `getBrowser(app, module)` | Launch the browser, log in, and optionally open the given app (its title in the app menu, e.g. `'Zeiterfassung'`) and module (exact text in the west panel of that app, e.g. `'Stundenzettel'`; waits until it is selected and loaded). Assigns `global.browser` and `global.page` (the main page). |
 | `getSetup()` | Launch the browser and log in to the setup page (setup tests). |
 | `closeBrowser()` | Close all pages and the browser (use in `afterAll`). With `TEST_BROWSER_URL` the browser is only disconnected, not closed. |
 | `getEditDialog(text, page, {selector, clickCount, timeout})` | Click a button with the given text and wait for the popup window to open and be ready. Provide a specific `selector` (recommended, to avoid matching other apps). |
