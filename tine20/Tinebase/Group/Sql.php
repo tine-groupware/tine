@@ -262,9 +262,15 @@ class Tinebase_Group_Sql extends Tinebase_Group_Abstract
 
             $where = $this->_db->quoteInto($this->_db->quoteIdentifier('id') . ' = ?', $groupId);
             $this->groupsTable->update(['seq' => $group->seq + 1], $where);
+
+            // the memberships of the removed members changed as well
+            foreach (array_diff($oldGroupMembers, $newGroupMembers) as $accountId) {
+                $this->_clearCache(array('getGroupMemberships' => $accountId));
+            }
+            Tinebase_Acl_Roles::getInstance()->clearRightsCache();
         }
     }
-    
+
     /**
      * invalidate cache by type/id
      * 
@@ -426,6 +432,8 @@ class Tinebase_Group_Sql extends Tinebase_Group_Abstract
 
                 $where = $this->_db->quoteInto($this->_db->quoteIdentifier('id') . ' = ?', $groupId);
                 $this->groupsTable->update(['seq' => $group->seq + 1], $where);
+
+                Tinebase_Acl_Roles::getInstance()->clearRightsCache();
             }
         }
 
@@ -483,6 +491,8 @@ class Tinebase_Group_Sql extends Tinebase_Group_Abstract
 
             $where = $this->_db->quoteInto($this->_db->quoteIdentifier('id') . ' = ?', $groupId);
             $this->groupsTable->update(['seq' => $group->seq + 1], $where);
+
+            Tinebase_Acl_Roles::getInstance()->clearRightsCache();
         }
 
         $event = new Tinebase_Event_RemoveGroupMember();
@@ -749,6 +759,10 @@ class Tinebase_Group_Sql extends Tinebase_Group_Abstract
             Tinebase_Timemachine_ModificationLog::setRecordMetaData($group, 'delete', $group);
             $this->_writeModLog(null, $group);
         }
+
+        // the members lost these groups (and the roles of the groups)
+        $this->_clearCache();
+        Tinebase_Acl_Roles::getInstance()->clearRightsCache();
     }
     
     /**

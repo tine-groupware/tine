@@ -286,4 +286,67 @@ class Tinebase_Acl_RolesTest extends TestCase
         $this->expectException('Tinebase_Exception_NotFound');
         Tinebase_Acl_Roles::getInstance()->getRoleById($this->objects['role']->getId());
     }
+
+    /**
+     * the cached results of checkRight() are cleared when a user can lose a right: role and group memberships
+     * change, the right is removed from the role, the group or the role is deleted
+     */
+    public function testRightsCacheClearedOnMembershipChanges(): void
+    {
+        $roles = Tinebase_Acl_Roles::getInstance();
+        $groups = Tinebase_Group::getInstance();
+        $user = $this->objects['user'];
+        $tinebaseId = Tinebase_Core::getTinebaseId();
+        $hasRight = function () use ($user): bool {
+            $currentUser = Tinebase_Core::getUser();
+            Tinebase_Core::setUser($user);
+            try {
+                return Tinebase_Controller::getInstance()->checkRight(Tinebase_Acl_Rights::REPLICATION, false);
+            } finally {
+                Tinebase_Core::setUser($currentUser);
+            }
+        };
+
+        $role = $roles->createRole($this->objects['role']);
+        $roles->addRoleRight($role->getId(), $tinebaseId, Tinebase_Acl_Rights::REPLICATION);
+        $this->assertFalse($hasRight(), 'no member of the role');
+
+        $member = ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'id' => $user->getId()];
+        $roles->addRoleMember($role->getId(), $member);
+        $this->assertTrue($hasRight(), 'member of the role');
+        $roles->removeRoleMember($role->getId(), $member);
+        $this->assertFalse($hasRight(), 'removed from the role');
+        $roles->setRoleMembers($role->getId(), [$member]);
+        $this->assertTrue($hasRight(), 'role members set');
+        $roles->setRoleMembers($role->getId(), []);
+        $this->assertFalse($hasRight(), 'role members set without the user');
+
+        // the role via a group
+        $group = $groups->addGroup(new Tinebase_Model_Group(['name' => 'phpunit rights cache group']));
+        $roles->setRoleMembers($role->getId(), [
+            ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP, 'id' => $group->getId()],
+        ]);
+        $groups->addGroupMember($group->getId(), $user->getId());
+        $this->assertTrue($hasRight(), 'member of the group');
+        $groups->removeGroupMember($group->getId(), $user->getId());
+        $this->assertFalse($hasRight(), 'removed from the group');
+        $groups->setGroupMembers($group->getId(), [$user->getId()]);
+        $this->assertTrue($hasRight(), 'group members set');
+        $groups->setGroupMembers($group->getId(), []);
+        $this->assertFalse($hasRight(), 'group members set without the user');
+        $groups->addGroupMember($group->getId(), $user->getId());
+        $this->assertTrue($hasRight(), 'member of the group again');
+        $groups->deleteGroups($group->getId());
+        $this->assertFalse($hasRight(), 'group deleted');
+
+        // the right or the role goes away
+        $roles->setRoleMembers($role->getId(), [$member]);
+        $this->assertTrue($hasRight(), 'member of the role again');
+        $roles->deleteRoleRight($role->getId(), $tinebaseId, Tinebase_Acl_Rights::REPLICATION);
+        $this->assertFalse($hasRight(), 'right removed from the role');
+        $roles->addRoleRight($role->getId(), $tinebaseId, Tinebase_Acl_Rights::REPLICATION);
+        $this->assertTrue($hasRight(), 'right added again');
+        $roles->deleteRoles($role->getId());
+        $this->assertFalse($hasRight(), 'role deleted');
+    }
 }
