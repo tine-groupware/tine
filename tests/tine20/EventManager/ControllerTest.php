@@ -52,6 +52,33 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * the public rss feed lists only active events (like the public event list) and switches the acl checks of the
+     * addressbook back on afterwards
+     */
+    public function testPublicRssFeed(): void
+    {
+        $eventCtrl = EventManager_Controller_Event::getInstance();
+        $active = $eventCtrl->create($this->_getEvent());
+        $draft = $this->_getEvent();
+        $draft->status = EventManager_Config::getInstance()->get(EventManager_Config::EVENT_STATUS)->records
+            ->getById('2');
+        $draft = $eventCtrl->create($draft);
+
+        $adbCtrl = Addressbook_Controller_Contact::getInstance();
+        $aclChecks = $adbCtrl->doContainerACLChecks(true);
+        $this->_addCleanup(fn () => $adbCtrl->doContainerACLChecks($aclChecks));
+
+        $response = EventManager_Frontend_RssFeed::getInstance()->publicApiGetRssFeed();
+        $this->assertSame(200, $response->getStatusCode());
+        $xml = (string)$response->getBody();
+        // the events by their links
+        $this->assertStringContainsString('/EventManager/view/event/' . $active->getId(), $xml);
+        $draftLink = '/EventManager/view/event/' . $draft->getId();
+        $this->assertStringNotContainsString($draftLink, $xml, 'draft event in the public feed');
+        $this->assertTrue($adbCtrl->doContainerACLChecks(), 'the acl checks of the addressbook are still off');
+    }
+
+    /**
      * try to add a registration to an event
      */
     public function testAddRegistrationToEvent()

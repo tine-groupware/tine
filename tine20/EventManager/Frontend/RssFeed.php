@@ -22,6 +22,8 @@ class EventManager_Frontend_RssFeed
     public function publicApiGetRssFeed()
     {
         $assertAclUsage = EventManager_Controller_Event::getInstance()->assertPublicUsage();
+        // the locations of the events are contacts
+        $assertAddressbookAclUsage = Addressbook_Controller_Contact::getInstance()->assertPublicUsage();
         try {
             $feed = $this->createRssWithGenerator();
             $xml = $feed->asRss();
@@ -45,12 +47,13 @@ class EventManager_Frontend_RssFeed
             $response = new \Laminas\Diactoros\Response('php://memory', 403, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($e->getMessage()));
         } finally {
+            $assertAddressbookAclUsage();
             $assertAclUsage();
         }
         return $response;
     }
 
-    public function createRssWithGenerator()
+    protected function createRssWithGenerator()
     {
         $translate = Tinebase_Translation::getTranslation('EventManager');
         $feed = Feed::create([
@@ -62,7 +65,12 @@ class EventManager_Frontend_RssFeed
             'pudDate' => Tinebase_DateTime::today(),
         ]);
 
-        $events = EventManager_Controller_Event::getInstance()->getAll();
+        // only active events, like the public event list (EventManager_Controller_Event::publicApiEvents())
+        $events = EventManager_Controller_Event::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Event::class, [
+                ['field' => EventManager_Model_Event::FLD_STATUS, 'operator' => 'equals', 'value' => '1'],
+            ])
+        );
 
         $imagesMetadata = EventManager_Controller_ImageMetadata::getInstance()->search();
         foreach ($imagesMetadata as $image) {
@@ -75,7 +83,6 @@ class EventManager_Frontend_RssFeed
         }
 
         $ab_controller = Addressbook_Controller_Contact::getInstance();
-        $ab_controller->assertPublicUsage();
         foreach ($events as $event) {
             Tinebase_CustomField::getInstance()->resolveRecordCustomFields($event);
             $converter = Tinebase_Convert_Factory::factory($event);
