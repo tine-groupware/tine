@@ -2188,6 +2188,21 @@ msgstr "Einheit"
 msgid "Unit Price"
 msgstr "Einzelpreis"
 
+msgid "Total before Discount"
+msgstr "Gesamtpreis vor Rabatt"
+
+msgid "Total (net)"
+msgstr "Gesamtpreis netto"
+
+msgid "VAT Rate"
+msgstr "MwSt.-Satz"
+
+msgid "VAT Amount"
+msgstr "MwSt.-Betrag"
+
+msgid "Total (gross)"
+msgstr "Gesamtpreis brutto"
+
 msgid "Position Discount Type"
 msgstr "Positionsrabatt Typ"
 
