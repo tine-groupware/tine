@@ -342,9 +342,17 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         return _.omit(AbstractGridPanel.superclass.getState.apply(this, arguments), ['group', 'sort']);
     },
 
+    // the saved state of the grid (columns, order) has no column active yet (feature switched on later), or it was
+    // moved: it is always the first column
     applyState: function(state, ...args) {
-        AbstractGridPanel.superclass.applyState.call(this, _.omit(state, ['group', 'sort']), ...args);
+        this.applyingState = true;
+        try {
+            AbstractGridPanel.superclass.applyState.call(this, _.omit(state, ['group', 'sort']), ...args);
+        } finally {
+            this.applyingState = false;
+        }
         if (this.store) this.checkGroupingState();
+        this.keepActiveColumnFirst();
     },
 
     checkGroupingState: function() {
@@ -660,20 +668,6 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         colModel.on('columnmoved', () => { if (!this.applyingState) this.keepActiveColumnFirst(); });
 
         return colModel;
-    },
-
-    /**
-     * the saved state of the grid (columns, order) has no column active yet (feature switched on later), or it
-     * was moved: it is always the first column
-     */
-    applyState(state) {
-        this.applyingState = true;
-        try {
-            AbstractGridPanel.superclass.applyState.apply(this, arguments);
-        } finally {
-            this.applyingState = false;
-        }
-        this.keepActiveColumnFirst();
     },
 
     keepActiveColumnFirst() {
