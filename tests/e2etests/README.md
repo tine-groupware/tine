@@ -435,15 +435,20 @@ Notes:
 
 ## Test Structure
 
-A typical test file (this example requires tine demodata):
+A typical test file. It creates the data it needs via the API (unique names) and deletes it again, so it doesn't depend on demodata (full version: `src/test/Timetracker/timesheet.test.js`):
 
 ```javascript
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import lib from '../../lib/browser.js';
 
+const RANDOM = Math.round(Math.random() * 10000000);
+const TIMEACCOUNT = {number: `e2e-${RANDOM}`, title: `e2e time account ${RANDOM}`};
+let timeaccountId = null;
+
 beforeAll(async () => {
-    // Runs once before all tests: open the browser, log in, open the app/module.
+    // Runs once before all tests: open the browser, log in, open the app/module, create the test data.
     await lib.getBrowser('Zeiterfassung', 'Stundenzettel');
+    timeaccountId = await global.page.evaluate(async (timeaccount) => (await Tine.Timetracker.saveTimeaccount(timeaccount)).id, TIMEACCOUNT);
 });
 
 describe('Create and delete time sheet', () => {
@@ -455,8 +460,8 @@ describe('Create and delete time sheet', () => {
     });
 
     test('Fill form', async () => {
-        await lib.formFillComboField(popupWindow, {selector: 'input[name="timeaccount_id"]', inputValue: 'test', itemValue: '1 - Test Timeaccount 1'});
-        await lib.formFillInputField(popupWindow, {selector: '[name="description"]', value: 'test'});
+        await lib.formFillComboField(popupWindow, {selector: 'input[name="timeaccount_id"]', inputValue: TIMEACCOUNT.number, itemValue: `${TIMEACCOUNT.number} - ${TIMEACCOUNT.title}`});
+        await lib.formFillInputField(popupWindow, {selector: '[name="description"]', value: `test ${RANDOM}`});
     });
 
     test('Confirm', async () => {
@@ -465,7 +470,13 @@ describe('Create and delete time sheet', () => {
 });
 
 afterAll(async () => {
-    // Runs after the last test.
+    // Runs after the last test: delete the test data (the time sheets first - the server refuses to delete a time
+    // account with time sheets without a confirmation), then close the browser.
+    await global.page?.evaluate(async (id) => {
+        const timesheets = await Tine.Timetracker.searchTimesheets([{field: 'timeaccount_id', operator: 'equals', value: id}], {});
+        await Tine.Timetracker.deleteTimesheets(timesheets.results.map((timesheet) => timesheet.id));
+        await Tine.Timetracker.deleteTimeaccounts([id]);
+    }, timeaccountId);
     await lib.closeBrowser();
 });
 ```
