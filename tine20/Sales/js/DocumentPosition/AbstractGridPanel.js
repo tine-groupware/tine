@@ -10,6 +10,7 @@ import './AbstractEditDialog';
 import DDSortPlugin from 'ux/grid/DDSortPlugin';
 import AbstractMixin from "../Model/Document/AbstractMixin";
 import { getAutoRanges, hasSubPositions, renumber, standardNumbers } from './numbering';
+import { isActivePosition } from './active';
 
 const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     autoHeight: true,
@@ -48,7 +49,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             hideGroupedColumn: true,
             // the description in the title cell is markdown: a click into its formatted text (e.g. an item of a nested
             // list) is deeper in the cell than the default 4 levels
-            cellSelectorDepth: 12
+            cellSelectorDepth: 12,
+            // inactive positions are shown dimmed (also without the feature documentPositionActive, see ./active.js)
+            getRowClass: (record) => isActivePosition(record) ? '' : 'sales-document-position-inactive'
         });
 
         // skip defaults
@@ -67,7 +70,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         // ids of positions whose number was removed in this dialog (see hasNoNumber)
         this.noNumberIds = new Set();
         this.on('beforeaddrecord', this.onNewProduct, this);
-        this.on('beforeeditrecord', (r) => { return r !== this.quickaddRecord}, this);
+        // inactive positions can't be edited, also not in the position dialog
+        this.on('beforeeditrecord', (r) => { return r !== this.quickaddRecord && isActivePosition(r)}, this);
         this.on('beforeremoverecord', this.onBeforeRemovePosition, this);
         this.on('beforecontextmenu', (grid, row) => { const r = this.store.getAt(row); return r !== this.quickaddRecord}, this);
 
@@ -323,6 +327,18 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     onBeforeEditPosition(e) {
+        // all positions can be (de)activated (the switch of the field active, see Tine.widgets.grid.booleanControl),
+        // also headings and texts
+        if (e.field === 'active') {
+            return;
+        }
+
+        // inactive positions can't be edited (only activated again)
+        if (!isActivePosition(e.record)) {
+            e.cancel = true;
+            return;
+        }
+
         // the number can be edited in all positions
         if (e.field === 'pos_number') {
             return;
@@ -488,7 +504,7 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             if (col && ['document_id'].indexOf(fieldName) < 0) {
                 if (fieldName === 'title') {
                     col.editor = this.getTitleEditor(fieldMgr(fieldName, { selectOnFocus: true, blurOnSelect: false }));
-                } else if (['type'].indexOf(fieldName) < 0) {
+                } else if (['type'].indexOf(fieldName) < 0 && !col.booleanControl) {
                     col.editor = Ext.ComponentMgr.create(fieldMgr(fieldName, { selectOnFocus: true, blurOnSelect: false }));
                 }
                 columns.push(col);
@@ -521,9 +537,51 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             });
         });
 
+        // feature documentPositionActive (without it the column isn't there, see Tine.Tinebase.fieldUiFeatureEnabled):
+        // always the first column - a switch, toggled by a click (uiconfig.switch, see Tine.widgets.grid.booleanControl)
+        const activeCol = this.columns.find((c) => c.dataIndex === 'active');
+        if (activeCol) {
+            this.columns.splice(this.columns.indexOf(activeCol), 1);
+            this.columns.unshift(Object.assign(activeCol, {
+                header: '',
+                tooltip: i18n._('Active'),
+                width: 40,
+                fixed: true,
+                hideable: false,
+                menuDisabled: true
+            }));
+        }
+
         const colModel = AbstractGridPanel.superclass.getColumnModel.call(this);
+        // NOTE: also a column moved by the user goes back - but not while the saved state is applied (see applyState)
+        colModel.on('columnmoved', () => { if (!this.applyingState) this.keepActiveColumnFirst(); });
 
         return colModel;
+    },
+
+    /**
+     * the saved state of the grid (columns, order) has no column active yet (feature switched on later), or it
+     * was moved: it is always the first column
+     */
+    applyState(state) {
+        this.applyingState = true;
+        try {
+            AbstractGridPanel.superclass.applyState.apply(this, arguments);
+        } finally {
+            this.applyingState = false;
+        }
+        this.keepActiveColumnFirst();
+    },
+
+    keepActiveColumnFirst() {
+        const colModel = this.colModel;
+        const idx = colModel?.findColumnIndex?.('active') ?? -1;
+        if (idx > 0) {
+            colModel.moveColumn(idx, 0);
+        }
+        if (idx >= 0 && colModel.isHidden(0)) {
+            colModel.setHidden(0, false);
+        }
     },
 
     /**
@@ -703,8 +761,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     validate: function() { return true; }
 });
 
-const getSums = function(positions) {
+const getSums = function(allPositions) {
     const toFixed = AbstractMixin.statics.toFixed
+    // inactive positions are not part of the document (like Sales_Model_Document_Abstract::calculatePrices)
+    const positions = allPositions.filter((pos) => isActivePosition(pos))
 
     const sums = positions.reduce((a, pos) => {
         a.document_price_type = a.document_price_type === 'gross' && pos.unit_price_type === 'gross' ? 'gross' : 'net';

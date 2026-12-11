@@ -20,3 +20,29 @@ self::FLD_APPLICANTS         => [
                 ]
             ],
 ~~~
+
+Switch or checkbox
+------
+
+Boolean fields can be shown as a switch or as a checkbox (`self::UI_CONFIG_SWITCH`):
+
+* `true`: a switch. Use it for a state of the record that is turned on or off (active, enabled, visible, billable).
+* `false`: a checkbox. Use it for a choice among several options (e.g. grants), a confirmation or an option of an
+  action, and for nullable fields - a switch has no third state.
+* not set: edit dialogs show a switch (the default of `Ext.form.Checkbox`), grids show "yes" / "no".
+
+With the option, grids that edit the records (quickadd and picker grids, e.g. the positions of a sales document) show
+the switch / checkbox instead of "yes" / "no", and a click on it toggles the value. The grid gets the events of an
+edit (`beforeedit`, `validateedit`, `afteredit`), so it can prevent the change. Other grids (e.g. the main grid of a
+module) show "yes" / "no".
+
+~~~ php
+self::FLD_ACTIVE                    => [
+                self::LABEL                         => 'Active', // _('Active')
+                self::TYPE                          => self::TYPE_BOOLEAN,
+                self::DEFAULT_VAL                   => true,
+                self::UI_CONFIG                     => [
+                    self::UI_CONFIG_SWITCH              => true,
+                ],
+            ],
+~~~

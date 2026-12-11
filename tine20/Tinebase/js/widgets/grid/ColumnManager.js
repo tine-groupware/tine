@@ -7,6 +7,9 @@
  */
 Ext.ns('Tine.widgets.grid');
 
+require('../../../styles/widgets/booleanControl.scss');
+const { getBooleanControlMode, renderBooleanControl } = require('./booleanControl');
+
 /**
  * central column manager
  * - get column for a given column
@@ -131,7 +134,22 @@ Tine.widgets.grid.ColumnManager = function() {
             if (renderer) {
                 column.renderer = renderer;
             }
-            
+
+            // boolean fields with uiconfig.switch: a switch / checkbox in grids that edit the records, toggled by a
+            // click (see ./booleanControl.js) - other grids show "yes" / "no"
+            const booleanControl = category === this.CATEGORY_EDITDIALOG ? getBooleanControlMode(fieldDefinition) : null;
+            if (booleanControl) {
+                Object.assign(column, {
+                    booleanControl,
+                    align: 'center',
+                    renderer: (value, metaData) => {
+                        // a click into the cell toggles the value
+                        if (metaData) metaData.css = `${metaData.css || ''} tine-grid-boolean-control-td`;
+                        return renderBooleanControl(value, booleanControl);
+                    }
+                });
+            }
+
             return column;
         },
 

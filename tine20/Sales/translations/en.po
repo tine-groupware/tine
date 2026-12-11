@@ -5,6 +5,7 @@ msgstr ""
 "PO-Revision-Date: 2008-07-29 21:14+0100\n"
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -570,6 +571,12 @@ msgstr "Suppliers Module"
 
 msgid "Purchase Invoice Module"
 msgstr "Purchase Invoice Module"
+
+msgid "Active Document Positions"
+msgstr "Active Document Positions"
+
+msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
+msgstr "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
 
 msgid "Contact person filter"
 msgstr "Contact person filter"
@@ -1192,6 +1199,9 @@ msgstr "Discount"
 
 msgid "Total"
 msgstr "Total"
+
+msgid "Active"
+msgstr "Active"
 
 #, python-brace-format
 msgid "\"{title}\""
@@ -2349,9 +2359,6 @@ msgstr "GENDER_Electronic Address Schema"
 
 msgid "Code"
 msgstr "Code"
-
-msgid "Active"
-msgstr "Active"
 
 msgid "Remark"
 msgstr "Remark"

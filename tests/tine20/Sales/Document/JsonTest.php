@@ -993,4 +993,75 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->assertEquals(626.32, $taxRate5['net_amount']);
         $this->assertEquals(657.63, $taxRate5['gross_amount']);
     }
+    /**
+     * feature documentPositionActive: inactive positions keep their prices, but are not in the sums of the document,
+     * they are copied as inactive into a follow-up document - without the feature they stay inactive: documents don't
+     * change when they are recalculated
+     */
+    public function testInactivePositions(): void
+    {
+        $config = Sales_Config::getInstance();
+        $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE);
+        try {
+            $customerData = $this->_createCustomer()->toArray();
+            $position = fn(string $title, float $price, int $sorting, array $data = []) => array_merge([
+                Sales_Model_DocumentPosition_Offer::FLD_TITLE => $title,
+                Sales_Model_DocumentPosition_Offer::FLD_SORTING => $sorting,
+                Sales_Model_DocumentPosition_Offer::FLD_TYPE => Sales_Model_DocumentPosition_Offer::POS_TYPE_PRODUCT,
+                Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 1,
+                Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => $price,
+                Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE => 19,
+            ], $data);
+            $offer = $this->_instance->saveDocument_Offer([
+                SMDOffer::FLD_DOCUMENT_LANGUAGE => 'de',
+                SMDOffer::FLD_CUSTOMER_ID => $customerData,
+                SMDOffer::FLD_RECIPIENT_ID => $customerData['postal'],
+                SMDOffer::FLD_OFFER_STATUS => SMDOffer::STATUS_DRAFT,
+                SMDOffer::FLD_POSITIONS => [
+                    $position('pos active', 10, 10000),
+                    $position('pos inactive', 20, 20000, [Sales_Model_DocumentPosition_Offer::FLD_ACTIVE => false]),
+                ],
+            ]);
+            $positions = array_column($offer[SMDOffer::FLD_POSITIONS], null, 'title');
+            // default: active
+            $this->assertTrue((bool)$positions['pos active'][Sales_Model_DocumentPosition_Offer::FLD_ACTIVE]);
+            $this->assertFalse((bool)$positions['pos inactive'][Sales_Model_DocumentPosition_Offer::FLD_ACTIVE]);
+            // the inactive position keeps its own prices
+            $this->assertEquals(20, $positions['pos inactive'][Sales_Model_DocumentPosition_Offer::FLD_NET_PRICE]);
+            $this->assertEquals(10, $offer[SMDOffer::FLD_POSITIONS_NET_SUM]);
+            $this->assertEquals(10, $offer[SMDOffer::FLD_NET_SUM]);
+            $this->assertEquals(1.9, $offer[SMDOffer::FLD_SALES_TAX]);
+            $this->assertEquals(11.9, $offer[SMDOffer::FLD_GROSS_SUM]);
+
+            // copied as inactive into the follow-up document
+            $offer[SMDOffer::FLD_OFFER_STATUS] = SMDOffer::STATUS_DISPATCHED;
+            $offer = $this->_instance->saveDocument_Offer($offer);
+            Tinebase_Record_Expander_DataRequest::clearCache();
+            $order = $this->_instance->createFollowupDocument((new Sales_Model_Document_Transition([
+                Sales_Model_Document_Transition::FLD_SOURCE_DOCUMENTS => [
+                    new Sales_Model_Document_TransitionSource([
+                        Sales_Model_Document_TransitionSource::FLD_SOURCE_DOCUMENT_MODEL => SMDOffer::class,
+                        Sales_Model_Document_TransitionSource::FLD_SOURCE_DOCUMENT => $offer,
+                    ]),
+                ],
+                Sales_Model_Document_Transition::FLD_TARGET_DOCUMENT_TYPE => SMDOrder::class,
+            ]))->toArray());
+            $orderPositions = array_column($order[SMDOrder::FLD_POSITIONS], null, 'title');
+            $this->assertCount(2, $orderPositions);
+            $this->assertFalse((bool)$orderPositions['pos inactive'][Sales_Model_DocumentPosition_Order::FLD_ACTIVE]);
+            $this->assertEquals(10, $order[SMDOrder::FLD_NET_SUM]);
+
+            // without the feature (no ui to change it) the position stays inactive: the recalculated document
+            // stays the same
+            $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE, false);
+            $order = $this->_instance->saveDocument_Order($order);
+            $orderPositions = array_column($order[SMDOrder::FLD_POSITIONS], null, 'title');
+            $this->assertFalse((bool)$orderPositions['pos inactive'][Sales_Model_DocumentPosition_Order::FLD_ACTIVE]);
+            $this->assertEquals(10, $order[SMDOrder::FLD_NET_SUM]);
+            $this->assertEquals(11.9, $order[SMDOrder::FLD_GROSS_SUM]);
+        } finally {
+            $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE, false);
+        }
+    }
 }

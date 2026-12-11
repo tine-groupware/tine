@@ -94,7 +94,8 @@ class Sales_Export_Document extends Tinebase_Export_DocV2
         }
         $this->_records = [
             'PREPOSITIONS' => $this->_records,
-            'POSITIONS' => $record->{Sales_Model_Document_Abstract::FLD_POSITIONS},
+            // inactive positions are not part of the document (also not of the group sums)
+            'POSITIONS' => $record->getActivePositions(),
             'POSTPOSITIONS' => $this->_records,
             'VATS' => $vats,
             'POSTVATS' => $this->_records,

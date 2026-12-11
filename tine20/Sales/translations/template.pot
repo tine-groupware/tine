@@ -571,6 +571,12 @@ msgstr ""
 msgid "Purchase Invoice Module"
 msgstr ""
 
+msgid "Active Document Positions"
+msgstr ""
+
+msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
+msgstr ""
+
 msgid "Contact person filter"
 msgstr ""
 
@@ -1191,6 +1197,9 @@ msgid "Discount"
 msgstr ""
 
 msgid "Total"
+msgstr ""
+
+msgid "Active"
 msgstr ""
 
 #, python-brace-format
@@ -2348,9 +2357,6 @@ msgid "GENDER_Electronic Address Schema"
 msgstr ""
 
 msgid "Code"
-msgstr ""
-
-msgid "Active"
 msgstr ""
 
 msgid "Remark"
