@@ -334,9 +334,12 @@ class Tinebase_Model_FullUser extends Tinebase_Model_User
         } elseif (! empty($options['password'])) {
             $userPassword = $options['password'];
         } elseif (! empty($options['passwordGenerator']) && is_callable($options['passwordGenerator'])) {
-            if (is_string($options['passwordGenerator']) && str_contains($options['passwordGenerator'],
-                    'Tinebase_User_PasswordPolicy::generatePolicyConformPassword')
-            ) {
+            // the generators of Tinebase_User_PasswordPolicy have no param
+            $generatorWithoutParam = is_string($options['passwordGenerator']) && preg_match(
+                '/Tinebase_User_PasswordPolicy::(generatePolicyConformPassword|generateUserPassword)/',
+                $options['passwordGenerator']
+            );
+            if ($generatorWithoutParam) {
                 // TODO maybe the default should be a function call without param? how can we detect this?
                 $userPassword = $options['passwordGenerator']();
             } else {

@@ -18,37 +18,65 @@
  */
 class Tinebase_User_PasswordPolicy
 {
-    public static function generatePolicyConformPassword(array $policies = []): string
+    /**
+     * letters for readable passwords - without the easily confused i, l and o
+     */
+    public const READABLE_LETTERS = 'abcdefghjkmnpqrstuvwxyz';
+
+    /**
+     * digits for readable passwords - without the easily confused 0 and 1
+     */
+    public const READABLE_DIGITS = '23456789';
+
+    public const READABLE_GROUP_LENGTH = 5;
+    public const READABLE_MIN_GROUPS = 3;
+    public const READABLE_SEPARATOR = '-';
+
+    /**
+     * fallbacks for empty values of the user password policy
+     * NOTE: keep in sync with POLICY_FALLBACKS of Tinebase/js/util/passwordGenerator.js
+     */
+    public const GENERATOR_POLICY_FALLBACKS = [
+        Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH             => 16,
+        Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS         => 5,
+        Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS    => 1,
+        Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS      => 1,
+        Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS            => 0,
+    ];
+
+    /**
+     * generates a password a person reads (e.g. handed out by an admin): easy to read if configured
+     * (Tinebase_Config::USER_PASSWORD_GENERATOR_READABLE)
+     *
+     * @param array $policies overwrites the values of the user password policy config
+     * @return string
+     */
+    public static function generateUserPassword(array $policies = []): string
     {
+        return static::generatePolicyConformPassword($policies, (bool) Tinebase_Config::getInstance()
+            ->{Tinebase_Config::USER_PASSWORD_GENERATOR_READABLE});
+    }
+
+    /**
+     * generates a random password that fulfills the user password policy
+     *
+     * @param array $policies overwrites the values of the user password policy config
+     * @param bool $readable easy to read pattern like "Adgrg-hfner-hndf7" - only for passwords people read,
+     *                       see generateUserPassword()
+     * @return string
+     */
+    public static function generatePolicyConformPassword(array $policies = [], bool $readable = false): string
+    {
+        $policies = static::_resolveGeneratorPolicies($policies);
+        if ($readable) {
+            return static::_generateReadablePassword($policies);
+        }
+
         $chars = [];
+        static::_addChars($chars, 65, 90, $policies[Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS]);
+        static::_addChars($chars, 33, 46, $policies[Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS]);
+        static::_addChars($chars, 48, 57, $policies[Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS]);
 
-        if (!array_key_exists(Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH, $policies)) {
-            $policies[Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH] = Tinebase_Config::getInstance()
-                ->{Tinebase_Config::USER_PASSWORD_POLICY}->{Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH} ?: 16;
-        }
-
-        if (!array_key_exists(Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS, $policies)) {
-            $policies[Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS] = Tinebase_Config::getInstance()
-                ->{Tinebase_Config::USER_PASSWORD_POLICY}->{Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS};
-        }
-        static::_addChars($chars, 65, 90, (int)$policies[Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS]);
-
-        if (!array_key_exists(Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS, $policies)) {
-            $policies[Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS] = Tinebase_Config::getInstance()
-                ->{Tinebase_Config::USER_PASSWORD_POLICY}->{Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS};
-        }
-        static::_addChars($chars, 33, 46, (int)$policies[Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS]);
-
-        if (!array_key_exists(Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS, $policies)) {
-            $policies[Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS] = Tinebase_Config::getInstance()
-                ->{Tinebase_Config::USER_PASSWORD_POLICY}->{Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS};
-        }
-        static::_addChars($chars, 48, 57, (int)$policies[Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS]);
-
-        if (!array_key_exists(Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS, $policies)) {
-            $policies[Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS] = Tinebase_Config::getInstance()
-                ->{Tinebase_Config::USER_PASSWORD_POLICY}->{Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS};
-        }
         $length = $policies[Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS]
             + $policies[Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS]
             + $policies[Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS]
@@ -57,10 +85,98 @@ class Tinebase_User_PasswordPolicy
             $policies[Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS] +=
                 $policies[Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH] - $length;
         }
-        static::_addChars($chars, 97, 122, (int)$policies[Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS]);
+        static::_addChars($chars, 97, 122, $policies[Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS]);
 
         shuffle($chars);
         return implode('', $chars);
+    }
+
+    /**
+     * fills the policy values missing in $policies from the user password policy config - empty config values
+     * by GENERATOR_POLICY_FALLBACKS (also an inactive policy should give strong passwords)
+     *
+     * @param array $policies
+     * @return array<string, int>
+     */
+    protected static function _resolveGeneratorPolicies(array $policies): array
+    {
+        $config = Tinebase_Config::getInstance()->{Tinebase_Config::USER_PASSWORD_POLICY};
+        $keys = [
+            Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH,
+            Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS,
+            Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS,
+            Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS,
+            Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS,
+        ];
+        foreach ($keys as $key) {
+            if (!array_key_exists($key, $policies)) {
+                $policies[$key] = $config->{$key} ?: self::GENERATOR_POLICY_FALLBACKS[$key];
+            }
+            $policies[$key] = (int) $policies[$key];
+        }
+
+        return $policies;
+    }
+
+    /**
+     * generates an easy to read password like "Adgrg-hfner-hndf7": groups of lowercase letters separated by
+     * hyphens (they count as special chars). The policy is fulfilled by capitalising letters from the start of
+     * the groups, replacing letters at the end of the groups by digits and adding groups as needed.
+     * NOTE: keep in sync with generateReadablePassword() of Tinebase/js/util/passwordGenerator.js
+     *
+     * @param array<string, int> $policies
+     * @return string
+     */
+    protected static function _generateReadablePassword(array $policies): string
+    {
+        $minLength = $policies[Tinebase_Config::PASSWORD_POLICY_MIN_LENGTH];
+        $minUppercase = $policies[Tinebase_Config::PASSWORD_POLICY_MIN_UPPERCASE_CHARS];
+        $minSpecial = $policies[Tinebase_Config::PASSWORD_POLICY_MIN_SPECIAL_CHARS];
+        $minNumbers = $policies[Tinebase_Config::PASSWORD_POLICY_MIN_NUMBERS];
+        $minWordChars = $policies[Tinebase_Config::PASSWORD_POLICY_MIN_WORD_CHARS];
+        $groupLength = self::READABLE_GROUP_LENGTH;
+
+        $groupCount = max(self::READABLE_MIN_GROUPS, $minSpecial + 1);
+        while (
+            $groupCount * ($groupLength + 1) - 1 < $minLength
+            || $groupCount * $groupLength - $minNumbers < max($minWordChars, $minUppercase)
+        ) {
+            ++$groupCount;
+        }
+
+        $groups = [];
+        for ($g = 0; $g < $groupCount; ++$g) {
+            $groups[$g] = '';
+            for ($i = 0; $i < $groupLength; ++$i) {
+                $groups[$g] .= static::_randomCharOf(self::READABLE_LETTERS);
+            }
+        }
+
+        // digits replace the last letters of the groups, starting with the last group
+        $used = [];
+        for ($k = 0; $k < $minNumbers; ++$k) {
+            $g = $groupCount - 1 - ($k % $groupCount);
+            $i = $groupLength - 1 - intdiv($k, $groupCount);
+            $groups[$g][$i] = static::_randomCharOf(self::READABLE_DIGITS);
+            $used[$g][$i] = true;
+        }
+
+        // capitalise the first letters of the groups, starting with the first group
+        for ($k = 0, $n = 0; $n < $minUppercase; ++$k) {
+            $g = $k % $groupCount;
+            $i = intdiv($k, $groupCount);
+            if (!isset($used[$g][$i])) {
+                $groups[$g][$i] = strtoupper($groups[$g][$i]);
+                ++$n;
+            }
+        }
+
+        return implode(self::READABLE_SEPARATOR, $groups);
+    }
+
+    protected static function _randomCharOf(string $chars): string
+    {
+        return $chars[random_int(0, strlen($chars) - 1)];
     }
 
     protected static function _addChars(array &$array, int $min, int $max, int $count)
