@@ -628,7 +628,8 @@ Tine.Filemanager.nodeActions.Publish = {
             locked: false,
             questionText: app.i18n._('Download links can be protected with a password. Without a password, anyone with the link can access the selected files.'),
             additionalFields: [this.validDateField],
-            policyConfig: Tine.Tinebase.configManager.get('downloadPwPolicy')
+            policyConfig: Tine.Tinebase.configManager.get('downloadPwPolicy'),
+            pwGenReadable: !!Tine.Tinebase.configManager.get('downloadPwGeneratorReadable')
         });
         
         passwordDialog.openWindow();
