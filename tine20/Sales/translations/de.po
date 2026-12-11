@@ -2797,7 +2797,7 @@ msgstr[0] "Maßeinheit"
 msgstr[1] "Maßeinheiten"
 
 msgid "Active"
-msgstr ""
+msgstr "Aktiv"
 
 msgid "GENDER_Unit of measure"
 msgstr "female"
@@ -2836,3 +2836,9 @@ msgstr ""
 
 msgid "Show inactive"
 msgstr "Inaktive anzeigen"
+
+msgid "Active Document Positions"
+msgstr "Aktive Belegpositionen"
+
+msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
+msgstr "Positionen von Belegen können deaktiviert werden: inaktive Positionen werden nicht exportiert, sind nicht im E-Dokument und nicht in den Summen."

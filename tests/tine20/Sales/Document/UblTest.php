@@ -1912,4 +1912,40 @@ EOSTR;
         $this->assertNotEmpty($html);
         $this->assertStringContainsString('DOCTYPE', $html);
     }
+
+    /**
+     * feature documentPositionActive: an inactive position is no line of the eDocument and not in its sums
+     */
+    public function testInactivePositionNotInEDocument(): void
+    {
+        $config = Sales_Config::getInstance();
+        $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE);
+        try {
+            $product = $this->_createProduct();
+            $position = fn(string $title, float $price, bool $active) => new SMDPI([
+                SMDPI::FLD_TITLE => $title,
+                SMDPI::FLD_PRODUCT_ID => $product->getId(),
+                SMDPI::FLD_QUANTITY => 1,
+                SMDPI::FLD_UNIT_PRICE => $price,
+                SMDPI::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                SMDPI::FLD_SALES_TAX_RATE => 19,
+                SMDPI::FLD_ACTIVE => $active,
+            ], true);
+            $invoice = $this->_createUblInvoice([
+                $position('pos active', 10, true),
+                $position('pos inactive', 20, false),
+            ]);
+            $this->assertEquals(10, $invoice->{SMDI::FLD_NET_SUM});
+
+            $invoice->{SMDI::FLD_INVOICE_STATUS} = SMDI::STATUS_BOOKED;
+            /** @var SMDI $invoice */
+            $invoice = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+            $xml = $this->_assertUblXml($invoice, 10, 11.9);
+            $lines = $xml->xpath('/ubl:Invoice/cac:InvoiceLine/cbc:LineExtensionAmount');
+            $this->assertCount(1, $lines);
+            $this->assertEquals(10, (float)$lines[0]);
+        } finally {
+            $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE, false);
+        }
+    }
 }

@@ -1,0 +1,24 @@
+// boolean fields as switch / checkbox in grid cells, see Tinebase/js/widgets/grid/booleanControl.js
+// NOTE: a click into the cell toggles the value
+.tine-grid-boolean-control-td .x-grid3-cell-inner {
+  cursor: pointer;
+}
+
+.x-grid3-cell-inner .tine-grid-boolean-control {
+  line-height: 0;
+
+  .form-check {
+    display: inline-block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+
+    .form-check-input {
+      float: none;
+      margin: 0;
+      vertical-align: middle;
+      // the grid toggles the value (cellclick), the input would toggle itself before
+      pointer-events: none;
+    }
+  }
+}

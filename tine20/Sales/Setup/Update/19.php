@@ -28,6 +28,7 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE010 = __CLASS__ . '::update010';
     protected const RELEASE019_UPDATE011 = __CLASS__ . '::update011';
     protected const RELEASE019_UPDATE012 = __CLASS__ . '::update012';
+    protected const RELEASE019_UPDATE013 = __CLASS__ . '::update013';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_STRUCTURE       => [
@@ -56,6 +57,10 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE010          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update010',
+            ],
+            self::RELEASE019_UPDATE013          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update013',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -399,5 +404,21 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
         ]);
 
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.12', self::RELEASE019_UPDATE012);
+    }
+
+    /**
+     * document positions: field active (feature documentPositionActive)
+     */
+    public function update013(): void
+    {
+        Setup_SchemaTool::updateSchema([
+            Sales_Model_DocumentPosition_Credit::class,
+            Sales_Model_DocumentPosition_Delivery::class,
+            Sales_Model_DocumentPosition_Invoice::class,
+            Sales_Model_DocumentPosition_Offer::class,
+            Sales_Model_DocumentPosition_Order::class,
+            Sales_Model_DocumentPosition_PurchaseInvoice::class,
+        ]);
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.13', self::RELEASE019_UPDATE013);
     }
 }

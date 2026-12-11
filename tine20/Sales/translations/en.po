@@ -2737,3 +2737,9 @@ msgstr "(without product)"
 
 msgid "Show inactive"
 msgstr "Show inactive"
+
+msgid "Active Document Positions"
+msgstr "Active Document Positions"
+
+msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
+msgstr "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."

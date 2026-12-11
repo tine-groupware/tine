@@ -347,7 +347,9 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
                 ->build();
 
         // see \Sales_Model_Document_Abstract::calculatePrices $documentPriceType
-        if (null !== $this->{self::FLD_POSITIONS}->find(Sales_Model_DocumentPosition_Abstract::FLD_UNIT_PRICE_TYPE, Sales_Config::PRICE_TYPE_NET)) {
+        $netPosition = $this->getActivePositions()
+            ->find(Sales_Model_DocumentPosition_Abstract::FLD_UNIT_PRICE_TYPE, Sales_Config::PRICE_TYPE_NET);
+        if (null !== $netPosition) {
             $documentPriceType = Sales_Config::PRICE_TYPE_NET;
         } else {
             $documentPriceType = Sales_Config::PRICE_TYPE_GROSS;
@@ -626,7 +628,7 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
         $lineCounter = 0;
         $linePrefix = Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_('Row') . ' ';
         /** @var Sales_Model_DocumentPosition_Invoice $position */
-        foreach ($this->{self::FLD_POSITIONS} as $position) {
+        foreach ($this->getActivePositions() as $position) {
             ++$lineCounter;
             if (Sales_Model_DocumentPosition_Invoice::POS_TYPE_PRODUCT !== $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}) {
                 continue;

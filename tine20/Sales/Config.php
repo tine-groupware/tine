@@ -283,6 +283,15 @@ class Sales_Config extends Tinebase_Config_Abstract
      */
     const FEATURE_ORDERCONFIRMATIONS_MODULE = 'orderConfirmationsModule';
 
+    /**
+     * positions of the documents can be (de)activated in the client: inactive positions are not exported, not in the
+     * eDocument and not in the sums (see Sales_Model_DocumentPosition_Abstract::isActive()) - also when the feature is
+     * switched off again (then they can't be activated anymore)
+     *
+     * @var string
+     */
+    public const FEATURE_DOCUMENT_POSITION_ACTIVE = 'documentPositionActive';
+
     const DISPATCH_HISTORY_TYPES = 'dispatchHistoryType';
 
     const ATTACHED_DOCUMENT_TYPES = 'attachedDocumentTypes';
@@ -1733,6 +1742,14 @@ VAT ID of the service recipient: { vatid }',
                     self::DESCRIPTION                       => 'Purchase Invoice Module',
                     self::TYPE                              => self::TYPE_BOOL,
                     self::DEFAULT_STR                       => true,
+                ],
+                self::FEATURE_DOCUMENT_POSITION_ACTIVE  => [
+                    self::LABEL                             => 'Active Document Positions',
+                    //_('Active Document Positions')
+                    self::DESCRIPTION                       => 'Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums.',
+                    //_('Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums.')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => false,
                 ],
             ],
             self::DEFAULT_STR => [],

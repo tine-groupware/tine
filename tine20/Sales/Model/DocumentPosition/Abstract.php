@@ -59,6 +59,9 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
     const FLD_EVAL_DIM_COST_BEARER = 'eval_dim_cost_bearer'; // aus document od. item übernehmen, config bestimmt wer vorfahrt hat, und ob user überschreiben kann
     const FLD_REVERSAL = 'reversal';
     const FLD_IS_REVERSED = 'is_reversed';
+    // inactive positions are not exported, not in the eDocument and not in the sums, see isActive() - the feature
+    // Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE shows the field in the client
+    public const FLD_ACTIVE = 'active';
 
     //const FLD_XPROPS = 'xprops'; // z.B. entfaltungsart von Bundle od. Set merken
 
@@ -470,6 +473,25 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                     self::READ_ONLY                     => true,
                 ],
             ],
+            // NOTE: without the feature the field is not in the client (grid, dialog, filter) - but it keeps its
+            //       effect (see isActive()): the feature can be switched at runtime, documents don't change
+            self::FLD_ACTIVE                    => [
+                self::LABEL                         => 'Active', // _('Active')
+                self::TYPE                          => self::TYPE_BOOLEAN,
+                self::DEFAULT_VAL                   => true,
+                self::VALIDATORS                    => [
+                    Zend_Filter_Input::ALLOW_EMPTY      => true,
+                    Zend_Filter_Input::DEFAULT_VALUE    => true,
+                ],
+                self::UI_CONFIG                     => [
+                    self::UI_CONFIG_FEATURE             => [
+                        self::APP_NAME                      => Sales_Config::APP_NAME,
+                        self::UI_CONFIG_FEATURE             => Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE,
+                    ],
+                    // a state of the position, toggled in the positions grid
+                    self::UI_CONFIG_SWITCH              => true,
+                ],
+            ],
         ]
     ];
 
@@ -624,6 +646,17 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
         } elseif ($reversalOfReversal || $transition->{Sales_Model_DocumentPosition_TransitionSource::FLD_IS_REVERSAL}) {
             $this->computePrice();
         }
+    }
+
+    /**
+     * an inactive position is not exported, not in the eDocument and not in the sums of the document
+     *
+     * NOTE: also without the feature Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE (it only shows the field in the
+     *       client): documents with inactive positions stay as they are and can be recalculated
+     */
+    public function isActive(): bool
+    {
+        return null === $this->{self::FLD_ACTIVE} || (bool)$this->{self::FLD_ACTIVE};
     }
 
     public function isProduct(): bool
