@@ -17,6 +17,7 @@ class Sales_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE001 = __CLASS__ . '::update001';
     protected const RELEASE020_UPDATE002 = __CLASS__ . '::update002';
     protected const RELEASE020_UPDATE003 = __CLASS__ . '::update003';
+    protected const RELEASE020_UPDATE004 = __CLASS__ . '::update004';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -27,6 +28,10 @@ class Sales_Setup_Update_20 extends Setup_Update_Abstract
             self::RELEASE020_UPDATE003          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update003',
+            ],
+            self::RELEASE020_UPDATE004          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update004',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -97,5 +102,36 @@ class Sales_Setup_Update_20 extends Setup_Update_Abstract
         ]);
 
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '20.3', self::RELEASE020_UPDATE003);
+    }
+
+    /**
+     * product aggregates (products of contracts) get the number of the invoice position they fill and a quota
+     */
+    public function update004(): void
+    {
+        if (!$this->_backend->columnExists('invoice_position_number', 'sales_product_agg')) {
+            $this->_backend->addCol('sales_product_agg', new Setup_Backend_Schema_Field_Xml(
+                '<field>
+                    <name>invoice_position_number</name>
+                    <type>text</type>
+                    <length>255</length>
+                    <notnull>false</notnull>
+                </field>'
+            ));
+        }
+        if (!$this->_backend->columnExists('quota', 'sales_product_agg')) {
+            $this->_backend->addCol('sales_product_agg', new Setup_Backend_Schema_Field_Xml(
+                '<field>
+                    <name>quota</name>
+                    <type>float</type>
+                    <notnull>false</notnull>
+                </field>'
+            ));
+        }
+        if ($this->getTableVersion('sales_product_agg') < 8) {
+            $this->setTableVersion('sales_product_agg', 8);
+        }
+
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '20.4', self::RELEASE020_UPDATE004);
     }
 }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <application>
     <name>Sales</name>
-    <version>20.3</version>
+    <version>20.4</version>
     <order>50</order>
     <status>enabled</status>
     <tables>
@@ -55,7 +55,7 @@
         </table>
         <table>
             <name>sales_product_agg</name>
-            <version>7</version>
+            <version>8</version>
             <declaration>
                 <field>
                     <name>id</name>
@@ -153,6 +153,17 @@
                 <field>
                     <name>json_attributes</name>
                     <type>text</type>
+                </field>
+                <field>
+                    <name>invoice_position_number</name>
+                    <type>text</type>
+                    <length>255</length>
+                    <notnull>false</notnull>
+                </field>
+                <field>
+                    <name>quota</name>
+                    <type>float</type>
+                    <notnull>false</notnull>
                 </field>
                 <index>
                     <name>id</name>

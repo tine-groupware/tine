@@ -16,6 +16,17 @@
 class Sales_Model_ProductAggregate extends Sales_Model_Accountable_Abstract
 {
     /**
+     * auto invoices: the number (pos_number) of the invoice position that gets the quantity of the billables of this
+     * product aggregate (see Sales_Controller_Invoice::_fillPositionQuantitiesOfProductAggregates())
+     */
+    public const FLD_INVOICE_POSITION_NUMBER = 'invoice_position_number';
+
+    /**
+     * auto invoices: subtracted from the quantity that is filled into the invoice position, in the unit of the position
+     */
+    public const FLD_QUOTA = 'quota';
+
+    /**
      * if this is billed the first time, this is true
      * 
      * @var boolean
@@ -122,6 +133,21 @@ class Sales_Model_ProductAggregate extends Sales_Model_Accountable_Abstract
                 'type' => 'date',
                 'label'      => 'End Date',    // _('End Date')
             ),
+            self::FLD_INVOICE_POSITION_NUMBER => [
+                'label'        => 'Invoice Pos.', // _('Invoice Pos.')
+                'type'         => 'string',
+                'length'       => 255,
+                'nullable'     => true,
+                'validators'   => [Zend_Filter_Input::ALLOW_EMPTY => true],
+                'inputFilters' => ['Zend_Filter_Empty' => null],
+            ],
+            self::FLD_QUOTA => [
+                'label'        => 'Quota', // _('Quota')
+                'type'         => 'float',
+                'nullable'     => true,
+                'validators'   => [Zend_Filter_Input::ALLOW_EMPTY => true],
+                'inputFilters' => ['Zend_Filter_Empty' => null],
+            ],
             'json_attributes'   => array(
                 'type'          => 'json',
                 'default'       => NULL,
