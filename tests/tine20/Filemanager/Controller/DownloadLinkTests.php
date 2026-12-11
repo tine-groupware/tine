@@ -54,6 +54,24 @@ class Filemanager_Controller_DownloadLinkTests extends TestCase
         return $downloadLink;
     }
     
+    /**
+     * the right to create download links can be assigned to roles - it was missing in getAllApplicationRights(), so
+     * the role dialog didn't offer it
+     */
+    public function testCreateDownloadLinksRightIsAssignable(): void
+    {
+        // every right with a description can be assigned
+        $this->assertSame([], array_values(array_diff(
+            array_keys(Filemanager_Acl_Rights::getTranslatedRightDescriptions()),
+            Filemanager_Acl_Rights::getInstance()->getAllApplicationRights()
+        )));
+
+        $filemanager = array_values(array_filter((new Admin_Frontend_Json())->getAllRoleRights(),
+            fn($application) => 'Filemanager' === $application['text']))[0];
+        $this->assertContains(Filemanager_Acl_Rights::CREATE_DOWNLOADLINKS,
+            array_column($filemanager['children'], 'right'));
+    }
+
     public function testCreateDownloadLinkExpiryTime()
     {
         $downloadLink = $this->testCreateDownloadLink();
