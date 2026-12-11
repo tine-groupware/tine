@@ -30,6 +30,24 @@ class HumanResources_Config extends Tinebase_Config_Abstract
     const WTR_CORRECTION_STATUS_ACCEPTED = 'ACCEPTED';
     const WTR_CORRECTION_STATUS_DECLINED = 'DECLINED';
 
+    const QUALIFICATION_ASSIGNMENT_STATUS = 'qualificationAssignmentStatus';
+    const QUALIFICATION_ASSIGNMENT_STATUS_STATED = 'STATED';
+    const QUALIFICATION_ASSIGNMENT_STATUS_PLANNED = 'PLANNED';
+    const QUALIFICATION_ASSIGNMENT_STATUS_IN_PROGRESS = 'IN_PROGRESS';
+    const QUALIFICATION_ASSIGNMENT_STATUS_ACQUIRED = 'ACQUIRED';
+    const QUALIFICATION_ASSIGNMENT_STATUS_SUPERSEDED = 'SUPERSEDED';
+    const QUALIFICATION_ASSIGNMENT_STATUS_REVOKED = 'REVOKED';
+
+    const QUALIFICATION_VALIDITY = 'qualificationValidity';
+    const QUALIFICATION_VALIDITY_VALID = 'VALID';
+    const QUALIFICATION_VALIDITY_EXPIRING = 'EXPIRING';
+    const QUALIFICATION_VALIDITY_EXPIRED = 'EXPIRED';
+
+    /**
+     * group reminded of expiring qualifications of contacts without responsibles
+     */
+    const QUALIFICATION_REMINDER_GROUP = 'qualificationReminderGroup';
+
     /**
      * Default Feast Calendar (used for tailoring datepicker)
      * @var string
@@ -70,6 +88,20 @@ class HumanResources_Config extends Tinebase_Config_Abstract
      * @string
      */
     const FEATURE_REVENUE_ANALYSIS = 'revenueAnalysis';
+
+    /**
+     * qualifications / certificates of employees
+     *
+     * @string
+     */
+    const FEATURE_QUALIFICATIONS = 'featureQualifications';
+
+    /**
+     * qualifications / certificates can also be assigned to contacts (e.g. freelancers, volunteers)
+     *
+     * @string
+     */
+    const FEATURE_QUALIFICATIONS_CONTACTS = 'featureQualificationsContacts';
 
     const EMPLOYEE_DEFAULT_AR_WT_DEVICE_ID = 'emplyoeeDefaultARWTDeviceId';
     const EMPLOYEE_DEFAULT_AR_PT_DEVICE_ID = 'emplyoeeDefaultARPTDeviceId';
@@ -159,6 +191,67 @@ class HumanResources_Config extends Tinebase_Config_Abstract
                 'default' => self::WTR_CORRECTION_STATUS_REQUESTED,
             )
         ),
+        self::QUALIFICATION_ASSIGNMENT_STATUS => [
+            //_('Qualification Status')
+            self::LABEL                 => 'Qualification Status',
+            //_('Possible status of the qualifications of a person')
+            self::DESCRIPTION           => 'Possible status of the qualifications of a person',
+            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::DEFAULT_STR           => [
+                'records' => [
+                    // _('Stated')
+                    ['id' => self::QUALIFICATION_ASSIGNMENT_STATUS_STATED, 'value' => 'Stated', 'system' => true],
+                    // _('Planned')
+                    ['id' => self::QUALIFICATION_ASSIGNMENT_STATUS_PLANNED, 'value' => 'Planned', 'system' => true],
+                    // _('In progress')
+                    ['id' => self::QUALIFICATION_ASSIGNMENT_STATUS_IN_PROGRESS, 'value' => 'In progress',
+                        'system' => true],
+                    // _('Acquired')
+                    ['id' => self::QUALIFICATION_ASSIGNMENT_STATUS_ACQUIRED, 'value' => 'Acquired', 'system' => true],
+                    // _('Superseded')
+                    ['id' => self::QUALIFICATION_ASSIGNMENT_STATUS_SUPERSEDED, 'value' => 'Superseded',
+                        'system' => true],
+                    // _('Revoked')
+                    ['id' => self::QUALIFICATION_ASSIGNMENT_STATUS_REVOKED, 'value' => 'Revoked', 'system' => true],
+                ],
+                'default' => self::QUALIFICATION_ASSIGNMENT_STATUS_ACQUIRED,
+            ],
+        ],
+        self::QUALIFICATION_VALIDITY => [
+            //_('Qualification Validity')
+            self::LABEL                 => 'Qualification Validity',
+            //_('Validity of the qualifications of persons')
+            self::DESCRIPTION           => 'Validity of the qualifications of persons',
+            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::DEFAULT_STR           => [
+                'records' => [
+                    // _('Valid')
+                    ['id' => self::QUALIFICATION_VALIDITY_VALID, 'value' => 'Valid', 'system' => true],
+                    // _('Expires soon')
+                    ['id' => self::QUALIFICATION_VALIDITY_EXPIRING, 'value' => 'Expires soon', 'system' => true],
+                    // _('Expired')
+                    ['id' => self::QUALIFICATION_VALIDITY_EXPIRED, 'value' => 'Expired', 'system' => true],
+                ],
+            ],
+        ],
+        self::QUALIFICATION_REMINDER_GROUP => [
+            //_('Qualification Reminder Group')
+            self::LABEL                 => 'Qualification Reminder Group',
+            //_('Group reminded of expiring qualifications of contacts, if the qualification has no responsibles')
+            self::DESCRIPTION           => 'Group reminded of expiring qualifications of contacts, if the qualification has no responsibles',
+            // the value is the id of the group, the admin module shows a group picker
+            self::TYPE                  => self::TYPE_RECORD,
+            self::OPTIONS               => [
+                self::APPLICATION_NAME      => Tinebase_Config::APP_NAME,
+                self::MODEL_NAME            => 'Group',
+            ],
+            self::TYPE_RECORD_CONTROLLER => Tinebase_Controller_Group::class,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::DEFAULT_STR           => null,
+        ],
         self::DEFAULT_FEAST_CALENDAR => array(
             // _('Default Holiday Calendar')
             self::LABEL                 => 'Default Holiday Calendar',
@@ -240,6 +333,22 @@ class HumanResources_Config extends Tinebase_Config_Abstract
                     //_('Enable Revenue Analytics')
                     self::DESCRIPTION           => 'Activate to enable revenue analytics',
                     //_('Activate to enable revenue analytics')
+                    self::TYPE                  => self::TYPE_BOOL,
+                    self::DEFAULT_STR           => false,
+                ],
+                self::FEATURE_QUALIFICATIONS => [
+                    self::LABEL                 => 'Enable Qualifications',
+                    //_('Enable Qualifications')
+                    self::DESCRIPTION           => 'Activate to manage qualifications and certificates of employees',
+                    //_('Activate to manage qualifications and certificates of employees')
+                    self::TYPE                  => self::TYPE_BOOL,
+                    self::DEFAULT_STR           => false,
+                ],
+                self::FEATURE_QUALIFICATIONS_CONTACTS => [
+                    self::LABEL                 => 'Enable Qualifications of Contacts',
+                    //_('Enable Qualifications of Contacts')
+                    self::DESCRIPTION           => 'Activate to assign qualifications also to contacts, e.g. freelancers or volunteers',
+                    //_('Activate to assign qualifications also to contacts, e.g. freelancers or volunteers')
                     self::TYPE                  => self::TYPE_BOOL,
                     self::DEFAULT_STR           => false,
                 ],

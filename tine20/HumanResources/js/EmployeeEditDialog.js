@@ -588,10 +588,19 @@ Tine.HumanResources.EmployeeEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
             tabs.push(this.inventoryGridPanel);
         }
 
+        if (this.app.featureEnabled('featureQualifications')) {
+            this.qualificationGridPanel = new Tine.HumanResources.QualificationHolderGridPanel({
+                editDialog: this,
+                holderModel: 'HumanResources_Model_Employee',
+                disabled: !this.record.id
+            });
+        }
+
         tabs = tabs.concat([
             this.contractGridPanel,
             this.vacationGridPanel,
             this.sicknessGridPanel,
+            ...(this.qualificationGridPanel ? [this.qualificationGridPanel] : []),
             this.activitiesTabPanel = new Tine.widgets.activities.ActivitiesTabPanel({
                 app: this.appName,
                 record_id: this.record.id,

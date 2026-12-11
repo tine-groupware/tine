@@ -25,8 +25,9 @@ Starten Sie die Anwendung über das Anwendungsmenü, indem Sie dort HumanResourc
 - [Tägliche Arbeitszeitberichte](#tagliche-arbeitszeitberichte) und [Monatliche Arbeitszeitberichte](#monatliche-arbeitszeitberichte)
 - [Abwesenheiten](#abwesenheiten) – alle Abwesenheiten als Liste
 - [Abwesenheitsplanung](#abwesenheitsplanung) – Abwesenheiten als Matrix
+- [Qualifikationen](#qualifikationen) – Katalog der Qualifikationen und Nachweise der Personen
 
-Welche Module Sie sehen, hängt von Ihren Rechten und den aktivierten Funktionen ab (siehe [Administration – HumanResources](oa_Admin.md/#humanresources)). Die Abwesenheitsplanung gibt es nur mit der Funktion Arbeitszeiterfassung. Ist die Funktion Umsatzanalyse aktiviert, kommt das Modul [Umsatzanalyse](#umsatzanalyse) hinzu.
+Welche Module Sie sehen, hängt von Ihren Rechten und den aktivierten Funktionen ab (siehe [Administration – HumanResources](oa_Admin.md/#humanresources)). Die Abwesenheitsplanung gibt es nur mit der Funktion Arbeitszeiterfassung. Die Qualifikationen gibt es nur mit der gleichnamigen Funktion. Ist die Funktion Umsatzanalyse aktiviert, kommt das Modul [Umsatzanalyse](#umsatzanalyse) hinzu.
 
 <a id="ctx:HumanResources.MainScreen.Employee.FavoritesPicker"></a>
 Die Favoriten wechseln je nach Modul. Unter Mitarbeitende zeigt Alle Angestellten alle Mitarbeitenden, auch die bereits ausgeschiedenen, Zur Zeit angestellt nur die mit einem aktuell laufenden Vertrag. Weitere Favoriten gibt es z. B. für Personalkonten (Alle Konten), Abteilungen (Alle Abteilungen), Abwesenheiten (Alle Abwesenheiten, Alle Abwesenheiten dieses Jahr, Alle Abwesenheiten nächstes Jahr) und für offene Anträge auf Arbeitszeitkorrektur in den Arbeitszeitberichten.
@@ -240,6 +241,8 @@ Im Block bzw. Reiter Auswertungsdimensionen ordnen Sie die Person z. B. einer Ko
     Welche Kostenstellen es gibt, legt Ihr Unternehmen fest. Sie werden in den Stammdaten als Auswertungsdimension gepflegt.
 
 Ist die Anwendung Inventarisierung aktiv, zeigt der Reiter Inventar die Inventargegenstände, die der Person zugeordnet sind.
+
+Mit der Funktion Qualifikationen zeigt der Reiter Qualifikationen die Qualifikationen, Zertifikate und Schulungen der Person (siehe [Qualifikationen](#qualifikationen-der-mitarbeitenden-und-kontakte)).
 
 <!--Arbeitsverträge-->
 ### Verträge { data-ctx="/HumanResources/EditDialog/Employee/Contract" }
@@ -550,3 +553,76 @@ Die DataFox-Terminals werden über die Anwendung [DFCom](xa_DFCom.md) verschlüs
 ## Umsatzanalyse { data-ctx="/HumanResources/MainScreen/RevenueAnalysis" }
 
 Mit der Funktion Umsatzanalyse zeigt das gleichnamige Modul für einen Zeitraum je Person das Umsatzziel (aus dem Jährlichen Umsatzziel des Vertrags), den erfassten und den abgerechneten Umsatz sowie Soll- und erfasste Arbeitszeit, jeweils absolut und in Prozent. Mit Export laden Sie die Daten herunter.
+
+<!--Weiterbildungen-->
+<!--Zertifikate-->
+<!--Schulungen-->
+## Qualifikationen
+
+Mit der Funktion Qualifikationen halten Sie nach, welche Qualifikationen, Zertifikate und Schulungen Mitarbeitende haben und wann sie ablaufen, z. B. Ersthelfer-Ausbildung, Staplerschein oder Präventionsschulung. Die Qualifikationen pflegen Sie in Katalogen, den Personen ordnen Sie sie als Nachweise zu. Läuft ein Nachweis ab, erinnert {{ branding.title }} rechtzeitig per E-Mail.
+
+Ist zusätzlich die Funktion Qualifikationen von Kontakten aktiviert, können Sie Qualifikationen auch Kontakten des Adressbuchs zuordnen, z. B. Freiberufler*innen oder Ehrenamtlichen, die keine Mitarbeitenden sind. Beide Funktionen schaltet der Betrieb Ihrer Installation (siehe [Administration – HumanResources](oa_Admin.md/#humanresources)).
+
+Links unter Module finden Sie den Bereich Qualifikationen mit den Modulen [Katalog](#qualifikationskatalog) und [Nachweise](#nachweise).
+
+### Qualifikationskatalog { data-ctx="/HumanResources/MainScreen/Qualification" }
+
+Die Qualifikationen liegen in Katalogen. Bei der Installation wird der gemeinsame Katalog Qualifications angelegt, weitere Kataloge legen Sie in der Baumansicht links an. Über die Zugriffsrechte eines Katalogs steuern Sie, wer seine Qualifikationen und die Nachweise dazu sehen und bearbeiten darf. So können Sie z. B. die Präventionsschulung in einen Katalog legen, den auch Ehrenamtliche sehen, und andere Qualifikationen in einen Katalog nur für die Personalabteilung.
+
+<a id="ctx:HumanResources.EditDialog.Qualification"></a>
+Mit Qualifikation hinzufügen legen Sie eine Qualifikation an:
+
+- Name und Abkürzung der Qualifikation, Beschreibung, URL (z. B. zu Unterlagen oder zum Anbieter) und Aussteller.
+- Gültigkeit (Monate): wie lange ein Nachweis gültig ist. Beim Nachweis wird daraus Gültig bis vorbelegt. Leer bedeutet unbefristet.
+- Erinnerung (Tage vor Ablauf): wie viele Tage vor dem Ablauf erinnert wird und ab wann ein Nachweis als „läuft bald ab“ gilt. Vorgegeben sind 60 Tage.
+- Kontakten zuordenbar: die Qualifikation darf auch Kontakten zugeordnet werden (nur mit der Funktion Qualifikationen von Kontakten).
+- Inhaber*in erinnern: die Person, der die Qualifikation zugeordnet ist, wird ebenfalls an den Ablauf erinnert. Schalten Sie das aus, wenn nur die Verantwortlichen erinnert werden sollen.
+- Verantwortliche: Benutzer*innen und Gruppen, die an ablaufende Nachweise erinnert werden, z. B. die Themenverantwortlichen für Arbeitssicherheit.
+
+Kategorien wie Pflichtschulung oder Sprachkenntnisse vergeben Sie als Tags. Eine Qualifikation, die noch Personen zugeordnet ist, können Sie nicht löschen.
+
+### Nachweise { data-ctx="/HumanResources/MainScreen/QualificationAssignment" }
+
+Das Modul Nachweise zeigt die Qualifikationen aller Personen, die Sie sehen dürfen. Über die Filterleiste suchen Sie z. B. nach Qualifikation, Status oder Gültigkeit, die Favoriten Bald ablaufende Qualifikationen und Abgelaufene Qualifikationen zeigen, wo Handlungsbedarf besteht. In der Spalte Gültig bis sind abgelaufene Nachweise rot und bald ablaufende orange markiert.
+
+<a id="ctx:HumanResources.EditDialog.QualificationAssignment"></a>
+Im Dialog eines Nachweises legen Sie fest:
+
+- Qualifikation aus dem Katalog.
+- Art des/der Inhaber*in und Inhaber*in: Mitarbeitende oder – mit der Funktion Qualifikationen von Kontakten – ein Kontakt. Gehört der Kontakt zu Mitarbeitenden, ordnen Sie die Qualifikation den Mitarbeitenden zu.
+- Status: Angegeben (von der Person angegeben, noch nicht belegt), Geplant, In Arbeit, Erworben, Abgelöst (durch einen neueren Nachweis) oder Widerrufen.
+- Erworben am und Gültig bis: Gültig bis wird aus Erworben am und der Gültigkeit der Qualifikation vorbelegt, Sie können es ändern. Leer bedeutet unbefristet.
+- Zertifikatsnummer, Aussteller, Kosten und Stunden der Schulung.
+- Vorgänger: der vorherige Nachweis, wenn eine Qualifikation erneuert wurde. Setzen Sie den Status des alten Nachweises auf Abgelöst, damit er nicht mehr als abgelaufen erscheint.
+
+Das Zertifikat selbst legen Sie als Anhang ab.
+
+Die Gültigkeit eines Nachweises ergibt sich aus Gültig bis: gültig, läuft bald ab (innerhalb der Erinnerungstage der Qualifikation) oder abgelaufen. Abgelöste und widerrufene Nachweise zählen nicht.
+
+#### Qualifikationen der Mitarbeitenden und Kontakte { data-ctx="/HumanResources/EditDialog/Employee/QualificationsGrid" }
+
+Im Dialog der Mitarbeitenden zeigt der Reiter Qualifikationen die Nachweise der Person, dort legen Sie auch neue an. Mit der Funktion Qualifikationen von Kontakten gibt es diesen Reiter auch im Kontaktdialog des Adressbuchs.
+
+<a id="ctx:Addressbook.EditDialog.Contact.QualificationsGrid"></a>
+
+#### Zugriffsrechte
+
+Für einen Nachweis brauchen Sie Rechte auf beiden Seiten:
+
+| | Sehen | Bearbeiten |
+|---|---|---|
+| Katalog der Qualifikation | Lesen | Bearbeiten |
+| Mitarbeitende | Basisdaten von Mitarbeitenden sehen (oder Eigene Daten sehen für die eigenen Nachweise) | Mitarbeitende bearbeiten |
+| Kontakt | Lesen im Adressbuch des Kontakts | Bearbeiten im Adressbuch des Kontakts |
+
+Die Rechte für Mitarbeitende kommen aus den [Zugriffsrechten der Abteilung](#zugriffsrechte-der-abteilung), das Anwendungsrecht Alle Mitarbeitenden verwalten gilt für alle Mitarbeitenden. Mit dem Recht Eigene Daten sehen haben Mitarbeitende Zugriff auf ihre eigenen Nachweise – aus den Katalogen, die sie lesen dürfen.
+
+#### Erinnerungen
+
+Einmal täglich prüft {{ branding.title }} die Nachweise und erinnert per E-Mail, sobald ein Nachweis bald abläuft – einmal je Ablaufdatum. Erinnert werden:
+
+- die Inhaber*in, wenn Inhaber*in erinnern an der Qualifikation aktiviert ist und die Person ein Benutzerkonto hat,
+- die Verantwortlichen der Qualifikation,
+- wenn die Qualifikation keine Verantwortlichen hat: bei Mitarbeitenden die Vorgesetzte bzw. der Vorgesetzte, bei Kontakten die Erinnerungsgruppe aus den Einstellungen der Anwendung (siehe [Administration – HumanResources](oa_Admin.md/#humanresources)).
+
+Ändern Sie Gültig bis, z. B. nach einer Verlängerung, wird zum neuen Ablaufdatum wieder erinnert.

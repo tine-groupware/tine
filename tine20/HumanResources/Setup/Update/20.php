@@ -17,12 +17,24 @@ class HumanResources_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE001 = __CLASS__ . '::update001';
     protected const RELEASE020_UPDATE002 = __CLASS__ . '::update002';
     protected const RELEASE020_UPDATE003 = __CLASS__ . '::update003';
+    protected const RELEASE020_UPDATE004 = __CLASS__ . '::update004';
+    protected const RELEASE020_UPDATE005 = __CLASS__ . '::update005';
+    protected const RELEASE020_UPDATE006 = __CLASS__ . '::update006';
+    protected const RELEASE020_UPDATE007 = __CLASS__ . '::update007';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_STRUCTURE     => [
             self::RELEASE020_UPDATE001          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update001',
+            ],
+            self::RELEASE020_UPDATE004          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update004',
+            ],
+            self::RELEASE020_UPDATE006          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update006',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -37,6 +49,14 @@ class HumanResources_Setup_Update_20 extends Setup_Update_Abstract
             self::RELEASE020_UPDATE003          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update003',
+            ],
+            self::RELEASE020_UPDATE005          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update005',
+            ],
+            self::RELEASE020_UPDATE007          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update007',
             ],
         ],
     ];
@@ -116,6 +136,53 @@ class HumanResources_Setup_Update_20 extends Setup_Update_Abstract
         unset($raii);
 
         $this->addApplicationUpdate(HumanResources_Config::APP_NAME, '20.3', self::RELEASE020_UPDATE003);
+    }
+
+    /**
+     * qualifications / certificates of employees and contacts
+     */
+    public function update004(): void
+    {
+        Setup_SchemaTool::updateSchema([
+            HumanResources_Model_Qualification::class,
+            HumanResources_Model_QualificationResponsible::class,
+            HumanResources_Model_QualificationAssignment::class,
+        ]);
+
+        $this->addApplicationUpdate(HumanResources_Config::APP_NAME, '20.4', self::RELEASE020_UPDATE004);
+    }
+
+    /**
+     * default qualification catalog
+     */
+    public function update005(): void
+    {
+        HumanResources_Setup_Initialize::createQualificationCatalog();
+
+        $this->addApplicationUpdate(HumanResources_Config::APP_NAME, '20.5', self::RELEASE020_UPDATE005);
+    }
+
+    /**
+     * reminders of the qualifications of persons
+     */
+    public function update006(): void
+    {
+        Setup_SchemaTool::updateSchema([
+            HumanResources_Model_QualificationAssignment::class,
+        ]);
+
+        $this->addApplicationUpdate(HumanResources_Config::APP_NAME, '20.6', self::RELEASE020_UPDATE006);
+    }
+
+    /**
+     * scheduler task of the reminders and favorites of the qualifications of persons
+     */
+    public function update007(): void
+    {
+        HumanResources_Scheduler_Task::addQualificationReminders(Tinebase_Core::getScheduler());
+        HumanResources_Setup_Initialize::addQualificationPersistentFilters();
+
+        $this->addApplicationUpdate(HumanResources_Config::APP_NAME, '20.7', self::RELEASE020_UPDATE007);
     }
 
     /**

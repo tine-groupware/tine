@@ -94,6 +94,51 @@ msgstr "Abgewiesen"
 msgid "Working Time Correction Status"
 msgstr "Arbeitszeitkorrektur Status"
 
+msgid "Qualification Status"
+msgstr "Qualifikationsstatus"
+
+msgid "Possible status of the qualifications of a person"
+msgstr "Mögliche Status der Qualifikationen einer Person"
+
+msgid "Stated"
+msgstr "Angegeben"
+
+msgid "Planned"
+msgstr "Geplant"
+
+msgid "In progress"
+msgstr "In Arbeit"
+
+msgid "Acquired"
+msgstr "Erworben"
+
+msgid "Superseded"
+msgstr "Abgelöst"
+
+msgid "Revoked"
+msgstr "Widerrufen"
+
+msgid "Qualification Validity"
+msgstr "Gültigkeit der Qualifikation"
+
+msgid "Validity of the qualifications of persons"
+msgstr "Gültigkeit der Qualifikationen von Personen"
+
+msgid "Valid"
+msgstr "Gültig"
+
+msgid "Expires soon"
+msgstr "Läuft bald ab"
+
+msgid "Expired"
+msgstr "Abgelaufen"
+
+msgid "Qualification Reminder Group"
+msgstr "Erinnerungsgruppe für Qualifikationen"
+
+msgid "Group reminded of expiring qualifications of contacts, if the qualification has no responsibles"
+msgstr "Gruppe, die an ablaufende Qualifikationen von Kontakten erinnert wird, wenn die Qualifikation keine Verantwortlichen hat"
+
 msgid "Default Holiday Calendar"
 msgstr "Standard-Feiertagskalender"
 
@@ -145,6 +190,18 @@ msgstr "Umsatzanalyse aktivieren"
 msgid "Activate to enable revenue analytics"
 msgstr "Aktivieren Sie diese Option, um die Umsatzanalyse zu ermöglichen"
 
+msgid "Enable Qualifications"
+msgstr "Qualifikationen aktivieren"
+
+msgid "Activate to manage qualifications and certificates of employees"
+msgstr "Aktivieren, um Qualifikationen und Zertifikate von Mitarbeitenden zu verwalten"
+
+msgid "Enable Qualifications of Contacts"
+msgstr "Qualifikationen von Kontakten aktivieren"
+
+msgid "Activate to assign qualifications also to contacts, e.g. freelancers or volunteers"
+msgstr "Aktivieren, um Qualifikationen auch Kontakten zuzuordnen, z.B. Freiberufler*innen oder Ehrenamtlichen"
+
 msgid "Vacation expires"
 msgstr "Urlaub verfällt"
 
@@ -187,97 +244,15 @@ msgstr "Tagesgeschäft"
 msgid "The holiday calendar can not be changed and the working time scheme can not be replaced by another one, as there are cleared working time reports in the period of the contract."
 msgstr "Der Feiertagskalender kann nicht geändert und das Arbeitszeitschema nicht durch ein anderes ersetzt werden, da im Zeitraum des Vertrags bereits abgerechnete Arbeitszeitberichte vorliegen."
 
-msgid "The period of the contract can not be reduced such that cleared working time reports are outside of it."
-msgstr "Der Zeitraum des Vertrags kann nicht so verkürzt werden, dass bereits abgerechnete Arbeitszeitberichte außerhalb liegen."
-
 #, php-format
 msgid "The vacation days can not be reduced to %1$d: In %2$d %3$d vacation days are requested or accepted already, but only %4$d vacation days would be available."
 msgstr "Die Urlaubstage können nicht auf %1$d verringert werden: Im Jahr %2$d sind bereits %3$d Urlaubstage beantragt oder genehmigt, es stünden aber nur %4$d Urlaubstage zur Verfügung."
 
-msgid "A version of a working time scheme has to be valid from the first day of a month."
-msgstr "Eine Version eines Arbeitszeitschemas muss ab dem ersten Tag eines Monats gültig sein."
+msgid "Contract not editable"
+msgstr "Vertrag nicht bearbeitbar"
 
-msgid "There are two versions of the working time scheme valid from the same date."
-msgstr "Es gibt zwei Versionen des Arbeitszeitschemas, die ab demselben Datum gültig sind."
-
-#, php-format
-msgid "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from %s on only."
-msgstr "Mit diesem Arbeitszeitschema gibt es bereits abgerechnete Arbeitszeitberichte. Änderungen sind nur mit einer Version möglich, die ab dem %s gültig ist."
-
-#, php-format
-msgid "There are cleared working time reports with this working time scheme. Changes need a new contract valid from %s on."
-msgstr "Mit diesem Arbeitszeitschema gibt es bereits abgerechnete Arbeitszeitberichte. Für Änderungen ist ein neuer Vertrag ab dem %s nötig."
-
-msgid "Only shared working time schemes can have versions."
-msgstr "Nur gemeinsame Arbeitszeitschemata können Versionen haben."
-
-msgid "Working time scheme not editable"
-msgstr "Arbeitszeitschema nicht bearbeitbar"
-
-msgid "Versions"
-msgstr "Versionen"
-
-msgid "GENDER_Working time scheme version"
-msgstr "female"
-
-msgid "Working time scheme version"
-msgid_plural "Working time scheme versions"
-msgstr[0] "Arbeitszeitschema-Version"
-msgstr[1] "Arbeitszeitschema-Versionen"
-
-msgid "Valid from"
-msgstr "Gültig ab"
-
-msgid "Previous version"
-msgstr "Vorherige Version"
-
-msgid "Next version"
-msgstr "Nächste Version"
-
-msgid "Remove version"
-msgstr "Version entfernen"
-
-msgid "Basic version"
-msgstr "Grundversion"
-
-msgid "from {0}"
-msgstr "ab {0}"
-
-msgid "until {0}"
-msgstr "bis {0}"
-
-msgid "current"
-msgstr "aktuell"
-
-msgid "New version ..."
-msgstr "Neue Version …"
-
-msgid "New version"
-msgstr "Neue Version"
-
-msgid "The new version starts with the shown working hours and rules. It is valid from the first day of the month."
-msgstr "Die neue Version übernimmt die angezeigten Arbeitsstunden und Regeln. Sie gilt ab dem ersten Tag des Monats."
-
-msgid "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from {0} on only."
-msgstr "Mit diesem Arbeitszeitschema gibt es bereits abgerechnete Arbeitszeitberichte. Änderungen sind nur mit einer Version möglich, die ab dem {0} gültig ist."
-
-msgid "New contract"
-msgstr "Neuer Vertrag"
-
-msgid "New contract from ..."
-msgstr "Neuer Vertrag ab ..."
-
-msgid "A change of the working time is a new contract: the current contract ends, the new one starts with its data."
-msgstr "Eine Änderung der Arbeitszeit ist ein neuer Vertrag: Der bisherige Vertrag endet, der neue übernimmt seine Daten."
-
-msgid "The selected contract ends the day before. The new contract starts with its data (e.g. the working time and the vacation days), which can be changed then."
-msgstr "Der ausgewählte Vertrag endet am Tag davor. Der neue Vertrag übernimmt seine Daten (z. B. Arbeitszeit und Urlaubstage), die anschließend geändert werden können."
-
-msgid "There are cleared working time reports in the period of the contract. A change of the working time is a new contract from {0} on."
-msgstr "Im Zeitraum des Vertrags gibt es bereits abgerechnete Arbeitszeitberichte. Eine Änderung der Arbeitszeit ist ein neuer Vertrag ab dem {0}."
-
-msgid "There are cleared working time reports until {0}, the contract can not end before."
-msgstr "Bis zum {0} gibt es abgerechnete Arbeitszeitberichte, der Vertrag kann nicht vorher enden."
+msgid "The period of the contract can not be reduced such that cleared working time reports are outside of it."
+msgstr "Der Zeitraum des Vertrags kann nicht so verkürzt werden, dass bereits abgerechnete Arbeitszeitberichte außerhalb liegen."
 
 msgid "Contracts must not overlap"
 msgstr "Verträge dürfen sich nicht überschneiden"
@@ -326,25 +301,54 @@ msgstr "Lohnarten"
 msgid "Absence types"
 msgstr "Abwesenheitsgründe"
 
-msgid "Working time scheme"
-msgid_plural "Working time schemes"
-msgstr[0] "Arbeitszeitschema"
-msgstr[1] "Arbeitszeitschemata"
-
 msgid "Working time schemes"
 msgstr "Arbeitszeitschemata"
 
+#, php-format
+msgid "The qualification \"%1$s\" of %2$s expires on %3$s"
+msgstr "Die Qualifikation \"%1$s\" von %2$s läuft am %3$s ab"
+
+msgid "Qualifications can not be assigned to contacts."
+msgstr "Qualifikationen können Kontakten nicht zugeordnet werden."
+
+#, python-format, php-format
+msgid "The qualification \"%s\" can not be assigned to contacts."
+msgstr "Die Qualifikation \"%s\" kann Kontakten nicht zugeordnet werden."
+
+msgid "The contact is an employee, please assign the qualification to the employee."
+msgstr "Der Kontakt gehört zu einem Mitarbeitenden, bitte die Qualifikation dem Mitarbeitenden zuordnen."
+
+msgid "The qualification is assigned to persons and can not be deleted."
+msgstr "Die Qualifikation ist Personen zugeordnet und kann nicht gelöscht werden."
+
 msgid "HR Employee Working Time"
 msgstr "HR Mitarbeitende Arbeitszeit"
+
+msgid "A version of a working time scheme has to be valid from the first day of a month."
+msgstr "Eine Version eines Arbeitszeitschemas muss ab dem ersten Tag eines Monats gültig sein."
+
+msgid "There are two versions of the working time scheme valid from the same date."
+msgstr "Es gibt zwei Versionen des Arbeitszeitschemas, die ab demselben Datum gültig sind."
+
+#, python-format, php-format
+msgid "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from %s on only."
+msgstr "Mit diesem Arbeitszeitschema gibt es bereits abgerechnete Arbeitszeitberichte. Änderungen sind nur mit einer Version möglich, die ab dem %s gültig ist."
+
+#, python-format, php-format
+msgid "There are cleared working time reports with this working time scheme. Changes need a new contract valid from %s on."
+msgstr "Mit diesem Arbeitszeitschema gibt es bereits abgerechnete Arbeitszeitberichte. Für Änderungen ist ein neuer Vertrag ab dem %s nötig."
+
+msgid "Only shared working time schemes can have versions."
+msgstr "Nur gemeinsame Arbeitszeitschemata können Versionen haben."
+
+msgid "Working time scheme not editable"
+msgstr "Arbeitszeitschema nicht bearbeitbar"
 
 msgid "Negative Timespace"
 msgstr "Negativer Zeitraum"
 
 msgid "The start date of the contract must be before the end date!"
 msgstr "Der Anfang des Vertrages muss vor dem Ende sein! (Ggf. wurde ein Vertragsende automatisch eingetragen.)"
-
-msgid "Contract not editable"
-msgstr "Vertrag nicht bearbeitbar"
 
 msgid "You are not allowed to change the record if a vacation has been booked already!"
 msgstr "Der Vertrag kann nicht mehr geändert werden, wenn bereits Urlaub gebucht worden ist!"
@@ -485,6 +489,9 @@ msgid_plural "Human Resources"
 msgstr[0] "Human Resources"
 msgstr[1] "Human Resources"
 
+msgid "Attendance recorder"
+msgstr ""
+
 msgid "Clock in"
 msgstr "Einstempeln"
 
@@ -542,6 +549,14 @@ msgstr "Ausgestempelt"
 msgid "Edit {0}"
 msgstr "{0} bearbeiten"
 
+#, python-brace-format
+msgid "There are cleared working time reports until {0}, the contract can not end before."
+msgstr "Bis zum {0} gibt es abgerechnete Arbeitszeitberichte, der Vertrag kann nicht vorher enden."
+
+#, python-brace-format
+msgid "There are cleared working time reports in the period of the contract. A change of the working time is a new contract from {0} on."
+msgstr "Im Zeitraum des Vertrags gibt es bereits abgerechnete Arbeitszeitberichte. Eine Änderung der Arbeitszeit ist ein neuer Vertrag ab dem {0}."
+
 msgid "Working Time Rules"
 msgstr "Arbeitszeit Regeln"
 
@@ -556,8 +571,20 @@ msgstr "Anfang"
 msgid "End Date"
 msgstr "Ende"
 
+msgid "Vacation days of a 5-day week"
+msgstr "Urlaubstage bei 5-Tage-Woche"
+
+msgid "Weekly working days for vacation"
+msgstr "Urlaubsanspruch: Wöchentliche Arbeitstage"
+
 msgid "Vacation days of one calendar year"
 msgstr "Urlaubstage eines Kalenderjahrs"
+
+msgid "New contract from ..."
+msgstr "Neuer Vertrag ab ..."
+
+msgid "A change of the working time is a new contract: the current contract ends, the new one starts with its data."
+msgstr "Eine Änderung der Arbeitszeit ist ein neuer Vertrag: Der bisherige Vertrag endet, der neue übernimmt seine Daten."
 
 msgid "Working Time Schema"
 msgstr "Arbeitszeit Schema"
@@ -591,6 +618,18 @@ msgstr "Weitere Parameter"
 
 msgid "Failed"
 msgstr "Fehler"
+
+msgid "New contract"
+msgstr "Neuer Vertrag"
+
+msgid "The selected contract ends the day before. The new contract starts with its data (e.g. the working time and the vacation days), which can be changed then."
+msgstr "Der ausgewählte Vertrag endet am Tag davor. Der neue Vertrag übernimmt seine Daten (z. B. Arbeitszeit und Urlaubstage), die anschließend geändert werden können."
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Ok"
+msgstr ""
 
 msgid "Vacation in the same period"
 msgstr "Urlaub im selben Zeitraum"
@@ -675,6 +714,9 @@ msgstr "Auswertungsdimensionen"
 msgid "Enter description"
 msgstr "Geben Sie eine Beschreibung an"
 
+msgid "Inventory"
+msgstr "Inventar"
+
 #, python-brace-format
 msgid "Edit {0} for {1}"
 msgstr "{0} für {1} bearbeiten"
@@ -691,9 +733,6 @@ msgstr "Kein Tag ausgewählt"
 
 msgid "WK"
 msgstr "KW"
-
-msgid "Employee account"
-msgstr "Personalkonto"
 
 msgid "Personal account"
 msgid_plural "Personal accounts"
@@ -769,6 +808,27 @@ msgstr "Gemeinsam"
 msgid "Recalculate"
 msgstr "Neuberechnung"
 
+msgid "Holder"
+msgstr "Inhaber*in"
+
+msgid "Holder type"
+msgstr "Art des/der Inhaber*in"
+
+msgid "Qualifications"
+msgstr "Qualifikationen"
+
+msgid "unlimited"
+msgstr "unbefristet"
+
+msgid "expired"
+msgstr "abgelaufen"
+
+msgid "expires soon"
+msgstr "läuft bald ab"
+
+msgid "Responsibles"
+msgstr "Verantwortliche"
+
 msgid "Totals of the selected lines"
 msgstr "Summen der selektierten Zeilen"
 
@@ -835,16 +895,47 @@ msgstr "Vorlage (für jeden Vertrag wird ein individuelles Arbeitszeitschema ang
 msgid "Shared (this working time schemas can be shared among contracts)"
 msgstr "Gemeinsam (dieses Arbeitszeit Schema kann gemeinsam genutzt werden)"
 
-msgid "Working time correction"
-msgid_plural "Working time corrections"
-msgstr[0] "Arbeitszeitkorrektur"
-msgstr[1] "Arbeitszeitkorrekturen"
+msgid "Valid from"
+msgstr "Gültig ab"
+
+msgid "Previous version"
+msgstr "Vorherige Version"
+
+msgid "Next version"
+msgstr "Nächste Version"
+
+msgid "Remove version"
+msgstr "Version entfernen"
+
+#, python-brace-format
+msgid "until {0}"
+msgstr "bis {0}"
+
+msgid "Basic version"
+msgstr "Grundversion"
+
+#, python-brace-format
+msgid "from {0}"
+msgstr "ab {0}"
+
+msgid "current"
+msgstr "aktuell"
+
+msgid "New version ..."
+msgstr "Neue Version …"
+
+msgid "New version"
+msgstr "Neue Version"
+
+msgid "The new version starts with the shown working hours and rules. It is valid from the first day of the month."
+msgstr "Die neue Version übernimmt die angezeigten Arbeitsstunden und Regeln. Sie gilt ab dem ersten Tag des Monats."
+
+#, python-brace-format
+msgid "There are cleared working time reports with this working time scheme. Changes are possible with a version valid from {0} on only."
+msgstr "Mit diesem Arbeitszeitschema gibt es bereits abgerechnete Arbeitszeitberichte. Änderungen sind nur mit einer Version möglich, die ab dem {0} gültig ist."
 
 msgid "Working time corrections"
 msgstr "Arbeitszeitkorrekturen"
-
-msgid "Inventory"
-msgstr "Inventar"
 
 msgid "GENDER_Personal account"
 msgstr "male"
@@ -979,14 +1070,13 @@ msgstr "Arbeitszeiten"
 msgid "GENDER_Contract"
 msgstr "male"
 
-msgid "Vacation days of a 5-day week"
-msgstr "Urlaubstage bei 5-Tage-Woche"
-
-msgid "Weekly working days for vacation"
-msgstr "Urlaubsanspruch: Wöchentliche Arbeitstage"
-
 msgid "Holiday Calendar"
 msgstr "Feiertagskalender"
+
+msgid "Working time scheme"
+msgid_plural "Working time schemes"
+msgstr[0] "Arbeitszeitschema"
+msgstr[1] "Arbeitszeitschemata"
 
 msgid "Yearly turnover goal"
 msgstr "Jährliches Umsatzziel"
@@ -1154,9 +1244,6 @@ msgstr "Pers.-Nr."
 msgid "Account"
 msgstr "Benutzer*innenkonto"
 
-msgid "Germany"
-msgstr "Deutschland"
-
 msgid "Locality"
 msgstr "Ort"
 
@@ -1240,6 +1327,9 @@ msgstr "male"
 msgid "GENDER_Absence"
 msgstr "female"
 
+msgid "Employee account"
+msgstr "Personalkonto"
+
 msgid "Absence reason"
 msgid_plural "Absence reasons"
 msgstr[0] "Abwesenheitsgrund"
@@ -1315,6 +1405,98 @@ msgstr "Gesamt Saldo Arbeitszeit"
 msgid "System Remark"
 msgstr "Anmerkung des Systems"
 
+msgid "GENDER_Qualification of a person"
+msgstr "male"
+
+msgid "Qualification of a person"
+msgid_plural "Qualifications of persons"
+msgstr[0] "Qualifikationsnachweis"
+msgstr[1] "Qualifikationsnachweise"
+
+msgid "Proofs"
+msgstr "Nachweise"
+
+msgid "Validity"
+msgstr "Gültigkeit"
+
+msgid "Qualification"
+msgid_plural "Qualifications"
+msgstr[0] "Qualifikation"
+msgstr[1] "Qualifikationen"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "Acquired on"
+msgstr "Erworben am"
+
+msgid "Valid until"
+msgstr "Gültig bis"
+
+msgid "Empty: unlimited"
+msgstr "Leer: unbefristet"
+
+msgid "Certificate number"
+msgstr "Zertifikatsnummer"
+
+msgid "Issuer"
+msgstr "Aussteller"
+
+msgid "Cost"
+msgstr "Kosten"
+
+msgid "Hours"
+msgstr "Stunden"
+
+msgid "Predecessor"
+msgstr "Vorgänger"
+
+msgid "Reminder sent"
+msgstr "Erinnerung gesendet"
+
+msgid "GENDER_Qualification"
+msgstr "female"
+
+msgid "Qualification Catalog"
+msgid_plural "Qualification Catalogs"
+msgstr[0] "Qualifikationskatalog"
+msgstr[1] "Qualifikationskataloge"
+
+msgid "Catalog"
+msgstr "Katalog"
+
+msgid "URL"
+msgstr "URL"
+
+msgid "Validity (months)"
+msgstr "Gültigkeit (Monate)"
+
+msgid "Reminder (days before expiry)"
+msgstr "Erinnerung (Tage vor Ablauf)"
+
+msgid "Assignable to contacts"
+msgstr "Kontakten zuordenbar"
+
+msgid "Remind holder"
+msgstr "Inhaber*in erinnern"
+
+msgid "The holder of the qualification is reminded of the expiry too"
+msgstr "Der/die Inhaber*in der Qualifikation wird ebenfalls an den Ablauf erinnert"
+
+msgid "Users and groups reminded of expiring qualifications"
+msgstr "Benutzer und Gruppen, die an ablaufende Qualifikationen erinnert werden"
+
+msgid "GENDER_Responsible"
+msgstr "male"
+
+msgid "Responsible"
+msgid_plural "Responsibles"
+msgstr[0] "Verantwortliche*r"
+msgstr[1] "Verantwortliche"
+
+msgid "User or group"
+msgstr "Benutzer oder Gruppe"
+
 msgid "GENDER_Modality"
 msgstr "female"
 
@@ -1387,9 +1569,6 @@ msgstr "Zeitkonten"
 msgid "GENDER_Vacation correction"
 msgstr "female"
 
-msgid "Status"
-msgstr "Status"
-
 msgid "GENDER_Wage type"
 msgstr "female"
 
@@ -1401,6 +1580,17 @@ msgstr "Zusatzlohn"
 
 msgid "GENDER_Working time scheme"
 msgstr "other"
+
+msgid "Versions"
+msgstr "Versionen"
+
+msgid "GENDER_Working time scheme version"
+msgstr "female"
+
+msgid "Working time scheme version"
+msgid_plural "Working time scheme versions"
+msgstr[0] "Arbeitszeitschema-Version"
+msgstr[1] "Arbeitszeitschema-Versionen"
 
 msgid "GENDER_Working Time Calculation Strategy"
 msgstr "female"
@@ -1415,6 +1605,11 @@ msgstr "Zum Tagesziel auffüllen"
 
 msgid "GENDER_Working time correction"
 msgstr "female"
+
+msgid "Working time correction"
+msgid_plural "Working time corrections"
+msgstr[0] "Arbeitszeitkorrektur"
+msgstr[1] "Arbeitszeitkorrekturen"
 
 msgid "[S] Sickness"
 msgstr "[K] Krankheit"
@@ -1434,8 +1629,8 @@ msgstr "[S] Sonderurlaub"
 msgid "[U] Unpaid Vacation"
 msgstr "[N] Unbezahlter Urlaub"
 
-msgid "[S] Short Business trip"
-msgstr "[D] Dienstgang"
+msgid "[H] Short Business trip"
+msgstr "[Z] Kurze Dienstreise"
 
 msgid "[B] Business trip"
 msgstr "[R] Dienstreise"
@@ -1554,9 +1749,17 @@ msgstr "Bereitschaft"
 msgid "Special Payment"
 msgstr "Sonderzahlung"
 
+msgid "Qualifications expiring soon"
+msgstr "Bald ablaufende Qualifikationen"
+
+msgid "Expired qualifications"
+msgstr "Abgelaufene Qualifikationen"
+
 msgid "[C] Sickness of Child"
 msgstr "[I] Kind krank"
 
-msgid "[H] Short Business trip"
-msgstr "[Z] Kurze Dienstreise"
+#~ msgid "Germany"
+#~ msgstr "Deutschland"
 
+#~ msgid "[S] Short Business trip"
+#~ msgstr "[D] Dienstgang"
