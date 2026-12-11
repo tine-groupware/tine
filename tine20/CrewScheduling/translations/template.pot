@@ -112,6 +112,11 @@ msgstr ""
 msgid "Import CSV formated poll sites from crew scheduling"
 msgstr ""
 
+msgid "CrewScheduling"
+msgid_plural "CrewSchedulings"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Crew Scheduling Roles"
 msgstr ""
 
@@ -146,17 +151,6 @@ msgstr ""
 msgid "A role config for {role} with event types \"{types}\" already exists."
 msgstr ""
 
-msgid "Crewscheduling Roles"
-msgstr ""
-
-msgid "Crewscheduling Role Configs"
-msgstr ""
-
-msgid "CrewScheduling"
-msgid_plural "CrewSchedulings"
-msgstr[0] ""
-msgstr[1] ""
-
 msgid "Change Crew Scheduling Event Filter"
 msgstr ""
 
@@ -167,6 +161,9 @@ msgid "No events to show yet..."
 msgstr ""
 
 msgid "The following persons cannot be added to the selected service"
+msgstr ""
+
+msgid "Should these rules for crew scheduling be followed?"
 msgstr ""
 
 msgid "Select Service for { attendeeName }"
@@ -275,6 +272,9 @@ msgstr ""
 msgid "No users to display"
 msgstr ""
 
+msgid "Do you realy want to remove the selected attendee?"
+msgstr ""
+
 msgid "Start drag gesture here to include the following partners:"
 msgstr ""
 
@@ -356,6 +356,10 @@ msgstr ""
 msgid "An unexpected error occurred."
 msgstr ""
 
+#, python-brace-format
+msgid "{from} - {until}"
+msgstr ""
+
 msgid "closed"
 msgstr ""
 
@@ -365,10 +369,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "Answers possible for {diffDays} more days"
-msgstr ""
-
-#, python-brace-format
-msgid "{from} - {until}"
 msgstr ""
 
 msgid "for"
@@ -598,7 +598,13 @@ msgstr ""
 msgid "Number of days before the actions are finally applied. On the one hand, this is the automatic cancellation and on the other hand the notifications (see grants tab). If appointments are are canceled, the participants are automatically informed of the cancellation."
 msgstr ""
 
+msgid "Crewscheduling Roles"
+msgstr ""
+
 msgid "Event's role Config"
+msgstr ""
+
+msgid "Crewscheduling Role Configs"
 msgstr ""
 
 msgid "Account"
@@ -608,6 +614,9 @@ msgid "Exporttime"
 msgstr ""
 
 msgid "Email"
+msgstr ""
+
+msgid "Your active polls"
 msgstr ""
 
 msgid "Crew Scheduling Poll: \"{ roleName }\" ({ from } - { until })"

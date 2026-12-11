@@ -112,6 +112,11 @@ msgstr ""
 msgid "Import CSV formated poll sites from crew scheduling"
 msgstr ""
 
+msgid "CrewScheduling"
+msgid_plural "CrewSchedulings"
+msgstr[0] "Dienstplanung"
+msgstr[1] "Dienstplanungen"
+
 msgid "Crew Scheduling Roles"
 msgstr "Dienstplanungs Rollen"
 
@@ -146,17 +151,6 @@ msgstr "ohne Terminart"
 msgid "A role config for {role} with event types \"{types}\" already exists."
 msgstr "Für die Terminarten  \"{types}\" existiert bereits eine Rollen-Konfiguration."
 
-msgid "Crewscheduling Roles"
-msgstr "Dienstplanungsrollen"
-
-msgid "Crewscheduling Role Configs"
-msgstr "Dienstplanungsrollen Konfigurationen"
-
-msgid "CrewScheduling"
-msgid_plural "CrewSchedulings"
-msgstr[0] "Dienstplanung"
-msgstr[1] "Dienstplanungen"
-
 msgid "Change Crew Scheduling Event Filter"
 msgstr ""
 
@@ -180,9 +174,6 @@ msgstr "Es gibt verschiedene Dienste zu erbringen. Bitte wählen Sie aus, welche
 
 msgid "Remove Attendee"
 msgstr "Teilnehmende entfernen"
-
-msgid "Do you realy want to remove the selected attendee?"
-msgstr "Wollen sie die selektierten Teilnehmenden wirklich entfernen?"
 
 msgid "Please wait"
 msgstr "Bitte warten"
@@ -281,6 +272,9 @@ msgstr "Teilnehmer filtern"
 msgid "No users to display"
 msgstr "Keine Benutzer zum Anzeigen"
 
+msgid "Do you realy want to remove the selected attendee?"
+msgstr "Wollen sie die selektierten Teilnehmenden wirklich entfernen?"
+
 msgid "Start drag gesture here to include the following partners:"
 msgstr "Starten Sie hier eine Drag Geste um die folgenden Partner*innen hinzuzufügen:"
 
@@ -362,6 +356,10 @@ msgstr "Ungültiger Link"
 msgid "An unexpected error occurred."
 msgstr "Ein unerwarteter Fehler ist aufgetreten."
 
+#, python-brace-format
+msgid "{from} - {until}"
+msgstr "{from} - {until}"
+
 msgid "closed"
 msgstr "geschlossen"
 
@@ -372,10 +370,6 @@ msgstr "Antworten bis zum {deadline} möglich"
 #, python-brace-format
 msgid "Answers possible for {diffDays} more days"
 msgstr "Antworten noch {diffDays} Tage möglich"
-
-#, python-brace-format
-msgid "{from} - {until}"
-msgstr ""
 
 msgid "for"
 msgstr "für"
@@ -606,8 +600,14 @@ msgstr "Vorlaufzeit"
 msgid "Number of days before the actions are finally applied. On the one hand, this is the automatic cancellation and on the other hand the notifications (see grants tab). If appointments are are canceled, the participants are automatically informed of the cancellation."
 msgstr "Anzahl der Tage, bevor die Aktionen endgültig angewendet werden. Dies ist zum einen die automatische Absage und zum anderen die Benachrichtigungen (siehe Registerkarte Berechtigungen). Wenn Termine abgesagt werden, werden die Teilnehmer automatisch über die Absage informiert."
 
+msgid "Crewscheduling Roles"
+msgstr "Dienstplanungsrollen"
+
 msgid "Event's role Config"
 msgstr "Rollen-Konfiguration des Termins"
+
+msgid "Crewscheduling Role Configs"
+msgstr "Dienstplanungsrollen Konfigurationen"
 
 msgid "Account"
 msgstr "Konto"
@@ -617,6 +617,9 @@ msgstr "Exportzeit"
 
 msgid "Email"
 msgstr "Email"
+
+msgid "Your active polls"
+msgstr "Ihre aktiven Umfragen"
 
 msgid "Crew Scheduling Poll: \"{ roleName }\" ({ from } - { until })"
 msgstr "Dienstplanungs-Umfrage: \"{ roleName }\" ({ from } - { until })"

@@ -192,6 +192,226 @@ class CrewScheduling_Controller_Poll extends Tinebase_Controller_Record_Abstract
         return $result;
     }
 
+    /**
+     * get all active polls the given participant takes part in
+     *
+     * a poll is active while it is not closed and its deadline has not passed
+     *
+     * @param CrewScheduling_Model_PollParticipant $participant
+     * @param bool $onlyManagedPolls only polls the current user has the manage_poll grant for (admin mode)
+     * @return array each entry contains: id, participantId, description, from, until, deadline
+     */
+    public function getActivePollsForParticipant(CrewScheduling_Model_PollParticipant $participant, bool $onlyManagedPolls = false): array
+    {
+        $participantIdByPoll = [];
+        /** @var CrewScheduling_Model_PollParticipant $pollParticipant */
+        foreach ($this->_getParticipantsOfSameContact($participant) as $pollParticipant) {
+            $participantIdByPoll[$pollParticipant->getIdFromProperty(CrewScheduling_Model_PollParticipant::FLD_POLL)] = $pollParticipant->getId();
+        }
+
+        $userTimezone = Tinebase_Core::getUserTimezone();
+
+        $result = [];
+        /** @var CrewScheduling_Model_Poll $poll */
+        foreach ($this->_getPolls(array_keys($participantIdByPoll), $onlyManagedPolls) as $poll) {
+            if ($poll->isClosed()) {
+                continue;
+            }
+            $poll->setTimezone($userTimezone);
+            // serialize like the poll json (ISO8601LONG in the users timezone) so the client formats them consistently
+            $result[] = [
+                'id' => $poll->getId(),
+                'participantId' => $participantIdByPoll[$poll->getId()],
+                'description' => $poll->description,
+                'from' => $poll->from->format(Tinebase_Record_Abstract::ISO8601LONG),
+                'until' => $poll->until->format(Tinebase_Record_Abstract::ISO8601LONG),
+                'deadline' => $poll->deadline->format(Tinebase_Record_Abstract::ISO8601LONG),
+            ];
+        }
+
+        usort($result, fn(array $a, array $b): int => strcmp($a['deadline'], $b['deadline']));
+
+        return $result;
+    }
+
+    /**
+     * get the participant's replies to the given poll's events from other polls
+     *
+     * a suggested reply is the participant's most recently modified reply (in any other poll)
+     * to an event that is part of the given poll
+     *
+     * suggestions are returned for every event of the given poll the participant has answered in
+     * another poll, regardless of whether the event was already answered in the given poll.
+     * Replies with the "NEEDS-ACTION" status are treated as no response and are not offered.
+     *
+     * @param CrewScheduling_Model_PollParticipant $participant
+     * @param Tinebase_Record_RecordSet $events the events of the current poll
+     * @param bool $onlyManagedPolls only replies from polls the current user has the manage_poll grant for (admin mode)
+     * @return array map of event_ref => list of ['status' => string, 'pollId' => string, 'roleKey' => ?string, 'roleName' => ?string, 'roleColor' => ?string],
+     *               one entry per distinct scheduling role (most recently modified reply per role), most recently modified first
+     */
+    public function getSuggestedRepliesForParticipant(
+        CrewScheduling_Model_PollParticipant $participant,
+        Tinebase_Record_RecordSet $events,
+        bool $onlyManagedPolls = false
+    ): array {
+        $pollEventRefs = [];
+        /** @var Calendar_Model_Event $event */
+        foreach ($events as $event) {
+            $pollEventRefs[] = CrewScheduling_Model_PollReply::getEventRef($event);
+        }
+
+        $pollIdByParticipant = [];
+        /** @var CrewScheduling_Model_PollParticipant $pollParticipant */
+        foreach ($this->_getParticipantsOfSameContact($participant) as $pollParticipant) {
+            if ($pollParticipant->getId() !== $participant->getId()) {
+                $pollIdByParticipant[$pollParticipant->getId()] = $pollParticipant->getIdFromProperty(CrewScheduling_Model_PollParticipant::FLD_POLL);
+            }
+        }
+        if (empty($pollEventRefs) || empty($pollIdByParticipant)) {
+            return [];
+        }
+
+        // only the replies to the events of the current poll - a participant may have answered a lot of other events
+        $replies = CrewScheduling_Controller_PollReply::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(CrewScheduling_Model_PollReply::class, [
+                [TMFA::FIELD => CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID, TMFA::OPERATOR => 'in', TMFA::VALUE => array_keys($pollIdByParticipant)],
+                [TMFA::FIELD => CrewScheduling_Model_PollReply::FLD_EVENT_REF, TMFA::OPERATOR => 'in', TMFA::VALUE => array_values(array_unique($pollEventRefs))],
+            ])
+        );
+        // a "NEEDS-ACTION" reply means the participant has not actually answered, so it is not offered as a suggestion
+        $replies = $replies->filter(fn(CrewScheduling_Model_PollReply $reply) =>
+            $reply->{CrewScheduling_Model_PollReply::FLD_STATUS} !== Calendar_Model_Attender::STATUS_NEEDSACTION);
+        if (0 === $replies->count()) {
+            return [];
+        }
+
+        // look up the polls (and their scheduling roles) of the matching replies only, so the client can show which role the answer was for
+        $sourcePollIds = array_values(array_unique(array_map(
+            fn(CrewScheduling_Model_PollReply $reply) => $pollIdByParticipant[$reply->getIdFromProperty(CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID)],
+            $replies->asArray()
+        )));
+        $roleByPoll = $this->_getSchedulingRoleInfoByPoll($this->_getPolls($sourcePollIds, $onlyManagedPolls));
+
+        // (event_ref, roleKey) => ['status' => ..., 'pollId' => ..., 'roleKey' => ..., 'roleName' => ..., 'roleColor' => ..., 'modified' => ...]
+        // keep the most recently modified reply per (event, role)
+        $byRefRole = [];
+        /** @var CrewScheduling_Model_PollReply $reply */
+        foreach ($replies as $reply) {
+            $pollId = $pollIdByParticipant[$reply->getIdFromProperty(CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID)];
+            if (!isset($roleByPoll[$pollId])) {
+                // poll not visible for the current user (admin mode)
+                continue;
+            }
+            $ref = (string)$reply->{CrewScheduling_Model_PollReply::FLD_EVENT_REF};
+            $role = $roleByPoll[$pollId];
+            $roleKey = $role['roleKey'];
+            $groupKey = $ref . "\0" . ($roleKey ?? '__no_role__');
+            // a just-created reply has no last_modified_time, so fall back to creation_time
+            $modified = $reply->last_modified_time ?: $reply->creation_time;
+            $modifiedKey = $modified ? (is_object($modified) ? $modified->format('Y-m-d H:i:s') : (string)$modified) : '';
+            if (!isset($byRefRole[$groupKey]) || $modifiedKey > $byRefRole[$groupKey]['modified']) {
+                $byRefRole[$groupKey] = [
+                    'ref' => $ref,
+                    'status' => $reply->{CrewScheduling_Model_PollReply::FLD_STATUS},
+                    'pollId' => $pollId,
+                    'roleKey' => $roleKey,
+                    'roleName' => $role['roleName'],
+                    'roleColor' => $role['roleColor'],
+                    'modified' => $modifiedKey,
+                ];
+            }
+        }
+
+        // group the per-(event, role) entries by event, most recently modified first
+        $byRef = [];
+        foreach ($byRefRole as $data) {
+            $byRef[$data['ref']][] = $data;
+        }
+
+        $result = [];
+        foreach ($byRef as $ref => $entries) {
+            usort($entries, fn(array $a, array $b): int => strcmp($b['modified'], $a['modified']));
+            $result[$ref] = array_map(fn(array $entry) => [
+                'status' => $entry['status'],
+                'pollId' => $entry['pollId'],
+                'roleKey' => $entry['roleKey'],
+                'roleName' => $entry['roleName'],
+                'roleColor' => $entry['roleColor'],
+            ], $entries);
+        }
+
+        return $result;
+    }
+
+    /**
+     * all poll participants (in any poll) with the same contact as the given participant
+     */
+    protected function _getParticipantsOfSameContact(CrewScheduling_Model_PollParticipant $participant): Tinebase_Record_RecordSet
+    {
+        return CrewScheduling_Controller_PollParticipant::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(CrewScheduling_Model_PollParticipant::class, [
+                [TMFA::FIELD => CrewScheduling_Model_PollParticipant::FLD_CONTACT, TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => $participant->getIdFromProperty(CrewScheduling_Model_PollParticipant::FLD_CONTACT)],
+            ])
+        );
+    }
+
+    /**
+     * @param array $pollIds
+     * @param bool $onlyManagedPolls only polls the current user has the manage_poll grant for
+     * @return Tinebase_Record_RecordSet<CrewScheduling_Model_Poll>
+     */
+    protected function _getPolls(array $pollIds, bool $onlyManagedPolls): Tinebase_Record_RecordSet
+    {
+        if (empty($pollIds)) {
+            return new Tinebase_Record_RecordSet(CrewScheduling_Model_Poll::class);
+        }
+        $polls = $this->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(CrewScheduling_Model_Poll::class, [
+            [TMFA::FIELD => 'id', TMFA::OPERATOR => 'in', TMFA::VALUE => $pollIds],
+        ]));
+        if ($onlyManagedPolls) {
+            $polls = $polls->filter(fn(CrewScheduling_Model_Poll $poll) =>
+                $this->checkGrant($poll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false));
+        }
+        return $polls;
+    }
+
+    /**
+     * @param Tinebase_Record_RecordSet $polls
+     * @return array map of poll id => ['roleKey' => ?string, 'roleName' => ?string, 'roleColor' => ?string]
+     */
+    protected function _getSchedulingRoleInfoByPoll(Tinebase_Record_RecordSet $polls): array
+    {
+        $roleIds = array_values(array_unique(array_filter(array_map(
+            fn(CrewScheduling_Model_Poll $poll) => $poll->getIdFromProperty(CrewScheduling_Model_Poll::FLD_SCHEDULING_ROLE),
+            $polls->asArray()
+        ))));
+        $roleInfo = [];
+        if (!empty($roleIds)) {
+            $roles = CrewScheduling_Controller_SchedulingRole::getInstance()->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(CrewScheduling_Model_SchedulingRole::class, [
+                    [TMFA::FIELD => 'id', TMFA::OPERATOR => 'in', TMFA::VALUE => $roleIds],
+                ])
+            );
+            /** @var CrewScheduling_Model_SchedulingRole $role */
+            foreach ($roles as $role) {
+                $roleInfo[$role->getId()] = [
+                    'roleKey' => $role->{CrewScheduling_Model_SchedulingRole::FLD_KEY},
+                    'roleName' => $role->{CrewScheduling_Model_SchedulingRole::FLD_NAME},
+                    'roleColor' => $role->{CrewScheduling_Model_SchedulingRole::FLD_COLOR},
+                ];
+            }
+        }
+
+        $result = [];
+        /** @var CrewScheduling_Model_Poll $poll */
+        foreach ($polls as $poll) {
+            $result[$poll->getId()] = $roleInfo[$poll->getIdFromProperty(CrewScheduling_Model_Poll::FLD_SCHEDULING_ROLE)]
+                ?? ['roleKey' => null, 'roleName' => null, 'roleColor' => null];
+        }
+        return $result;
+    }
+
     public static function cleanEventForUnpriviledgedAccess(Calendar_Model_Event $event, array $schedulingRoleIds): Calendar_Model_Event
     {
         return new Calendar_Model_Event([
