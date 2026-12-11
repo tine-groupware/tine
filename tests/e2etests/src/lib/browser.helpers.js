@@ -39,6 +39,11 @@ const requestsInFlight = new WeakMap();
 const requestCounts = new WeakMap();
 // all browsers: start time per request, also after its end - the log of a failed request tells how long it ran
 const requestStarts = new WeakMap();
+// a request running longer hangs: it is logged with the others running (see proxyConsole)
+const HUNG_REQUEST_MS = 30000;
+// the pages of the browser of this test file with request tracking, and the hung requests logged already
+const watchedPages = new Set();
+const reportedHungRequests = new WeakSet();
 // static files: Firefox (WebDriver BiDi) reports no end for some of them (e.g. images from its cache)
 const STATIC_FILE_REGEXP = /\.(svg|png|jpe?g|gif|webp|ico|css|woff2?|ttf|eot)(\?|#|$)/i;
 // the version check of tine loads a script from this server on every load of the main window, see blockVersionCheck()
@@ -794,6 +799,31 @@ export default {
             .on('response', response => inFlight.delete(response.request()))
             .on('requestfinished', request => inFlight.delete(request))
             .on('requestfailed', request => inFlight.delete(request));
+
+        // A request that hangs (e.g. Tinebase.setState for 90 s, then "Unable to connect to the server.") is logged
+        // while it runs, once, with the other requests running in the windows of this browser - one of them may hold
+        // what it waits for (e.g. a lock or the session of the user). NOTE: not when it fails - it may be aborted only
+        // when the browser closes after the timeout of the test, and the log of the abort comes too late then.
+        watchedPages.add(page);
+        const watchdog = setInterval(() => {
+            const now = Date.now();
+            for (const [request, start] of inFlight) {
+                if (now - start > HUNG_REQUEST_MS && !reportedHungRequests.has(request)) {
+                    reportedHungRequests.add(request);
+                    const others = Array.from(watchedPages).filter((p) => !p.isClosed())
+                        .flatMap((p) => Array.from(requestsInFlight.get(p) || []))
+                        .filter(([other]) => other !== request)
+                        .map(([other, otherStart]) => this.describeRequest(other, otherStart));
+                    simpleConsole.log(magenta(`HUNG REQUEST ${this.describeRequest(request, start)} - also in flight: ${others.join(', ') || 'none'}`));
+                }
+            }
+        }, 5000);
+        // the interval doesn't keep jest from exiting
+        watchdog.unref?.();
+        page.once('close', () => {
+            clearInterval(watchdog);
+            watchedPages.delete(page);
+        });
 
         const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
         const printStacktraces = this.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');
