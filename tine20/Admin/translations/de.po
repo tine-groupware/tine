@@ -101,16 +101,16 @@ msgid "Add and edit import and export definitions"
 msgstr "Hinzufügen, löschen und bearbeiten von Import- und Export-Definitionen"
 
 msgid "Manage scheduler tasks"
-msgstr ""
+msgstr "Zeitplaner-Aufgaben verwalten"
 
 msgid "Add and edit scheduler tasks."
-msgstr ""
+msgstr "Zeitplaner-Aufgaben hinzufügen und bearbeiten."
 
 msgid "Manage logs"
-msgstr ""
+msgstr "Protokolle verwalten"
 
 msgid "Add and delete application logs."
-msgstr ""
+msgstr "Anwendungsprotokolle hinzufügen und löschen."
 
 msgid "View access log"
 msgstr "Zugriffsprotokoll ansehen"

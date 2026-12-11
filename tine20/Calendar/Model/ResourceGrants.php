@@ -67,6 +67,72 @@ class Calendar_Model_ResourceGrants extends Tinebase_Model_Grants
         ]);
     }
 
+    public static function getAllGrantsMC(): array
+    {
+        return array_merge(parent::getAllGrantsMC(), [
+            self::RESOURCE_INVITE => [
+                self::LABEL         => 'Invite Resource', // _('Invite Resource')
+                self::DESCRIPTION   => 'The permission to invite the resource to an event', // _('The permission to invite the resource to an event')
+            ],
+            self::RESOURCE_STATUS => [
+                self::LABEL         => 'Resource status', // _('Resource status')
+                self::DESCRIPTION   => 'The permission to set the resource attendee status', // _('The permission to set the resource attendee status')
+            ],
+            self::RESOURCE_NOTIFICATION => [
+                self::LABEL         => 'Resource notification', // _('Resource notification')
+                self::DESCRIPTION   => 'The permission to receive notifications for this resource', // _('The permission to receive notifications for this resource')
+            ],
+            self::RESOURCE_READ => [
+                self::LABEL         => 'Read Resource', // _('Read Resource')
+                self::DESCRIPTION   => 'The permission to read the resource itself', // _('The permission to read the resource itself')
+            ],
+            self::RESOURCE_EDIT => [
+                self::LABEL         => 'Edit Resource', // _('Edit Resource')
+                self::DESCRIPTION   => 'The permission to edit the resource itself', // _('The permission to edit the resource itself')
+            ],
+            self::RESOURCE_EXPORT => [
+                self::LABEL         => 'Export Resource', // _('Export Resource')
+                self::DESCRIPTION   => 'The permission to export the resource itself', // _('The permission to export the resource itself')
+            ],
+            self::RESOURCE_SYNC => [
+                self::LABEL         => 'Sync Resource', // _('Sync Resource')
+                self::DESCRIPTION   => 'The permission to synchronise the resource itself', // _('The permission to synchronise the resource itself')
+            ],
+            self::RESOURCE_ADMIN => [
+                self::LABEL         => 'Resource Admin', // _('Resource Admin')
+                self::DESCRIPTION   => 'The permission to administrate the resource itself', // _('The permission to administrate the resource itself')
+            ],
+            self::EVENTS_ADD => [
+                self::LABEL         => 'Add Events', // _('Add Events')
+                self::DESCRIPTION   => 'The permission to directly add events to this resource calendar', // _('The permission to directly add events to this resource calendar')
+            ],
+            self::EVENTS_READ => [
+                self::LABEL         => 'Read Events', // _('Read Events')
+                self::DESCRIPTION   => 'The permission to read events from this resource calendar', // _('The permission to read events from this resource calendar')
+            ],
+            self::EVENTS_EXPORT => [
+                self::LABEL         => 'Export Events', // _('Export Events')
+                self::DESCRIPTION   => 'The permission to export events from this resource calendar', // _('The permission to export events from this resource calendar')
+            ],
+            self::EVENTS_SYNC => [
+                self::LABEL         => 'Sync Events', // _('Sync Events')
+                self::DESCRIPTION   => 'The permission to synchronise events from this resource calendar. A Read Events grant is required.', // _('The permission to synchronise events from this resource calendar. A Read Events grant is required.')
+            ],
+            self::EVENTS_FREEBUSY => [
+                self::LABEL         => 'Events Free/Busy', // _('Events Free/Busy')
+                self::DESCRIPTION   => 'The permission to get free/busy information of events from this resource calendar', // _('The permission to get free/busy information of events from this resource calendar')
+            ],
+            self::EVENTS_EDIT => [
+                self::LABEL         => 'Edit Events', // _('Edit Events')
+                self::DESCRIPTION   => 'The permission to edit events directly saved in this resource calendar', // _('The permission to edit events directly saved in this resource calendar')
+            ],
+            self::EVENTS_DELETE => [
+                self::LABEL         => 'Delete Events', // _('Delete Events')
+                self::DESCRIPTION   => 'The permission to delete events directly stored in this resource calendar', // _('The permission to delete events directly stored in this resource calendar')
+            ],
+        ]);
+    }
+
     /**
      * @return bool
      */

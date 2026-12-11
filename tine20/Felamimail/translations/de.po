@@ -1858,3 +1858,12 @@ msgstr "Details anzeigen"
 
 msgid "All folders"
 msgstr "Alle Ordner"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "The grant to delete the shared email account"
+msgstr "Das Recht um den gemeinsamen E-Mail-Account zu löschen"
+
+msgid "The grant to administrate the shared email account"
+msgstr "Das Recht um den gemeinsamen E-Mail-Account zu administrieren"

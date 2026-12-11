@@ -5076,3 +5076,36 @@ msgstr "Abweichende Zeilenumbrüche: Anwendung (z. B. Sales), Modell (z. B. Sale
 
 msgid "This field supports Markdown. A single line break is a space: end a line with two spaces or a backslash for a line break. An empty line starts a new paragraph."
 msgstr "Dieses Feld unterstützt Markdown. Ein einfacher Zeilenumbruch ist ein Leerzeichen: Für einen Zeilenumbruch die Zeile mit zwei Leerzeichen oder einem Backslash beenden. Eine Leerzeile beginnt einen neuen Absatz."
+
+msgid "The permission to access events marked as private in this calendar"
+msgstr "Das Recht Terminen aus diesem Kalender zu sehen die als privat markiert sind"
+
+msgid "Free/Busy"
+msgstr "Frei/Belegt"
+
+msgid "The permission to get free/busy information of events in this calendar"
+msgstr "Das Recht Frei/Belegt Informationen von Terminen diesem Kalender zu erhalten"
+
+msgid "Permission to download files"
+msgstr "Das Recht, Dateien herunterzuladen"
+
+msgid "Permission to create anonymous download links for files"
+msgstr "Das Recht, anonyme Download Links für Dateien zu erstellen"
+
+msgid "View"
+msgstr "Zeigen"
+
+msgid "Use"
+msgstr "Verwenden"
+
+msgid "The right to see this tag"
+msgstr "Das Recht, diesen Tag zu sehen"
+
+msgid "The right to attach this tag to records"
+msgstr "Das Recht, diesen Tag an Einträge anzuhängen"
+
+msgid "The grant to see the value of this custom field"
+msgstr "Das Recht, den Wert dieses Zusatzfeldes zu sehen"
+
+msgid "The grant to change the value of this custom field"
+msgstr "Das Recht, den Wert dieses Zusatzfeldes zu ändern"

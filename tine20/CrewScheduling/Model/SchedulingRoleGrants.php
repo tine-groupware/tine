@@ -60,7 +60,7 @@ class CrewScheduling_Model_SchedulingRoleGrants extends Tinebase_Model_Grants
 
     public static function getAllGrantsMC(): array
     {
-        return [
+        return array_merge(parent::getAllGrantsMC(), [
             self::SEND_EMAILS    => [
                 self::LABEL         => 'Send Emails', // _('Send Emails')
                 self::DESCRIPTION   => 'The grant to send emails to role members.', // _('The grant to send emails to role members.')
@@ -82,7 +82,7 @@ class CrewScheduling_Model_SchedulingRoleGrants extends Tinebase_Model_Grants
 //                self::LABEL         => 'Manage Role',  // _('Receive Notifications')
 //                self::DESCRIPTION   => 'The grant to manage the role itself.', // _('The grant to manage the role itself.')
 //            ],
-        ];
+        ]);
     }
 
     public function setFromArray(array &$_data)

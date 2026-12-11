@@ -71,7 +71,7 @@ class HumanResources_Model_DivisionGrants extends Tinebase_Model_Grants
 
     public static function getAllGrantsMC(): array
     {
-        return [
+        return array_merge(parent::getAllGrantsMC(), [
             self::READ_OWN_DATA    => [
                 self::LABEL         => 'Read own data', // _('Read own data')
                 self::DESCRIPTION   => 'The permission to read own basic employee data, accounts, absences and working time reports.', // _('The permission to read own basic employee data, accounts, absences and working time reports.')
@@ -116,7 +116,7 @@ class HumanResources_Model_DivisionGrants extends Tinebase_Model_Grants
                 self::LABEL         => 'Admin', // _('Admin')
                 self::DESCRIPTION   => 'The permission to administrate this division (implies all other grants and the grant to set grants as well).', // _('The permission to administrate this division (implies all other grants and the grant to set grants as well).')
             ],
-        ];
+        ]);
     }
 
     public function setFromArray(array &$_data)

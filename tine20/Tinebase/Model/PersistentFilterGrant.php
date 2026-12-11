@@ -29,8 +29,26 @@ class Tinebase_Model_PersistentFilterGrant extends Tinebase_Model_Grants
             self::GRANT_EDIT,
             self::GRANT_DELETE,
         );
-    
+
         return $allGrants;
+    }
+
+    public static function getAllGrantsMC(): array
+    {
+        return array_merge(parent::getAllGrantsMC(), [
+            self::GRANT_READ    => [
+                self::LABEL         => 'Read', // _('Read')
+                self::DESCRIPTION   => 'The grant to see and use this filter', // _('The grant to see and use this filter')
+            ],
+            self::GRANT_EDIT    => [
+                self::LABEL         => 'Edit', // _('Edit')
+                self::DESCRIPTION   => 'The grant to edit this filter', // _('The grant to edit this filter')
+            ],
+            self::GRANT_DELETE  => [
+                self::LABEL         => 'Delete', // _('Delete')
+                self::DESCRIPTION   => 'The grant to delete this filter', // _('The grant to delete this filter')
+            ],
+        ]);
     }
 
     protected static $_modelConfiguration = null;

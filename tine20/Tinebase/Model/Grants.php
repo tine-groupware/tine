@@ -201,11 +201,58 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
         return $allGrants;
     }
 
+    /**
+     * label and description of each grant of getAllGrants() - subclasses add (or replace) theirs with
+     * array_merge(parent::getAllGrantsMC(), [...])
+     *
+     * @return array
+     */
     public static function getAllGrantsMC(): array
     {
         return [
             self::GRANT_READ    => [
-                self::LABEL         => 'read',
+                self::LABEL         => 'Read', // _('Read')
+                self::DESCRIPTION   => 'The grant to read records of this container', // _('The grant to read records of this container')
+            ],
+            self::GRANT_ADD     => [
+                self::LABEL         => 'Add', // _('Add')
+                self::DESCRIPTION   => 'The grant to add records to this container', // _('The grant to add records to this container')
+            ],
+            self::GRANT_EDIT    => [
+                self::LABEL         => 'Edit', // _('Edit')
+                self::DESCRIPTION   => 'The grant to edit records in this container', // _('The grant to edit records in this container')
+            ],
+            self::GRANT_DELETE  => [
+                self::LABEL         => 'Delete', // _('Delete')
+                self::DESCRIPTION   => 'The grant to delete records in this container', // _('The grant to delete records in this container')
+            ],
+            Calendar_Model_EventPersonalGrants::GRANT_PRIVATE => [
+                self::LABEL         => 'Private', // _('Private')
+                self::DESCRIPTION   => 'The permission to access events marked as private in this calendar', // _('The permission to access events marked as private in this calendar')
+            ],
+            self::GRANT_EXPORT  => [
+                self::LABEL         => 'Export', // _('Export')
+                self::DESCRIPTION   => 'The grant to export records from this container', // _('The grant to export records from this container')
+            ],
+            self::GRANT_SYNC    => [
+                self::LABEL         => 'Sync', // _('Sync')
+                self::DESCRIPTION   => 'The grant to synchronize records with this container', // _('The grant to synchronize records with this container')
+            ],
+            self::GRANT_ADMIN   => [
+                self::LABEL         => 'Admin', // _('Admin')
+                self::DESCRIPTION   => 'The grant to administrate this container', // _('The grant to administrate this container')
+            ],
+            Calendar_Model_EventPersonalGrants::GRANT_FREEBUSY => [
+                self::LABEL         => 'Free/Busy', // _('Free/Busy')
+                self::DESCRIPTION   => 'The permission to get free/busy information of events in this calendar', // _('The permission to get free/busy information of events in this calendar')
+            ],
+            self::GRANT_DOWNLOAD => [
+                self::LABEL         => 'Download', // _('Download')
+                self::DESCRIPTION   => 'Permission to download files', // _('Permission to download files')
+            ],
+            self::GRANT_PUBLISH => [
+                self::LABEL         => 'Publish', // _('Publish')
+                self::DESCRIPTION   => 'Permission to create anonymous download links for files', // _('Permission to create anonymous download links for files')
             ],
         ];
     }

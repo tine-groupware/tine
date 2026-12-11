@@ -948,8 +948,10 @@ class Tinebase_Application
 
         $grantModels = [];
         $application = $this->getApplicationById($applicationId);
+        // not every application has models (e.g. Purchasing, SaasInstance)
+        $modelDir = dirname(__DIR__) . '/' . $application->name . '/Model';
         /** @var DirectoryIterator $file */
-        foreach (new DirectoryIterator(dirname(__DIR__) . '/' . $application->name . '/Model') as $file) {
+        foreach (is_dir($modelDir) ? new DirectoryIterator($modelDir) : [] as $file) {
             if ($file->isFile() && strpos($file->getFilename(), 'Grants.php') > 0) {
                 $grantModel = $application->name . '_Model_' . substr($file->getFilename(), 0, -4);
                 if (class_exists($grantModel)) {

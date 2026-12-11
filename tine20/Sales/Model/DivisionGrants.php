@@ -85,7 +85,7 @@ class Sales_Model_DivisionGrants extends Tinebase_Model_Grants
 
     public static function getAllGrantsMC(): array
     {
-        return [
+        return array_merge(parent::getAllGrantsMC(), [
             self::GRANT_READ_DEBITOR => [
                 self::LABEL         => 'Read Debitors', // _('Read Debitors')
                 self::DESCRIPTION   => 'The permission to read the division\'s debitors.', // _('The permission to read the division\'s debitors.')
@@ -150,6 +150,6 @@ class Sales_Model_DivisionGrants extends Tinebase_Model_Grants
                 self::LABEL         => 'Admin', // _('Admin')
                 self::DESCRIPTION   => 'The permission to administrate this division (implies all other grants and the grant to set grants as well).', // _('The permission to administrate this division (implies all other grants and the grant to set grants as well).')
             ],
-        ];
+        ]);
     }
 }
