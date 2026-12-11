@@ -184,6 +184,17 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     }
 
     /**
+     * an invoice of the contract written by hand between two runs of the auto invoicing: the next auto invoice takes
+     * its positions from the previous auto invoice, not from the invoice written by hand
+     */
+    public function testInvoiceWrittenByHandIsNoPreviousInvoice(): void
+    {
+        $invoiceId = $this->_createProductAggregateInvoiceFixtures(withInvoiceWrittenByHand: true);
+        $this->_assertInvoicePositions($invoiceId,
+            ['1' => [1.0, []], '2' => [150.0, ['auto fill test', 'auto filled']]]);
+    }
+
+    /**
      * the billables of an unbooked auto invoice changed: the check for updates fills the position again
      *
      * NOTE: needs the invoice positions of document invoices (document_id), like the other checkForUpdate() tests
@@ -253,9 +264,10 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
      * a contract with the product 'Hours' pointing to position 2 (quota 30), its first auto invoice gets positions
      * 1 (piece) and 2 (minutes, with a shared tag), then a timesheet of 180 minutes and the second auto invoice
      *
+     * @param bool $withInvoiceWrittenByHand an invoice of the contract written by hand between the two auto invoices
      * @return string id of the second invoice
      */
-    protected function _createProductAggregateInvoiceFixtures(): string
+    protected function _createProductAggregateInvoiceFixtures(bool $withInvoiceWrittenByHand = false): string
     {
         $this->_createCostCenters();
         $this->_createProducts();
@@ -312,6 +324,18 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
                 $support,
             ]);
         $invoiceController->update($invoice);
+
+        if ($withInvoiceWrittenByHand) {
+            // between the two runs: an invoice of the contract written by hand (a copy of the first one) with another
+            // position - the latest invoice of the contract
+            $byHand = $invoiceController->copy($this->_firstInvoiceId, persist: false);
+            $byHand->{Sales_Model_Document_Invoice::FLD_DOCUMENT_DATE} = $this->_referenceDate->getClone()->addDay(10);
+            $byHand->{Sales_Model_Document_Invoice::FLD_POSITIONS} = new Tinebase_Record_RecordSet(
+                Sales_Model_DocumentPosition_Invoice::class, [
+                    $this->_getInvoicePosition('1', 'One-off', 3, $piece->getId()),
+                ]);
+            $invoiceController->create($byHand);
+        }
 
         // 180 minutes - 30 minutes quota
         $tsDate = $this->_referenceDate->getClone()->addDay(5);

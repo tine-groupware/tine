@@ -163,6 +163,8 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
             self::TYPE                  => self::TYPE_DATE,
             self::NULLABLE              => true,
             self::SHY                   => true,
+            // a copy is written by hand, no auto invoice (see findPreviousInvoice())
+            self::COPY_OMIT             => true,
             self::CONFIG                => [
                 self::NO_AUTO_TRANSITION    => true,
             ],
@@ -239,6 +241,15 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
     protected static string $_statusField = self::FLD_INVOICE_STATUS;
     protected static string $_statusConfigKey = Sales_Config::DOCUMENT_INVOICE_STATUS;
     protected static string $_documentNumberPrefix = 'IN-'; // _('IN-')
+
+    /**
+     * a copy is written by hand, no auto invoice (see findPreviousInvoice())
+     */
+    public function prepareForCopy(): void
+    {
+        parent::prepareForCopy();
+        $this->{self::FLD_AUTO_INVOICE_BILLING_DATE} = null;
+    }
 
     public function transitionFrom(Sales_Model_Document_Transition $transition)
     {
@@ -799,7 +810,11 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
     }
 
     /**
-     * latest invoice of the contract that is not reversed (a reversed invoice is replaced by a new one)
+     * latest auto invoice of the contract that is not reversed (a reversed invoice is replaced by a new one) - the auto
+     * invoicing takes the positions of the next invoice from it
+     *
+     * NOTE: an invoice of the contract written by hand (e.g. between two runs of the auto invoicing) is no previous
+     *  invoice, neither is a reversal
      *
      * @param string|null $excludeId e.g. the invoice the previous one is searched for
      * @param self|null $before only invoices before this one (document date, then creation time) - e.g. for an older
@@ -829,7 +844,7 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
     }
 
     /**
-     * the invoices of the contract that are not reversed, latest first
+     * the auto invoices of the contract that are not reversed, latest first
      */
     protected static function _searchPreviousInvoices(
         string $contractId,
@@ -839,6 +854,8 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
     ): Tinebase_Record_RecordSet {
         $filter = [
             ['field' => self::FLD_CONTRACT_ID, 'operator' => 'equals', 'value' => $contractId],
+            // only the auto invoicing sets the billing date (it isn't taken over by follow-up documents / reversals)
+            ['field' => self::FLD_AUTO_INVOICE_BILLING_DATE, 'operator' => 'notnull', 'value' => null],
             // NOTE: not includes NULL
             [
                 'field' => self::FLD_REVERSED_STATUS,

@@ -186,7 +186,7 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
      * positions of the invoice got new numbers (pos_number): the products of its contract that point to them
      * (Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER) get the new numbers too
      *
-     * only for the newest invoice of the contract - the next auto invoice takes its positions from it
+     * only for the newest auto invoice of the contract - the next auto invoice takes its positions from it
      * (Sales_Model_Document_Invoice::findPreviousInvoice()); renumbering an older invoice would break the links
      *
      * @param SMD_Invoice $_record

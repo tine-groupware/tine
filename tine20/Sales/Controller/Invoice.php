@@ -1184,7 +1184,8 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
 
                 $debitor = $this->_currentBillingCustomer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
 
-                // find previous invoice (not reversed - a reversed invoice is replaced by a new one)
+                // find the previous auto invoice (not reversed - a reversed invoice is replaced by a new one; an
+                // invoice of the contract written by hand is no previous invoice)
                 $positions = null;
                 $newInvoice = null;
                 $positionsFromPreviousInvoicePdf = false;
