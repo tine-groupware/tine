@@ -1549,12 +1549,8 @@ abstract class Tinebase_Record_Abstract extends Tinebase_ModelConfiguration_Cons
      */
     public function applyDiff(Tinebase_Record_Diff $diff)
     {
-        /* TODO special treatment? for what? how? */
-
-        if ($this->has('is_deleted')) {
-            $this->is_deleted = 0;
-        }
-
+        // is_deleted is part of the diff if it changed (it is no modlog meta property): an update of a deleted
+        // record (e.g. a deleted tree node renamed with a counter) keeps it deleted
         foreach((array)($diff->diff) as $property => $oldValue)
         {
             if (is_array($oldValue) && count($oldValue) === 4 &&

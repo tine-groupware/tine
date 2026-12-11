@@ -119,6 +119,103 @@ class Tinebase_FileSystemTest extends TestCase
         $this->testMkdir();
     }
 
+    /**
+     * a deleted node with the same name is not recovered (with its history) but renamed with a counter
+     */
+    public function testCreateAndRenameToNameOfDeletedNode()
+    {
+        $testDir = $this->testMkdir();
+        $this->_rmDir[] = $testDir;
+
+        // folder: create - delete - create again
+        $deletedFolder = $this->_controller->mkdir($testDir . '/folder');
+        $this->_controller->rmdir($testDir . '/folder');
+        $folder = $this->_controller->mkdir($testDir . '/folder');
+        static::assertNotEquals($deletedFolder->getId(), $folder->getId(), 'the deleted folder must not be recovered');
+        static::assertEquals('folder', $folder->name);
+        $deletedFolder = $this->_controller->get($deletedFolder->getId(), true);
+        static::assertEquals('folder (1)', $deletedFolder->name);
+        static::assertEquals(1, $deletedFolder->is_deleted);
+
+        // once more: the next counter
+        $this->_controller->rmdir($testDir . '/folder');
+        $this->_controller->mkdir($testDir . '/folder');
+        static::assertEquals('folder (2)', $this->_controller->get($folder->getId(), true)->name);
+
+        // file: the counter is put before the extension, the new file has no history of the deleted one
+        $deletedFile = $this->_controller->stat($this->testCreateFile('file.txt', 'old content'));
+        $this->_controller->unlink($testDir . '/file.txt');
+        $this->testCreateFile('file.txt', 'new');
+        $file = $this->_controller->stat($testDir . '/file.txt');
+        static::assertNotEquals($deletedFile->getId(), $file->getId(), 'the deleted file must not be recovered');
+        static::assertNotEquals($deletedFile->object_id, $file->object_id, 'the new file must get a new file object');
+        static::assertEquals(1, $file->revision);
+        static::assertEquals('file (1).txt', $this->_controller->get($deletedFile->getId(), true)->name);
+
+        // rename to the name of a deleted file
+        $this->_controller->unlink($testDir . '/file.txt');
+        $other = $this->_controller->stat($this->testCreateFile('other.txt'));
+        $this->_controller->rename($testDir . '/other.txt', $testDir . '/file.txt');
+        static::assertEquals($other->getId(), $this->_controller->stat($testDir . '/file.txt')->getId());
+        static::assertEquals('file (2).txt', $this->_controller->get($file->getId(), true)->name);
+
+        // file and folder with the same name: the new node has the requested type
+        $this->testCreateFile('notes', 'file');
+        $this->_controller->unlink($testDir . '/notes');
+        $this->_controller->mkdir($testDir . '/notes');
+        static::assertTrue($this->_controller->isDir($testDir . '/notes'), 'a deleted file must not become the folder');
+        $this->_controller->rmdir($testDir . '/notes');
+        $this->testCreateFile('notes', 'file again');
+        static::assertTrue($this->_controller->isFile($testDir . '/notes'), 'a deleted folder must not become the file');
+    }
+
+    /**
+     * the counter of the deleted node: before the extension (not for folders), unique, at most 255 characters
+     */
+    public function testDeletedNodeNameSuffix()
+    {
+        $testDir = $this->testMkdir();
+        $this->_rmDir[] = $testDir;
+        $write = function (string $name, string $content) use ($testDir) {
+            $handle = $this->_controller->fopen($testDir . '/' . $name, 'w');
+            fwrite($handle, $content);
+            $this->_controller->fclose($handle);
+            $this->_controller->clearStatCache();
+        };
+        // create - delete - create again, returns the name of the deleted node
+        $recreate = function (string $name, bool $folder = false) use ($testDir, $write) {
+            $path = $testDir . '/' . $name;
+            if ($folder) {
+                $deleted = $this->_controller->mkdir($path);
+                $this->_controller->rmdir($path);
+                $this->_controller->mkdir($path);
+            } else {
+                $write($name, 'old');
+                $deleted = $this->_controller->stat($path);
+                $this->_controller->unlink($path);
+                $write($name, 'new');
+            }
+            $this->_controller->clearStatCache();
+            return $this->_controller->get($deleted->getId(), true)->name;
+        };
+
+        static::assertSame('Makefile (1)', $recreate('Makefile'));
+        static::assertSame('archive.tar (1).gz', $recreate('archive.tar.gz'));
+        static::assertSame('.htaccess (1)', $recreate('.htaccess'));
+        static::assertSame('v1.2 (1)', $recreate('v1.2', true), 'no extension for folders');
+
+        // the name with counter 1 is taken by a live file
+        $write('taken (1).txt', 'live');
+        static::assertSame('taken (2).txt', $recreate('taken.txt'));
+        static::assertSame('live', file_get_contents('tine20://' . $testDir . '/taken (1).txt'));
+
+        // 255 characters: the name is shortened, the counter and the extension stay
+        $long = str_repeat('ä', 251) . '.txt';
+        $name = $recreate($long);
+        static::assertSame(255, mb_strlen($name));
+        static::assertSame(str_repeat('ä', 247) . ' (1).txt', $name);
+    }
+
     public function testMkdirFailAppId()
     {
         try {
@@ -601,7 +698,60 @@ class Tinebase_FileSystemTest extends TestCase
         $this->assertSame($this->_personas['sclever']->getId(), $node->created_by);
         $this->assertSame($this->_personas['sclever']->getId(), $node->last_modified_by);
     }
-    
+
+    /**
+     * an external file is replaced by a folder with the same name (and the other way round)
+     */
+    public function testFlySystemSyncTypeChanged()
+    {
+        $basePath = static::setupFlySystemLocal();
+        $flySystem = Tinebase_Controller_Tree_FlySystem::getInstance()->create(new Tinebase_Model_Tree_FlySystem([
+            Tinebase_Model_Tree_FlySystem::FLD_NAME => 'unittest',
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG_CLASS => Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::class,
+            Tinebase_Model_Tree_FlySystem::FLD_ADAPTER_CONFIG => new Tinebase_Model_Tree_FlySystem_AdapterConfig_Local([
+                Tinebase_Model_Tree_FlySystem_AdapterConfig_Local::FLD_BASE_PATH => $basePath . '/flysystem/',
+            ]),
+            Tinebase_Model_Tree_FlySystem::FLD_SYNC_ACCOUNT => $this->_personas['sclever']->getId(),
+        ]));
+        $path = $basePath . '/flysystem/';
+        file_put_contents($path . 'k', 'file');
+        mkdir($path . 'm');
+        file_put_contents($path . 'm/n', 'file');
+
+        $node = $this->_controller->mkdir($this->_basePath . '/flysystem');
+        $node->flysystem = $flySystem;
+        $node->flypath = '/';
+        $node = $this->_controller->update($node);
+        $sync = function () use ($node) {
+            Tinebase_FileSystem::$syncFlySystemRecursionCache = [];
+            $this->_controller->syncFlySystem($node);
+            $this->_controller->clearStatCache();
+        };
+        $sync();
+        $this->assertTrue($this->_controller->isFile($this->_basePath . '/flysystem/k'));
+        $this->assertTrue($this->_controller->isDir($this->_basePath . '/flysystem/m'));
+
+        unlink($path . 'k');
+        mkdir($path . 'k');
+        file_put_contents($path . 'k/l', 'file');
+        unlink($path . 'm/n');
+        rmdir($path . 'm');
+        file_put_contents($path . 'm', 'file');
+        $sync();
+        $this->assertTrue($this->_controller->isDir($this->_basePath . '/flysystem/k'), 'k should be a folder now');
+        $this->assertTrue($this->_controller->isFile($this->_basePath . '/flysystem/k/l'));
+        $this->assertTrue($this->_controller->isFile($this->_basePath . '/flysystem/m'), 'm should be a file now');
+        $this->assertSame('file', file_get_contents('tine20://' . $this->_basePath . '/flysystem/m'));
+
+        // and back: the deleted nodes of the other type are not recovered
+        unlink($path . 'k/l');
+        rmdir($path . 'k');
+        file_put_contents($path . 'k', 'file again');
+        $sync();
+        $this->assertTrue($this->_controller->isFile($this->_basePath . '/flysystem/k'), 'k should be a file again');
+        $this->assertSame('file again', file_get_contents('tine20://' . $this->_basePath . '/flysystem/k'));
+    }
+
     /**
      * test copying directory to existing directory
      */
@@ -963,11 +1113,9 @@ class Tinebase_FileSystemTest extends TestCase
 
     public function testRecreateFile()
     {
-        $this->testDeleteFile();
-
-        $instanceSeq = Tinebase_Timemachine_ModificationLog::getInstance()->getMaxInstanceSeq() - 2;
-
         $path = $this->_basePath . '/PHPUNIT/phpunit.txt';
+        $deletedNode = $this->_controller->stat($this->testCreateFile());
+        $this->_controller->unlink($path);
 
         $handle = $this->_controller->fopen($path, 'w');
         $this->assertEquals('resource', gettype($handle), 'opening file failed');
@@ -983,15 +1131,14 @@ class Tinebase_FileSystemTest extends TestCase
         $this->_controller->fclose($handle);
         $this->assertEquals('somethingNew', $contents);
 
+        // the recreated file is a new file, the deleted one keeps its content and history with another name
         $node = $this->_controller->stat($path);
-        Tinebase_Timemachine_ModificationLog::getInstance()->undo(new Tinebase_Model_ModificationLogFilter(array(
-            array('field' => 'record_id', 'operator' => 'in', 'value' => array($node->getId(), $node->object_id)),
-            array('field' => 'instance_seq', 'operator' => 'greater', 'value' => $instanceSeq)
-        )));
-
-        clearstatcache();
+        $this->assertNotEquals($deletedNode->getId(), $node->getId());
+        $deletedNode = $this->_controller->get($deletedNode->getId(), true);
+        $this->assertEquals('phpunit (1).txt', $deletedNode->name);
+        $this->_controller->unDeleteFileNode($deletedNode->getId());
         $this->_controller->clearStatCache();
-        $handle = $this->_controller->fopen($path, 'r');
+        $handle = $this->_controller->fopen($this->_basePath . '/PHPUNIT/phpunit (1).txt', 'r');
         $contents = stream_get_contents($handle);
         $this->_controller->fclose($handle);
         $this->assertEquals('phpunit', $contents);

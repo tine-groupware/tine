@@ -74,6 +74,45 @@ class Tinebase_FileSystem_RecordAttachmentsTest extends TestCase
     }
 
     /**
+     * an attachment removed and added again with the same name in one save is a new revision of the same node,
+     * removed in one save and added in a later one it is a new node
+     */
+    public function testReplaceRecordAttachment(): void
+    {
+        $tempFile = function (string $content): string {
+            $stream = fopen('php://memory', 'w+');
+            fwrite($stream, $content);
+            rewind($stream);
+            return Tinebase_TempFile::getInstance()->createTempFileFromStream($stream)->getId();
+        };
+        $contactCtrl = Addressbook_Controller_Contact::getInstance();
+        $record = $contactCtrl->create(new Addressbook_Model_Contact([
+            'n_family' => Tinebase_Record_Abstract::generateUID(),
+            'container_id' => Addressbook_Controller::getDefaultInternalAddressbook(),
+            'attachments' => [['name' => 'a.txt', 'tempFile' => $tempFile('one')]],
+        ]));
+        $node = $record->attachments->getFirstRecord();
+
+        $record->attachments->removeRecord($node);
+        $record->attachments->addRecord(new Tinebase_Model_Tree_Node(['name' => 'a.txt', 'tempFile' => $tempFile('two')], true));
+        $record = $contactCtrl->update($record);
+        $this->assertSame(1, $record->attachments->count());
+        $replaced = $record->attachments->getFirstRecord();
+        $this->assertSame($node->getId(), $replaced->getId());
+        $this->assertGreaterThan((int)$node->revision, (int)$replaced->revision);
+        $path = Tinebase_FileSystem::getInstance()->getPathOfNode($replaced, true);
+        $this->assertSame('two', file_get_contents('tine20://' . $path));
+
+        $record->attachments->removeRecord($replaced);
+        $record = $contactCtrl->update($record);
+        $this->assertSame(0, $record->attachments->count());
+        $record->attachments->addRecord(new Tinebase_Model_Tree_Node(['name' => 'a.txt', 'tempFile' => $tempFile('three')], true));
+        $record = $contactCtrl->update($record);
+        $this->assertSame(1, $record->attachments->count());
+        $this->assertNotSame($node->getId(), $record->attachments->getFirstRecord()->getId());
+    }
+
+    /**
      * test adding attachments to record
      * 
      * @return Addressbook_Model_Contact

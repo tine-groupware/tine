@@ -171,6 +171,17 @@ class Tinebase_FileSystem_RecordAttachments
         
         $attachmentDiff = $currentAttachments->diff($attachmentsToSet);
 
+        // an attachment replaced by a new file with the same name: the file is a new revision of the attachment, its
+        // node stays (id, history, links to it) - deleted nodes are not recovered (see Tinebase_FileSystem)
+        foreach ($attachmentDiff->added->filter(fn($added) => isset($added->tempFile)) as $added) {
+            if ($replaced = $attachmentDiff->removed->find('name', $added->name)) {
+                $path = $this->_fsController->getPathOfNode($replaced, true);
+                $this->_fsController->copyTempfile($added, $path);
+                $attachmentDiff->removed->removeRecord($replaced);
+                $attachmentDiff->added->removeRecord($added);
+            }
+        }
+
         foreach ($attachmentDiff->removed as $removed) {
             $this->_deleteAttachment($removed);
         }

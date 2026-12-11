@@ -785,10 +785,17 @@ class Sales_Controller_Document_Invoice extends Sales_Controller_Document_Abstra
                     Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($record);
                     $remove = $record->attachments->filter(fn($rec) => str_ends_with($rec->name, '.validation.html'));
                 }
-                $record->attachments->removeRecords($remove);
+                // the edocument itself is not removed: it is replaced below
+                $record->attachments->removeRecords($remove->filter(fn($rec) => $attachmentName !== $rec->name));
                 Tinebase_FileSystem_RecordAttachments::getInstance()->setRecordAttachments($record);
             }
-            $node = Tinebase_FileSystem_RecordAttachments::getInstance()->addRecordAttachment($record, $attachmentName, $stream);
+            if ($node = $record->attachments->find('name', $attachmentName)) {
+                // replace the edocument: a new revision of the same node, the attached document stays linked to it
+                $path = Tinebase_FileSystem::getInstance()->getPathOfNode($node, true);
+                Tinebase_FileSystem::getInstance()->copyTempfile($stream, $path);
+            } else {
+                $node = Tinebase_FileSystem_RecordAttachments::getInstance()->addRecordAttachment($record, $attachmentName, $stream);
+            }
             Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($record);
 
             $attachmentId = $node->getId();
