@@ -112,6 +112,9 @@ msgstr "Die Rechnung die Sie versucht haben zu bearbeiten ist bereits abgerechne
 msgid "The related time account is already closed. Do you still want to perform this action?"
 msgstr "Das verknüpfte Zeitkonto ist bereits geschlossen. Wollen Sie diese Aktion wirklich ausführen?"
 
+msgid "Do you still want to save the timesheet?"
+msgstr "Wollen Sie den Stundenzettel trotzdem speichern?"
+
 msgid "CSV all data"
 msgstr ""
 

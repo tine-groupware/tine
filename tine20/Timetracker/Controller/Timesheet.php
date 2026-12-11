@@ -652,7 +652,7 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
                 return true;
             }
 
-            $this->_validateRelations($_record, $_oldRecord);
+            $this->_validateRelations($_record, $_oldRecord, $_action);
 
             // check if timeaccount->is_billable is false => set default in fieldGrants to 0 and allow only managers to change it
             // if old record is billable, everybody can make it not billable
@@ -824,7 +824,18 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
         }
     }
 
-    protected function _validateRelations($_record, $_oldRecord)
+    /**
+     * the user has to confirm saves of timesheets of closed time accounts, date changes of cleared timesheets, and what
+     * the other apps ask for (see _getConfirmationsOfOtherApps) - the client sends the request again with "confirm" in
+     * the request context (Tinebase.ExceptionHandler, code 650)
+     *
+     * @param Timetracker_Model_Timesheet $_record
+     * @param ?Timetracker_Model_Timesheet $_oldRecord
+     * @param string $_action
+     * @return true
+     * @throws Tinebase_Exception_Confirmation
+     */
+    protected function _validateRelations($_record, $_oldRecord, string $_action = self::ACTION_UPDATE)
     {
         $exception = null;
         $translation = Tinebase_Translation::getTranslation($this->_applicationName);
@@ -843,10 +854,21 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
             );
         }
 
-        if ($exception) {
-            $context = $this->getRequestContext();
-            $confirmHeader = $context['confirm'] ?? $context['clientData']['confirm'] ?? null;
+        $context = $this->getRequestContext();
+        $confirmHeader = $context['confirm'] ?? $context['clientData']['confirm'] ?? null;
 
+        $confirmations = $confirmHeader ? [] : $this->_getConfirmationsOfOtherApps($_record, $_oldRecord, $_action);
+        if ($confirmations) {
+            // one question for all: the confirmation confirms them all
+            if ($exception) {
+                $exception->setInfo(implode(' ', $confirmations));
+            } else {
+                $exception = new Tinebase_Exception_Confirmation(implode(' ', $confirmations) . ' '
+                    . $translation->_('Do you still want to save the timesheet?'));
+            }
+        }
+
+        if ($exception) {
             if (!$confirmHeader) {
                 throw $exception;
             }
@@ -858,5 +880,34 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
         }
 
         return true;
+    }
+
+    /**
+     * asks the other apps what the user has to confirm before the timesheet is saved
+     * (Timetracker_Event_ConfirmTimesheet, e.g. HumanResources: the date is not a working day of the employee) - for
+     * new timesheets and changed dates / accounts only, and only for saves of the client (json frontend, see
+     * Tinebase_Frontend_Json_Abstract::_setRequestContext): it can ask the user, imports, the attendance recorder, ...
+     * can't
+     *
+     * @param Timetracker_Model_Timesheet $_record
+     * @param ?Timetracker_Model_Timesheet $_oldRecord
+     * @param string $_action
+     * @return string[]
+     */
+    protected function _getConfirmationsOfOtherApps(
+        Timetracker_Model_Timesheet $_record,
+        ?Timetracker_Model_Timesheet $_oldRecord,
+        string $_action
+    ): array {
+        $byClient = isset($this->_requestContext['clientData']);
+        $unchanged = $_oldRecord && $_oldRecord->start_date == $_record->start_date
+            && $_oldRecord->getAccountId() === $_record->getAccountId();
+        if (! $byClient || ! in_array($_action, [self::ACTION_CREATE, self::ACTION_UPDATE]) || $unchanged) {
+            return [];
+        }
+
+        $event = new Timetracker_Event_ConfirmTimesheet($_record, $_oldRecord);
+        Tinebase_Event::fireEvent($event);
+        return $event->confirmations;
     }
 }

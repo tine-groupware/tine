@@ -105,4 +105,52 @@ class HumanResources_Controller extends Tinebase_Controller_Event
 
         return $result;
     }
+
+    /**
+     * @param Tinebase_Event_Abstract $_eventObject
+     */
+    protected function _handleEvent(Tinebase_Event_Abstract $_eventObject)
+    {
+        if ($_eventObject instanceof Timetracker_Event_ConfirmTimesheet) {
+            $this->_confirmTimesheetOnNonWorkingDay($_eventObject);
+        }
+    }
+
+    /**
+     * a timesheet of an employee on a day that is no working day of the employee (working time scheme, feast days):
+     * the user has to confirm it
+     *
+     * @param Timetracker_Event_ConfirmTimesheet $_event
+     */
+    protected function _confirmTimesheetOnNonWorkingDay(Timetracker_Event_ConfirmTimesheet $_event): void
+    {
+        $timesheet = $_event->timesheet;
+        if (! $timesheet->start_date instanceof Tinebase_DateTime || ! ($accountId = $timesheet->getAccountId())) {
+            return;
+        }
+
+        $employeeController = HumanResources_Controller_Employee::getInstance();
+        $employeeRaii = new Tinebase_RAII($employeeController->assertPublicUsage());
+        $employee = $employeeController->getEmployeeByUser($accountId);
+        unset($employeeRaii);
+
+        if (! $employee || false !== $employeeController->isWorkingDay($employee, $timesheet->start_date)) {
+            return;
+        }
+
+        // a date without time zone
+        $date = Tinebase_Translation::dateToStringInTzAndLocaleFormat(
+            new Tinebase_DateTime($timesheet->start_date->format('Y-m-d')),
+            'UTC',
+            null,
+            'date',
+            true
+        );
+        $translation = Tinebase_Translation::getTranslation($this->_applicationName);
+        $_event->confirmations[] = sprintf(
+            $translation->_('%1$s is not a working day of %2$s.'),
+            $date,
+            $employee->n_fn ?: $employee->getTitle()
+        );
+    }
 }

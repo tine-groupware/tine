@@ -404,4 +404,20 @@ class Timetracker_Model_Timesheet extends Tinebase_Record_Abstract implements Sa
     {
         return $data === null || $data === false || $data === '' ? 1 : $data;
     }
+
+    /**
+     * the id of the account of the timesheet: account_id is an id, a user or (saved by the client) the data of a user
+     *
+     * @return string|null
+     */
+    public function getAccountId(): ?string
+    {
+        $accountId = $this->account_id;
+        if (is_array($accountId)) {
+            $accountId = $accountId['accountId'] ?? $accountId['id'] ?? null;
+        } elseif ($accountId instanceof Tinebase_Model_User) {
+            $accountId = $accountId->getId();
+        }
+        return $accountId ? (string) $accountId : null;
+    }
 }
