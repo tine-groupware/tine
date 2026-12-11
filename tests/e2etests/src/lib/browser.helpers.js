@@ -54,44 +54,16 @@ const isVersionCheckRequest = request => URL.parse(request.url())?.hostname === 
 // TODO: Verify that all waitFor.. and clickOn... functions display proper and useful error messages.
 // TODO: Add regression tests for the above functions.
 
-export default {
-    /**
-     * Waits for a file to be downloaded in the specified directory and returns the filename.
-     * It checks for the presence of a file that does not have the '.crdownload' extension, which indicates an ongoing download in Chrome.
-     *
-     * TODO: This method is not tested.
-     * It is only called in browser.js -> download() and that method is not called right now.
-     *
-     * @param fs - The file system module to read the directory contents.
-     * @param {string} downloadPath - The path to the directory where the file is being downloaded.
-     * @param {number} timeout - Number of milliseconds to wait for the file being fully downloaded.
-     * @returns {Promise<string>} A promise that resolves to the filename of the downloaded file.
-     */
-    waitForFileToDownload: async function (fs, downloadPath, timeout = this.getEnvInt('TEST_TIMEOUT_DOWNLOAD')) {
-        this.assertNotAborted('waitForFileToDownload');
-
-        const startTime = Date.now();
-        const POLL_INTERVAL = 500;
-
-        console.log('Waiting to download file...');
-
-        while (true) {
-            const files = fs.readdirSync(downloadPath);
-            const filename = files[0];
-
-            if (filename && !filename.endsWith('.crdownload')) {
-                return filename;
-            }
-
-            if (Date.now() - startTime > timeout) {
-                throw new Error(`Download timed out after ${timeout}ms in ${downloadPath}`);
-            }
-
-            // This setTimeout() call is actually necessary.
-            await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL));
-        }
-    },
-
+/**
+ * Helpers for the tests - spread into the lib object of browser.js (`lib.<helper>`).
+ *
+ * A new helper goes here if tests call it (and gets a row in the tables of README.md "Core Library"), otherwise
+ * into `internal` below.
+ *
+ * Call other helpers via `helpers.<name>` / `internal.<name>`, never `this.<name>`: when a test calls a helper,
+ * `this` is `lib`, which has no internal helpers - such a call fails only when that code path runs.
+ */
+const helpers = {
     /**
      * Wait until a button-like element with given visible text is actionable/clickable.
      *
@@ -101,8 +73,8 @@ export default {
      * @param {string} [labelSelector='.x-btn-text'] - Selector to find the text element (optional)
      * @returns {Promise<void>}
      */
-    waitForActionableButton: async function (page, text, timeout = this.getEnvInt('TEST_TIMEOUT_ACTIONABLE'), labelSelector = '.x-btn-text') {
-        this.assertNotAborted('waitForActionableButton');
+    waitForActionableButton: async function (page, text, timeout = helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE'), labelSelector = '.x-btn-text') {
+        helpers.assertNotAborted('waitForActionableButton');
 
         // Runs in page context: uses window.getComputedStyle and DOM checks
         try {
@@ -138,10 +110,10 @@ export default {
      * @param {number} timeout
      * @returns {Promise<void>}
      */
-    waitForPageHeader: async function (page, timeout = this.getEnvInt('TEST_TIMEOUT_CONTENT_READY')) {
-        this.assertNotAborted('waitForPageHeader');
+    waitForPageHeader: async function (page, timeout = helpers.getEnvInt('TEST_TIMEOUT_CONTENT_READY')) {
+        helpers.assertNotAborted('waitForPageHeader');
 
-        await this.raceWithPageError(
+        await internal.raceWithPageError(
             page.waitForFunction(
                 () => !!document.querySelector('.tine-dock') && !!document.querySelector('.tine-bar'),
                 {timeout}
@@ -161,15 +133,15 @@ export default {
      * @returns {Promise<void>}
      */
     waitForAppReady: async function (page, options) {
-        this.assertNotAborted('waitForAppReady');
+        helpers.assertNotAborted('waitForAppReady');
 
-        const masksTimeout = options && options.masksTimeout ? options.masksTimeout : this.getEnvInt('TEST_TIMEOUT_MASK');
-        const networkTimeout = options && options.networkTimeout ? options.networkTimeout : this.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT');
-        const networkIdle = options && options.networkIdle ? options.networkIdle : this.getEnvInt('TEST_TIMEOUT_NETWORK_IDLE');
+        const masksTimeout = options && options.masksTimeout ? options.masksTimeout : helpers.getEnvInt('TEST_TIMEOUT_MASK');
+        const networkTimeout = options && options.networkTimeout ? options.networkTimeout : helpers.getEnvInt('TEST_TIMEOUT_NETWORK_TIMEOUT');
+        const networkIdle = options && options.networkIdle ? options.networkIdle : helpers.getEnvInt('TEST_TIMEOUT_NETWORK_IDLE');
 
         // Define all selectors of possible masks and loading indicators.
         const maskSelectors = ['.tine-viewport-waitcycle', '.ext-el-mask', '.x-mask-loading'];
-        await this.raceWithPageError(
+        await internal.raceWithPageError(
             (async () => {
                 await page.waitForFunction(
                     (masks) => {
@@ -186,7 +158,7 @@ export default {
                     maskSelectors
                 );
 
-                await this.waitForNetworkIdle(page, {
+                await helpers.waitForNetworkIdle(page, {
                     timeout: networkTimeout,
                     idleTime: networkIdle
                 });
@@ -209,14 +181,14 @@ export default {
      * @returns {Promise<void>}
      */
     waitForNetworkIdle: async function (page, {timeout, idleTime = 500}) {
-        const pending = this.isFirefox() ? pendingRequests.get(page) : null;
+        const pending = internal.isFirefox() ? pendingRequests.get(page) : null;
         if (!pending) {
             const requestCount = requestCounts.get(page) || 0;
             try {
                 return await page.waitForNetworkIdle({timeout, idleTime});
             } catch (err) {
                 // NOTE: tells a request without end (still pending) from continuous traffic (many requests)
-                const inFlight = this.describeRequestsInFlight(page);
+                const inFlight = helpers.describeRequestsInFlight(page);
                 throw new Error(`waitForNetworkIdle: timed out after ${timeout}ms, ${(requestCounts.get(page) || 0) - requestCount} requests while waiting, pending requests: ${inFlight.join(', ') || 'none'}`, {cause: err});
             }
         }
@@ -241,24 +213,6 @@ export default {
     },
 
     /**
-     * Describes a request for error messages: the method of json api requests (they all go to index.php), the url
-     * otherwise, and since when it is running.
-     *
-     * @param {puppeteer.HTTPRequest} request
-     * @param {number} start - timestamp of the request
-     * @returns {string}
-     */
-    describeRequest: function (request, start) {
-        let name = request.url();
-        try {
-            name = JSON.parse(request.postData() || '').method || name;
-        } catch (e) {
-            // no json api request
-        }
-        return `${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`;
-    },
-
-    /**
      * Describes the requests of the page that have no response yet (see describeRequest()), for error messages: e.g.
      * a dialog that doesn't get ready because a request of it hangs.
      *
@@ -266,29 +220,7 @@ export default {
      * @returns {string[]}
      */
     describeRequestsInFlight: function (page) {
-        return Array.from(requestsInFlight.get(page) || [], ([request, start]) => this.describeRequest(request, start));
-    },
-
-    /**
-     * Races a wait promise against the page-error abort signal. If an uncaught
-     * page error is recorded while the wait is in progress, the returned promise
-     * rejects immediately with the recorded error(s) instead of waiting for the
-     * wait to time out.
-     *
-     * @param {Promise<*>} waitPromise - The wait to race against the page error.
-     * @param {string} context - Label used in the error message.
-     * @returns {Promise<*>}
-     */
-    raceWithPageError: async function (waitPromise, context) {
-        if (!this.getEnvBool('TEST_THROW_ON_PAGE_ERROR')) {
-            return waitPromise;
-        }
-        return Promise.race([
-            waitPromise,
-            pageErrors.onAbort().then(() => {
-                throw new Error(`${context}: uncaught page error(s) occurred:\n${pageErrors.format()}`);
-            })
-        ]);
+        return Array.from(requestsInFlight.get(page) || [], ([request, start]) => internal.describeRequest(request, start));
     },
 
     /**
@@ -299,7 +231,7 @@ export default {
      * @param {string} context - Label used in the error message.
      */
     assertNotAborted: function (context) {
-        if (this.getEnvBool('TEST_THROW_ON_PAGE_ERROR') && pageErrors.isAborted()) {
+        if (helpers.getEnvBool('TEST_THROW_ON_PAGE_ERROR') && pageErrors.isAborted()) {
             const error = new Error(`${context}: aborted due to uncaught page error(s):\n${pageErrors.format()}`);
             // TODO: Always including stacktrace for now, make it configurable later.
             //error.stack = '';
@@ -319,9 +251,9 @@ export default {
      * @returns {Promise<void>}
      */
     clickOnElement: async function (page, selector, options) {
-        this.assertNotAborted('clickOnElement');
+        helpers.assertNotAborted('clickOnElement');
 
-        const timeout = options && options.timeout ? options.timeout : this.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+        const timeout = options && options.timeout ? options.timeout : helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
         const clickCount = options && options.clickCount ? options.clickCount : 1;
         const button = options && options.button ? options.button : 'left';
 
@@ -354,9 +286,9 @@ export default {
      * @returns {Promise<void>}
      */
     clickOnElementWithLabel: async function (page, selector, label, options) {
-        this.assertNotAborted('clickOnElementWithLabel');
+        helpers.assertNotAborted('clickOnElementWithLabel');
 
-        const timeout = options && options.timeout ? options.timeout : this.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+        const timeout = options && options.timeout ? options.timeout : helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
         const clickCount = options && options.clickCount ? options.clickCount : 1;
         const button = options && options.button ? options.button : 'left';
         const target = (label || '').replace(/\s+/g, ' ').trim();
@@ -414,63 +346,6 @@ export default {
     },
 
     /**
-     * Like clickOnElementWithLabel(), but checks that the click (with clickCount 2: the double click) reached an element
-     * with the label - and clicks again if it didn't (at most twice).
-     *
-     * A click whose element moves between mouse down and mouse up (e.g. its toolbar is laid out again while the app
-     * loads) reaches no element: the browser fires no click event. The CI showed such clicks on "Konto hinzufügen": the
-     * button was pressed, no window opened, and the focus was not on the button. A click that reached the element is
-     * never repeated (it may have opened a window that is still loading).
-     *
-     * @param {puppeteer.Page} page
-     * @param {string} selector - CSS selector to search within
-     * @param {string} label - Exact textContent to match (whitespace-normalized)
-     * @param {Object} [options] - see clickOnElementWithLabel()
-     * @returns {Promise<Object>} what the (last) click reached: {landed, events, target}
-     */
-    clickOnElementWithLabelChecked: async function (page, selector, label, options) {
-        const eventName = options?.clickCount === 2 ? 'dblclick' : 'click';
-        const target = (label || '').replace(/\s+/g, ' ').trim();
-        for (let attempt = 1; ; attempt++) {
-            // records the click events (in the capture phase, before any handler can stop them)
-            await page.evaluate((sel, lab, eventName) => {
-                const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
-                // the clickable element around the label: a click on its icon reaches the button too (e.g. the icon of
-                // an Ext button lies over the center of its text element), a click on its layout cell doesn't
-                // NOTE: the outer element first - the text element of an Ext button is a <button> itself
-                const clickable = (el) => el.closest('table.x-btn') || el.closest('.x-grid3-row') || el.closest('.x-menu-item')
-                    || el.closest('button, a, [role=button]') || el;
-                if (window.__e2eClickCheckListener) {
-                    document.removeEventListener(window.__e2eClickCheckListener.eventName, window.__e2eClickCheckListener, true);
-                }
-                const check = window.__e2eClickCheck = {landed: false, events: 0, target: null};
-                const listener = (e) => {
-                    check.events++;
-                    if (Array.from(document.querySelectorAll(sel)).some((el) => norm(el.textContent) === lab && clickable(el).contains(e.target))) {
-                        check.landed = true;
-                    } else {
-                        const el = e.target;
-                        check.target = el?.tagName ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${[...el.classList].join('.')}` : String(el);
-                    }
-                };
-                listener.eventName = eventName;
-                window.__e2eClickCheckListener = listener;
-                document.addEventListener(eventName, listener, true);
-            }, selector, target, eventName);
-
-            await this.clickOnElementWithLabel(page, selector, label, options);
-
-            const check = await page.evaluate(() => window.__e2eClickCheck).catch(() => ({landed: null, events: null}));
-            // landed, or the page changed (e.g. reloaded, closed): nothing to repeat
-            if (check?.landed !== false || attempt > 2) {
-                return check;
-            }
-            simpleConsole.log(magenta(`clickOnElementWithLabelChecked: the ${eventName} on "${label}" didn't reach it `
-                + `(${check.events} event(s), target: ${check.target || 'none'}) - clicking again`));
-        }
-    },
-
-    /**
      * Waits for at least one element to match the given selector.
      * If options.visible is set to "true", wait until all matching elements are visible.
      * If options.hidden is set to "true", wait until all matching elements are hidden.
@@ -484,10 +359,10 @@ export default {
      * @returns {Promise<void>}
      */
     waitForElement: async function (page, selector, options) {
-        this.assertNotAborted('waitForElement');
+        helpers.assertNotAborted('waitForElement');
 
         const mode = options && options.visible ? 'visible' : (options && options.hidden ? 'hidden' : 'exists');
-        const timeout = options && options.timeout ? options.timeout : this.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+        const timeout = options && options.timeout ? options.timeout : helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
 
         try {
             await page.waitForFunction(
@@ -522,7 +397,7 @@ export default {
      * @returns {Promise<*>}
      */
     isElementUnblocked: async function (page, selector) {
-        this.assertNotAborted('isElementUnblocked');
+        helpers.assertNotAborted('isElementUnblocked');
 
         return await page.evaluate((sel) => {
             const el = document.querySelector(sel);
@@ -531,16 +406,6 @@ export default {
             const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
             return !!top && (top === el || el.contains(top));
         }, selector);
-    },
-
-    /**
-     * an error of puppeteer because its page / target was closed during the call (e.g. by the click itself)
-     *
-     * @param {Error} err
-     * @returns {boolean}
-     */
-    isTargetClosedError: function (err) {
-        return err?.name === 'TargetCloseError' || /Target closed|Session closed/i.test(String(err?.message));
     },
 
     /**
@@ -558,9 +423,9 @@ export default {
      * @returns {Promise<void>}
      */
     clickOnElementWaitPageClosed: async function (page, selector, label, options = {}) {
-        this.assertNotAborted('clickOnElementWaitPageClosed');
+        helpers.assertNotAborted('clickOnElementWaitPageClosed');
 
-        const closeTimeout = options && options.closeTimeout ? options.closeTimeout : this.getEnvInt('TEST_TIMEOUT_POPUP_CLOSE');
+        const closeTimeout = options && options.closeTimeout ? options.closeTimeout : helpers.getEnvInt('TEST_TIMEOUT_POPUP_CLOSE');
 
         // Wait for the page to be fully closed, so all changes are persisted.
         const pageClosed = new Promise((resolve, reject) => {
@@ -582,11 +447,11 @@ export default {
 
         try {
             try {
-                await this.clickOnElementWithLabel(page, selector, label, options);
+                await helpers.clickOnElementWithLabel(page, selector, label, options);
             } catch (err) {
                 // the click closes the page: it can close before puppeteer finished the click (its mouse up), the click
                 // fails with "Target closed" although it did what it should - the page close decides then
-                if (!this.isTargetClosedError(err)) {
+                if (!internal.isTargetClosedError(err)) {
                     throw err;
                 }
             }
@@ -617,10 +482,10 @@ export default {
      * @returns {Promise<{title: string, message: string}>} Whitespace-normalized title and message of the answered message box.
      */
     answerMessageBox: async function (page, button, options = {}) {
-        this.assertNotAborted('answerMessageBox');
+        helpers.assertNotAborted('answerMessageBox');
 
-        const timeout = options.timeout || this.getEnvInt('TEST_TIMEOUT_CONTENT_READY');
-        const closeTimeout = options.closeTimeout || this.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+        const timeout = options.timeout || helpers.getEnvInt('TEST_TIMEOUT_CONTENT_READY');
+        const closeTimeout = options.closeTimeout || helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
         const selector = '.modal.vue-message-box.show';
 
         try {
@@ -644,7 +509,7 @@ export default {
 
         if (options.pageCloses) {
             // The page is gone after the click, waiting for the message box to disappear would fail.
-            const pageCloseTimeout = options.closeTimeout || this.getEnvInt('TEST_TIMEOUT_POPUP_CLOSE');
+            const pageCloseTimeout = options.closeTimeout || helpers.getEnvInt('TEST_TIMEOUT_POPUP_CLOSE');
             let onClose = null;
             const pageClosed = new Promise((resolve) => {
                 onClose = resolve;
@@ -654,7 +519,7 @@ export default {
             //       gone before puppeteer marks the page as closed). The error only counts if the page doesn't close.
             let clickError = null;
             try {
-                await this.clickOnElement(page, `${selector} .modal-footer button.${button}-button`);
+                await helpers.clickOnElement(page, `${selector} .modal-footer button.${button}-button`);
             } catch (err) {
                 clickError = err;
             }
@@ -674,11 +539,11 @@ export default {
             return content;
         }
 
-        await this.clickOnElement(page, `${selector} .modal-footer button.${button}-button`);
+        await helpers.clickOnElement(page, `${selector} .modal-footer button.${button}-button`);
 
         // the message box is closed when neither the modal nor its backdrop are displayed anymore
-        await this.waitForElement(page, '.modal.vue-message-box', {hidden: true, timeout: closeTimeout});
-        await this.waitForElement(page, '.modal-backdrop', {hidden: true, timeout: closeTimeout});
+        await helpers.waitForElement(page, '.modal.vue-message-box', {hidden: true, timeout: closeTimeout});
+        await helpers.waitForElement(page, '.modal-backdrop', {hidden: true, timeout: closeTimeout});
 
         return content;
     },
@@ -692,7 +557,7 @@ export default {
      * @returns {Promise<void>} A promise that resolves when the screenshot(s) have been taken and saved.
      */
     makeScreenshot: async function (page, options) {
-        if (this.getEnvBool('TEST_ALL_SCREENSHOT') && !options.onlySingleScreenshot) {
+        if (helpers.getEnvBool('TEST_ALL_SCREENSHOT') && !options.onlySingleScreenshot) {
             const basePath = options.path;
             if (!basePath) {
                 throw new Error('makeScreenshot: missing path for saving a screenshot');
@@ -702,7 +567,7 @@ export default {
             // its color scheme class, otherwise the mode switch below has nothing to replace
             await page.waitForFunction(
                 () => /(^|\s)(light|dark)-mode(\s|$)/.test(document.body.className),
-                {timeout: this.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}
+                {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}
             );
 
             // the mode switch must not leak into the rest of the test (e.g. a debug screenshot mid-test)
@@ -725,12 +590,12 @@ export default {
 
                     await setMode(mode);
 
-                    if (!this.isConnectedBrowser()) {
-                        await page.setViewport(this.getEnvJson('TEST_RESOLUTION'));
+                    if (!internal.isConnectedBrowser()) {
+                        await page.setViewport(helpers.getEnvJson('TEST_RESOLUTION'));
                     }
                     await page.waitForFunction(
                         (m) => document.body.className.includes(`${m}-mode`),
-                        {timeout: this.getEnvInt('TEST_TIMEOUT_ACTIONABLE')},
+                        {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE')},
                         mode
                     );
 
@@ -761,13 +626,13 @@ export default {
      * @returns {Promise<void>}
      */
     proxyConsole: async function (page) {
-        this.assertNotAborted('proxyConsole');
+        helpers.assertNotAborted('proxyConsole');
 
         if (proxiedPages.has(page)) {
             return;
         }
         proxiedPages.add(page);
-        if (this.isFirefox()) {
+        if (internal.isFirefox()) {
             const pending = new Set();
             pendingRequests.set(page, pending);
             page
@@ -813,8 +678,8 @@ export default {
                     const others = Array.from(watchedPages).filter((p) => !p.isClosed())
                         .flatMap((p) => Array.from(requestsInFlight.get(p) || []))
                         .filter(([other]) => other !== request)
-                        .map(([other, otherStart]) => this.describeRequest(other, otherStart));
-                    simpleConsole.log(magenta(`HUNG REQUEST ${this.describeRequest(request, start)} - also in flight: ${others.join(', ') || 'none'}`));
+                        .map(([other, otherStart]) => internal.describeRequest(other, otherStart));
+                    simpleConsole.log(magenta(`HUNG REQUEST ${internal.describeRequest(request, start)} - also in flight: ${others.join(', ') || 'none'}`));
                 }
             }
         }, 5000);
@@ -825,8 +690,8 @@ export default {
             watchedPages.delete(page);
         });
 
-        const logLevel = this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
-        const printStacktraces = this.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');
+        const logLevel = helpers.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']});
+        const printStacktraces = helpers.getEnvBool('TEST_PAGE_ERROR_STACKTRACE');
         page
             .on('console', message => {
                 const type = message.type().substr(0, 3).toUpperCase()
@@ -866,7 +731,7 @@ export default {
                 // transport error of Ext.Direct): log which request failed and after how long
                 if (response.status() >= 500 && logLevel >= priorities['ERR']) {
                     const request = response.request();
-                    simpleConsole.log(magenta(`HTTP ${response.status()} ${this.describeRequest(request, requestStarts.get(request) ?? Date.now())}`));
+                    simpleConsole.log(magenta(`HTTP ${response.status()} ${internal.describeRequest(request, requestStarts.get(request) ?? Date.now())}`));
                 } else if (logLevel >= priorities['DEB']) {
                     simpleConsole.log(green(`${response.status()} ${response.url()}`))
                 }
@@ -877,7 +742,7 @@ export default {
                 if (logLevel >= priorities['ERR'] && !url.match('sockjs-node') && !isVersionCheckRequest(request)) {
                     // the method of json api requests (instead of index.php?transactionid=...) and how long it ran:
                     // tells an aborted request (e.g. when its window closed) from one that hung until a timeout
-                    simpleConsole.log(magenta(`${request.failure().errorText} ${this.describeRequest(request, requestStarts.get(request) ?? Date.now())}`))
+                    simpleConsole.log(magenta(`${request.failure().errorText} ${internal.describeRequest(request, requestStarts.get(request) ?? Date.now())}`))
                 }
             })
             // A native dialog blocks the page: all puppeteer calls on it (evaluate, click, screenshot) hang until the
@@ -903,437 +768,6 @@ export default {
     },
 
     /**
-     * Blocks the requests of the version check of tine (Tine.widgets.VersionCheck) on the page.
-     *
-     * The main window loads a script from versioncheck.tine20.net on every load (config versionCheck, on in the
-     * release branches). The tests must not depend on an external server: if it answers slowly or not at all (e.g.
-     * without internet access), the network of the page doesn't get idle and waitForAppReady() times out already at
-     * the login. Blocked, tine behaves as if the server can't be reached: no message about a new version.
-     * The request handler resolves the requests cooperatively (with a priority), so tests can add own request
-     * handlers. Idempotent.
-     *
-     * @param {puppeteer.Page} page
-     * @returns {Promise<void>}
-     */
-    blockVersionCheck: async function (page) {
-        if (versionCheckBlockedPages.has(page)) {
-            return;
-        }
-        versionCheckBlockedPages.add(page);
-        await page.setRequestInterception(true);
-        page.on('request', request => {
-            // e.g. resolved by a request handler of a test without a priority
-            if (['disabled', 'already-handled'].includes(request.interceptResolutionState().action)) {
-                return;
-            }
-            if (isVersionCheckRequest(request)) {
-                request.abort('blockedbyclient', DEFAULT_INTERCEPT_RESOLUTION_PRIORITY);
-            } else {
-                request.continue(request.continueRequestOverrides(), DEFAULT_INTERCEPT_RESOLUTION_PRIORITY);
-            }
-        });
-    },
-
-    /**
-     * Initializes expect-puppeteer with default options.
-     * Sets a default timeout for all expect-puppeteer actions (see TEST_TIMEOUT_DEFAULT).
-     *
-     * @param {function} setDefaultOptions - The function to set default options for expect-puppeteer.
-     * @returns void
-     */
-    initExpect: function (setDefaultOptions) {
-        setDefaultOptions({timeout: this.getEnvInt('TEST_TIMEOUT_DEFAULT')});
-    },
-
-    /**
-     * Launches the Puppeteer browser with specified options and returns the browser instance.
-     *
-     * @returns {Promise<puppeteer.Browser>}
-     */
-    launchBrowser: async function () {
-        if (this.isConnectedBrowser()) {
-            return await this.connectBrowser();
-        }
-
-        if (this.isFirefox()) {
-            const browser = await puppeteer.launch({
-                browser: 'firefox',
-                // PUPPETEER_EXECUTABLE_PATH of the e2e image points to chromium, so firefox needs its own path
-                executablePath: this.getEnvStr('TEST_FIREFOX_EXECUTABLE_PATH', {skipValidation: true})
-                    || (fs.existsSync('/usr/bin/firefox-esr') ? '/usr/bin/firefox-esr' : undefined),
-                headless: this.getEnvStr('TEST_MODE') !== 'debug',
-                defaultViewport: this.getEnvJson('TEST_RESOLUTION'),
-                acceptInsecureCerts: true,
-                extraPrefsFirefox: {
-                    'intl.accept_languages': 'de-DE,de',
-                    // edit dialogs open as popups
-                    'dom.disable_open_during_load': false,
-                },
-            });
-            await this.aliasBidiClassesForExpectPuppeteer(browser);
-            return browser;
-        }
-
-        const args = [
-            '--lang=de-DE,de',
-            '--no-sandbox',
-            '--disable-setuid-sandbox',
-            '--disable-dev-shm-usage',
-            '--disable-popup-blocking',
-            '--ignore-certificate-errors',
-            '--start-maximized'
-        ];
-
-        const opts = {
-            headless: this.getEnvStr('TEST_MODE') !== 'debug',
-            //ignoreDefaultArgs: ['--enable-automation'],
-            //slowMo: 250,
-            defaultViewport: this.getEnvJson('TEST_RESOLUTION'),
-            args: args
-        };
-
-        if (process.platform === 'darwin') {
-            opts.executablePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-        }
-
-        return await puppeteer.launch(opts);
-    },
-
-    /**
-     * expect-puppeteer (11.0.0, the latest) recognizes pages, frames and element handles by their CDP class names
-     * only ("BidiPage is not supported"). Its matchers use the generic puppeteer API, which works with Firefox (WebDriver
-     * BiDi) as well - so the BiDi classes get the names it expects. Only class names (e.g. in error messages) change.
-     *
-     * @param {puppeteer.Browser} browser
-     * @returns {Promise<void>}
-     */
-    aliasBidiClassesForExpectPuppeteer: async function (browser) {
-        const page = (await browser.pages())[0] || await browser.newPage();
-        const handle = await page.$('html');
-        const aliases = [
-            [page.constructor, 'CdpPage'],
-            [page.mainFrame().constructor, 'CdpFrame'],
-            [handle?.constructor, 'CdpElementHandle'],
-        ];
-        await handle?.dispose();
-        for (const [cls, name] of aliases) {
-            if (cls && cls.name.startsWith('Bidi')) {
-                Object.defineProperty(cls, 'name', {value: name});
-            }
-        }
-    },
-
-    /**
-     * Firefox (WebDriver BiDi) serializes every argument of console messages for the test runner - debug logs of large
-     * objects (e.g. 'initComponent: app: ' of every edit dialog) take seconds there: an edit dialog needed ~17 s instead
-     * of ~3 s. In Firefox the log priority of the client is lowered to INFO, for this window and (via the localStorage,
-     * see tineInit.js) for the popups opened later - unless LOGLEVEL asks for debug output.
-     *
-     * @param {puppeteer.Page} page
-     * @returns {Promise<void>}
-     */
-    quietClientLogInFirefox: async function (page) {
-        // same default as proxyConsole()
-        if (!this.isFirefox() || this.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']}) >= priorities['DEB']) {
-            return;
-        }
-        await page.evaluate((prio) => {
-            window.localStorage.setItem('Tine.log.prio', String(prio));
-            window.Tine?.log?.setPrio?.(prio);
-        }, priorities['INF']);
-    },
-
-    /**
-     * Returns true if the tests run in Firefox (TEST_BROWSER=firefox) instead of Chrome.
-     *
-     * @returns {boolean}
-     */
-    isFirefox: function () {
-        return this.getEnvStr('TEST_BROWSER', {skipValidation: true}) === 'firefox';
-    },
-
-    /**
-     * Returns true if the tests use an already running browser (TEST_BROWSER_URL) instead of launching one.
-     *
-     * @returns {boolean}
-     */
-    isConnectedBrowser: function () {
-        return !!this.getEnvStr('TEST_BROWSER_URL', {skipValidation: true});
-    },
-
-    /**
-     * Connects to the running browser given by TEST_BROWSER_URL (e.g. http://127.0.0.1:9222).
-     * browser.close() only disconnects, so the browser and its final state stay visible.
-     *
-     * @returns {Promise<puppeteer.Browser>}
-     */
-    connectBrowser: async function () {
-        let browser;
-        try {
-            browser = await puppeteer.connect({
-                browserURL: this.getEnvStr('TEST_BROWSER_URL'),
-                defaultViewport: null
-            });
-        } catch (err) {
-            throw new Error(`Failed to connect to browser via ${this.getEnvStr('TEST_BROWSER_URL')}\nIs Chrome browser with remote debugging started?`);
-        }
-        browser.close = browser.disconnect.bind(browser);
-        return browser;
-    },
-
-    /**
-     * Returns the first tab showing TEST_URL of a connected browser (no popup window), or a new tab.
-     * Popup windows of TEST_URL left by a former run are closed.
-     * Cookies and storage of TEST_URL are cleared, so the test starts logged out.
-     *
-     * @param {puppeteer.Browser} browser
-     * @returns {Promise<puppeteer.Page>}
-     */
-    getConnectedPage: async function (browser) {
-        const testUrl = this.getEnvStr('TEST_URL');
-        const pages = await browser.pages();
-
-        // popup windows of tine (edit dialogs) have the same URL, a former run may have left some open: close them,
-        // and only reuse a tab that is no popup (popups have an opener)
-        const isPopup = p => !!p.target().opener();
-        await Promise.all(pages.filter(p => p.url().startsWith(testUrl) && isPopup(p)).map(p => p.close()));
-        const page = pages.find(p => !p.isClosed() && p.url().startsWith(testUrl) && !isPopup(p)) || await browser.newPage();
-
-        const session = await page.createCDPSession();
-        await session.send('Storage.clearDataForOrigin', {
-            origin: new URL(testUrl).origin,
-            storageTypes: 'cookies,local_storage,session_storage,indexeddb,cache_storage,service_workers'
-        });
-        await session.detach();
-        await page.bringToFront();
-
-        return page;
-    },
-
-    /**
-     * Creates a new page in the browser and configures it with necessary settings.
-     * Sets up console logging, blocks the version check, HTTP headers, viewport size, and optional authentication.
-     *
-     * @param {puppeteer.Browser} browser - The Puppeteer browser instance to create the page in.
-     * @param {Object} [auth] - Optional authentication credentials for HTTP authentication.
-     * @param {string} auth.username - The username for HTTP authentication.
-     * @param {string} auth.password - The password for HTTP authentication.
-     * @returns {Promise<puppeteer.Page>} A promise that resolves to the configured page object.
-     */
-    createConfiguredPage: async function (browser, {auth} = {}) {
-        this.assertNotAborted('createConfiguredPage');
-
-        if (!browser) {
-            throw new Error('createConfiguredPage: browser is not initialized');
-        }
-        const connected = this.isConnectedBrowser();
-        const page = connected ? await this.getConnectedPage(browser) : await browser.newPage();
-        await this.proxyConsole(page);
-        await this.blockVersionCheck(page);
-
-        await page.setExtraHTTPHeaders({
-            'Accept-Language': 'de'
-        });
-
-        if (!connected) {
-            await page.setViewport(this.getEnvJson('TEST_RESOLUTION'));
-        }
-        if (auth) {
-            await page.authenticate(auth);
-        }
-
-        // Simulate slow network and CPU throttling.
-        await this.applyThrottling(page, {mode: 'main', displayInfo: 'Main Page'});
-
-        return page;
-    },
-
-    /**
-     * Switches the browser language to German if not already set and if running in debug mode
-     * (TEST_MODE=debug or connected to a running Chrome via TEST_BROWSER_URL).
-     *
-     * @param {puppeteer.Page} page - The page object to perform the language switch on.
-     * @returns {Promise<void>} A promise that resolves when the language switch is complete.
-     */
-    switchToGermanIfNeeded: async function (page) {
-        this.assertNotAborted('switchToGermanIfNeeded');
-
-        // TEST_BROWSER_URL implies debug mode: the running Chrome may have any UI language
-        const debugMode = this.getEnvStr('TEST_MODE') === 'debug' || this.isConnectedBrowser();
-        if (debugMode && this.getEnvStr('TEST_BROWSER_LANGUAGE') !== 'de') {
-            console.log('switching to German');
-            const langSelector = '#langChooser input[type=text]';
-            await page.waitForSelector(langSelector, {visible: true});
-            await page.click(langSelector);
-            await expectPuppeteer(page).toClick('.x-combo-list-item', {text: 'Deutsch [de]'});
-            await page.waitForFunction(() => !document.querySelector('.x-combo-list'), {timeout: 5000}).catch(() => {});
-            await page.waitForSelector(langSelector, {visible: true, timeout: 10000});
-        }
-    },
-
-    /**
-     * Performs the login action on the given page using the provided user credentials.
-     *
-     * @param {puppeteer.Page} page - The page object to perform the login on.
-     * @param {Object} credentials - An object containing the username and password for login.
-     * @param {string} credentials.user - The username for login.
-     * @param {string} credentials.pass - The password for login.
-     * @returns {Promise<void>} A promise that resolves when the login process is complete.
-     */
-    login: async function (page, { user, pass }) {
-        this.assertNotAborted('login');
-
-        await page.waitForSelector('input[name=username]', { timeout: this.getEnvInt('TEST_TIMEOUT_CONTENT_READY') });
-        await page.focus('input[name=username]');
-        await page.waitForFunction(() => {
-            const el = document.querySelector('input[name=username]');
-            return !!el && document.activeElement === el && !el.disabled && !el.readOnly;
-        }, { timeout: 10000 });
-
-        await expectPuppeteer(page).toFill('input[name=username]', user, { delay: defaultTypingDelay });
-        await expectPuppeteer(page).toFill('input[name=password]', pass, { delay: defaultTypingDelay });
-        await expectPuppeteer(page).toClick('button', { text: 'Anmelden' });
-    },
-
-    /**
-     * Applies network and CPU throttling to the given page based on the provided environment variables.
-     *
-     * @param {puppeteer.Page} page - The page to apply throttling to.
-     * @param {Object} opts
-     * @param {Object} [opts] - Optional settings for parsing the environment variable.
-     * @param {string} [opts.mode='main']
-     * @param {string} [opts.displayInfo='']
-     * @returns {Promise<void>} A promise that resolves when the throttling has been applied.
-     */
-    applyThrottling: async function (page, opts) {
-        this.assertNotAborted('applyThrottling');
-
-        opts = { mode: 'main', displayInfo: '', ...opts };
-
-        // Object representing the network conditions to apply (see TEST_NETWORK_CONDITIONS_*), or null to skip network throttling.
-        const envNetwork = this.getEnvJson(`TEST_NETWORK_CONDITIONS_${opts.mode.toUpperCase()}`, {defaultValue: null, skipValidation: true});
-
-        // Number representing the CPU throttling rate to apply (see TEST_CPU_THROTTLING_RATE_*), or 0 to skip CPU throttling.
-        const envCpuThrottling = this.getEnvInt(`TEST_CPU_THROTTLING_RATE_${opts.mode.toUpperCase()}`, {skipValidation: true});
-
-        if (!envNetwork && !envCpuThrottling) {
-            return;
-        }
-
-        const DEFAULT_THROUGHPUT = 10 * 1024 * 1024; // 10 MB/s
-        const DEFAULT_LATENCY = 20;
-
-        let client;
-        try {
-            client = await page.createCDPSession();
-        } catch (err) {
-            console.warn('applyThrottling: could not create CDP session — skipping throttling', err);
-            return;
-        }
-
-        if (opts.displayInfo) { console.log(`applyThrottling info: ${opts.displayInfo}`); }
-
-        if (envNetwork) {
-            if (typeof envNetwork !== 'object' || !['offline', 'downloadThroughput', 'uploadThroughput', 'latency'].some(k => k in envNetwork)) {
-                console.warn('applyThrottling: env network conditions is not an object or keys are incorrect - skipping network emulation', envNetwork);
-                return;
-            }
-            // If offline, set values to 0; otherwise use parsed numbers.
-            const offline = !!envNetwork.offline;
-            const download = offline ? 0 : this.safeNumber(envNetwork.downloadThroughput, DEFAULT_THROUGHPUT);
-            const upload = offline ? 0 : this.safeNumber(envNetwork.uploadThroughput, DEFAULT_THROUGHPUT);
-            const latency = offline ? 0 : this.safeNumber(envNetwork.latency, DEFAULT_LATENCY);
-
-            if (offline || (Number.isFinite(download) && Number.isFinite(upload))) {
-                if (offline) {
-                    console.log('applyThrottling: offline network conditions');
-                } else {
-                    console.log(`applyThrottling: network throttling: ${download} B/s (${Math.round(download / 1024)} kB/s) down, ${upload} B/s (${Math.round(upload / 1024)} kB/s) up, ${latency} ms latency`);
-                }
-
-                try {
-                    await client.send('Network.enable');
-                    await client.send('Network.emulateNetworkConditions', {
-                        offline: offline,
-                        downloadThroughput: download,
-                        uploadThroughput: upload,
-                        latency: latency
-                    });
-                } catch (err) {
-                    console.warn('applyThrottling: error applying network emulation - continuing', err);
-                }
-            } else {
-                console.warn('applyThrottling: network config missing numeric download/upload and not offline - skipping network emulation', envNetwork);
-            }
-        }
-
-        if (envCpuThrottling != null) {
-            const rate = this.safeNumber(envCpuThrottling);
-            if (rate >= 1) {
-                try {
-                    await client.send('Emulation.setCPUThrottlingRate', {rate: rate});
-                    console.log(`applyThrottling: CPU throttling: ${rate}x slowdown`);
-                } catch (err) {
-                    console.warn('applyThrottling: error applying CPU throttling', err);
-                }
-            } else {
-                console.warn('applyThrottling: env CPU throttling value invalid or <1 - skipping', envCpuThrottling);
-            }
-        }
-    },
-
-    /**
-     * Retrieves an environment variable and parses it according to the specified type.
-     * Supports 'int', 'bool', 'string', 'json' and 'auto' (default) types.
-     * Undefined environment variables or parsing failures will return the default value.
-     *
-     * NOTE: The classic usage process.env[VAR_NAME] still works fine.
-     *
-     * @param {string} envName - The name of the environment variable to retrieve.
-     * @param {Object} [opts] - Optional settings for parsing the environment variable.
-     * @param {string} [opts.type='auto'] - The type to parse the environment variable as ('int', 'bool', 'string', 'json' or 'auto').
-     * @param {*} [opts.defaultValue=null] - The default value to return if the environment variable is not set or cannot be parsed.
-     * @param {boolean} [opts.skipValidation=false] - Skips the existence/type validation of the env variable.
-     * @returns {*} The parsed environment variable value, or the default value if not set or invalid.
-     */
-    baseGetEnv: function (envName, opts = {}) {
-        const {type = 'auto', defaultValue = null, skipValidation = false} = opts;
-
-        if (!skipValidation) {
-            if (typeof envName !== 'string' || envName.length === 0 || process.env[envName] === undefined) {
-                console.warn(`baseGetEnv: variable "${envName}" is not valid, returning default value: ${defaultValue} (type=${typeof defaultValue})`);
-                return defaultValue;
-            }
-        }
-
-        const rawValue = process.env[envName];
-        if (rawValue === undefined || rawValue === null) return defaultValue;
-
-        const strValue = String(rawValue).trim();
-
-        if (type === 'int') {
-            return Number.isFinite(parseInt(strValue, 10)) ? parseInt(strValue, 10) : defaultValue;
-        }
-        if (type === 'bool') {
-            if (['1', 'true', 'yes', 'on'].includes(strValue.toLowerCase())) return true;
-            if (['0', 'false', 'no', 'off'].includes(strValue.toLowerCase())) return false;
-            return defaultValue;
-        }
-        if (type === 'string') {
-            return strValue;
-        }
-        if (type === 'json') {
-            try {
-                return JSON.parse(strValue);
-            } catch {
-                return defaultValue;
-            }
-        }
-        // type = auto
-        return strValue;
-    },
-
-    /**
      * Retrieves an environment variable and parses it as an integer.
      * Undefined environment variables or parsing failures will return the default value.
      *
@@ -1344,7 +778,7 @@ export default {
      * @returns {number} The integer value of the environment variable, or the default value if not set or invalid.
      */
     getEnvInt: function (envName, opts = {}) {
-        return this.baseGetEnv(envName, { type: 'int', defaultValue: 0, ...opts });
+        return internal.baseGetEnv(envName, { type: 'int', defaultValue: 0, ...opts });
     },
 
     /**
@@ -1358,7 +792,7 @@ export default {
      * @returns {string} The string value of the environment variable, or the default value if not set.
      */
     getEnvStr: function (envName, opts= {}) {
-        return this.baseGetEnv(envName, { type: 'string', defaultValue: '', ...opts });
+        return internal.baseGetEnv(envName, { type: 'string', defaultValue: '', ...opts });
     },
 
     /**
@@ -1371,7 +805,7 @@ export default {
      * @returns {string} The string value of the environment variable, or the default value if not set.
      */
     getEnv: function (envName, opts= {}) {
-        return this.getEnvStr(envName, opts);
+        return helpers.getEnvStr(envName, opts);
     },
 
     /**
@@ -1385,7 +819,7 @@ export default {
      * @returns {boolean} The boolean value of the environment variable, or the default value if not set or invalid.
      */
     getEnvBool: function (envName, opts= {}) {
-        return this.baseGetEnv(envName, { type: 'bool', defaultValue: false, ...opts });
+        return internal.baseGetEnv(envName, { type: 'bool', defaultValue: false, ...opts });
     },
 
     /**
@@ -1398,80 +832,7 @@ export default {
      * @returns {Object} The parsed JSON object from the environment variable, or the default value if not set or invalid.
      */
     getEnvJson: function (envName, opts= {}) {
-        return this.baseGetEnv(envName, { type: 'json', defaultValue: {}, ...opts });
-    },
-
-    /**
-     * Safely converts a value to a number, and returns fallback value if conversion fails or value is not finite.
-     * Supports converting hex to decimal, parsing strings with whitespaces and numbers with units (e.g. '10ms' -> 10).
-     *
-     * @param {*} v - The value to convert to a number.
-     * @param {number} [fallback=0] - The value to return if the conversion fails or if the value is not finite.
-     * @returns {number} The converted number, or the fallback value if conversion fails or if the value is not finite.
-     */
-    safeNumber: function (v, fallback = 0) {
-        if (v == null) return fallback;
-
-        if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
-
-        const n = Number(v);
-        if (Number.isFinite(n)) return n;
-
-        if (typeof v === 'string') {
-            const s = v.trim();
-            if (s === '') return fallback;
-            const f = parseFloat(s);
-            return Number.isFinite(f) ? f : fallback;
-        }
-        return fallback;
-    },
-
-    /**
-     * Helper to avoid race condition when interacting with ExtJS DurationSpinner element.
-     * Call thawDurationSpinnerReformat() to restore the original behavior.
-     *
-     * @param {puppeteer.Page} page
-     * @returns {Promise<boolean>} true if the patch was applied by this call
-     */
-    freezeDurationSpinnerReformat: async function (page) {
-        this.assertNotAborted('freezeDurationSpinnerReformat');
-
-        return page.evaluate(() => {
-            const proto = Ext.ux.form.DurationSpinner.prototype;
-            if (proto._originalGetValue) {
-                return false; // already frozen
-            }
-            proto._originalGetValue = proto.getValue;
-            proto.getValue = function() {
-                let value = Ext.ux.form.DurationSpinner.superclass.getValue.call(this);
-                value = Ext.ux.form.DurationSpinner.parse(value, this.baseUnit);
-                if (value === NaN) {
-                    this.markInvalid(i18n._('Not a valid time'));
-                    return;
-                }
-                // Side effect intentionally omitted during freeze.
-                return value;
-            };
-            return true;
-        });
-    },
-
-    /**
-     * Restores original DurationSpinner behavior which was changed by freezeDurationSpinnerReformat().
-     *
-     * @param {puppeteer.Page} page
-     * @returns {Promise<void>}
-     */
-    thawDurationSpinnerReformat: async function (page) {
-        this.assertNotAborted('thawDurationSpinnerReformat');
-
-        return page.evaluate(() => {
-            const proto = Ext.ux.form.DurationSpinner.prototype;
-            if (proto._originalGetValue) {
-                proto.getValue = proto._originalGetValue;
-                delete proto._originalGetValue;
-            }
-        });
+        return internal.baseGetEnv(envName, { type: 'json', defaultValue: {}, ...opts });
     },
 
     /**
@@ -1497,7 +858,7 @@ export default {
      * @returns {Promise<void>}
      */
     formFillField: async function (page, options) {
-        this.assertNotAborted('formFillField');
+        helpers.assertNotAborted('formFillField');
 
         const {
             selector,
@@ -1551,7 +912,7 @@ export default {
             return false;
         }, selector, allowedElements);
 
-        if (!isCombo && this.getEnvBool('TEST_BYPASS_INPUT_EXTJS_VALIDATION')) {
+        if (!isCombo && helpers.getEnvBool('TEST_BYPASS_INPUT_EXTJS_VALIDATION')) {
             // OPTION 1: Set the value directly in DOM to bypass ExtJS's intermediate mask/validation.
             // Note: This does not work with combo elements that wants you to click on an item from a list.
 
@@ -1569,7 +930,7 @@ export default {
 
             // Optionally make DurationSpinner.getValue() side-effect-free while typing, so intermediate
             // values are not corrupted by checkStates/focus/blur handlers calling getValue() mid-typing.
-            const frozen = (freezeReformat || isDurationSpinner) ? await this.freezeDurationSpinnerReformat(page) : false;
+            const frozen = (freezeReformat || isDurationSpinner) ? await internal.freezeDurationSpinnerReformat(page) : false;
             try {
                 // Focus the field, wait for ExtJS selectOnFocus to settle, then select all.
                 // The first typed character will replace the selection, just like a human would.
@@ -1585,7 +946,7 @@ export default {
             } finally {
                 // Restore the original getValue() BEFORE unfocusing, so the blur reformat still happens.
                 if (frozen) {
-                    await this.thawDurationSpinnerReformat(page);
+                    await internal.thawDurationSpinnerReformat(page);
                 }
             }
 
@@ -1606,7 +967,7 @@ export default {
             await page.waitForFunction((sel, exp) => {
                 const el = document.querySelector(sel);
                 return !!el && [].concat(exp).includes(el.value.trim());
-            }, {timeout: this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, selector, expected);
+            }, {timeout: helpers.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, selector, expected);
         } catch (error) {
             // Debug output to help identify the issue.
             const actualValue = await page.evaluate((sel) => {
@@ -1636,7 +997,7 @@ export default {
      * @returns {Promise<void>} A promise that resolves when the value has been inserted and updated in the input field.
      */
     formFillInputField: async function (page, options) {
-        return this.formFillField(page, options);
+        return helpers.formFillField(page, options);
     },
 
     /**
@@ -1652,7 +1013,7 @@ export default {
      * @returns {Promise<void>} A promise that resolves when the value has been inserted and updated in the input field.
      */
     formFillComboField: async function (page, options) {
-        return this.formFillField(page, options);
+        return helpers.formFillField(page, options);
     },
 
     /**
@@ -1663,8 +1024,8 @@ export default {
      * @param {number} timeout=TEST_TIMEOUT_GRID_UPDATED - Time in ms to wait for the grid to be updated.
      * @returns {Promise<void>}
      */
-    refreshGridAndWaitForReady: async function (page, appSelector, timeout = this.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
-        this.assertNotAborted('refreshGridAndWaitForReady');
+    refreshGridAndWaitForReady: async function (page, appSelector, timeout = helpers.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
+        helpers.assertNotAborted('refreshGridAndWaitForReady');
 
         // NOTE: the refresh button stays enabled while the store loads, so waiting for the button alone returns while
         //       the load is still running - its response then re-renders the grid and clears the selection (e.g.
@@ -1689,7 +1050,7 @@ export default {
 
         // Click on "refresh" button to update the grid.
         const buttonSelector = refreshMarked ? `[data-e2e-refresh="${loadId}"]` : `${appSelector} .x-btn-image.x-tbar-loading`;
-        await this.clickOnElement(page, buttonSelector);
+        await helpers.clickOnElement(page, buttonSelector);
 
         if (loadId) {
             try {
@@ -1768,8 +1129,8 @@ export default {
      * @param {number} timeout=TEST_TIMEOUT_GRID_UPDATED - Time in ms to wait for the grid to be loaded.
      * @returns {Promise<void>}
      */
-    setQuickFilter: async function (page, appSelector, value, timeout = this.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
-        this.assertNotAborted('setQuickFilter');
+    setQuickFilter: async function (page, appSelector, value, timeout = helpers.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
+        helpers.assertNotAborted('setQuickFilter');
 
         // NOTE: the toolbars and grids of other modules stay in the DOM as well, hidden by offsets (they have an
         //       offsetParent) - the ones on the screen are used
@@ -1796,7 +1157,7 @@ export default {
                 if (value) {
                     await page.keyboard.sendCharacter(value);
                 }
-                const typed = await page.waitForFunction((el, v) => el.value === v, {timeout: this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, input, value)
+                const typed = await page.waitForFunction((el, v) => el.value === v, {timeout: helpers.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, input, value)
                     .then(() => true, () => false);
                 if (typed) {
                     return;
@@ -1867,8 +1228,8 @@ export default {
      * @param {number} timeout=TEST_TIMEOUT_GRID_UPDATED - Time in ms to wait for the grid to be updated.
      * @returns {Promise<void>}
      */
-    formRefreshGrid: async function (page, appSelector, timeout = this.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
-        await this.refreshGridAndWaitForReady(page, appSelector, timeout);
+    formRefreshGrid: async function (page, appSelector, timeout = helpers.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')) {
+        await helpers.refreshGridAndWaitForReady(page, appSelector, timeout);
     },
 
     /**
@@ -1883,10 +1244,10 @@ export default {
      * @returns {Promise<void>}
      */
     ensureFilterToolbarVisible: async function (page, appSelector, options) {
-        this.assertNotAborted('ensureFilterToolbarVisible');
+        helpers.assertNotAborted('ensureFilterToolbarVisible');
 
         const visible = options?.visible ?? true;
-        const timeout = options?.timeout ?? this.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+        const timeout = options?.timeout ?? helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
         const toggleSelector = `${appSelector} table.x-btn:has(.action_filter)`;
         const stateSelector = `${toggleSelector}${visible ? '.x-btn-pressed' : ':not(.x-btn-pressed)'}`;
 
@@ -1923,12 +1284,12 @@ export default {
      * @returns {Promise<void>}
      */
     assertFormInputValue: async function (page, selector, expectedValue, options = {}) {
-        this.assertNotAborted('assertFormInputValue');
+        helpers.assertNotAborted('assertFormInputValue');
         if (typeof expectedValue !== 'string') {
             throw new TypeError(`assertFormInputValue: expectedValue must be a string, got ${typeof expectedValue}`);
         }
 
-        const timeout = options.timeout || this.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED');
+        const timeout = options.timeout || helpers.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED');
 
         try {
             await page.waitForFunction((sel, exp) => {
@@ -1948,3 +1309,660 @@ export default {
         }
     },
 };
+
+/**
+ * Helpers used only by the lib itself (browser.js and the helpers above) - not part of `lib`, so tests can't
+ * depend on them and they can be changed without touching tests. Same rule as above: no `this.<name>`.
+ */
+const internal = {
+    /**
+     * Waits for a file to be downloaded in the specified directory and returns the filename.
+     * It checks for the presence of a file that does not have the '.crdownload' extension, which indicates an ongoing download in Chrome.
+     *
+     * TODO: This method is not tested.
+     * It is only called in browser.js -> download() and that method is not called right now.
+     *
+     * @param fs - The file system module to read the directory contents.
+     * @param {string} downloadPath - The path to the directory where the file is being downloaded.
+     * @param {number} timeout - Number of milliseconds to wait for the file being fully downloaded.
+     * @returns {Promise<string>} A promise that resolves to the filename of the downloaded file.
+     */
+    waitForFileToDownload: async function (fs, downloadPath, timeout = helpers.getEnvInt('TEST_TIMEOUT_DOWNLOAD')) {
+        helpers.assertNotAborted('waitForFileToDownload');
+
+        const startTime = Date.now();
+        const POLL_INTERVAL = 500;
+
+        console.log('Waiting to download file...');
+
+        while (true) {
+            const files = fs.readdirSync(downloadPath);
+            const filename = files[0];
+
+            if (filename && !filename.endsWith('.crdownload')) {
+                return filename;
+            }
+
+            if (Date.now() - startTime > timeout) {
+                throw new Error(`Download timed out after ${timeout}ms in ${downloadPath}`);
+            }
+
+            // This setTimeout() call is actually necessary.
+            await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL));
+        }
+    },
+
+    /**
+     * Describes a request for error messages: the method of json api requests (they all go to index.php), the url
+     * otherwise, and since when it is running.
+     *
+     * @param {puppeteer.HTTPRequest} request
+     * @param {number} start - timestamp of the request
+     * @returns {string}
+     */
+    describeRequest: function (request, start) {
+        let name = request.url();
+        try {
+            name = JSON.parse(request.postData() || '').method || name;
+        } catch (e) {
+            // no json api request
+        }
+        return `${name} (${((Date.now() - start) / 1000).toFixed(1)}s)`;
+    },
+
+    /**
+     * Races a wait promise against the page-error abort signal. If an uncaught
+     * page error is recorded while the wait is in progress, the returned promise
+     * rejects immediately with the recorded error(s) instead of waiting for the
+     * wait to time out.
+     *
+     * @param {Promise<*>} waitPromise - The wait to race against the page error.
+     * @param {string} context - Label used in the error message.
+     * @returns {Promise<*>}
+     */
+    raceWithPageError: async function (waitPromise, context) {
+        if (!helpers.getEnvBool('TEST_THROW_ON_PAGE_ERROR')) {
+            return waitPromise;
+        }
+        return Promise.race([
+            waitPromise,
+            pageErrors.onAbort().then(() => {
+                throw new Error(`${context}: uncaught page error(s) occurred:\n${pageErrors.format()}`);
+            })
+        ]);
+    },
+
+    /**
+     * Like clickOnElementWithLabel(), but checks that the click (with clickCount 2: the double click) reached an element
+     * with the label - and clicks again if it didn't (at most twice).
+     *
+     * A click whose element moves between mouse down and mouse up (e.g. its toolbar is laid out again while the app
+     * loads) reaches no element: the browser fires no click event. The CI showed such clicks on "Konto hinzufügen": the
+     * button was pressed, no window opened, and the focus was not on the button. A click that reached the element is
+     * never repeated (it may have opened a window that is still loading).
+     *
+     * @param {puppeteer.Page} page
+     * @param {string} selector - CSS selector to search within
+     * @param {string} label - Exact textContent to match (whitespace-normalized)
+     * @param {Object} [options] - see clickOnElementWithLabel()
+     * @returns {Promise<Object>} what the (last) click reached: {landed, events, target}
+     */
+    clickOnElementWithLabelChecked: async function (page, selector, label, options) {
+        const eventName = options?.clickCount === 2 ? 'dblclick' : 'click';
+        const target = (label || '').replace(/\s+/g, ' ').trim();
+        for (let attempt = 1; ; attempt++) {
+            // records the click events (in the capture phase, before any handler can stop them)
+            await page.evaluate((sel, lab, eventName) => {
+                const norm = (s) => (s || '').replace(/\s+/g, ' ').trim();
+                // the clickable element around the label: a click on its icon reaches the button too (e.g. the icon of
+                // an Ext button lies over the center of its text element), a click on its layout cell doesn't
+                // NOTE: the outer element first - the text element of an Ext button is a <button> itself
+                const clickable = (el) => el.closest('table.x-btn') || el.closest('.x-grid3-row') || el.closest('.x-menu-item')
+                    || el.closest('button, a, [role=button]') || el;
+                if (window.__e2eClickCheckListener) {
+                    document.removeEventListener(window.__e2eClickCheckListener.eventName, window.__e2eClickCheckListener, true);
+                }
+                const check = window.__e2eClickCheck = {landed: false, events: 0, target: null};
+                const listener = (e) => {
+                    check.events++;
+                    if (Array.from(document.querySelectorAll(sel)).some((el) => norm(el.textContent) === lab && clickable(el).contains(e.target))) {
+                        check.landed = true;
+                    } else {
+                        const el = e.target;
+                        check.target = el?.tagName ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${[...el.classList].join('.')}` : String(el);
+                    }
+                };
+                listener.eventName = eventName;
+                window.__e2eClickCheckListener = listener;
+                document.addEventListener(eventName, listener, true);
+            }, selector, target, eventName);
+
+            await helpers.clickOnElementWithLabel(page, selector, label, options);
+
+            const check = await page.evaluate(() => window.__e2eClickCheck).catch(() => ({landed: null, events: null}));
+            // landed, or the page changed (e.g. reloaded, closed): nothing to repeat
+            if (check?.landed !== false || attempt > 2) {
+                return check;
+            }
+            simpleConsole.log(magenta(`clickOnElementWithLabelChecked: the ${eventName} on "${label}" didn't reach it `
+                + `(${check.events} event(s), target: ${check.target || 'none'}) - clicking again`));
+        }
+    },
+
+    /**
+     * an error of puppeteer because its page / target was closed during the call (e.g. by the click itself)
+     *
+     * @param {Error} err
+     * @returns {boolean}
+     */
+    isTargetClosedError: function (err) {
+        return err?.name === 'TargetCloseError' || /Target closed|Session closed/i.test(String(err?.message));
+    },
+
+    /**
+     * Blocks the requests of the version check of tine (Tine.widgets.VersionCheck) on the page.
+     *
+     * The main window loads a script from versioncheck.tine20.net on every load (config versionCheck, on in the
+     * release branches). The tests must not depend on an external server: if it answers slowly or not at all (e.g.
+     * without internet access), the network of the page doesn't get idle and waitForAppReady() times out already at
+     * the login. Blocked, tine behaves as if the server can't be reached: no message about a new version.
+     * The request handler resolves the requests cooperatively (with a priority), so tests can add own request
+     * handlers. Idempotent.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<void>}
+     */
+    blockVersionCheck: async function (page) {
+        if (versionCheckBlockedPages.has(page)) {
+            return;
+        }
+        versionCheckBlockedPages.add(page);
+        await page.setRequestInterception(true);
+        page.on('request', request => {
+            // e.g. resolved by a request handler of a test without a priority
+            if (['disabled', 'already-handled'].includes(request.interceptResolutionState().action)) {
+                return;
+            }
+            if (isVersionCheckRequest(request)) {
+                request.abort('blockedbyclient', DEFAULT_INTERCEPT_RESOLUTION_PRIORITY);
+            } else {
+                request.continue(request.continueRequestOverrides(), DEFAULT_INTERCEPT_RESOLUTION_PRIORITY);
+            }
+        });
+    },
+
+    /**
+     * Initializes expect-puppeteer with default options.
+     * Sets a default timeout for all expect-puppeteer actions (see TEST_TIMEOUT_DEFAULT).
+     *
+     * @param {function} setDefaultOptions - The function to set default options for expect-puppeteer.
+     * @returns void
+     */
+    initExpect: function (setDefaultOptions) {
+        setDefaultOptions({timeout: helpers.getEnvInt('TEST_TIMEOUT_DEFAULT')});
+    },
+
+    /**
+     * Launches the Puppeteer browser with specified options and returns the browser instance.
+     *
+     * @returns {Promise<puppeteer.Browser>}
+     */
+    launchBrowser: async function () {
+        if (internal.isConnectedBrowser()) {
+            return await internal.connectBrowser();
+        }
+
+        if (internal.isFirefox()) {
+            const browser = await puppeteer.launch({
+                browser: 'firefox',
+                // PUPPETEER_EXECUTABLE_PATH of the e2e image points to chromium, so firefox needs its own path
+                executablePath: helpers.getEnvStr('TEST_FIREFOX_EXECUTABLE_PATH', {skipValidation: true})
+                    || (fs.existsSync('/usr/bin/firefox-esr') ? '/usr/bin/firefox-esr' : undefined),
+                headless: helpers.getEnvStr('TEST_MODE') !== 'debug',
+                defaultViewport: helpers.getEnvJson('TEST_RESOLUTION'),
+                acceptInsecureCerts: true,
+                extraPrefsFirefox: {
+                    'intl.accept_languages': 'de-DE,de',
+                    // edit dialogs open as popups
+                    'dom.disable_open_during_load': false,
+                },
+            });
+            await internal.aliasBidiClassesForExpectPuppeteer(browser);
+            return browser;
+        }
+
+        const args = [
+            '--lang=de-DE,de',
+            '--no-sandbox',
+            '--disable-setuid-sandbox',
+            '--disable-dev-shm-usage',
+            '--disable-popup-blocking',
+            '--ignore-certificate-errors',
+            '--start-maximized'
+        ];
+
+        const opts = {
+            headless: helpers.getEnvStr('TEST_MODE') !== 'debug',
+            //ignoreDefaultArgs: ['--enable-automation'],
+            //slowMo: 250,
+            defaultViewport: helpers.getEnvJson('TEST_RESOLUTION'),
+            args: args
+        };
+
+        if (process.platform === 'darwin') {
+            opts.executablePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+        }
+
+        return await puppeteer.launch(opts);
+    },
+
+    /**
+     * expect-puppeteer (11.0.0, the latest) recognizes pages, frames and element handles by their CDP class names
+     * only ("BidiPage is not supported"). Its matchers use the generic puppeteer API, which works with Firefox (WebDriver
+     * BiDi) as well - so the BiDi classes get the names it expects. Only class names (e.g. in error messages) change.
+     *
+     * @param {puppeteer.Browser} browser
+     * @returns {Promise<void>}
+     */
+    aliasBidiClassesForExpectPuppeteer: async function (browser) {
+        const page = (await browser.pages())[0] || await browser.newPage();
+        const handle = await page.$('html');
+        const aliases = [
+            [page.constructor, 'CdpPage'],
+            [page.mainFrame().constructor, 'CdpFrame'],
+            [handle?.constructor, 'CdpElementHandle'],
+        ];
+        await handle?.dispose();
+        for (const [cls, name] of aliases) {
+            if (cls && cls.name.startsWith('Bidi')) {
+                Object.defineProperty(cls, 'name', {value: name});
+            }
+        }
+    },
+
+    /**
+     * Firefox (WebDriver BiDi) serializes every argument of console messages for the test runner - debug logs of large
+     * objects (e.g. 'initComponent: app: ' of every edit dialog) take seconds there: an edit dialog needed ~17 s instead
+     * of ~3 s. In Firefox the log priority of the client is lowered to INFO, for this window and (via the localStorage,
+     * see tineInit.js) for the popups opened later - unless LOGLEVEL asks for debug output.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<void>}
+     */
+    quietClientLogInFirefox: async function (page) {
+        // same default as proxyConsole()
+        if (!internal.isFirefox() || helpers.getEnvInt('LOGLEVEL', {defaultValue: priorities['INF']}) >= priorities['DEB']) {
+            return;
+        }
+        await page.evaluate((prio) => {
+            window.localStorage.setItem('Tine.log.prio', String(prio));
+            window.Tine?.log?.setPrio?.(prio);
+        }, priorities['INF']);
+    },
+
+    /**
+     * Returns true if the tests run in Firefox (TEST_BROWSER=firefox) instead of Chrome.
+     *
+     * @returns {boolean}
+     */
+    isFirefox: function () {
+        return helpers.getEnvStr('TEST_BROWSER', {skipValidation: true}) === 'firefox';
+    },
+
+    /**
+     * Returns true if the tests use an already running browser (TEST_BROWSER_URL) instead of launching one.
+     *
+     * @returns {boolean}
+     */
+    isConnectedBrowser: function () {
+        return !!helpers.getEnvStr('TEST_BROWSER_URL', {skipValidation: true});
+    },
+
+    /**
+     * Connects to the running browser given by TEST_BROWSER_URL (e.g. http://127.0.0.1:9222).
+     * browser.close() only disconnects, so the browser and its final state stay visible.
+     *
+     * @returns {Promise<puppeteer.Browser>}
+     */
+    connectBrowser: async function () {
+        let browser;
+        try {
+            browser = await puppeteer.connect({
+                browserURL: helpers.getEnvStr('TEST_BROWSER_URL'),
+                defaultViewport: null
+            });
+        } catch (err) {
+            throw new Error(`Failed to connect to browser via ${helpers.getEnvStr('TEST_BROWSER_URL')}\nIs Chrome browser with remote debugging started?`);
+        }
+        browser.close = browser.disconnect.bind(browser);
+        return browser;
+    },
+
+    /**
+     * Returns the first tab showing TEST_URL of a connected browser (no popup window), or a new tab.
+     * Popup windows of TEST_URL left by a former run are closed.
+     * Cookies and storage of TEST_URL are cleared, so the test starts logged out.
+     *
+     * @param {puppeteer.Browser} browser
+     * @returns {Promise<puppeteer.Page>}
+     */
+    getConnectedPage: async function (browser) {
+        const testUrl = helpers.getEnvStr('TEST_URL');
+        const pages = await browser.pages();
+
+        // popup windows of tine (edit dialogs) have the same URL, a former run may have left some open: close them,
+        // and only reuse a tab that is no popup (popups have an opener)
+        const isPopup = p => !!p.target().opener();
+        await Promise.all(pages.filter(p => p.url().startsWith(testUrl) && isPopup(p)).map(p => p.close()));
+        const page = pages.find(p => !p.isClosed() && p.url().startsWith(testUrl) && !isPopup(p)) || await browser.newPage();
+
+        const session = await page.createCDPSession();
+        await session.send('Storage.clearDataForOrigin', {
+            origin: new URL(testUrl).origin,
+            storageTypes: 'cookies,local_storage,session_storage,indexeddb,cache_storage,service_workers'
+        });
+        await session.detach();
+        await page.bringToFront();
+
+        return page;
+    },
+
+    /**
+     * Creates a new page in the browser and configures it with necessary settings.
+     * Sets up console logging, blocks the version check, HTTP headers, viewport size, and optional authentication.
+     *
+     * @param {puppeteer.Browser} browser - The Puppeteer browser instance to create the page in.
+     * @param {Object} [auth] - Optional authentication credentials for HTTP authentication.
+     * @param {string} auth.username - The username for HTTP authentication.
+     * @param {string} auth.password - The password for HTTP authentication.
+     * @returns {Promise<puppeteer.Page>} A promise that resolves to the configured page object.
+     */
+    createConfiguredPage: async function (browser, {auth} = {}) {
+        helpers.assertNotAborted('createConfiguredPage');
+
+        if (!browser) {
+            throw new Error('createConfiguredPage: browser is not initialized');
+        }
+        const connected = internal.isConnectedBrowser();
+        const page = connected ? await internal.getConnectedPage(browser) : await browser.newPage();
+        await helpers.proxyConsole(page);
+        await internal.blockVersionCheck(page);
+
+        await page.setExtraHTTPHeaders({
+            'Accept-Language': 'de'
+        });
+
+        if (!connected) {
+            await page.setViewport(helpers.getEnvJson('TEST_RESOLUTION'));
+        }
+        if (auth) {
+            await page.authenticate(auth);
+        }
+
+        // Simulate slow network and CPU throttling.
+        await internal.applyThrottling(page, {mode: 'main', displayInfo: 'Main Page'});
+
+        return page;
+    },
+
+    /**
+     * Switches the browser language to German if not already set and if running in debug mode
+     * (TEST_MODE=debug or connected to a running Chrome via TEST_BROWSER_URL).
+     *
+     * @param {puppeteer.Page} page - The page object to perform the language switch on.
+     * @returns {Promise<void>} A promise that resolves when the language switch is complete.
+     */
+    switchToGermanIfNeeded: async function (page) {
+        helpers.assertNotAborted('switchToGermanIfNeeded');
+
+        // TEST_BROWSER_URL implies debug mode: the running Chrome may have any UI language
+        const debugMode = helpers.getEnvStr('TEST_MODE') === 'debug' || internal.isConnectedBrowser();
+        if (debugMode && helpers.getEnvStr('TEST_BROWSER_LANGUAGE') !== 'de') {
+            console.log('switching to German');
+            const langSelector = '#langChooser input[type=text]';
+            await page.waitForSelector(langSelector, {visible: true});
+            await page.click(langSelector);
+            await expectPuppeteer(page).toClick('.x-combo-list-item', {text: 'Deutsch [de]'});
+            await page.waitForFunction(() => !document.querySelector('.x-combo-list'), {timeout: 5000}).catch(() => {});
+            await page.waitForSelector(langSelector, {visible: true, timeout: 10000});
+        }
+    },
+
+    /**
+     * Performs the login action on the given page using the provided user credentials.
+     *
+     * @param {puppeteer.Page} page - The page object to perform the login on.
+     * @param {Object} credentials - An object containing the username and password for login.
+     * @param {string} credentials.user - The username for login.
+     * @param {string} credentials.pass - The password for login.
+     * @returns {Promise<void>} A promise that resolves when the login process is complete.
+     */
+    login: async function (page, { user, pass }) {
+        helpers.assertNotAborted('login');
+
+        await page.waitForSelector('input[name=username]', { timeout: helpers.getEnvInt('TEST_TIMEOUT_CONTENT_READY') });
+        await page.focus('input[name=username]');
+        await page.waitForFunction(() => {
+            const el = document.querySelector('input[name=username]');
+            return !!el && document.activeElement === el && !el.disabled && !el.readOnly;
+        }, { timeout: 10000 });
+
+        await expectPuppeteer(page).toFill('input[name=username]', user, { delay: defaultTypingDelay });
+        await expectPuppeteer(page).toFill('input[name=password]', pass, { delay: defaultTypingDelay });
+        await expectPuppeteer(page).toClick('button', { text: 'Anmelden' });
+    },
+
+    /**
+     * Applies network and CPU throttling to the given page based on the provided environment variables.
+     *
+     * @param {puppeteer.Page} page - The page to apply throttling to.
+     * @param {Object} opts
+     * @param {Object} [opts] - Optional settings for parsing the environment variable.
+     * @param {string} [opts.mode='main']
+     * @param {string} [opts.displayInfo='']
+     * @returns {Promise<void>} A promise that resolves when the throttling has been applied.
+     */
+    applyThrottling: async function (page, opts) {
+        helpers.assertNotAborted('applyThrottling');
+
+        opts = { mode: 'main', displayInfo: '', ...opts };
+
+        // Object representing the network conditions to apply (see TEST_NETWORK_CONDITIONS_*), or null to skip network throttling.
+        const envNetwork = helpers.getEnvJson(`TEST_NETWORK_CONDITIONS_${opts.mode.toUpperCase()}`, {defaultValue: null, skipValidation: true});
+
+        // Number representing the CPU throttling rate to apply (see TEST_CPU_THROTTLING_RATE_*), or 0 to skip CPU throttling.
+        const envCpuThrottling = helpers.getEnvInt(`TEST_CPU_THROTTLING_RATE_${opts.mode.toUpperCase()}`, {skipValidation: true});
+
+        if (!envNetwork && !envCpuThrottling) {
+            return;
+        }
+
+        const DEFAULT_THROUGHPUT = 10 * 1024 * 1024; // 10 MB/s
+        const DEFAULT_LATENCY = 20;
+
+        let client;
+        try {
+            client = await page.createCDPSession();
+        } catch (err) {
+            console.warn('applyThrottling: could not create CDP session — skipping throttling', err);
+            return;
+        }
+
+        if (opts.displayInfo) { console.log(`applyThrottling info: ${opts.displayInfo}`); }
+
+        if (envNetwork) {
+            if (typeof envNetwork !== 'object' || !['offline', 'downloadThroughput', 'uploadThroughput', 'latency'].some(k => k in envNetwork)) {
+                console.warn('applyThrottling: env network conditions is not an object or keys are incorrect - skipping network emulation', envNetwork);
+                return;
+            }
+            // If offline, set values to 0; otherwise use parsed numbers.
+            const offline = !!envNetwork.offline;
+            const download = offline ? 0 : internal.safeNumber(envNetwork.downloadThroughput, DEFAULT_THROUGHPUT);
+            const upload = offline ? 0 : internal.safeNumber(envNetwork.uploadThroughput, DEFAULT_THROUGHPUT);
+            const latency = offline ? 0 : internal.safeNumber(envNetwork.latency, DEFAULT_LATENCY);
+
+            if (offline || (Number.isFinite(download) && Number.isFinite(upload))) {
+                if (offline) {
+                    console.log('applyThrottling: offline network conditions');
+                } else {
+                    console.log(`applyThrottling: network throttling: ${download} B/s (${Math.round(download / 1024)} kB/s) down, ${upload} B/s (${Math.round(upload / 1024)} kB/s) up, ${latency} ms latency`);
+                }
+
+                try {
+                    await client.send('Network.enable');
+                    await client.send('Network.emulateNetworkConditions', {
+                        offline: offline,
+                        downloadThroughput: download,
+                        uploadThroughput: upload,
+                        latency: latency
+                    });
+                } catch (err) {
+                    console.warn('applyThrottling: error applying network emulation - continuing', err);
+                }
+            } else {
+                console.warn('applyThrottling: network config missing numeric download/upload and not offline - skipping network emulation', envNetwork);
+            }
+        }
+
+        if (envCpuThrottling != null) {
+            const rate = internal.safeNumber(envCpuThrottling);
+            if (rate >= 1) {
+                try {
+                    await client.send('Emulation.setCPUThrottlingRate', {rate: rate});
+                    console.log(`applyThrottling: CPU throttling: ${rate}x slowdown`);
+                } catch (err) {
+                    console.warn('applyThrottling: error applying CPU throttling', err);
+                }
+            } else {
+                console.warn('applyThrottling: env CPU throttling value invalid or <1 - skipping', envCpuThrottling);
+            }
+        }
+    },
+
+    /**
+     * Retrieves an environment variable and parses it according to the specified type.
+     * Supports 'int', 'bool', 'string', 'json' and 'auto' (default) types.
+     * Undefined environment variables or parsing failures will return the default value.
+     *
+     * NOTE: The classic usage process.env[VAR_NAME] still works fine.
+     *
+     * @param {string} envName - The name of the environment variable to retrieve.
+     * @param {Object} [opts] - Optional settings for parsing the environment variable.
+     * @param {string} [opts.type='auto'] - The type to parse the environment variable as ('int', 'bool', 'string', 'json' or 'auto').
+     * @param {*} [opts.defaultValue=null] - The default value to return if the environment variable is not set or cannot be parsed.
+     * @param {boolean} [opts.skipValidation=false] - Skips the existence/type validation of the env variable.
+     * @returns {*} The parsed environment variable value, or the default value if not set or invalid.
+     */
+    baseGetEnv: function (envName, opts = {}) {
+        const {type = 'auto', defaultValue = null, skipValidation = false} = opts;
+
+        if (!skipValidation) {
+            if (typeof envName !== 'string' || envName.length === 0 || process.env[envName] === undefined) {
+                console.warn(`baseGetEnv: variable "${envName}" is not valid, returning default value: ${defaultValue} (type=${typeof defaultValue})`);
+                return defaultValue;
+            }
+        }
+
+        const rawValue = process.env[envName];
+        if (rawValue === undefined || rawValue === null) return defaultValue;
+
+        const strValue = String(rawValue).trim();
+
+        if (type === 'int') {
+            return Number.isFinite(parseInt(strValue, 10)) ? parseInt(strValue, 10) : defaultValue;
+        }
+        if (type === 'bool') {
+            if (['1', 'true', 'yes', 'on'].includes(strValue.toLowerCase())) return true;
+            if (['0', 'false', 'no', 'off'].includes(strValue.toLowerCase())) return false;
+            return defaultValue;
+        }
+        if (type === 'string') {
+            return strValue;
+        }
+        if (type === 'json') {
+            try {
+                return JSON.parse(strValue);
+            } catch {
+                return defaultValue;
+            }
+        }
+        // type = auto
+        return strValue;
+    },
+
+    /**
+     * Safely converts a value to a number, and returns fallback value if conversion fails or value is not finite.
+     * Supports converting hex to decimal, parsing strings with whitespaces and numbers with units (e.g. '10ms' -> 10).
+     *
+     * @param {*} v - The value to convert to a number.
+     * @param {number} [fallback=0] - The value to return if the conversion fails or if the value is not finite.
+     * @returns {number} The converted number, or the fallback value if conversion fails or if the value is not finite.
+     */
+    safeNumber: function (v, fallback = 0) {
+        if (v == null) return fallback;
+
+        if (typeof v === 'number') return Number.isFinite(v) ? v : fallback;
+
+        const n = Number(v);
+        if (Number.isFinite(n)) return n;
+
+        if (typeof v === 'string') {
+            const s = v.trim();
+            if (s === '') return fallback;
+            const f = parseFloat(s);
+            return Number.isFinite(f) ? f : fallback;
+        }
+        return fallback;
+    },
+
+    /**
+     * Helper to avoid race condition when interacting with ExtJS DurationSpinner element.
+     * Call thawDurationSpinnerReformat() to restore the original behavior.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<boolean>} true if the patch was applied by this call
+     */
+    freezeDurationSpinnerReformat: async function (page) {
+        helpers.assertNotAborted('freezeDurationSpinnerReformat');
+
+        return page.evaluate(() => {
+            const proto = Ext.ux.form.DurationSpinner.prototype;
+            if (proto._originalGetValue) {
+                return false; // already frozen
+            }
+            proto._originalGetValue = proto.getValue;
+            proto.getValue = function() {
+                let value = Ext.ux.form.DurationSpinner.superclass.getValue.call(this);
+                value = Ext.ux.form.DurationSpinner.parse(value, this.baseUnit);
+                if (value === NaN) {
+                    this.markInvalid(i18n._('Not a valid time'));
+                    return;
+                }
+                // Side effect intentionally omitted during freeze.
+                return value;
+            };
+            return true;
+        });
+    },
+
+    /**
+     * Restores original DurationSpinner behavior which was changed by freezeDurationSpinnerReformat().
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<void>}
+     */
+    thawDurationSpinnerReformat: async function (page) {
+        helpers.assertNotAborted('thawDurationSpinnerReformat');
+
+        return page.evaluate(() => {
+            const proto = Ext.ux.form.DurationSpinner.prototype;
+            if (proto._originalGetValue) {
+                proto.getValue = proto._originalGetValue;
+                delete proto._originalGetValue;
+            }
+        });
+    },
+};
+
+export {internal};
+export default helpers;
