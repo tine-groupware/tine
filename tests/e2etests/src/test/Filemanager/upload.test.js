@@ -78,7 +78,15 @@ describe('filemanager', () => {
                 const input = await editDialog.$$('.x-panel-tbar.x-panel-tbar-noheader');
                 await input[1].click();
                 await editDialog.keyboard.press('ArrowDown');
-                await lib.clickOnElementWithLabel(editDialog, '.x-combo-list-item', 'Users');
+                // The group "Users" has a number in front of its name on installs with the ChurchEdition
+                // (e.g. "0000 - Users", from its group import): take the visible item that contains "Users"
+                // and click it by its full text.
+                const usersGroup = await editDialog.waitForFunction(() => Array.from(document.querySelectorAll('.x-combo-list-item'))
+                    .filter((el) => el.getBoundingClientRect().width > 0)
+                    .map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim())
+                    .find((text) => text.includes('Users')), {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')})
+                    .then((handle) => handle.jsonValue());
+                await lib.clickOnElementWithLabel(editDialog, '.x-combo-list-item', usersGroup);
             });
 
             test('give new user rights', async () => {
