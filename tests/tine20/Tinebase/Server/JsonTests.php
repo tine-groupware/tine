@@ -416,6 +416,21 @@ class Tinebase_Server_JsonTests extends TestCase
     }
 
     /**
+     * every method that may be called without json key exists
+     *
+     * @group ServerTests
+     */
+    public function testAnonymousMethodsExist(): void
+    {
+        $methods = array_keys(Tinebase_Server_Json::getServiceMap()->toArray()['methods']);
+        $anonymousMethods = (new ReflectionClass(Tinebase_Server_Json::class))->getConstant('ANONYMOUS_METHODS');
+        $this->assertNotEmpty($anonymousMethods);
+        foreach (array_filter($anonymousMethods) as $method) {
+            $this->assertContains($method, $methods, 'anonymous method doesn\'t exist: ' . $method);
+        }
+    }
+
+    /**
      * @group ServerTests
      *
      * @see  0011760: create smd from model definition
