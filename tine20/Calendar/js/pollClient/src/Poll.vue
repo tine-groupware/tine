@@ -9,7 +9,7 @@
       <span class="text-danger">{{formatMessage('This poll is closed already')}}</span>
     </div>
   </div>
-  <div v-if="poll">
+  <div v-if="poll" class="table-wrapper">
     <div class="table-container" :class="{'sticky-header': stickyHeader}" ref="table">
 <!--      Because native HTML tables do not scroll themselves.-->
       <table class="poll" id="poll-table" ref="innerTable">
@@ -25,8 +25,10 @@
                          :dates="events"
                          :read_only="isReadonly(participant)"
                          :loading="loading"
+                         :suggested-replies="participant.id === userId ? suggestedReplies : null"
                          @saveReply="saveReply"
-                         @clicked-participant="clickedParticipant">
+                         @clicked-participant="clickedParticipant"
+                         @useSuggested="useSuggested">
           <template #replyField="{ participant_id, date }" v-slot:replyField>
             <slot name="replyField" :participant_id="participant_id" :date="date"></slot>
           </template>
@@ -66,9 +68,10 @@ export default defineComponent({
     // true: the event header sticks to the top of the viewport. The table container doesn't scroll then (a scroll
     // container would catch the sticky header) - wide polls need a page which scrolls horizontally, see
     // SinglePageApplication staticHeaderFooter
-    stickyHeader: {type: Boolean, default: false}
+    stickyHeader: {type: Boolean, default: false},
+    suggestedReplies: {type: Object, default: null}
   },
-  emits: ['saveReply', 'resetPoll', 'swapParticipant', 'addParticipant'],
+  emits: ['saveReply', 'resetPoll', 'swapParticipant', 'addParticipant', 'tableWidth', 'useSuggested'],
   data () {
     return {
       participants: [],
@@ -89,6 +92,9 @@ export default defineComponent({
         this.headWidth = this.getTableWidth()
       })
     },
+    headWidth (newWidth) {
+      this.$emit('tableWidth', newWidth)
+    }
   },
   mounted () {
     this.participants = this.poll?.participants ?? []
@@ -114,6 +120,9 @@ export default defineComponent({
     },
     saveReply (reply) {
       this.$emit('saveReply', reply)
+    },
+    useSuggested (reply) {
+      this.$emit('useSuggested', reply)
     },
     clickedParticipant (participant) {
       this.$emit('swapParticipant', participant)

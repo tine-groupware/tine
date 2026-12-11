@@ -91,6 +91,10 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
                 Tinebase_Expressive_RouteHandler::UNAUTHORIZED_REDIRECT_LOGIN => true,
             ]))->toArray());
+            $routeCollector->addRoute(['GET'], '/Poll/active/{participantId}', (new Tinebase_Expressive_RouteHandler(
+                self::class, 'publicGetActivePolls', [
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+            ]))->toArray());
             $routeCollector->addRoute(['GET'], '/Poll/{pollId}[/{participantId}]', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicGetPoll', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
@@ -115,9 +119,96 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
             'initialData' => [
                 'pollId' => $pollId,
                 'participantId' => $participantId,
+                // for live updates of the carried-over reply badges (see PollClient.vue):
+                // the SPA opens its own broadcasthub websocket and needs a json key to fetch an auth token
+                'jsonKey' => Tinebase_Core::get('jsonKey'),
+                // only for logged-in users (the auth token needs a session); the client registry config can't be
+                // used here as it requires a user. Only the client-relevant (CLIENTREGISTRYINCLUDE) properties are passed.
+                'broadcasthubConfig' => null === Tinebase_Core::getUser() ? [] : [
+                    Tinebase_Config::BROADCASTHUB_ACTIVE => (bool) Tinebase_Config::getInstance()->{Tinebase_Config::BROADCASTHUB}->{Tinebase_Config::BROADCASTHUB_ACTIVE},
+                    Tinebase_Config::BROADCASTHUB_URL => Tinebase_Config::getInstance()->{Tinebase_Config::BROADCASTHUB}->{Tinebase_Config::BROADCASTHUB_URL},
+                ],
             ],
             'requiredPublicPagesConfig' => true,
         ]);
+    }
+
+    /**
+     * get all active polls the given participant takes part in
+     *
+     * @param string $participantId
+     * @return ResponseInterface
+     * @throws Tinebase_Exception_AccessDenied
+     * @throws Tinebase_Exception_NotFound
+     */
+    public static function publicGetActivePolls(string $participantId): ResponseInterface
+    {
+        $oldDoAcl = Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(false);
+        $aclRaii = new Tinebase_RAII(fn() => Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($oldDoAcl));
+
+        $participant = CrewScheduling_Controller_PollParticipant::getInstance()->get($participantId);
+        /** @var CrewScheduling_Model_Poll $poll */
+        $poll = CrewScheduling_Controller_Poll::getInstance()->get($participant->getIdFromProperty(CrewScheduling_Model_PollParticipant::FLD_POLL), _aclProtect: false);
+
+        $onlyManagedPolls = self::isManagingOnBehalfOf($participant, $poll);
+        if (!self::checkParticipantAccess($participant, $poll)) {
+            throw new Tinebase_Exception_AccessDenied('not allowed');
+        }
+
+        $polls = CrewScheduling_Controller_Poll::getInstance()->getActivePollsForParticipant($participant, $onlyManagedPolls);
+
+        unset($aclRaii);
+
+        $response = new \Laminas\Diactoros\Response(headers: [
+            'Content-Type' => 'application/json',
+            'Cache-Control' => 'no-store',
+        ]);
+        $response->getBody()->write(json_encode([
+            'polls' => $polls,
+        ]));
+
+        return $response;
+    }
+
+    /**
+     * check that the current user is allowed to act as the given participant
+     *
+     * - account participant: the current user needs to be that account or have manage_poll on the poll
+     * - non-account participant: anonymous usage
+     * without a logged-in user, the anonymous user is set as current user
+     *
+     * @param CrewScheduling_Model_PollParticipant $participant
+     * @param CrewScheduling_Model_Poll $poll
+     * @return bool false if the current user is not allowed to act as the participant
+     */
+    private static function checkParticipantAccess(CrewScheduling_Model_PollParticipant $participant, CrewScheduling_Model_Poll $poll): bool
+    {
+        if (null === Tinebase_Core::getUser()) {
+            Tinebase_Core::setUser(Tinebase_User::getInstance()->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS));
+            return true;
+        }
+
+        return Addressbook_Model_Contact::CONTACTTYPE_USER !== $participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->type
+            || Tinebase_Core::getUser()->getId() === $participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->getIdFromProperty('account_id')
+            || CrewScheduling_Controller_Poll::getInstance()->checkGrant($poll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false);
+    }
+
+    /**
+     * the logged-in user acts on behalf of another participant by means of their manage_poll grant on the poll
+     * (admin mode) - then the participant's other polls may only be shown as far as the user may manage them, too
+     *
+     * must be called before checkParticipantAccess() (which sets the anonymous user if nobody is logged in)
+     *
+     * @param CrewScheduling_Model_PollParticipant $participant
+     * @param CrewScheduling_Model_Poll $poll
+     * @return bool
+     */
+    private static function isManagingOnBehalfOf(CrewScheduling_Model_PollParticipant $participant, CrewScheduling_Model_Poll $poll): bool
+    {
+        $currentUser = Tinebase_Core::getUser();
+        return null !== $currentUser
+            && $currentUser->getId() !== $participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->getIdFromProperty('account_id')
+            && CrewScheduling_Controller_Poll::getInstance()->checkGrant($poll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false);
     }
 
     public static function publicGetPoll(string $pollId, ?string $participantId = null): ResponseInterface
@@ -126,6 +217,7 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
         $aclRaii = new Tinebase_RAII(fn() => Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($oldDoAcl));
 
         $poll = CrewScheduling_Controller_Poll::getInstance()->get($pollId);
+        $onlyManagedPolls = false;
         if (null === $participantId) { // no participantId => user must habe manage_poll
             $user = Tinebase_Core::getUser();
             if (null === $user || Tinebase_User::SYSTEM_USER_ANONYMOUS === $user->accountLoginName) {
@@ -144,26 +236,20 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
                 throw new Tinebase_Exception_AccessDenied('not allowed');
             }
 
-            // if participant is an account, current user needs to be that account
-            if (Addressbook_Model_Contact::CONTACTTYPE_USER === $participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->type) {
-                if (null === Tinebase_Core::getUser()) {
-                    Tinebase_Core::setUser(Tinebase_User::getInstance()->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS));
-                } else {
-                    if (Tinebase_Core::getUser()->getId() !== $participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->getIdFromProperty('account_id') &&
-                        !CrewScheduling_Controller_Poll::getInstance()->checkGrant($poll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false)
-                    ) {
-                        return self::getFixedParticipantResponse($poll);
-                    }
-                }
-            } else { // if participant is not an account only anonymous usage!
-                if (null === Tinebase_Core::getUser()) {
-                    Tinebase_Core::setUser(Tinebase_User::getInstance()->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS));
-                }
+            $onlyManagedPolls = self::isManagingOnBehalfOf($participant, $poll);
+            if (!self::checkParticipantAccess($participant, $poll)) {
+                return self::getFixedParticipantResponse($poll);
             }
         }
         unset($aclRaii);
 
         $events = CrewScheduling_Controller_Poll::getInstance()->getEventsForPoll($poll);
+
+        // carried-over replies: the viewed participant's answers to these events in other polls
+        $suggestedReplies = [];
+        if (isset($participant)) {
+            $suggestedReplies = CrewScheduling_Controller_Poll::getInstance()->getSuggestedRepliesForParticipant($participant, $events, $onlyManagedPolls);
+        }
 
         $response = new \Laminas\Diactoros\Response(headers: [
             'Content-Type' => 'application/json',
@@ -174,6 +260,8 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
         $response->getBody()->write(json_encode([
             'poll' => $poll->toArray(), // TODO FIXME should we resolve created_by / last_modified_by? also for public usage?
             'events' => $events->toArray(),
+            // map event_ref => suggestions: cast so an empty map is encoded as {} and not as []
+            'suggestedReplies' => (object) $suggestedReplies,
         ]));
 
         return $response;
@@ -211,12 +299,14 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
             Calendar_Controller_Event::getInstance()->doContainerACLChecks($oldCalEventAcl)
         );
 
-        // if participant is an account, current user needs to be that account
+        // if participant is an account, current user needs to be that account (or have manage_poll to act on their behalf)
         $resetUser = false;
         if (Addressbook_Model_Contact::CONTACTTYPE_USER === $participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->type) {
             $participantUser = Tinebase_User::getInstance()->getFullUserById($participant->{CrewScheduling_Model_PollParticipant::FLD_CONTACT}->account_id);
             $currentUser = Tinebase_Core::getUser();
-            if ($currentUser && $currentUser->getId() !== $participantUser->getId()) {
+            if ($currentUser && $currentUser->getId() !== $participantUser->getId() &&
+                !CrewScheduling_Controller_Poll::getInstance()->checkGrant($poll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false)
+            ) {
                 throw new Tinebase_Exception_AccessDenied('Current user is not the participant');
             }
             if (null === Tinebase_Core::getUser()) {
@@ -232,10 +322,21 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
 
         $pollReply->{CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID} = $participant->getId();
         $pollReplyCtrl = CrewScheduling_Controller_PollReply::getInstance();
-        if (!$pollReply->getId() || !$pollReplyCtrl->has([$pollReply->getId()])) {
-            $pollReplyCtrl->create($pollReply);
+
+        // upsert: a participant has at most one (non-deleted) reply per event, so look it up by
+        // (poll_participant_id, event_ref) and update it instead of inserting a duplicate
+        $existing = $pollReplyCtrl->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(CrewScheduling_Model_PollReply::class, [
+            [Tinebase_Model_Filter_Abstract::FIELD => CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID, Tinebase_Model_Filter_Abstract::OPERATOR => Tinebase_Model_Filter_Abstract::OP_EQUALS, Tinebase_Model_Filter_Abstract::VALUE => $participant->getId()],
+            [Tinebase_Model_Filter_Abstract::FIELD => CrewScheduling_Model_PollReply::FLD_EVENT_REF, Tinebase_Model_Filter_Abstract::OPERATOR => Tinebase_Model_Filter_Abstract::OP_EQUALS, Tinebase_Model_Filter_Abstract::VALUE => $pollReply->{CrewScheduling_Model_PollReply::FLD_EVENT_REF}],
+        ]))->getFirstRecord();
+        if ($existing !== null) {
+            // apply the new status to the freshly loaded record (with its current last_modified_time)
+            // instead of the client's possibly stale object, so a concurrent change does not raise a
+            // spurious concurrency conflict (the poll status is last-write-wins)
+            $existing->{CrewScheduling_Model_PollReply::FLD_STATUS} = $pollReply->{CrewScheduling_Model_PollReply::FLD_STATUS};
+            $pollReplyCtrl->update($existing);
         } else {
-            $pollReplyCtrl->update($pollReply);
+            $pollReplyCtrl->create($pollReply);
         }
 
         $transaction->release();

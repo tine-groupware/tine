@@ -10,7 +10,7 @@
       <input type="email" name="email" v-model="participant.email" class="form-text" required="required" :placeholder="formatMessage('Email')" @blur="addParticipant">
     </td>
     <td v-for="date in dates" class="reply-field">
-      <PollReplyField :date="date" :reply="getReply(date)" :participant_id="participant ? (participant.id || participant.user_id) : null" :read_only="fieldsReadonly" @reply="newReply" @saveReply="saveReply">
+      <PollReplyField :date="date" :reply="getReply(date)" :participant_id="participant ? (participant.id || participant.user_id) : null" :read_only="fieldsReadonly" @reply="newReply" @saveReply="saveReply" @useSuggested="useSuggested">
         <template #replyField="{ participant_id, date }" v-slot:replyField>
           <slot name="replyField" :participant_id="participant_id" :date="date"></slot>
         </template>
@@ -30,9 +30,10 @@ export default defineComponent({
     dates: Array,
     participant: Object,
     read_only: Boolean,
-    loading: Boolean
+    loading: Boolean,
+    suggestedReplies: {type: Object, default: null}
   },
-  emits: ['saveReply', 'clickedParticipant', 'addParticipant'],
+  emits: ['saveReply', 'clickedParticipant', 'addParticipant', 'useSuggested'],
 
   computed: {
     fieldsReadonly () {
@@ -51,7 +52,19 @@ export default defineComponent({
             return false
           }
         })
-        return correctReply
+        // carried-over replies from other polls (kept visible even when an answer is already set in this poll)
+        const suggestions = this.suggestedReplies && this.suggestedReplies[date.id] ? this.suggestedReplies[date.id] : null
+        if (correctReply) {
+          return suggestions ? { ...correctReply, suggested: true, suggestions } : correctReply
+        }
+        if (suggestions) {
+          return {
+            event_ref: date.id,
+            suggested: true,
+            suggestions: suggestions
+          }
+        }
+        return null
       }
     },
     newReply(reply) {
@@ -68,6 +81,9 @@ export default defineComponent({
     },
     saveReply(reply) {
       this.$emit('saveReply', reply)
+    },
+    useSuggested(reply) {
+      this.$emit('useSuggested', reply)
     },
     onClickParticipant(participant) {
       this.$emit('clickedParticipant', participant)

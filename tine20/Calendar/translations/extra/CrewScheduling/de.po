@@ -1,0 +1,16 @@
+# strings of the Calendar poll client (Calendar/js/pollClient) that are used in the
+# CrewScheduling poll client and therefore need a translation in the CrewScheduling textdomain
+msgid ""
+msgstr ""
+"Project-Id-Version: tine-groupware - CrewScheduling\n"
+"PO-Revision-Date: 2026-12-01 12:00+0100\n"
+"Last-Translator: Jan Evers <j.evers@metaways.de>\n"
+"Language-Team: German (http://app.transifex.com/tine/groupware/language/de/)\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Answered as \"{roleName}\" in another poll. Click to use this answer."
+msgstr "In einer anderen Umfrage als \"{roleName}\" beantwortet. Klicken Sie, um diese Antwort zu verwenden."

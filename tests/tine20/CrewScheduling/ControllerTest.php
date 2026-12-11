@@ -457,4 +457,210 @@ class CrewScheduling_ControllerTest extends TestCase
             CrewScheduling_Model_EventRoleConfig::FLD_NUM_REQUIRED_ROLE_ATTENDEE => 1,
         ]], _bypassFilters: true);
     }
+
+    /**
+     * carried-over replies: a participant's answers to the current poll's events in other polls
+     */
+    public function testGetSuggestedRepliesForParticipant(): void
+    {
+        // This test is order-dependent: a prior test (testPollGrants, which sets
+        // unitTestForceSkipRollBack(true) and runs ops that expect AccessDenied) can leave
+        // state such that the first createPoll below throws inside the create flow, whose
+        // catch rolls back the shared transaction and drops the freshly created container
+        // (=> FK violation in container_content). Reset to a clean transaction and, if the
+        // first createPoll still fails, reset again and retry once so the test does not
+        // depend on prior tests' state.
+        $resetToCleanTransaction = function (): void {
+            Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(false);
+            Tinebase_TransactionManager::getInstance()->rollBack();
+            $this->_transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+            Tinebase_Acl_Roles::getInstance()->resetClassCache();
+            Tinebase_Core::setUser($this->_originalTestUser);
+        };
+        $resetToCleanTransaction();
+
+        $contactId = $this->_personas['pwulf']->contact_id;
+
+        // current poll (poll A) and other polls (poll B, poll C) for the same contact
+        try {
+            $pollA = static::createPoll([
+                CrewScheduling_Model_SchedulingRole::FLD_NAME => 'SuggestA',
+                CrewScheduling_Model_SchedulingRole::FLD_KEY => 'sugA',
+            ]);
+        } catch (\Throwable $e) {
+            // the failed create already rolled back its own transaction; start clean and retry once
+            $resetToCleanTransaction();
+            $pollA = static::createPoll([
+                CrewScheduling_Model_SchedulingRole::FLD_NAME => 'SuggestA',
+                CrewScheduling_Model_SchedulingRole::FLD_KEY => 'sugA',
+            ]);
+        }
+        $pollB = static::createPoll([
+            CrewScheduling_Model_SchedulingRole::FLD_NAME => 'SuggestB',
+            CrewScheduling_Model_SchedulingRole::FLD_KEY => 'sugB',
+        ]);
+        $pollC = static::createPoll([
+            CrewScheduling_Model_SchedulingRole::FLD_NAME => 'SuggestC',
+            CrewScheduling_Model_SchedulingRole::FLD_KEY => 'sugC',
+        ]);
+
+        $participantA = $this->_createPollParticipant($pollA, $contactId);
+        $participantB = $this->_createPollParticipant($pollB, $contactId);
+        $participantC = $this->_createPollParticipant($pollC, $contactId);
+
+        // an event that is part of the current poll (poll A)
+        $event = $this->_createPollEvent($pollA);
+        $eventRef = \CrewScheduling_Model_PollReply::getEventRef($event);
+        $events = new \Tinebase_Record_RecordSet(\Calendar_Model_Event::class, [$event]);
+
+        $pollController = CrewScheduling_Controller_Poll::getInstance();
+
+        // pwulf answered the event in poll B (another poll) => must be suggested
+        Tinebase_Core::setUser($this->_personas['pwulf']);
+        $this->_createPollReply($participantB, $eventRef, \Calendar_Model_Attender::STATUS_ACCEPTED);
+
+        $suggested = $pollController->getSuggestedRepliesForParticipant($participantA, $events);
+        $this->assertCount(1, $suggested);
+        $this->assertArrayHasKey($eventRef, $suggested);
+        $this->assertCount(1, $suggested[$eventRef]);
+        $this->assertEquals(\Calendar_Model_Attender::STATUS_ACCEPTED, $suggested[$eventRef][0]['status']);
+        $this->assertEquals($pollB->getId(), $suggested[$eventRef][0]['pollId']);
+        $this->assertEquals('sugB', $suggested[$eventRef][0]['roleKey']);
+        $this->assertEquals('SuggestB', $suggested[$eventRef][0]['roleName']);
+        $this->assertArrayHasKey('roleColor', $suggested[$eventRef][0]);
+
+        // a reply under a different role in another poll is suggested in addition (one entry per role, most recent first)
+        sleep(1);
+        $this->_createPollReply($participantC, $eventRef, \Calendar_Model_Attender::STATUS_DECLINED);
+        $suggested = $pollController->getSuggestedRepliesForParticipant($participantA, $events);
+        $this->assertArrayHasKey($eventRef, $suggested);
+        $this->assertCount(2, $suggested[$eventRef], 'one entry per distinct role');
+        $this->assertEquals('sugC', $suggested[$eventRef][0]['roleKey'], 'most recently modified role first');
+        $this->assertEquals(\Calendar_Model_Attender::STATUS_DECLINED, $suggested[$eventRef][0]['status']);
+        $this->assertEquals($pollC->getId(), $suggested[$eventRef][0]['pollId']);
+        $this->assertEquals('sugB', $suggested[$eventRef][1]['roleKey']);
+        $this->assertEquals(\Calendar_Model_Attender::STATUS_ACCEPTED, $suggested[$eventRef][1]['status']);
+        $this->assertEquals($pollB->getId(), $suggested[$eventRef][1]['pollId']);
+
+        // an event already answered in the current poll is still suggested (suggestions persist)
+        $this->_createPollReply($participantA, $eventRef, \Calendar_Model_Attender::STATUS_TENTATIVE);
+        $suggested = $pollController->getSuggestedRepliesForParticipant($participantA, $events);
+        $this->assertArrayHasKey($eventRef, $suggested, 'already answered in the current poll => still suggested');
+        $this->assertCount(2, $suggested[$eventRef], 'both carried-over roles are still suggested');
+
+        // a reply for an event that is not part of the current poll is not suggested
+        $otherEvent = $this->_createPollEvent($pollA, 2);
+        $otherEventRef = \CrewScheduling_Model_PollReply::getEventRef($otherEvent);
+        $this->_createPollReply($participantB, $otherEventRef, \Calendar_Model_Attender::STATUS_ACCEPTED);
+        $suggested = $pollController->getSuggestedRepliesForParticipant($participantA, new \Tinebase_Record_RecordSet(\Calendar_Model_Event::class, [$event]));
+        $this->assertArrayNotHasKey($otherEventRef, $suggested, 'event not in the current poll => not suggested');
+
+        // another user's replies are not suggested.
+        // managing poll participants requires managePollGrant, so create them as the admin;
+        // only the reply itself is done as the other user.
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $participantOther = $this->_createPollParticipant($pollB, $this->_personas['sclever']->contact_id);
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        $this->_createPollReply($participantOther, $otherEventRef, \Calendar_Model_Attender::STATUS_ACCEPTED);
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $participantFresh = $this->_createPollParticipant($pollA, $this->_personas['jmcblack']->contact_id);
+        $suggested = $pollController->getSuggestedRepliesForParticipant($participantFresh, new \Tinebase_Record_RecordSet(\Calendar_Model_Event::class, [$event]));
+        $this->assertSame([], $suggested, 'another users replies are not suggested');
+
+        // a "NEEDS-ACTION" reply means the participant has not answered, so it is not offered as a suggestion
+        $needsActionEvent = $this->_createPollEvent($pollA, 3);
+        $needsActionEventRef = \CrewScheduling_Model_PollReply::getEventRef($needsActionEvent);
+        $this->_createPollReply($participantB, $needsActionEventRef, \Calendar_Model_Attender::STATUS_NEEDSACTION);
+        $suggested = $pollController->getSuggestedRepliesForParticipant($participantA, new \Tinebase_Record_RecordSet(\Calendar_Model_Event::class, [$needsActionEvent]));
+        $this->assertArrayNotHasKey($needsActionEventRef, $suggested, 'a "NEEDS-ACTION" reply is treated as no response and not suggested');
+    }
+
+    /**
+     * admin mode: a user with manage_poll on the current poll only gets the participant's other polls and
+     * carried-over replies from polls they may manage as well
+     */
+    public function testOtherPollsOfParticipantOnlyFromManagedPolls(): void
+    {
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(false);
+
+        $contactId = $this->_personas['pwulf']->contact_id;
+        $managedPoll = static::createPoll([
+            CrewScheduling_Model_SchedulingRole::FLD_NAME => 'ManagedRole',
+            CrewScheduling_Model_SchedulingRole::FLD_KEY => 'mgd',
+        ]);
+        $unmanagedPoll = static::createPoll([
+            CrewScheduling_Model_SchedulingRole::FLD_NAME => 'UnmanagedRole',
+            CrewScheduling_Model_SchedulingRole::FLD_KEY => 'umgd',
+        ]);
+        $managedParticipant = $this->_createPollParticipant($managedPoll, $contactId);
+        $unmanagedParticipant = $this->_createPollParticipant($unmanagedPoll, $contactId);
+
+        $event = $this->_createPollEvent($managedPoll);
+        $eventRef = \CrewScheduling_Model_PollReply::getEventRef($event);
+        $events = new \Tinebase_Record_RecordSet(\Calendar_Model_Event::class, [$event]);
+
+        Tinebase_Core::setUser($this->_personas['pwulf']);
+        $this->_createPollReply($unmanagedParticipant, $eventRef, \Calendar_Model_Attender::STATUS_ACCEPTED);
+
+        Tinebase_Core::setUser($this->_originalTestUser);
+        static::grantManagePoll($managedPoll, $this->_personas['sclever']);
+        Tinebase_Core::setUser($this->_personas['sclever']);
+
+        $pollController = CrewScheduling_Controller_Poll::getInstance();
+        $this->assertTrue($pollController->checkGrant($managedPoll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false));
+        $this->assertFalse($pollController->checkGrant($unmanagedPoll, CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL, false));
+
+        $activePollIds = array_column($pollController->getActivePollsForParticipant($managedParticipant), 'id');
+        $this->assertEqualsCanonicalizing([$managedPoll->getId(), $unmanagedPoll->getId()], $activePollIds);
+        $activePollIds = array_column($pollController->getActivePollsForParticipant($managedParticipant, true), 'id');
+        $this->assertEquals([$managedPoll->getId()], $activePollIds, 'only polls the user may manage');
+
+        $this->assertArrayHasKey($eventRef, $pollController->getSuggestedRepliesForParticipant($managedParticipant, $events));
+        $this->assertSame([], $pollController->getSuggestedRepliesForParticipant($managedParticipant, $events, true),
+            'no replies from polls the user may not manage');
+    }
+
+    public static function grantManagePoll(CrewScheduling_Model_Poll $poll, Tinebase_Model_FullUser $account): void
+    {
+        $role = CrewScheduling_Controller_SchedulingRole::getInstance()->get($poll->getIdFromProperty(CrewScheduling_Model_Poll::FLD_SCHEDULING_ROLE));
+        $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($role->container_id, true);
+        $grants->addRecord(new CrewScheduling_Model_SchedulingRoleGrants([
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            'account_id' => $account->getId(),
+            CrewScheduling_Model_SchedulingRoleGrants::MANAGE_POLL => true,
+        ]));
+        Tinebase_Container::getInstance()->setGrants($role->container_id, $grants, true);
+        Tinebase_Container::getInstance()->resetClassCache();
+    }
+
+    protected function _createPollParticipant(CrewScheduling_Model_Poll $poll, $contactId): CrewScheduling_Model_PollParticipant
+    {
+        return \CrewScheduling_Controller_PollParticipant::getInstance()->create(new \CrewScheduling_Model_PollParticipant([
+            \CrewScheduling_Model_PollParticipant::FLD_POLL => $poll->getId(),
+            \CrewScheduling_Model_PollParticipant::FLD_CONTACT => $contactId,
+        ]));
+    }
+
+    protected function _createPollEvent(CrewScheduling_Model_Poll $poll, int $hourOffset = 1): Calendar_Model_Event
+    {
+        return \Calendar_Controller_Event::getInstance()->create(new \Calendar_Model_Event([
+            'summary' => 'suggested reply event',
+            'dtstart' => $poll->{CrewScheduling_Model_Poll::FLD_FROM}->getClone()->addHour($hourOffset),
+            'dtend'   => $poll->{CrewScheduling_Model_Poll::FLD_FROM}->getClone()->addHour($hourOffset + 1),
+            'container_id' => $this->_getPersonalContainer(\Calendar_Model_Event::class)->getId(),
+            \CrewScheduling_Config::EVENT_ROLES_CONFIGS => new \Tinebase_Record_RecordSet(\CrewScheduling_Model_EventRoleConfig::class, [[
+                \CrewScheduling_Model_EventRoleConfig::FLD_ROLE => $poll->{CrewScheduling_Model_Poll::FLD_SCHEDULING_ROLE},
+                \CrewScheduling_Model_EventRoleConfig::FLD_NUM_REQUIRED_ROLE_ATTENDEE => 1,
+            ]], _bypassFilters: true)
+        ]));
+    }
+
+    protected function _createPollReply(CrewScheduling_Model_PollParticipant $participant, $eventRef, $status): CrewScheduling_Model_PollReply
+    {
+        return \CrewScheduling_Controller_PollReply::getInstance()->create(new \CrewScheduling_Model_PollReply([
+            \CrewScheduling_Model_PollReply::FLD_POLL_PARTICIPANT_ID => $participant->getId(),
+            \CrewScheduling_Model_PollReply::FLD_EVENT_REF => $eventRef,
+            \CrewScheduling_Model_PollReply::FLD_STATUS => $status,
+        ], true));
+    }
 }

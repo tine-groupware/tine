@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Type: text/plain; charset=ASCII\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Poedit-Language: en\n"
 "X-Poedit-Country: GB\n"
@@ -112,6 +112,11 @@ msgstr "Poll site import"
 msgid "Import CSV formated poll sites from crew scheduling"
 msgstr "Import CSV formated poll sites from crew scheduling"
 
+msgid "CrewScheduling"
+msgid_plural "CrewSchedulings"
+msgstr[0] "CrewScheduling"
+msgstr[1] "CrewSchedulings"
+
 msgid "Crew Scheduling Roles"
 msgstr "Crew Scheduling Roles"
 
@@ -146,17 +151,6 @@ msgstr "without event type"
 msgid "A role config for {role} with event types \"{types}\" already exists."
 msgstr "A role config for {role} with event types \"{types}\" already exists."
 
-msgid "Crewscheduling Roles"
-msgstr "Crewscheduling Roles"
-
-msgid "Crewscheduling Role Configs"
-msgstr "Crewscheduling Role Configs"
-
-msgid "CrewScheduling"
-msgid_plural "CrewSchedulings"
-msgstr[0] "CrewScheduling"
-msgstr[1] "CrewSchedulings"
-
 msgid "Change Crew Scheduling Event Filter"
 msgstr "Change Crew Scheduling Event Filter"
 
@@ -168,6 +162,9 @@ msgstr "No events to show yet..."
 
 msgid "The following persons cannot be added to the selected service"
 msgstr "The following persons cannot be added to the selected service"
+
+msgid "Should these rules for crew scheduling be followed?"
+msgstr "Should these rules for crew scheduling be followed?"
 
 msgid "Select Service for { attendeeName }"
 msgstr "Select Service for { attendeeName }"
@@ -275,6 +272,9 @@ msgstr "Filter Attendee"
 msgid "No users to display"
 msgstr "No users to display"
 
+msgid "Do you realy want to remove the selected attendee?"
+msgstr "Do you realy want to remove the selected attendee?"
+
 msgid "Start drag gesture here to include the following partners:"
 msgstr "Start drag gesture here to include the following partners:"
 
@@ -356,6 +356,10 @@ msgstr "Invalid Link"
 msgid "An unexpected error occurred."
 msgstr "An unexpected error occurred."
 
+#, python-brace-format
+msgid "{from} - {until}"
+msgstr "{from} - {until}"
+
 msgid "closed"
 msgstr "closed"
 
@@ -366,10 +370,6 @@ msgstr "Answers possible until {deadline}"
 #, python-brace-format
 msgid "Answers possible for {diffDays} more days"
 msgstr "Answers possible for {diffDays} more days"
-
-#, python-brace-format
-msgid "{from} - {until}"
-msgstr "{from} - {until}"
 
 msgid "for"
 msgstr "for"
@@ -598,8 +598,14 @@ msgstr "Leadtime"
 msgid "Number of days before the actions are finally applied. On the one hand, this is the automatic cancellation and on the other hand the notifications (see grants tab). If appointments are are canceled, the participants are automatically informed of the cancellation."
 msgstr "Number of days before the actions are finally applied. On the one hand, this is the automatic cancellation and on the other hand the notifications (see grants tab). If appointments are are canceled, the participants are automatically informed of the cancellation."
 
+msgid "Crewscheduling Roles"
+msgstr "Crewscheduling Roles"
+
 msgid "Event's role Config"
 msgstr "Event's role Config"
+
+msgid "Crewscheduling Role Configs"
+msgstr "Crewscheduling Role Configs"
 
 msgid "Account"
 msgstr "Account"
@@ -609,6 +615,9 @@ msgstr "Exporttime"
 
 msgid "Email"
 msgstr "Email"
+
+msgid "Your active polls"
+msgstr "Your active polls"
 
 msgid "Crew Scheduling Poll: \"{ roleName }\" ({ from } - { until })"
 msgstr "Crew Scheduling Poll: \"{ roleName }\" ({ from } - { until })"
