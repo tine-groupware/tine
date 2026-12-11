@@ -56,7 +56,7 @@ class Addressbook_Controller_ContactProperties_Definition extends Tinebase_Contr
         if (! is_object(Tinebase_Core::getUser())) {
             throw new Tinebase_Exception_AccessDenied('User object required to check grants');
         }
-        if (!Tinebase_Core::getUser()->hasRight(Addressbook_Config::APP_NAME, Tinebase_Model_Grants::GRANT_ADMIN)) {
+        if (!Tinebase_Core::getUser()->hasRight(Addressbook_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN)) {
             if ($_throw) {
                 throw new Tinebase_Exception_AccessDenied($_errorMessage);
             }
