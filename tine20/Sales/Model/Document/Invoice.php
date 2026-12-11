@@ -13,6 +13,7 @@ use GoetasWebservices\Xsd\XsdToPhpRuntime\Jms\Handler\BaseTypesHandler;
 use GoetasWebservices\Xsd\XsdToPhpRuntime\Jms\Handler\XmlSchemaDateHandler;
 use JMS\Serializer\Handler\HandlerRegistryInterface;
 use Symfony\Component\HttpClient\HttpClient;
+use Symfony\Component\HttpClient\TraceableHttpClient;
 use Tinebase_Model_Filter_Abstract as TMFA;
 
 use Symfony\AI\Platform\Bridge\Generic\CompletionsModel;
@@ -1060,10 +1061,11 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
                 ],
             ]);
 
+            $httpClient = new TraceableHttpClient(HttpClient::create(['max_duration' => 600, 'timeout' => 600]));
             $platform = Factory::createPlatform(
                 $llmUrl,
                 Tinebase_Config::getInstance()->{Tinebase_Config::LLM_API_KEY},
-                HttpClient::create(['max_duration' => 600, 'timeout' => 600]),
+                $httpClient,
                 $modelCatalog
                 //completionsPath: '/v1/chat/completions',
             );
@@ -1123,13 +1125,25 @@ EOT
                 ),
                 Message::ofUser($mdContent),
             );
-            $result = $platform->invoke(Sales_Config::getInstance()->{Sales_Config::UNSTRUCTURED_DOCUMENT_PARSER_LLM} ,
-                $messages, [
-                    PlatformOptions::MAX_OUTPUT_TOKENS => 32768,
-                    'temperature' => 1,
-                    'top_p'              => 0.95,
-                    'reasoning_effort'   => 'medium',
-                ]);
+            try {
+                $result = $platform->invoke(
+                    Sales_Config::getInstance()->{Sales_Config::UNSTRUCTURED_DOCUMENT_PARSER_LLM},
+                    $messages,
+                    [
+                        PlatformOptions::MAX_OUTPUT_TOKENS => 32768 * 2,
+                        'temperature' => 1,
+                        'top_p' => 0.95,
+                        'reasoning_effort' => 'medium',
+                    ]
+                );
+            } finally {
+                if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+                    foreach ($httpClient->getTracedRequests() as $request) {
+                        Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' LLM request: '
+                            . $request['method'] . ' ' . $request['url'] . "\n" . ($request['options']['body'] ?? ''));
+                    }
+                }
+            }
 
             $resultText = $result->asText();
 
