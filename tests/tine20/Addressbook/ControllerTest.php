@@ -625,6 +625,42 @@ class Addressbook_ControllerTest extends TestCase
         Addressbook_Model_Contact::resetConfiguration();
     }
 
+    /**
+     * only the admins of the Addressbook may create, update and delete contact property definitions, everybody may
+     * get them
+     */
+    public function testContactPropertyDefinitionGrants(): void
+    {
+        $ctrl = Addressbook_Controller_ContactProperties_Definition::getInstance();
+        $aclChecks = $ctrl->doContainerACLChecks(true);
+        $this->_addCleanup(fn () => $ctrl->doContainerACLChecks($aclChecks));
+        $definition = new Addressbook_Model_ContactProperties_Definition([
+            Addressbook_Model_ContactProperties_Definition::FLD_NAME => 'unittest_adr',
+            Addressbook_Model_ContactProperties_Definition::FLD_MODEL =>
+                Addressbook_Model_ContactProperties_Address::class,
+            Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE =>
+                Addressbook_Model_ContactProperties_Definition::LINK_TYPE_RECORD,
+        ]);
+        $actions = [
+            Tinebase_Controller_Record_Abstract::ACTION_CREATE,
+            Tinebase_Controller_Record_Abstract::ACTION_UPDATE,
+            Tinebase_Controller_Record_Abstract::ACTION_DELETE,
+        ];
+        // NOTE: checkGrant() instead of create() etc. - their AccessDenied would roll back all transactions, also the
+        //       one of the test
+        foreach ($actions as $action) {
+            $this->assertTrue($ctrl->checkGrant($definition, $action, false), 'admin: ' . $action);
+        }
+
+        $this->_removeRoleRight(Addressbook_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN);
+        $user = Tinebase_Core::getUser();
+        $this->assertFalse($user->hasRight(Addressbook_Config::APP_NAME, Tinebase_Acl_Rights::ADMIN));
+        foreach ($actions as $action) {
+            $this->assertFalse($ctrl->checkGrant($definition, $action, false), 'no admin: ' . $action);
+        }
+        $this->assertTrue($ctrl->checkGrant($definition, Tinebase_Controller_Record_Abstract::ACTION_GET, false));
+    }
+
     public function testCustomFieldRelationLoop()
     {
         $contact = $this->_addContact();
