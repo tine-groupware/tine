@@ -157,7 +157,7 @@ abstract class Tinebase_Controller_Abstract implements Tinebase_Controller_Inter
                 }
             }
             
-            $cache->save($result, $cacheId, array('rights'), 120);
+            $cache->save($result, $cacheId, [Tinebase_Acl_Roles::RIGHTS_CACHE_TAG], 120);
         }
         
         if (!$result && $_throwException) {
