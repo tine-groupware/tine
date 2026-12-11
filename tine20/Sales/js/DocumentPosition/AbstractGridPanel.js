@@ -62,6 +62,12 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             // inactive positions are shown dimmed (also without the feature documentPositionActive, see ./active.js)
             getRowClass: (record) => isActivePosition(record) ? '' : 'sales-document-position-inactive'
         });
+        // the responsive layout sets the visibility of the columns again (by their level or by the saved state of the
+        // layout - also one saved while the column active was hidden): the column active is always shown, but in the
+        // one column layout
+        this.view.on('responsivemodeapplied', (view, mode) => {
+            if (mode.name !== 'oneColumn') this.keepActiveColumnFirst();
+        });
 
         // skip defaults
         this.quickaddRecord = new this.recordClass({ grouping: '', sorting: this.sortInc }, Ext.id());
@@ -650,6 +656,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
 
         // feature documentPositionActive (without it the column isn't there, see Tine.Tinebase.fieldUiFeatureEnabled):
         // always the first column - a switch, toggled by a click (uiconfig.switch, see Tine.widgets.grid.booleanControl)
+        // NOTE: shown in all responsive layouts but the one column layout - a column without a level is shown in the
+        //       large layout only (the layouts of the model config don't list it, see GridView.applyResponsiveMode)
         const activeCol = this.columns.find((c) => c.dataIndex === 'active');
         if (activeCol) {
             this.columns.splice(this.columns.indexOf(activeCol), 1);
@@ -659,7 +667,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
                 width: 40,
                 fixed: true,
                 hideable: false,
-                menuDisabled: true
+                menuDisabled: true,
+                responsiveLevel: 'small'
             }));
         }
 

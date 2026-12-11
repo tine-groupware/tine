@@ -21,10 +21,12 @@ const setFeature = (enabled) => global.page.evaluate((enabled) => {
 const GRID = '.x-window .x-grid3-scroller';
 
 // the rows of the positions grid: {title, active (class), opacity of the title cell}, and the header of the first column
+// NOTE: only what is shown - hidden columns (e.g. by the responsive layout) keep their cells in the DOM
 const getGridState = () => global.page.evaluate((gridSelector) => {
     const scroller = [...document.querySelectorAll(gridSelector)]
         .find((el) => el.offsetParent && el.querySelector('.x-grid3-col-title'));
-    const firstHeader = scroller?.closest('.x-grid3')?.querySelector('.x-grid3-header td');
+    const firstHeader = [...(scroller?.closest('.x-grid3')?.querySelectorAll('.x-grid3-header td') || [])]
+        .find((td) => td.offsetParent);
     return {
         firstColumn: firstHeader ? [...firstHeader.classList].find((c) => c.startsWith('x-grid3-td-')) : null,
         rows: [...(scroller?.querySelectorAll('.x-grid3-row') || [])]
@@ -33,8 +35,9 @@ const getGridState = () => global.page.evaluate((gridSelector) => {
                 title: row.querySelector('.sales-document-positiongrid-title').textContent.trim(),
                 inactive: row.classList.contains('sales-document-position-inactive'),
                 opacity: getComputedStyle(row.querySelector('.x-grid3-td-title')).opacity,
-                // the switch of the column active (null without the column)
-                checked: row.querySelector('.x-grid3-td-active .form-switch input[role=switch]')?.checked ?? null,
+                // the switch of the column active (null without the column or if it isn't shown)
+                checked: [...row.querySelectorAll('.x-grid3-td-active .form-switch input[role=switch]')]
+                    .find((input) => input.offsetParent)?.checked ?? null,
             })),
     };
 }, GRID);
