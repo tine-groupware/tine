@@ -2166,4 +2166,206 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         unset($raii);
         return $result;
     }
+
+    /**
+     * the permissions of a user (or what a member gets through a group / role) and why - with the rules for a user
+     *
+     * @param string $subjectType user|group|role
+     * @param string $subjectId
+     * @param array $filter {app?, objectType?, permission?}
+     * @return array {results, totalcount, rules}
+     */
+    public function getEffectivePermissions($subjectType, $subjectId, $filter = [])
+    {
+        $this->_checkProvenanceRights();
+        $subject = new Tinebase_Acl_Provenance_Subject($subjectType, (string)$subjectId);
+        $provenance = Tinebase_Acl_Provenance::getInstance();
+
+        $results = [];
+        foreach ($provenance->forSubject($subject) as $permission) {
+            if (
+                (!empty($filter['app']) && ($permission->object['app'] ?? null) !== $filter['app'])
+                || (!empty($filter['objectType']) && $permission->object['type'] !== $filter['objectType'])
+                || (!empty($filter['permission']) && $permission->permission['name'] !== $filter['permission'])
+            ) {
+                continue;
+            }
+            $results[] = $permission->toArray();
+        }
+
+        $rules = [];
+        foreach ($provenance->getRulesForSubject($subject) as $item) {
+            if (!empty($filter['app']) && $item['rule']->app !== $filter['app']) {
+                continue;
+            }
+            $rules[] = $item['rule']->toArray() + ['applies' => $item['applies']];
+        }
+
+        return ['results' => $results, 'totalcount' => count($results), 'rules' => $rules];
+    }
+
+    /**
+     * what a member gets through a group / role - with a preview user: which of it is new for the user and which the
+     * user has already (also without this membership)
+     *
+     * @param string $type group|role
+     * @param string $id
+     * @param string|null $previewUserId
+     * @return array {results: [{permission, alreadyThere?}], totalcount}
+     */
+    public function getMembershipEffect($type, $id, $previewUserId = null)
+    {
+        $this->_checkProvenanceRights();
+        if (!in_array($type, [Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP, Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE], true)) {
+            throw new Tinebase_Exception_InvalidArgument('a membership is a group or a role');
+        }
+        $membership = new Tinebase_Acl_Provenance_Subject($type, (string)$id);
+        $provenance = Tinebase_Acl_Provenance::getInstance();
+
+        $userPermissions = [];
+        if ($previewUserId) {
+            foreach ($provenance->forSubject(Tinebase_Acl_Provenance_Subject::user((string)$previewUserId)) as $p) {
+                $userPermissions[$p->getKey()] = $p;
+            }
+        }
+
+        $results = [];
+        foreach ($provenance->forSubject($membership) as $permission) {
+            $result = ['permission' => $permission->toArray()];
+            if ($previewUserId) {
+                // the user has it also without this membership (or isn't member and has it anyway)
+                $result['alreadyThere'] = isset($userPermissions[$permission->getKey()])
+                    && $userPermissions[$permission->getKey()]->without($membership)->isGranted();
+            }
+            $results[] = $result;
+        }
+
+        return ['results' => $results, 'totalcount' => count($results)];
+    }
+
+    /**
+     * who has which permission on an object, and why - with the rules that can apply to it. The members of group /
+     * role recipients are added on request (paginated).
+     *
+     * The admins of a container may see the permissions of their container.
+     *
+     * @param string $objectType e.g. application, container, node, favorite, tag, customfield, mailaccount
+     * @param string $objectId
+     * @param bool $expandMembers
+     * @param int $membersStart
+     * @param int $membersLimit
+     * @return array {results, totalcount, rules, members?: {<type>:<id>: {results, totalcount}}}
+     */
+    public function getObjectPermissions(
+        $objectType,
+        $objectId,
+        $expandMembers = false,
+        $membersStart = 0,
+        $membersLimit = 50
+    ) {
+        if (
+            Tinebase_Acl_Provenance_Provider_Container::OBJECT_TYPE !== $objectType
+            || !Tinebase_Core::getUser()->hasGrant($objectId, Tinebase_Model_Grants::GRANT_ADMIN)
+        ) {
+            $this->_checkProvenanceRights();
+        }
+        $provenance = Tinebase_Acl_Provenance::getInstance();
+
+        $results = [];
+        $model = null;
+        $recipients = [];
+        foreach ($provenance->forObject((string)$objectType, (string)$objectId) as $permission) {
+            $results[] = $permission->toArray();
+            $model ??= $permission->object['model'] ?? null;
+            $recipients[$permission->subject->type . ':' . $permission->subject->id] = $permission->subject;
+        }
+
+        $rules = [];
+        if ($model) {
+            foreach ($provenance->getRulesForModel($model) as $rule) {
+                $rules[] = $rule->toArray();
+            }
+        }
+
+        $response = ['results' => $results, 'totalcount' => count($results), 'rules' => $rules];
+        if ($expandMembers) {
+            $response['members'] = [];
+            foreach ($recipients as $key => $subject) {
+                if (
+                    !in_array($subject->type, [Tinebase_Acl_Provenance_Subject::TYPE_GROUP,
+                    Tinebase_Acl_Provenance_Subject::TYPE_ROLE], true)
+                ) {
+                    continue;
+                }
+                $start = (int)$membersStart;
+                $response['members'][$key] = $this->_getProvenanceMembers($subject, $start, (int)$membersLimit);
+            }
+        }
+        return $response;
+    }
+
+    /**
+     * the rules of the origin of rights and grants - all or of an application
+     *
+     * @param string|null $app
+     * @return array {results, totalcount}
+     */
+    public function getPermissionRules($app = null)
+    {
+        $this->_checkProvenanceRights();
+        $results = [];
+        foreach (Tinebase_Acl_Provenance::getInstance()->getRules() as $rule) {
+            if (!$app || $rule->app === $app) {
+                $results[] = $rule->toArray();
+            }
+        }
+        return ['results' => $results, 'totalcount' => count($results)];
+    }
+
+    /**
+     * the views of the origin of rights and grants show accounts, roles and containers
+     */
+    protected function _checkProvenanceRights(): void
+    {
+        $controller = Admin_Controller::getInstance();
+        $rights = [Admin_Acl_Rights::VIEW_ACCOUNTS, Admin_Acl_Rights::VIEW_ROLES, Admin_Acl_Rights::VIEW_CONTAINERS];
+        foreach ($rights as $right) {
+            $controller->checkRight($right);
+        }
+    }
+
+    /**
+     * the members of a group (users) or a role (users and groups), paginated
+     *
+     * @return array {results: [{type, id, name}], totalcount}
+     */
+    protected function _getProvenanceMembers(Tinebase_Acl_Provenance_Subject $subject, int $start, int $limit): array
+    {
+        $members = [];
+        if (Tinebase_Acl_Provenance_Subject::TYPE_GROUP === $subject->type) {
+            foreach (Tinebase_Group::getInstance()->getGroupMembers($subject->id) as $id) {
+                $members[] = ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'id' => (string)$id];
+            }
+        } else {
+            foreach (Tinebase_Acl_Roles::getInstance()->getRoleMembers($subject->id) as $row) {
+                $members[] = ['type' => $row['account_type'], 'id' => (string)$row['account_id']];
+            }
+        }
+        $page = array_slice($members, $start, $limit > 0 ? $limit : null);
+        foreach ($page as &$member) {
+            try {
+                $member['name'] = match ($member['type']) {
+                    Tinebase_Acl_Rights::ACCOUNT_TYPE_USER => Tinebase_User::getInstance()
+                        ->getUserByPropertyFromSqlBackend('accountId', $member['id'])->accountDisplayName,
+                    Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP => Tinebase_Group::getInstance()
+                        ->getGroupById($member['id'])->name,
+                    default => null,
+                };
+            } catch (Tinebase_Exception_NotFound) {
+                $member['name'] = null;
+            }
+        }
+        unset($member);
+        return ['results' => $page, 'totalcount' => count($members)];
+    }
 }
