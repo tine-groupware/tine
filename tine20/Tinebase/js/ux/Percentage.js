@@ -250,6 +250,17 @@ Ext.ux.PercentRendererWithName = function(value, metadata, record) {
         fileName = '<div class="mime-icon-overlay x-tinebase-virus" ext:qtip="'+ Tine.Tinebase.common.doubleEncode(warningText) +'"></div>' + fileName + ' (' + i18n._('quarantined') + ')';
     }
 
+    // the first virus scan is queued (Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_*)
+    const avScanPending = +(record.get('avscan_pending') || 0);
+    if (avScanPending) {
+        const pendingText = avScanPending === 1
+            ? i18n._('The file is being scanned for viruses. Until the scan is done, only you can see it.')
+            : i18n._('This version is being scanned for viruses. Until the scan is done, only its uploader can download it.');
+        const qtip = Tine.Tinebase.common.doubleEncode(pendingText);
+        fileName = '<div class="mime-icon-overlay mime-icon-avscan-pending" ext:qtip="' + qtip + '"></div>'
+            + '<span class="avscan-pending-name" ext:qtip="' + qtip + '">' + fileName + '</span>';
+    }
+
     if (_.get(record, 'data.type', _.get(record, 'type')) === 'link') {
         fileName = '<div class="mime-icon-overlay mime-icon-link"></div>' + fileName;
     }

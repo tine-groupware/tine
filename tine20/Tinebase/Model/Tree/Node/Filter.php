@@ -80,6 +80,14 @@ class Tinebase_Model_Tree_Node_Filter extends Tinebase_Model_Filter_GrantsFilter
             $select->where("{$db->quoteIdentifier($uniqueId . '.pin_protected_node')} IS NULL");
         }
 
+        // the first avscan of a new file is queued: only its uploader sees it, see Tinebase_Model_Tree_Node::isHiddenByAvScan()
+        if (! $this->_ignoreAcl && ($user = Tinebase_Core::getUser())) {
+            $db = $backend->getAdapter();
+            $pending = $db->quoteIdentifier('tree_filerevisions.avscan_pending');
+            $select->where($pending . ' IS NULL OR ' . $db->quoteInto($pending . ' <> ?', Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE)
+                . ' OR ' . $db->quoteInto($db->quoteIdentifier('tree_filerevisions.created_by') . ' = ?', $user->getId()));
+        }
+
         // TODO do something when acl_node = NULL?
     }
 

@@ -22,6 +22,7 @@ class Tinebase_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE006 = __CLASS__ . '::update006';
     protected const RELEASE019_UPDATE007 = __CLASS__ . '::update007';
     protected const RELEASE019_UPDATE008 = __CLASS__ . '::update008';
+    protected const RELEASE019_UPDATE009 = __CLASS__ . '::update009';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_BEFORE_STRUCT        => [
@@ -58,6 +59,10 @@ class Tinebase_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE008 => [
                 self::CLASS_CONST => self::class,
                 self::FUNCTION_CONST => 'update008',
+            ],
+            self::RELEASE019_UPDATE009 => [
+                self::CLASS_CONST => self::class,
+                self::FUNCTION_CONST => 'update009',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -300,5 +305,23 @@ class Tinebase_Setup_Update_19 extends Setup_Update_Abstract
         ]);
 
         $this->addApplicationUpdate(Tinebase_Config::APP_NAME, '19.8', self::RELEASE019_UPDATE008);
+    }
+
+    public function update009(): void
+    {
+        if ($this->getTableVersion('tree_filerevisions') < 6) {
+            if (!$this->_backend->columnExists('avscan_pending', 'tree_filerevisions')) {
+                $this->_backend->addCol('tree_filerevisions', new Setup_Backend_Schema_Field_Xml(
+                    '<field>
+                        <name>avscan_pending</name>
+                        <type>integer</type>
+                        <notnull>true</notnull>
+                        <default>0</default>
+                    </field>'));
+            }
+            $this->setTableVersion('tree_filerevisions', 6);
+        }
+
+        $this->addApplicationUpdate(Tinebase_Config::APP_NAME, '19.9', self::RELEASE019_UPDATE009);
     }
 }

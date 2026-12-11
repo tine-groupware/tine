@@ -590,6 +590,9 @@ class Tinebase_FileSystem implements
 
         try {
             $sourceNode = $this->stat($sourcePath);
+            if ($sourceNode->isContentBlockedByAvScan()) {
+                throw new Tinebase_Exception_AccessDenied('File is being scanned for viruses: ' . $sourcePath);
+            }
             $sourcePathParts = $this->_splitPath($sourcePath);
 
             try {
@@ -645,6 +648,7 @@ class Tinebase_FileSystem implements
                 $fileObject = $this->_fileObjectBackend->get($createdNode->object_id);
                 $fileObject->lastavscan_time = $sourceNode->lastavscan_time;
                 $fileObject->is_quarantined = $sourceNode->is_quarantined;
+                $fileObject->avscan_pending = $sourceNode->avscan_pending;
                 $fileObject->indexed_hash = $sourceNode->indexed_hash;
                 $fileObject->preview_count = $sourceNode->preview_count;
                 $fileObject->preview_status = $sourceNode->preview_status;
@@ -826,15 +830,24 @@ class Tinebase_FileSystem implements
 
         if ($updatedFileObject->hash !== $currentFileObject->hash) {
             $updatedFileObject->is_quarantined = false;
+            $updatedFileObject->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE;
         }
 
         if (null !== $_avResult) {
+            if (Tinebase_FileSystem_AVScan_Result::RESULT_PENDING === $_avResult->result) {
+                // no content yet: a new file
+                $updatedFileObject->avscan_pending = $currentFileObject->size
+                    ? Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION
+                    : Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE;
+            }
             if (Tinebase_FileSystem_AVScan_Result::RESULT_FOUND === $_avResult->result) {
                 $updatedFileObject->lastavscan_time = Tinebase_DateTime::now();
                 $updatedFileObject->is_quarantined = true;
+                $updatedFileObject->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE;
             } elseif (Tinebase_FileSystem_AVScan_Result::RESULT_OK === $_avResult->result) {
                 $updatedFileObject->lastavscan_time = Tinebase_DateTime::now();
                 $updatedFileObject->is_quarantined = false;
+                $updatedFileObject->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE;
             }
         }
 
@@ -2622,7 +2635,12 @@ class Tinebase_FileSystem implements
             $fileSize = filesize($hashFile);
             $queueSize = Tinebase_Config::getInstance()->get(Tinebase_Config::FILESYSTEM)->{Tinebase_Config::FILESYSTEM_AVSCAN_QUEUE_FSIZE};
             if ($fileSize && ($fileSize > $queueSize || $this->_queueAVScan)) {
-                $avResult = new Tinebase_FileSystem_AVScan_Result(Tinebase_FileSystem_AVScan_Result::RESULT_ERROR, 'processing avscan in queue');
+                $fsConfig = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM};
+                // pending only if the queue will scan it
+                $isScannable = Tinebase_FileSystem_AVScan_Factory::MODE_OFF !== $fsConfig->{Tinebase_Config::FILESYSTEM_AVSCAN_MODE}
+                    && $fileSize <= $fsConfig->{Tinebase_Config::FILESYSTEM_AVSCAN_MAXFSIZE};
+                $avResult = new Tinebase_FileSystem_AVScan_Result($isScannable ? Tinebase_FileSystem_AVScan_Result::RESULT_PENDING
+                    : Tinebase_FileSystem_AVScan_Result::RESULT_ERROR, 'processing avscan in queue');
                 Tinebase_TransactionManager::getInstance()->registerAfterCommitCallback(fn() => Tinebase_ActionQueue::getInstance()->queueAction('Tinebase.avScanHashFile', $hashFile));
             } else {
                 $avResult = $this->avScanHashFile($hashFile);
@@ -5125,6 +5143,7 @@ class Tinebase_FileSystem implements
             'lastavscan_time' => Tinebase_DateTime::now()->toString(),
             'is_quarantined' =>
                 Tinebase_FileSystem_AVScan_Result::RESULT_FOUND === $scanResult ? 1 : 0,
+            'avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE,
         ]);
     }
 

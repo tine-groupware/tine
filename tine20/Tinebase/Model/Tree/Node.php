@@ -42,6 +42,8 @@ use Doctrine\ORM\Mapping\ClassMetadataInfo;
  * @property    string                      $path
  * @property    Tinebase_DateTime           $lastavscan_time
  * @property    boolean                     $is_quarantined
+ * @property    integer                     $avscan_pending        Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_*
+ * @property    string                      $revision_created_by   uploader of the current revision
  * @property    Tinebase_Record_RecordSet   $metadata
  * @property    string                      $flysystem
  * @property    string                      $flypath
@@ -443,6 +445,21 @@ class Tinebase_Model_Tree_Node extends Tinebase_Record_Abstract
                 'default'                       => 0,
                 'modlogOmit'                    => true,
             ],
+            // Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_*
+            'avscan_pending'                => [
+                self::DOCTRINE_IGNORE           => true,
+                'type'                          => 'integer',
+                'validators'                    => [Zend_Filter_Input::ALLOW_EMPTY => true],
+                'default'                       => 0,
+                'modlogOmit'                    => true,
+            ],
+            // uploader of the current revision
+            'revision_created_by'           => [
+                self::DOCTRINE_IGNORE           => true,
+                'type'                          => 'string',
+                'validators'                    => [Zend_Filter_Input::ALLOW_EMPTY => true],
+                'modlogOmit'                    => true,
+            ],
 
 
             // not persistent
@@ -732,5 +749,27 @@ class Tinebase_Model_Tree_Node extends Tinebase_Record_Abstract
             return 'tree_filerevisions.' . $field;
         }
         return 'tree_fileobjects.' . $field;
+    }
+
+    /**
+     * the first avscan of a new file is queued: only its uploader sees it
+     */
+    public function isHiddenByAvScan(): bool
+    {
+        return Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE === (int)$this->avscan_pending && !$this->_isUploader();
+    }
+
+    /**
+     * the first avscan of the current revision is queued: only its uploader gets the content
+     */
+    public function isContentBlockedByAvScan(): bool
+    {
+        return (int)$this->avscan_pending > Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE && !$this->_isUploader();
+    }
+
+    protected function _isUploader(): bool
+    {
+        $uploader = $this->revision_created_by ?: $this->getIdFromProperty('created_by');
+        return null !== Tinebase_Core::getUser() && $uploader === Tinebase_Core::getUser()->getId();
     }
 }
