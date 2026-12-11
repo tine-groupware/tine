@@ -166,9 +166,39 @@ const waitForPanelCount = async (member, count) => {
             return token?.querySelector('.cs-count').textContent.trim() === count;
         }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, PANEL, member.name, String(count));
     } catch (err) {
-        throw new Error(`count of "${member.name}" is "${(await getPanelCounts())[member.name]}", expected "${count}"`, {cause: err});
+        const shown = (await getPanelCounts())[member.name];
+        const state = JSON.stringify(await getCountState(member));
+        throw new Error(`count of "${member.name}" is "${shown}", expected "${count}" - ${state}`, {cause: err});
     }
 };
+
+/**
+ * what the count of a member in the panel is made of - reported when the panel shows another count (seldom in the CI,
+ * not reproduced locally): the panel shows the count of the member record, which is updated from the member tokens in
+ * the grid (EventMembersGrid.getMemberCount()) after the cells are rendered (async, a cell is a proxy until then)
+ */
+const getCountState = async (member) => global.page.evaluate((app, name) => {
+    const mainScreen = Ext.getCmp(document.querySelector(app)?.id);
+    const gridEl = mainScreen?.membersGrid?.getEl()?.dom;
+    if (!gridEl) return {mainScreen: !!mainScreen};
+    const record = (mainScreen.csMembersStore.snapshot?.items || mainScreen.csMembersStore.data.items)
+        .find((r) => r.get('user_id')?.n_fileas === name);
+    const panelEl = mainScreen.memberSelectionPanel.getEl().dom;
+    const panelCounts = Array.from(panelEl.querySelectorAll('table.cs-member-token .cs-count'))
+        .map((el) => el.textContent.trim());
+    return {
+        gridTokens: Array.from(gridEl.querySelectorAll('table.cs-member-token'))
+            .filter((t) => t.querySelector('.cs-name')?.textContent.trim() === name).length,
+        gridCellsRendering: gridEl.querySelectorAll('.html-proxy').length,
+        recordCount: record ? record.get('user_id').count : 'no record',
+        // NOTE: the token template prefers the count of the attendee over the one of its user_id
+        recordOwnCount: record?.get('count'),
+        // the panel once showed 0 for all members (also for those with tokens in the grid)
+        panelZeros: `${panelCounts.filter((c) => c === '0').length} of ${panelCounts.length}`,
+        panelBound: !!mainScreen.memberSelectionPanel.dataView.store,
+        loads: {started: mainScreen.loadsStarted, finished: mainScreen.loadsFinished},
+    };
+}, APP, member.name);
 
 /**
  * returns summaries of the demo events shown in the grid
