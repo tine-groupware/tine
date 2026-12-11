@@ -236,6 +236,10 @@ msgid_plural "Working time schemes"
 msgstr[0] "Arbeitszeitschema"
 msgstr[1] "Arbeitszeitschemas"
 
+#, php-format
+msgid "%1$s is not a working day of %2$s."
+msgstr "%1$s ist kein Arbeitstag von %2$s."
+
 msgid "HR Employee Working Time"
 msgstr "HR Mitarbeitende Arbeitszeit"
 
