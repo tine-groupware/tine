@@ -40,17 +40,17 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
     const FLD_UNIT = 'unit'; // Einheit - aus product übernehmen
     const FLD_UNIT_PRICE_TYPE = 'unit_price_type'; // unit price is net or gross
     const FLD_UNIT_PRICE = 'unit_price'; // Einzelpreis - aus product übernehmen
-    const FLD_POSITION_PRICE = 'position_price'; // Preis - anzahl * einzelpreis
+    const FLD_POSITION_PRICE = 'position_price'; // Gesamtpreis vor Rabatt - anzahl * einzelpreis
 
     const FLD_POSITION_DISCOUNT_TYPE = 'position_discount_type'; // PERCENTAGE|SUM
     const FLD_POSITION_DISCOUNT_PERCENTAGE = 'position_discount_percentage'; // automatische Berechnung je nach tupe
     const FLD_POSITION_DISCOUNT_SUM = 'position_discount_sum'; // automatische Berechnung je nach type
 
-    const FLD_NET_PRICE = 'net_price'; // Nettopreis - Preis - Discount
+    const FLD_NET_PRICE = 'net_price'; // Gesamtpreis netto - Gesamtpreis vor Rabatt - Rabatt
 
     const FLD_SALES_TAX_RATE = 'sales_tax_rate';
-    const FLD_SALES_TAX = 'sales_tax'; // Mehrwertssteuer
-    const FLD_GROSS_PRICE= 'gross_price'; // Bruttopreis - berechnen
+    const FLD_SALES_TAX = 'sales_tax'; // MwSt.-Betrag
+    const FLD_GROSS_PRICE= 'gross_price'; // Gesamtpreis brutto - berechnen
 
     const FLD_SERVICE_PERIOD_START = 'service_period_start';
     const FLD_SERVICE_PERIOD_END = 'service_period_end';
@@ -379,7 +379,7 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 self::NULLABLE                      => true,
             ],
             self::FLD_POSITION_PRICE                 => [
-                self::LABEL                         => 'Price', // _('Price')
+                self::LABEL                         => 'Total before Discount', // _('Total before Discount')
                 self::TYPE                          => self::TYPE_MONEY,
                 self::NULLABLE                      => true,
                 self::SHY                           => true,
@@ -404,7 +404,7 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 self::SHY                           => true,
             ],
             self::FLD_POSITION_DISCOUNT_SUM     => [
-                self::LABEL                         => 'Position Discount Sum', // _('Position Discount Sum')
+                self::LABEL                         => 'Discount', // _('Discount')
                 self::TYPE                          => self::TYPE_FLOAT,
                 self::SPECIAL_TYPE                  => self::SPECIAL_TYPE_DISCOUNT,
                 self::NULLABLE                      => true,
@@ -415,7 +415,7 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_NET_PRICE                 => [
-                self::LABEL                         => 'Net price', // _('Net price')
+                self::LABEL                         => 'Total (net)', // _('Total (net)')
                 self::TYPE                          => self::TYPE_MONEY,
                 self::NULLABLE                      => true,
                 self::SHY                           => true,
@@ -424,13 +424,13 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_SALES_TAX_RATE                 => [
-                self::LABEL                         => 'Sales Tax Rate', // _('Sales Tax Rate')
+                self::LABEL                         => 'VAT Rate', // _('VAT Rate')
                 self::TYPE                          => self::TYPE_FLOAT,
                 self::SPECIAL_TYPE                  => self::SPECIAL_TYPE_PERCENT,
                 self::NULLABLE                      => true,
             ],
             self::FLD_SALES_TAX               => [
-                self::LABEL                         => 'Sales Tax', // _('Sales Tax')
+                self::LABEL                         => 'VAT Amount', // _('VAT Amount')
                 self::TYPE                          => self::TYPE_MONEY,
                 self::NULLABLE                      => true,
                 self::SHY                           => true,
@@ -439,7 +439,7 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 ],
             ],
             self::FLD_GROSS_PRICE               => [
-                self::LABEL                         => 'Gross Price', // _('Gross Price')
+                self::LABEL                         => 'Total (gross)', // _('Total (gross)')
                 self::TYPE                          => self::TYPE_MONEY,
                 self::NULLABLE                      => true,
                 self::UI_CONFIG                     => [
