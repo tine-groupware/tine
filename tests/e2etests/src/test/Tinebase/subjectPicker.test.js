@@ -10,7 +10,9 @@ const APP = '.t-app-admin';
 
 let container = null;
 let dialog = null;
-// names of the subjects (data of the install): a group, a role, a user other than the current one (if there is one)
+// names of the subjects (data of the install): a group, a role, a user other than the current one (if there is one) -
+// the user has a name that is in no other item of the search (name and email of the users): e.g. "test" is in the
+// item of the admin ("tine20admin@mail.test"), its choice would add the admin, not the user
 let subjects = null;
 
 // the names in the rows of the grants grid
@@ -35,11 +37,12 @@ const chooseType = async (text) => {
     await lib.clickOnElementWithLabel(dialog, '.x-menu-item-text', text);
 };
 
-// the search combo of the type, the item of the subject - the picker is cleared after the choice
+// the search combo of the type (searching the whole name), the item of the subject - the picker is cleared after the
+// choice
 const chooseSubject = async (type, name, emptyText) => {
     await lib.formFillComboField(dialog, {
         selector: `.tw-subjectpicker-${type}`,
-        inputValue: name.slice(0, 5),
+        inputValue: name,
         itemValue: name,
         expectedValue: ['', emptyText],
     });
@@ -52,9 +55,11 @@ beforeAll(async () => {
         const group = (await Tine.Addressbook.searchLists([{field: 'type', operator: 'equals', value: 'group'}], {}))
             .results.find((list) => /Users/.test(list.name));
         const role = (await Tine.Tinebase.searchRoles([], {})).results.find((r) => r.name === 'user role');
-        const users = [{field: 'type', operator: 'equals', value: 'user'}];
-        const user = (await Tine.Addressbook.searchContacts(users, {limit: 50}))
-            .results.find((contact) => contact.account_id && contact.account_id !== currentAccountId);
+        const users = (await Tine.Addressbook.searchContacts([{field: 'type', operator: 'equals', value: 'user'}],
+            {limit: 50, sort: 'n_fileas', dir: 'ASC'})).results.filter((contact) => contact.account_id);
+        const itemText = (contact) => `${contact.n_fileas} ${contact.email || ''}`.toLowerCase();
+        const user = users.find((contact) => contact.account_id !== currentAccountId && contact.n_fileas.length >= 6
+            && !users.some((other) => other !== contact && itemText(other).includes(contact.n_fileas.toLowerCase())));
         return {
             container: await Tine.Tinebase_Container.addContainer('Addressbook', name, 'shared',
                 'Addressbook_Model_Contact'),
