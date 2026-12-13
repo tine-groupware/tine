@@ -48,17 +48,19 @@ beforeAll(async () => {
         return {invoice: invoice.id, customer: customer.id};
     }, TITLE);
     await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Rechnungen');
-    await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
+    // the quick filter loads the grid with the invoice of the test (a load of all invoices may meet records other tests
+    // change meanwhile)
     await lib.setQuickFilter(global.page, '.t-app-sales', TITLE);
 });
 
 afterAll(async () => {
     await dialog?.close();
-    await lib.setQuickFilter(global.page, '.t-app-sales', '');
     await global.page.evaluate(async ({invoice, customer}) => {
         await Tine.Sales.deleteDocument_Invoices([invoice]);
         await Tine.Sales.deleteCustomers([customer]);
     }, ids);
+    // after the data: an error dialog left by a failed test would block the quick filter
+    await lib.setQuickFilter(global.page, '.t-app-sales', '');
     await lib.closeBrowser();
 });
 
