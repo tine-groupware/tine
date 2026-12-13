@@ -187,14 +187,17 @@ Tine.widgets.form.SubjectPicker = Ext.extend(Ext.Container, {
      * shows the combo of the type (and its icon)
      *
      * @param {String} type user, group, role or anyone
+     * @param {Boolean} [focus=true] the combo gets the focus (the user chose the type)
      */
-    setSearchType(type) {
+    setSearchType(type, focus = true) {
         this.searchType = type;
         Object.entries(this.combos).forEach(([t, combo]) => combo.setVisible(t === type));
         this.anyoneField.setVisible(type === 'anyone');
         this.typeButton.setIconClass(this.getTypeIconCls(type));
         this.comboPanel.doLayout();
-        this.combos[type]?.focus(false, 50);
+        if (focus) {
+            this.combos[type]?.focus(false, 50);
+        }
     },
 
     /**
@@ -253,13 +256,19 @@ Tine.widgets.form.SubjectPicker = Ext.extend(Ext.Container, {
     },
 
     /**
-     * shows the subject: its type and its name
+     * shows the subject: its type and its name - without taking the focus (a form shows its record)
      */
     showSubject() {
         const subject = this.subject;
         if (!subject) return;
-        this.setSearchType(subject.type);
-        this.combos[subject.type]?.setRawValue(subject.name || subject.id);
+        this.setSearchType(subject.type, false);
+        const combo = this.combos[subject.type];
+        if (combo) {
+            const name = subject.name || String(subject.id);
+            combo.setRawValue(name);
+            // NOTE: the name is no record of the store of the combo - on blur the combo shows its last selection
+            combo.lastSelectionText = name;
+        }
     },
 
     /**
