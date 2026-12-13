@@ -230,3 +230,17 @@
         content: none;
     }
 }
+
+// the name of a boilerplate in the label of its field (tab "More Boilerplates"): a pill - the dark mode inverts it
+// (filter of the body), it stays a pill with contrast there too
+.sales-boilerplate-name {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 8px;
+    border: 1px solid #9fb8d8;
+    border-radius: 10px;
+    background-color: #e3ecf8;
+    color: #173a63;
+    font-weight: bold;
+    line-height: 18px;
+}
