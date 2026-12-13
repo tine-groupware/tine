@@ -14,9 +14,6 @@ Tine.Filemanager.NotificationGridPanel = Ext.extend(Tine.widgets.account.PickerG
     selectAnyone: false,
     selectMyself: true,
 
-    userCombo: null,
-    groupCombo: null,
-
     currentUser: null,
 
     editDialog: null,
@@ -147,31 +144,6 @@ Tine.Filemanager.NotificationGridPanel = Ext.extend(Tine.widgets.account.PickerG
         return '<div class="' + iconCls + '">&#160;</div>' + Ext.util.Format.htmlEncode(_.get(record, 'data.accountName') || value);
     },
 
-    resetCombobox: function (combo) {
-        combo.collapse();
-        combo.clearValue();
-        combo.reset();
-    },
-
-    getContactSearchCombo: function () {
-        if (!this.userCombo) {
-            this.userCombo = new Tine.Addressbook.SearchCombo({
-                hidden: true,
-                accountsStore: this.store,
-                emptyText: i18n._('Search for users...'),
-                newRecordClass: this.recordClass,
-                newRecordDefaults: this.recordDefaults,
-                recordPrefix: this.recordPrefix,
-                userOnly: true,
-                additionalFilters: (this.showHidden) ? [{field: 'showDisabled', operator: 'equals', value: true}] : []
-            });
-
-            this.userCombo.onSelect = this.onAddRecordFromCombo.createDelegate(this, [this.userCombo], true);
-        }
-
-        return this.userCombo;
-    },
-
     onAddMyself: function () {
         var currentUser = Tine.Tinebase.registry.get('currentAccount'),
             record,
@@ -192,35 +164,30 @@ Tine.Filemanager.NotificationGridPanel = Ext.extend(Tine.widgets.account.PickerG
         }
     },
 
-    onAddRecordFromCombo: function (recordToAdd, index, combo) {
-        var _ = window.lodash,
-            id = _.get(recordToAdd, 'data.account_id') || _.get(recordToAdd, 'data.group_id');
-
+    /**
+     * a user or group chosen in the picker (Tine.widgets.account.PickerGridPanel): its notification
+     *
+     * @param {Object} subject {type, id, name, data}
+     */
+    onAddSubject: function (subject) {
         // If there is no admin grant, only allow to edit the own record
-        if (!_.get(this.editDialog, 'record.data.account_grants.adminGrant', false) && id !== this.currentUser.accountId) {
+        if (!window.lodash.get(this.editDialog, 'record.data.account_grants.adminGrant', false)
+            && subject.id !== this.currentUser.accountId) {
             Ext.Msg.alert(i18n._('No permission'), 'You are only allowed to edit your own notifications.');
-
-            this.resetCombobox(combo);
             return false;
         }
 
-        var record = {
+        if (this.store.getById(subject.id)) {
+            return false;
+        }
+
+        this.store.loadData([{
             'active': true,
             'summary': null,
-            'accountId': id,
-            'accountType': _.get(recordToAdd, 'data.type', null),
-            'accountName': _.get(recordToAdd, 'data.n_fileas') || _.get(recordToAdd, 'data.name') || i18n._('all')
-        };
-
-        if (this.store.getById(id)) {
-            this.resetCombobox(combo);
-            return false;
-        }
-
-        this.store.loadData([record], true);
-
-        this.resetCombobox(combo);
-
+            'accountId': subject.id,
+            'accountType': subject.type,
+            'accountName': subject.name || i18n._('all')
+        }], true);
     },
 
     /**
@@ -284,25 +251,6 @@ Tine.Filemanager.NotificationGridPanel = Ext.extend(Tine.widgets.account.PickerG
                 this.store.remove(selectedRows[i]);
             }
         }
-    },
-
-    getGroupSearchCombo: function () {
-        if (!this.groupCombo) {
-            this.groupCombo = new Tine.Tinebase.widgets.form.RecordPickerComboBox({
-                hidden: true,
-                accountsStore: this.store,
-                blurOnSelect: true,
-                recordClass: this.groupRecordClass,
-                newRecordClass: this.recordClass,
-                newRecordDefaults: this.recordDefaults,
-                recordPrefix: this.recordPrefix,
-                emptyText: this.app.i18n._('Search for groups...')
-            });
-
-            this.groupCombo.onSelect = this.onAddRecordFromCombo.createDelegate(this, [this.groupCombo], true);
-        }
-
-        return this.groupCombo;
     }
 })
 ;

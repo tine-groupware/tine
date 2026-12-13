@@ -119,34 +119,39 @@ Tine.widgets.account.PickerGridPanel = Ext.extend(Tine.widgets.grid.PickerGridPa
     },
 
     /**
-     * init top toolbar
+     * init top toolbar: the picker of a subject (Tine.widgets.form.SubjectPicker), a subject chosen is a new row
      */
     initTbar: function() {
-        this.accountTypeSelector = this.getAccountTypeSelector();
-
-        var items = [this.getSearchCombo('user'), this.getSearchCombo('group'), this.getSearchCombo('role')];
-        var combo = this.getSearchCombo(this.selectTypeDefault).show();
-        combo.setDisabled(this.selectType === 'myself');
-
-        this.comboPanel = new Ext.Panel({
-            layout: 'hfit',
-            border: false,
-            items: items,
-            columnWidth: 1
+        this.subjectPicker = new Tine.widgets.form.SubjectPicker({
+            types: this.getSubjectTypes(),
+            defaultType: this.selectTypeDefault,
+            selectMyself: this.selectType === 'myself' || this.selectMyself === true,
+            clearOnSelect: true,
+            showHidden: this.showHidden,
+            groupRecordClass: this.groupRecordClass,
+            roleRecordClass: this.roleRecordClass,
+            columnWidth: 1,
+            listeners: {
+                scope: this,
+                subjectselect: this.onSubjectSelect
+            }
         });
-        
+        if (this.selectType === 'myself') {
+            // only the current user (menu of the picker)
+            this.subjectPicker.combos.user?.setDisabled(true);
+        }
+
         this.descriptionField = new Ext.form.Label({
             text: '',
         });
-        
+
         this.tbar = new Ext.Panel({
             layout: 'fit',
             items: [
                 this.descriptionField,
                 new Ext.Toolbar({
                     items: [
-                        this.accountTypeSelector,
-                        this.comboPanel
+                        this.subjectPicker
                     ],
                     layout: 'column'
                 })
@@ -155,81 +160,74 @@ Tine.widgets.account.PickerGridPanel = Ext.extend(Tine.widgets.grid.PickerGridPa
     },
 
     /**
-     * define actions
+     * the types of subjects of the picker (selectType, selectRole, selectAnyone)
      *
-     * @return {Ext.Action}
+     * @return {String[]}
      */
-    getAccountTypeSelector: function () {
-        var userActionCfg = {
-            text: i18n._('Search User'),
-            scope: this,
-            iconCls: 'tinebase-accounttype-user',
-            handler: this.onSwitchCombo.createDelegate(this, ['contact', 'tinebase-accounttype-user'])
-        };
-        var groupActionCfg = {
-            text: i18n._('Search Group'),
-            scope: this,
-            iconCls: 'tinebase-accounttype-group',
-            handler: this.onSwitchCombo.createDelegate(this, ['group', 'tinebase-accounttype-group'])
-        };
-        var roleActionCfg = {
-            text: i18n._('Search Role'),
-            scope: this,
-            iconCls: 'tinebase-accounttype-role',
-            handler: this.onSwitchCombo.createDelegate(this, ['role', 'tinebase-accounttype-role'])
-        };
-        var anyoneActionCfg = {
-            text: i18n._('Add Anyone'),
-            scope: this,
-            iconCls: 'tinebase-accounttype-addanyone',
-            handler: this.onAddAnyone
-        };
-        var myselfActionCfg = {
-            text: i18n._('Add Myself'),
-            scope: this,
-            iconCls: 'tinebase-accounttype-user',
-            handler: this.onAddMyself.createDelegate(this)
-        };
-
-        // set items
-        var items = [];
-
+    getSubjectTypes: function() {
         switch (this.selectType) {
             case 'both':
-                items = items.concat([userActionCfg, groupActionCfg]);
-                if (this.selectRole) {
-                    items.push(roleActionCfg)
-                }
-                if (this.selectAnyone) {
-                    items.push(anyoneActionCfg);
-                }
-                break;
-            case 'user':
-                items = [userActionCfg];
-                break;
+                return ['user', 'group']
+                    .concat(this.selectRole ? ['role'] : [])
+                    .concat(this.selectAnyone ? ['anyone'] : []);
             case 'group':
-                items = [groupActionCfg];
-                break;
-            case 'myself':
-                items = [myselfActionCfg];
-                break;
+                return ['group'];
+            default:
+                return ['user'];
         }
+    },
 
-        if (this.selectType !== 'myself' && this.selectMyself === true) {
-            items.push(myselfActionCfg);
+    /**
+     * a subject was chosen in the picker: a new row (anyone and myself: onAddAnyone / onAddMyself)
+     *
+     * @param {Tine.widgets.form.SubjectPicker} picker
+     * @param {Object} subject {type, id, name, data, isMyself}
+     */
+    onSubjectSelect: function(picker, subject) {
+        if (subject.type === 'anyone') {
+            this.onAddAnyone();
+        } else if (subject.isMyself) {
+            this.onAddMyself();
+        } else {
+            this.onAddSubject(subject);
         }
+    },
 
-        // create action
-        return new Ext.Action({
-            text: '',
-            style: 'margin-right: 5px;',
-            disabled: false,
-            iconCls: (this.selectTypeDefault === 'user') ? 'tinebase-accounttype-user' : 'tinebase-accounttype-group',
-            menu: new Ext.menu.Menu({
-                items: items
-            }),
-            scope: this
-        });
+    /**
+     * the new row is selected - while the picker has the focus, it keeps it: the next subject can be typed right away
+     * (focusRow would take it while typing, the list of the search closes)
+     */
+    focusAndSelect: function(store, records, index) {
+        var pickerEl = this.subjectPicker?.getEl()?.dom;
+        if (!pickerEl || !pickerEl.contains(document.activeElement)) {
+            return Tine.widgets.account.PickerGridPanel.superclass.focusAndSelect.apply(this, arguments);
+        }
+        (function() {
+            // NOTE: grid might be destroyed meanwhile (e.g. dialog closed)
+            if (this.rendered && !this.isDestroyed && this.getView().mainBody && this.selectRowAfterAdd) {
+                this.getSelectionModel().selectRow(index);
+            }
+        }).defer(300, this);
+    },
+
+    /**
+     * a user, group or role as new row
+     *
+     * @param {Object} subject {type, id, name, data}
+     */
+    onAddSubject: function(subject) {
+        var recordData = Ext.apply({}, this.recordDefaults || {});
+        recordData[this.recordPrefix + 'id'] = subject.id;
+        recordData[this.recordPrefix + 'type'] = subject.type;
+        recordData[this.recordPrefix + 'name'] = subject.name;
+        recordData[this.recordPrefix + 'data'] = subject.data;
+
+        var record = new this.recordClass(recordData, subject.id);
+
+        // check if already in
+        if (! this.store.getById(record.id)) {
+            this.store.add([record]);
+        }
     },
 
     /**
@@ -268,76 +266,11 @@ Tine.widgets.account.PickerGridPanel = Ext.extend(Tine.widgets.grid.PickerGridPa
         }
     },
 
-    getSearchCombo: function(type) {
-        type = type == 'user' ? 'contact' : type;
-        var combo = this['get' + Ext.util.Format.capitalize(type) + 'SearchCombo']();
-
-        // This combobox doesn't need a validator.
-        combo.validator = function () {
-            return true;
-        };
-
-        return combo;
-    },
-
     /**
-     * @return {Tine.Addressbook.SearchCombo}
+     * @return {Ext.form.ComboBox|Tine.widgets.form.SubjectPicker} the search combo of the picker shown
      */
-    getContactSearchCombo: function () {
-        if (! this.contactSearchCombo) {
-            this.contactSearchCombo = new Tine.Addressbook.SearchCombo({
-                hidden: true,
-                accountsStore: this.store,
-                emptyText: i18n._('Search for users...'),
-                newRecordClass: this.recordClass,
-                newRecordDefaults: this.recordDefaults,
-                recordPrefix: this.recordPrefix,
-                userOnly: true,
-                onSelect: this.onAddRecordFromCombo,
-                additionalFilters: (this.showHidden) ? [{field: 'showDisabled', operator: 'equals', value: true}] : []
-            });
-        }
-
-        return this.contactSearchCombo;
-    },
-
-    /**
-     * @return {Tine.Tinebase.widgets.form.RecordPickerComboBox}
-     */
-    getGroupSearchCombo: function () {
-        if (! this.groupSearchCombo) {
-            this.groupSearchCombo = new Tine.Tinebase.widgets.form.RecordPickerComboBox({
-                hidden: true,
-                accountsStore: this.store,
-                recordClass: this.groupRecordClass,
-                recordProxy: this.groupRecordClass === Tine.Tinebase.Model.Group ? Tine.Tinebase.groupBackend : null,
-                newRecordClass: this.recordClass,
-                newRecordDefaults: this.recordDefaults,
-                recordPrefix: this.recordPrefix,
-                emptyText: i18n._('Search for groups...'),
-                onSelect: this.onAddRecordFromCombo,
-                additionalFilters: [{field: 'type', operator: 'equals', value: 'group'}]
-            });
-        }
-
-        return this.groupSearchCombo;
-    },
-
-    getRoleSearchCombo: function() {
-        if (! this.roleSearchCombo) {
-            this.roleSearchCombo = new Tine.Tinebase.widgets.form.RecordPickerComboBox({
-                hidden: true,
-                accountsStore: this.store,
-                recordClass: this.roleRecordClass,
-                newRecordClass: this.recordClass,
-                newRecordDefaults: this.recordDefaults,
-                recordPrefix: this.recordPrefix,
-                emptyText: i18n._('Search for roles...'),
-                onSelect: this.onAddRecordFromCombo
-            });
-        }
-
-        return this.roleSearchCombo;
+    getSearchCombo: function() {
+        return this.subjectPicker?.combos[this.subjectPicker.searchType] || this.subjectPicker;
     },
 
     /**
@@ -363,69 +296,6 @@ Tine.widgets.account.PickerGridPanel = Ext.extend(Tine.widgets.grid.PickerGridPa
         }
 
         return this.colModel;
-    },
-
-    /**
-     * @param {Record} recordToAdd
-     */
-    onAddRecordFromCombo: function (recordToAdd) {
-        var recordData = {},
-            record,
-            type = String(recordToAdd.constructor.getMeta('modelName')).toLowerCase();
-
-        // role record selected
-        if (type == 'role') {
-            recordData[this.recordPrefix + 'id'] = recordToAdd.data.id;
-            recordData[this.recordPrefix + 'type'] = 'role';
-            recordData[this.recordPrefix + 'name'] = recordToAdd.data.name;
-            recordData[this.recordPrefix + 'data'] = recordToAdd.data;
-        }
-        // account record selected
-        else if (recordToAdd.data.account_id) {
-            // user account record
-            recordData[this.recordPrefix + 'id'] = recordToAdd.data.account_id;
-            recordData[this.recordPrefix + 'type'] = 'user';
-            recordData[this.recordPrefix + 'name'] = recordToAdd.data.n_fileas;
-            recordData[this.recordPrefix + 'data'] = recordToAdd.data;
-        }
-        // group or addressbook list record selected
-        else if (recordToAdd.data.group_id || recordToAdd.data.id) {
-            recordData[this.recordPrefix + 'id'] = recordToAdd.data.group_id || recordToAdd.data.id;
-            recordData[this.recordPrefix + 'type'] = 'group';
-            recordData[this.recordPrefix + 'name'] = recordToAdd.data.name;
-            recordData[this.recordPrefix + 'data'] = recordToAdd.data;
-        }
-
-        record = new this.newRecordClass(Ext.applyIf(recordData, this.newRecordDefaults), recordData[this.recordPrefix + 'id']);
-
-        // check if already in
-        if (! this.accountsStore.getById(record.id)) {
-            this.accountsStore.add([record]);
-        }
-        this.collapse();
-        this.clearValue();
-        this.reset();
-        
-        // fluent adding
-        _.delay(() => {
-            this.el.focus();
-        }, 300);
-    },
-
-    /**
-     *
-     * @param {String} show
-     * @param {String} iconCls
-     *
-     */
-    onSwitchCombo: function (show, iconCls) {
-        Ext.each(['contact', 'group', 'role'], function(type) {
-            this.getSearchCombo(type).setVisible(show == type);
-        }, this);
-
-        this.getSearchCombo(show).setWidth('auto');
-        this.accountTypeSelector.setIconClass(iconCls);
-
     }
 });
 Ext.reg('tinerecordpickergrid', Tine.widgets.account.PickerGridPanel);
