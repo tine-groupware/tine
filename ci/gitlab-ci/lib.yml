@@ -1447,9 +1447,44 @@
       
           test_cloud_setup_database
       
-          helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync
+          # helm is silent while it waits for the release (helmDefaults.timeout) - show its pods and jobs every minute
+          test_cloud_watch &
+          watch_pid=$!
+          if ! helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync; then
+              kill $watch_pid || true
+              test_cloud_diagnostics
+              return 1
+          fi
+          kill $watch_pid || true
       
           echo DYNAMIC_ENVIRONMENT_URL=https://$DEPLOYMENT_NAME.$DEPLOYMENT_BASE_DOMAIN/ > deploy.env
+      }
+      
+      test_cloud_kubectl() {
+          kubectl --context tine20/gitlab-agent:k8s-se01 -n test-tine "$@"
+      }
+      
+      # the pods and jobs of the release, e.g. the post-install job that installs tine
+      test_cloud_status() {
+          echo "--- $(date -u +%H:%M:%S) pods and jobs of tine-${DEPLOYMENT_NAME}"
+          test_cloud_kubectl get pods,jobs -o wide 2>&1 | grep -E "^NAME|tine-${DEPLOYMENT_NAME}-" || true
+      }
+      
+      test_cloud_watch() {
+          while sleep 60; do
+              test_cloud_status
+          done
+      }
+      
+      # why the release failed: its pods and jobs, their logs and events
+      test_cloud_diagnostics() {
+          test_cloud_status
+          for pod in $(test_cloud_kubectl get pods -o name 2>/dev/null | grep "^pod/tine-${DEPLOYMENT_NAME}-"); do
+              echo "--- logs of ${pod} (last 100 lines)"
+              test_cloud_kubectl logs ${pod} --all-containers --tail=100 2>&1 | grep -v "agentk) is outdated" || true
+          done
+          echo "--- events of tine-${DEPLOYMENT_NAME}"
+          test_cloud_kubectl get events --sort-by=.lastTimestamp 2>&1 | grep "tine-${DEPLOYMENT_NAME}-" | tail -n 50 || true
       }
       
       test_cloud_teardown() {
@@ -1479,7 +1514,7 @@
           db_username=$(cat /tmp/values.yaml | yq .database.username)
           db_password=$(cat /tmp/values.yaml | yq .database.password)
       
-          mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
+          mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
       }
       
       test_cloud_imap_mariadb() {
@@ -1489,7 +1524,7 @@
           db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.username)
           db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.password)
       
-          mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+          mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
       }
       
       test_cloud_smtp_mariadb() {
@@ -1500,7 +1535,7 @@
           db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.username)
           db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.password)
       
-          mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+          mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
       }
       
       test_cloud_setup_database() {
@@ -2969,9 +3004,44 @@
         
             test_cloud_setup_database
         
-            helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync
+            # helm is silent while it waits for the release (helmDefaults.timeout) - show its pods and jobs every minute
+            test_cloud_watch &
+            watch_pid=$!
+            if ! helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync; then
+                kill $watch_pid || true
+                test_cloud_diagnostics
+                return 1
+            fi
+            kill $watch_pid || true
         
             echo DYNAMIC_ENVIRONMENT_URL=https://$DEPLOYMENT_NAME.$DEPLOYMENT_BASE_DOMAIN/ > deploy.env
+        }
+        
+        test_cloud_kubectl() {
+            kubectl --context tine20/gitlab-agent:k8s-se01 -n test-tine "$@"
+        }
+        
+        # the pods and jobs of the release, e.g. the post-install job that installs tine
+        test_cloud_status() {
+            echo "--- $(date -u +%H:%M:%S) pods and jobs of tine-${DEPLOYMENT_NAME}"
+            test_cloud_kubectl get pods,jobs -o wide 2>&1 | grep -E "^NAME|tine-${DEPLOYMENT_NAME}-" || true
+        }
+        
+        test_cloud_watch() {
+            while sleep 60; do
+                test_cloud_status
+            done
+        }
+        
+        # why the release failed: its pods and jobs, their logs and events
+        test_cloud_diagnostics() {
+            test_cloud_status
+            for pod in $(test_cloud_kubectl get pods -o name 2>/dev/null | grep "^pod/tine-${DEPLOYMENT_NAME}-"); do
+                echo "--- logs of ${pod} (last 100 lines)"
+                test_cloud_kubectl logs ${pod} --all-containers --tail=100 2>&1 | grep -v "agentk) is outdated" || true
+            done
+            echo "--- events of tine-${DEPLOYMENT_NAME}"
+            test_cloud_kubectl get events --sort-by=.lastTimestamp 2>&1 | grep "tine-${DEPLOYMENT_NAME}-" | tail -n 50 || true
         }
         
         test_cloud_teardown() {
@@ -3001,7 +3071,7 @@
             db_username=$(cat /tmp/values.yaml | yq .database.username)
             db_password=$(cat /tmp/values.yaml | yq .database.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
         }
         
         test_cloud_imap_mariadb() {
@@ -3011,7 +3081,7 @@
             db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.username)
             db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
         }
         
         test_cloud_smtp_mariadb() {
@@ -3022,7 +3092,7 @@
             db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.username)
             db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
         }
         
         test_cloud_setup_database() {
@@ -4500,9 +4570,44 @@
         
             test_cloud_setup_database
         
-            helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync
+            # helm is silent while it waits for the release (helmDefaults.timeout) - show its pods and jobs every minute
+            test_cloud_watch &
+            watch_pid=$!
+            if ! helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync; then
+                kill $watch_pid || true
+                test_cloud_diagnostics
+                return 1
+            fi
+            kill $watch_pid || true
         
             echo DYNAMIC_ENVIRONMENT_URL=https://$DEPLOYMENT_NAME.$DEPLOYMENT_BASE_DOMAIN/ > deploy.env
+        }
+        
+        test_cloud_kubectl() {
+            kubectl --context tine20/gitlab-agent:k8s-se01 -n test-tine "$@"
+        }
+        
+        # the pods and jobs of the release, e.g. the post-install job that installs tine
+        test_cloud_status() {
+            echo "--- $(date -u +%H:%M:%S) pods and jobs of tine-${DEPLOYMENT_NAME}"
+            test_cloud_kubectl get pods,jobs -o wide 2>&1 | grep -E "^NAME|tine-${DEPLOYMENT_NAME}-" || true
+        }
+        
+        test_cloud_watch() {
+            while sleep 60; do
+                test_cloud_status
+            done
+        }
+        
+        # why the release failed: its pods and jobs, their logs and events
+        test_cloud_diagnostics() {
+            test_cloud_status
+            for pod in $(test_cloud_kubectl get pods -o name 2>/dev/null | grep "^pod/tine-${DEPLOYMENT_NAME}-"); do
+                echo "--- logs of ${pod} (last 100 lines)"
+                test_cloud_kubectl logs ${pod} --all-containers --tail=100 2>&1 | grep -v "agentk) is outdated" || true
+            done
+            echo "--- events of tine-${DEPLOYMENT_NAME}"
+            test_cloud_kubectl get events --sort-by=.lastTimestamp 2>&1 | grep "tine-${DEPLOYMENT_NAME}-" | tail -n 50 || true
         }
         
         test_cloud_teardown() {
@@ -4532,7 +4637,7 @@
             db_username=$(cat /tmp/values.yaml | yq .database.username)
             db_password=$(cat /tmp/values.yaml | yq .database.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
         }
         
         test_cloud_imap_mariadb() {
@@ -4542,7 +4647,7 @@
             db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.username)
             db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
         }
         
         test_cloud_smtp_mariadb() {
@@ -4553,7 +4658,7 @@
             db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.username)
             db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
         }
         
         test_cloud_setup_database() {
@@ -6067,9 +6172,44 @@
         
             test_cloud_setup_database
         
-            helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync
+            # helm is silent while it waits for the release (helmDefaults.timeout) - show its pods and jobs every minute
+            test_cloud_watch &
+            watch_pid=$!
+            if ! helmfile -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/ci/test-cloud/helmfile.yaml sync; then
+                kill $watch_pid || true
+                test_cloud_diagnostics
+                return 1
+            fi
+            kill $watch_pid || true
         
             echo DYNAMIC_ENVIRONMENT_URL=https://$DEPLOYMENT_NAME.$DEPLOYMENT_BASE_DOMAIN/ > deploy.env
+        }
+        
+        test_cloud_kubectl() {
+            kubectl --context tine20/gitlab-agent:k8s-se01 -n test-tine "$@"
+        }
+        
+        # the pods and jobs of the release, e.g. the post-install job that installs tine
+        test_cloud_status() {
+            echo "--- $(date -u +%H:%M:%S) pods and jobs of tine-${DEPLOYMENT_NAME}"
+            test_cloud_kubectl get pods,jobs -o wide 2>&1 | grep -E "^NAME|tine-${DEPLOYMENT_NAME}-" || true
+        }
+        
+        test_cloud_watch() {
+            while sleep 60; do
+                test_cloud_status
+            done
+        }
+        
+        # why the release failed: its pods and jobs, their logs and events
+        test_cloud_diagnostics() {
+            test_cloud_status
+            for pod in $(test_cloud_kubectl get pods -o name 2>/dev/null | grep "^pod/tine-${DEPLOYMENT_NAME}-"); do
+                echo "--- logs of ${pod} (last 100 lines)"
+                test_cloud_kubectl logs ${pod} --all-containers --tail=100 2>&1 | grep -v "agentk) is outdated" || true
+            done
+            echo "--- events of tine-${DEPLOYMENT_NAME}"
+            test_cloud_kubectl get events --sort-by=.lastTimestamp 2>&1 | grep "tine-${DEPLOYMENT_NAME}-" | tail -n 50 || true
         }
         
         test_cloud_teardown() {
@@ -6099,7 +6239,7 @@
             db_username=$(cat /tmp/values.yaml | yq .database.username)
             db_password=$(cat /tmp/values.yaml | yq .database.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl
         }
         
         test_cloud_imap_mariadb() {
@@ -6109,7 +6249,7 @@
             db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.username)
             db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.imap.dovecot.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
         }
         
         test_cloud_smtp_mariadb() {
@@ -6120,7 +6260,7 @@
             db_username=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.username)
             db_password=$(cat /tmp/values.yaml | yq .tine.features.mail.smtp.postfix.password)
         
-            mysql -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
+            mysql --connect-timeout=10 -h ${db_host} -u ${db_username} -p${db_password} --skip-ssl ${db_name}
         }
         
         test_cloud_setup_database() {
