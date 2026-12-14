@@ -342,8 +342,8 @@ class Forms_Frontend_JsonTest extends TestCase
     }
 
     /**
-     * questions, options, their texts and answers never move to another form / question / response: the ids of
-     * another form (e.g. of a public form) are refused - Tinebase would update the record with the given id
+     * questions, options, their texts and answers never move to another form / question / response: Tinebase refuses
+     * a dependent record with the id of a record of another form (e.g. of a public form) - "refId mismatch"
      */
     public function testRecordsOfOtherFormsAreNotTaken(): void
     {
@@ -403,8 +403,8 @@ class Forms_Frontend_JsonTest extends TestCase
             try {
                 $call();
                 self::fail($name . ' of the other form was taken');
-            } catch (Tinebase_Exception_AccessDenied $e) {
-                self::assertStringContainsString('belongs to another form', $e->getMessage(), $name);
+            } catch (Tinebase_Exception_UnexpectedValue $e) {
+                self::assertSame('refId mismatch', $e->getMessage(), $name);
             }
         }
 
