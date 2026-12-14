@@ -173,6 +173,12 @@ Tine.widgets.dialog.Preferences = Ext.extend(Ext.FormPanel, {
         });
         
         this.userAccountPicker.store.on('load', function(store) {
+                // a contact of type "user" whose account is gone has no account_id - it has no preferences
+                store.each((record) => {
+                    if (!record.get('account_id')) {
+                        store.remove(record);
+                    }
+                });
                 store.insert(0, this.allUserContact);
         } , this);
         
@@ -186,7 +192,12 @@ Tine.widgets.dialog.Preferences = Ext.extend(Ext.FormPanel, {
     },
     
     onSearchUserPreference: async function(combo, record) {
-        this.selectedUserAcoountId = record.get?.('account_id');
+        const accountId = record?.get?.('account_id');
+        if (!accountId) {
+            // the account filter of the preferences needs an account id
+            return;
+        }
+        this.selectedUserAcoountId = accountId;
         this.showPrefsForApp();
     },
     
