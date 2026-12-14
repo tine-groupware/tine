@@ -218,7 +218,8 @@ class Calendar_Export_DocTest extends Calendar_TestCase
 
         $export->generate();
         $filename = $export->getDownloadFilename('a', 'b');
-        $weekNumber = Tinebase_DateTime::now()->format('W');
+        // dateFormat() of the template (calendar.from is null without period filter: now) uses the user timezone
+        $weekNumber = Tinebase_DateTime::now()->setTimezone(Tinebase_Core::getUserTimezone())->format('W');
         static::assertSame('Test_KW"' .  $weekNumber . '".docx', $filename);
     }
 }
