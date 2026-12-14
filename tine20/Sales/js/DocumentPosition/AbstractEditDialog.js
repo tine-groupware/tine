@@ -87,6 +87,18 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         }
     },
 
+    /**
+     * the fields of the prices are hidden and empty for headings, texts and page breaks (see checkStates) - but an empty
+     * money field gives 0, which would be a change of the position (and the dialog asked "Seite verlassen?" on
+     * cancel): computePrice clears the prices of these types again
+     */
+    onRecordUpdate() {
+        Tine.Sales.AbstractEditDialog.superclass.onRecordUpdate.apply(this, arguments);
+        if (this.record.get('type') && !this.record.isProductType()) {
+            this.record.computePrice();
+        }
+    },
+
     checkStates() {
         if (this.loadRequest) {
             return _.delay(_.bind(this.checkStates, this), 250);
@@ -131,6 +143,10 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             ).forEach((fieldName) => {
                 this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName), this.record);
             });
+        } else if (type) {
+            // the discount field (hidden) initializes the empty prices of the position with 0 / SUM (checkState of
+            // Tine.widgets.form.DiscountField) - no values of a heading, text or page break
+            this.record.computePrice();
         }
         _.defer(_.bind(this.doLayout, this));
     }
