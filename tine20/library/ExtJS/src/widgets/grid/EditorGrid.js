@@ -184,6 +184,12 @@ grid.on('validateedit', function(e) {
                 view.mainBody.on('mousedown', this.onAutoEditClick, this);
                 this.selModel.on('selectionchange', this.denyEdit, this);
                 this.on('dblclick', this.denyEdit, this);
+                // a key while waiting for the edit (e.g. space for the preview of a file) is no edit click
+                this.on('keydown', this.denyEdit, this);
+                // the window was left (e.g. for the preview of a file in its own window): see onAutoEditClick
+                this.onAutoEditWindowBlur = () => { this.autoEditWindowLeft = true; };
+                window.addEventListener('blur', this.onAutoEditWindowBlur);
+                this.on('destroy', () => window.removeEventListener('blur', this.onAutoEditWindowBlur));
                 if (this.view.dragZone) {
                     (() => {
                         // this.view.dragZone.onBeforeDrag = this.view.dragZone.onBeforeDrag.createInterceptor(() => {
@@ -223,10 +229,21 @@ grid.on('validateedit', function(e) {
         if(e.button !== 0){
             return;
         }
+        // like in the file managers of the desktop, only a click into the grid that has the focus edits: the click that
+        // comes back from somewhere else (another window, e.g. the preview of a file, or another field) only selects /
+        // focuses the row, the next click edits (NOTE: focus moves after the mousedown handlers)
+        const hasFocus = !this.autoEditWindowLeft && this.getGridEl().dom.contains(document.activeElement);
+        this.autoEditWindowLeft = false;
         var row = this.view.findRowIndex(t),
             col = this.view.findCellIndex(t);
         if(row !== false && col !== false){
             this.stopEditing();
+            if (!hasFocus) {
+                // the selection model doesn't focus the grid on a click on the selected row (handleMouseDown of
+                // Ext.grid.RowSelectionModel): without the focus the next click wouldn't edit either
+                this.view.focusRow(row);
+                return;
+            }
             if(this.selModel.getSelectedCell){ // cell sm
                 var sc = this.selModel.getSelectedCell();
                 if(sc && sc[0] === row && sc[1] === col){
