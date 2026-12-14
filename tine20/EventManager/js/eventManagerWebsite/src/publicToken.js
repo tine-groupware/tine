@@ -82,6 +82,27 @@ export function getToken(route = null) {
 }
 
 /**
+ * the claims of a token (e.g. the verified email address) - not verified, only for the form: the server checks the
+ * token itself
+ *
+ * @return {Object} empty for no / an invalid token (e.g. the preview token)
+ */
+export function getTokenClaims(token) {
+  try {
+    const payload = String(token || '').split('.')[1];
+    if (!payload) {
+      return {};
+    }
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (payload.length % 4)) % 4);
+    const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(bytes));
+    return claims && typeof claims === 'object' ? claims : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+/**
  * the consent token of the guardian link of this tab
  */
 export function getConsentToken() {
