@@ -1041,6 +1041,12 @@ const helpers = {
             const done = () => { window[loadId] = true; };
             grid.store.on('load', done, null, {single: true});
             grid.store.on('exception', done, null, {single: true});
+            // NOTE: a failed search (e.g. an exception of the server) comes as loadexception of the record proxy - the
+            //       grid shows an error dialog then, the test can not go on
+            grid.store.on('loadexception', (proxy, type, error) => {
+                window[`${loadId}Error`] = String(error?.message || error?.data?.message || JSON.stringify(error)).slice(0, 500);
+                done();
+            }, null, {single: true});
             // mark the refresh button of this grid
             const button = grid.getEl().dom.querySelector('.x-btn-image.x-tbar-loading');
             if (button) button.dataset.e2eRefresh = loadId;
@@ -1076,6 +1082,10 @@ const helpers = {
                 const error = new Error(`refreshGridAndWaitForReady: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load - ${JSON.stringify(state)}`);
                 error.cause = err;
                 throw error;
+            }
+            const loadError = await page.evaluate((id) => window[`${id}Error`] ?? null, loadId);
+            if (loadError !== null) {
+                throw new Error(`refreshGridAndWaitForReady: the grid of "${appSelector}" failed to load: ${loadError}`);
             }
         }
 
@@ -1185,6 +1195,11 @@ const helpers = {
             };
             grid.store.on('load', done);
             grid.store.on('exception', () => { window[id] = true; }, null, {single: true});
+            // a failed search (loadexception of the record proxy, the grid shows an error dialog)
+            grid.store.on('loadexception', (proxy, type, error) => {
+                window[`${id}Error`] = String(error?.message || error?.data?.message || JSON.stringify(error)).slice(0, 500);
+                window[id] = true;
+            }, null, {single: true});
             return id;
         }, appSelector, value);
         if (!loadId) {
@@ -1200,6 +1215,10 @@ const helpers = {
                 {timeout: Math.max(deadline - Date.now(), 1)}, loadId, input, value)
                 .then((handle) => handle.jsonValue(), () => 'timeout');
             if (state === 'loaded') {
+                const loadError = await page.evaluate((id) => window[`${id}Error`] ?? null, loadId);
+                if (loadError !== null) {
+                    throw new Error(`setQuickFilter: the grid of "${appSelector}" failed to load: ${loadError}`);
+                }
                 return;
             }
             if (state === 'timeout') {
