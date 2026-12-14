@@ -65,6 +65,34 @@ EOS
     }
 
     /**
+     * a WebDAV request with basic auth can come with the session cookie of the web client (e.g. a calendar attachment
+     * url /webdav/... opened in the browser) - its login must not replace the credential cache of the web client
+     *
+     * @group ServerTests
+     */
+    public function testServerKeepsCredentialCacheOfWebClient()
+    {
+        $credentials = $this->getTestCredentials();
+        Tinebase_Session_Abstract::setSessionEnabled('TINE20SESSID');
+        Tinebase_Core::startCoreSession();
+        $session = Tinebase_Session::getSessionNamespace();
+        $oldSessionCCs = $session->{Tinebase_Auth_CredentialCache::SESSION_NAMESPACE};
+        try {
+            // login of the web client: its cc is in the session, its id and key in the cookie
+            $webClientCC = Tinebase_Auth_CredentialCache::getInstance()->cacheCredentials(
+                $credentials['username'], $credentials['password']);
+
+            $this->testServer();
+
+            $cc = new Tinebase_Model_CredentialCache($webClientCC->getCacheId());
+            Tinebase_Auth_CredentialCache::getInstance()->getCachedCredentials($cc);
+            $this->assertSame($credentials['password'], $cc->password);
+        } finally {
+            $session->{Tinebase_Auth_CredentialCache::SESSION_NAMESPACE} = $oldSessionCCs;
+        }
+    }
+
+    /**
      * @group nogitlabci
      * gitlabci: PHPUnit_Framework_Exception: Tine 2.0 can't setup the configured logger! The Server responded: Zend_Log_Exception: "php://stdout" cannot be opened with mode "a" in
      */
