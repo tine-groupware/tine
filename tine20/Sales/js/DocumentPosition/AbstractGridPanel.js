@@ -11,6 +11,7 @@ import DDSortPlugin from 'ux/grid/DDSortPlugin';
 import AbstractMixin from "../Model/Document/AbstractMixin";
 import { getAutoRanges, hasSubPositions, renumber, standardNumbers } from './numbering';
 import { isActivePosition } from './active';
+import { confirmPriceTypeOfProduct } from './priceTypeOfProduct';
 
 const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     autoHeight: true,
@@ -113,6 +114,18 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         });
 
         this.stateId = this.recordClass.getMeta('appName') + '-' + this.recordClass.getMeta('recordName') + '-EditDialogGridPanel';
+        // the columns of the totals per price type of the document (see setDocumentPriceType) are a part of the state
+        // NOTE: events, not getState / applyState - main overrides them in another place of this object
+        this.priceTypeColumnsState = {};
+        this.on('staterestore', (grid, state) => {
+            this.priceTypeColumnsState = Object.assign({}, state?.priceTypeColumnsState);
+        });
+        this.on('beforestatesave', (grid, state) => {
+            if (this.documentPriceType) {
+                this.priceTypeColumnsState[this.documentPriceType] = this.getPriceTypeColumnsState();
+            }
+            state.priceTypeColumnsState = this.priceTypeColumnsState;
+        });
 
         // back to the standard numbering (1, 2, 3 ... per group), e.g. after numbering by hand
         this.contextMenuItems = (this.contextMenuItems || []).concat(new Ext.Action({
@@ -146,7 +159,7 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             if (_.isString(productData)) {
                 // manual position (quickadd) or position created in the edit dialog: keep what was entered there
                 if (position.isProductType()) {
-                    position.setManualProductDefaults(null, await this.getDefaultUnit())
+                    position.setManualProductDefaults(null, await this.getDefaultUnit(), this.getDebitorPriceType())
                 }
 
             } else {
@@ -205,6 +218,12 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
                     pos.set('unit', defaultUnit);
                 }
             });
+
+            // the price type of the product doesn't fit the one of the debitor: ask whether to convert the prices
+            if (!_.isString(productData)) {
+                await confirmPriceTypeOfProduct(this.app, positions, this.getDebitorPriceType(),
+                    this.editDialog?.getForm?.()?.findField('vat_procedure')?.getValue());
+            }
 
             // add sorted positions
             // shall we ignore sorting of own group?
@@ -688,6 +707,93 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         if (idx >= 0 && colModel.isHidden(0)) {
             colModel.setHidden(0, false);
         }
+    },
+
+    /**
+     * the columns of the totals follow the price type of the document (see setDocumentPriceType) - shown by default:
+     * net: the net total, gross: the gross total and the sales tax in it. A user may change them (hidden, width,
+     * position), the grid keeps that per price type in its state.
+     */
+    priceTypeColumns: {
+        net: { net_price: true, gross_price: false, sales_tax: false },
+        gross: { net_price: false, gross_price: true, sales_tax: true }
+    },
+
+    /**
+     * @return {String|null} price type (net / gross) of the debitor of the document
+     */
+    getDebitorPriceType() {
+        return this.editDialog?.record?.get('debitor_id')?.price_type || null;
+    },
+
+    /**
+     * shows the columns of the totals of the price type of the document
+     *
+     * @param {String} priceType net / gross: gross if all positions are gross, without positions the one of the debitor
+     */
+    setDocumentPriceType(priceType) {
+        priceType = priceType === 'gross' ? 'gross' : 'net';
+        if (priceType === this.documentPriceType || !this.colModel) {
+            return;
+        }
+        if (this.documentPriceType) {
+            // the columns as the user left them for the price type so far
+            this.priceTypeColumnsState[this.documentPriceType] = this.getPriceTypeColumnsState();
+        }
+        this.documentPriceType = priceType;
+        this.applyPriceTypeColumnsState(this.priceTypeColumnsState[priceType]);
+        this.saveState();
+    },
+
+    /**
+     * @return {Object} hidden, width and index of the columns of the totals
+     */
+    getPriceTypeColumnsState() {
+        const colModel = this.colModel;
+        return Object.keys(this.priceTypeColumns.net).reduce((state, dataIndex) => {
+            const idx = colModel.findColumnIndex(dataIndex);
+            if (idx >= 0) {
+                const col = colModel.config[idx];
+                state[dataIndex] = { hidden: !!col.hidden, width: col.width, index: idx };
+            }
+            return state;
+        }, {});
+    },
+
+    /**
+     * @param {Object} state of the columns of the totals for the price type of the document, see
+     *  getPriceTypeColumnsState - none yet: the defaults of the price type (priceTypeColumns)
+     */
+    applyPriceTypeColumnsState(state) {
+        const colModel = this.colModel;
+        const defaults = this.priceTypeColumns[this.documentPriceType];
+        // NOTE: the lowest index first - a column moved to its index doesn't move the ones placed before
+        const dataIndexes = _.sortBy(Object.keys(defaults), (dataIndex) => state?.[dataIndex]?.index ?? colModel.findColumnIndex(dataIndex));
+
+        this.applyingState = true;
+        try {
+            dataIndexes.forEach((dataIndex) => {
+                let idx = colModel.findColumnIndex(dataIndex);
+                const colState = state?.[dataIndex];
+                if (idx < 0) {
+                    return;
+                }
+                if (Ext.isNumber(colState?.index) && colState.index !== idx && colState.index < colModel.getColumnCount()) {
+                    colModel.moveColumn(idx, colState.index);
+                    idx = colState.index;
+                }
+                if (colState?.width && colModel.isResizable(idx)) {
+                    colModel.setColumnWidth(idx, colState.width);
+                }
+                const hidden = colState ? !!colState.hidden : !defaults[dataIndex];
+                if (colModel.isHidden(idx) !== hidden) {
+                    colModel.setHidden(idx, hidden);
+                }
+            });
+        } finally {
+            this.applyingState = false;
+        }
+        this.keepActiveColumnFirst();
     },
 
     /**

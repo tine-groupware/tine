@@ -1532,12 +1532,15 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
                         if ($keyField && !array_key_exists(self::DEFAULT_VAL, $fieldDef) && is_scalar($keyField->default)) {
                             $fieldDef[self::DEFAULT_VAL] = $keyField->default;
                         }
+                        // a default from config (see below) replaces the default of the keyfield in the record (not the
+                        // one of the db column)
+                        $defaultFromConfig = (bool)($fieldDef[self::CONFIG][self::DEFAULT_FROM_CONFIG] ?? false);
                         // yes array_key_exists, as you should be able to set default to null
-                        if ($keyField && !array_key_exists(Zend_Filter_Input::DEFAULT_VALUE, $fieldDef[self::VALIDATORS] ?? []) && is_scalar($keyField->default) && !($fieldDef[self::CONFIG][self::NO_DEFAULT_VALIDATOR] ?? false)) {
+                        if ($keyField && !$defaultFromConfig && !array_key_exists(Zend_Filter_Input::DEFAULT_VALUE, $fieldDef[self::VALIDATORS] ?? []) && is_scalar($keyField->default) && !($fieldDef[self::CONFIG][self::NO_DEFAULT_VALIDATOR] ?? false)) {
                             $fieldDef[self::VALIDATORS][Zend_Filter_Input::DEFAULT_VALUE] = $keyField->default;
                         }
                         // yes array_key_exists, as you should be able to set default to null
-                        if ($keyField && !array_key_exists(Zend_Filter_Empty::class, $fieldDef[self::INPUT_FILTERS] ?? []) && is_scalar($keyField->default)) {
+                        if ($keyField && !$defaultFromConfig && !array_key_exists(Zend_Filter_Empty::class, $fieldDef[self::INPUT_FILTERS] ?? []) && is_scalar($keyField->default)) {
                             $fieldDef[self::INPUT_FILTERS][Zend_Filter_Empty::class] = $keyField->default;
                         }
                         if ($fieldDef[self::CONFIG][self::VALIDATE] ?? false) {

@@ -5,6 +5,8 @@
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  * @copyright   Copyright (c) 2021 Metaways Infosystems GmbH (http://www.metaways.de)
  */
+import { confirmPriceTypeOfProduct } from './priceTypeOfProduct';
+
 Ext.ns('Tine.Sales');
 
 Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
@@ -59,6 +61,15 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             if (this.record.get('unit') && !Ext.isObject(this.record.get('unit'))) {
                 this.record.set('unit', await this.recordClass.getDefaultUnit());
             }
+
+            // the price type of the product doesn't fit the one of the debitor: ask whether to convert the price.
+            // NOTE: the form shows the values of the product first - while the question is open, the dialog takes the
+            //       values of the form into the record (checkStates), which would bring back the values of before
+            this.record.computePrice();
+            this.onRecordLoad();
+            const salesDocument = this.documentEditDialog?.record;
+            await confirmPriceTypeOfProduct(this.app, [this.record], salesDocument?.get('debitor_id')?.price_type,
+                salesDocument?.get('vat_procedure'));
         } else {
             this.record.set('product_id', product.data);
         }
@@ -72,7 +83,7 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      */
     setManualProductDefaults() {
         const vatProcedure = this.documentEditDialog?.record?.get('vat_procedure');
-        this.record.setManualProductDefaults(vatProcedure, null);
+        this.record.setManualProductDefaults(vatProcedure, null, this.documentEditDialog?.record?.get('debitor_id')?.price_type);
         ['quantity', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
             this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName));
         });

@@ -2749,3 +2749,30 @@ msgstr ""
 
 msgid "Positions of documents can be deactivated: inactive positions are not exported, not in the eDocument and not in the sums."
 msgstr ""
+
+msgid "Price Type of new Debitors"
+msgstr ""
+
+msgid "The positions of the documents of a debitor show net or gross prices (e.g. business or private customers)."
+msgstr ""
+
+msgid "The price of \"{title}\" is a net price, but the debitor gets gross prices. Convert it into the gross price ({from} → {to})?"
+msgstr ""
+
+msgid "The price of \"{title}\" is a gross price, but the debitor gets net prices. Convert it into the net price ({from} → {to})?"
+msgstr ""
+
+msgid "The prices of \"{title}\" and its subproducts are net prices, but the debitor gets gross prices. Convert them into gross prices?"
+msgstr ""
+
+msgid "The prices of \"{title}\" and its subproducts are gross prices, but the debitor gets net prices. Convert them into net prices?"
+msgstr ""
+
+msgid "With \"No\" the prices of the product are taken over as they are."
+msgstr ""
+
+msgid "Convert Prices?"
+msgstr ""
+
+msgid "The positions of the documents of the debitor show net or gross prices (e.g. business or private customers)."
+msgstr ""

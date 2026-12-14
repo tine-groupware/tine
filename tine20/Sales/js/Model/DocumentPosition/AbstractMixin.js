@@ -66,12 +66,18 @@ const AbstractMixin = {
      *
      * @param {String} vatProcedure of the document
      * @param {Object} unit (record data), see getDefaultUnit()
+     * @param {String} priceType of the debitor of the document (net / gross) - gross only with the standard vat procedure
      */
-    setManualProductDefaults(vatProcedure, unit) {
+    setManualProductDefaults(vatProcedure, unit, priceType) {
+        const debitorPriceType = priceType === 'gross' && (!vatProcedure || vatProcedure === 'standard') ? 'gross' : null;
+        // the price type of the debitor replaces the default of the model (net) - as long as no price was entered
+        if (debitorPriceType && this.get('unit_price_type') === 'net' && !this.get('unit_price')) {
+            this.set('unit_price_type', debitorPriceType);
+        }
         const defaults = {
             quantity: 1,
             unit,
-            unit_price_type: 'net',
+            unit_price_type: debitorPriceType || 'net',
             unit_price: 0,
             position_discount_type: 'SUM',
             position_discount_sum: 0,
@@ -92,6 +98,33 @@ const AbstractMixin = {
 
     clearPrice() {
         this.constructor.priceFields.forEach((fieldName) => this.set(fieldName, null));
+    },
+
+    /**
+     * the unit price in the given price type (net / gross), with the tax rate of the position
+     *
+     * @param {String} priceType net / gross
+     * @return {Number|null}
+     */
+    getUnitPriceOfType(priceType) {
+        const unitPrice = this.get('unit_price');
+        if ([null, undefined, ''].indexOf(unitPrice) >= 0 || priceType === this.get('unit_price_type')) {
+            return unitPrice;
+        }
+        const factor = 1 + (this.get('sales_tax_rate') || 0) / 100;
+        return this.constructor.toFixed(priceType === 'gross' ? unitPrice * factor : unitPrice / factor);
+    },
+
+    /**
+     * converts the unit price into the given price type (net / gross) and computes the prices again
+     *
+     * @param {String} priceType net / gross
+     */
+    convertPriceType(priceType) {
+        if (priceType === this.get('unit_price_type')) return;
+        this.set('unit_price', this.getUnitPriceOfType(priceType));
+        this.set('unit_price_type', priceType);
+        this.computePrice();
     },
 
     computePrice() {

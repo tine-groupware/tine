@@ -179,6 +179,34 @@ class Sales_CustomersTest extends TestCase
         $this->assertSame(0, $retVal['credit_term']);
     }
 
+    /**
+     * a new debitor gets the price type of the config (e.g. gross for private customers), a price type given is kept
+     */
+    public function testDebitorPriceTypeDefaultFromConfig(): void
+    {
+        $oldPriceType = Sales_Config::getInstance()->{Sales_Config::DEFAULT_DEBITOR_PRICE_TYPE};
+        Sales_Config::getInstance()->set(Sales_Config::DEFAULT_DEBITOR_PRICE_TYPE, Sales_Config::PRICE_TYPE_GROSS);
+        // the default of the field is taken from the config when the model configuration is built
+        Sales_Model_Debitor::resetConfiguration();
+        try {
+            $customer = $this->_createCustomer(null, [
+                'name' => 'price type ' . Tinebase_Record_Abstract::generateUID(8),
+                'number' => random_int(100000, 999999),
+            ]);
+            $debitor = $customer[Sales_Model_Customer::FLD_DEBITORS][0];
+            $this->assertSame(Sales_Config::PRICE_TYPE_GROSS, $debitor[Sales_Model_Debitor::FLD_PRICE_TYPE]);
+
+            $customer[Sales_Model_Customer::FLD_DEBITORS][0][Sales_Model_Debitor::FLD_PRICE_TYPE] =
+                Sales_Config::PRICE_TYPE_NET;
+            $customer = $this->_json->saveCustomer($customer);
+            $debitor = $customer[Sales_Model_Customer::FLD_DEBITORS][0];
+            $this->assertSame(Sales_Config::PRICE_TYPE_NET, $debitor[Sales_Model_Debitor::FLD_PRICE_TYPE]);
+        } finally {
+            Sales_Config::getInstance()->set(Sales_Config::DEFAULT_DEBITOR_PRICE_TYPE, $oldPriceType);
+            Sales_Model_Debitor::resetConfiguration();
+        }
+    }
+
     public function testLifecycleCustomer()
     {
         $retVal = $this->_createCustomer();

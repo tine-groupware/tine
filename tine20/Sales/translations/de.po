@@ -2869,3 +2869,30 @@ msgstr "Automatische Rechnungen: die Position mit dieser Nummer erhält die abge
 
 msgid "Auto invoices: subtracted from the billed quantity of the invoice position, in its unit"
 msgstr "Automatische Rechnungen: wird von der abgerechneten Menge der Rechnungsposition abgezogen, in deren Einheit"
+
+msgid "Price Type of new Debitors"
+msgstr "Preistyp neuer Debitoren"
+
+msgid "The positions of the documents of a debitor show net or gross prices (e.g. business or private customers)."
+msgstr "Die Positionen der Belege eines Debitors zeigen Netto- oder Bruttopreise (z. B. Geschäfts- oder Privatkunden)."
+
+msgid "The price of \"{title}\" is a net price, but the debitor gets gross prices. Convert it into the gross price ({from} → {to})?"
+msgstr "Der Preis von „{title}“ ist ein Nettopreis, der Debitor erhält aber Bruttopreise. In den Bruttopreis umrechnen ({from} → {to})?"
+
+msgid "The price of \"{title}\" is a gross price, but the debitor gets net prices. Convert it into the net price ({from} → {to})?"
+msgstr "Der Preis von „{title}“ ist ein Bruttopreis, der Debitor erhält aber Nettopreise. In den Nettopreis umrechnen ({from} → {to})?"
+
+msgid "The prices of \"{title}\" and its subproducts are net prices, but the debitor gets gross prices. Convert them into gross prices?"
+msgstr "Die Preise von „{title}“ und seinen Unterprodukten sind Nettopreise, der Debitor erhält aber Bruttopreise. In Bruttopreise umrechnen?"
+
+msgid "The prices of \"{title}\" and its subproducts are gross prices, but the debitor gets net prices. Convert them into net prices?"
+msgstr "Die Preise von „{title}“ und seinen Unterprodukten sind Bruttopreise, der Debitor erhält aber Nettopreise. In Nettopreise umrechnen?"
+
+msgid "With \"No\" the prices of the product are taken over as they are."
+msgstr "Mit „Nein“ werden die Preise des Produkts unverändert übernommen."
+
+msgid "Convert Prices?"
+msgstr "Preise umrechnen?"
+
+msgid "The positions of the documents of the debitor show net or gross prices (e.g. business or private customers)."
+msgstr "Die Positionen der Belege des Debitors zeigen Netto- oder Bruttopreise (z. B. Geschäfts- oder Privatkunden)."

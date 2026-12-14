@@ -38,6 +38,36 @@ describe('Sales document position prices', () => {
         expect(position.data).toEqual({ title: '' })
     })
 
+    test.each([
+        ['net', 100, 19, 'gross', 119],
+        ['gross', 119, 19, 'net', 100],
+        ['net', 10, 7, 'gross', 10.7],
+        ['gross', 9.99, 19, 'net', 8.39],
+        ['net', 100, 0, 'gross', 100],
+        ['net', 100, 19, 'net', 100],
+    ])('the unit price %s %p with %p%% tax rate is %s %p', (type, unitPrice, taxRate, priceType, expected) => {
+        const position = new Position({ type: 'PRODUCT', ...productValues, unit_price_type: type, unit_price: unitPrice, sales_tax_rate: taxRate })
+        expect(position.getUnitPriceOfType(priceType)).toBe(expected)
+    })
+
+    test('a position without unit price (e.g. a part of a bundle) has none in the other price type either', () => {
+        const position = new Position({ type: 'PRODUCT', ...productValues, unit_price: null })
+        expect(position.getUnitPriceOfType('gross')).toBeNull()
+    })
+
+    test('convertPriceType converts the unit price and computes the prices again', () => {
+        const position = new Position({ type: 'PRODUCT', ...productValues, quantity: 2, unit_price: 100 })
+        position.computePrice()
+        position.convertPriceType('gross')
+        expect(position.data).toMatchObject({
+            unit_price_type: 'gross', unit_price: 119, position_price: 238, net_price: 200, sales_tax: 38, gross_price: 238
+        })
+        position.convertPriceType('net')
+        expect(position.data).toMatchObject({
+            unit_price_type: 'net', unit_price: 100, position_price: 200, net_price: 200, sales_tax: 38, gross_price: 238
+        })
+    })
+
     test('clearPrice empties the price, not the quantity', () => {
         const position = new Position({ type: 'PRODUCT', ...productValues })
         position.clearPrice()
