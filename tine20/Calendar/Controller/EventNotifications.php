@@ -69,7 +69,7 @@ class Calendar_Controller_EventNotifications
         $diff = $_event->diff($_oldEvent)->diff;
 
         $orderedUpdateFieldOfInterest = array(
-            'dtstart', 'dtend', 'rrule', 'summary', 'location', 'description',
+            'dtstart', 'dtend', 'rrule', 'summary', 'location', Calendar_Model_Event::FLD_CONFERENCE, 'description',
             'transp', 'priority', 'status', 'class',
             'url', 'is_all_day_event', 'originator_tz', /*'tags', 'notes',*/
         );

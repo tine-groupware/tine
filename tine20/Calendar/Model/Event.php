@@ -857,6 +857,7 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
             case 'class':             return $t->_('Classification');
             case 'description':       return $t->_('Description');
             case 'location':          return $t->_('Location');
+            case self::FLD_CONFERENCE: return $t->_('Online Meeting');
             case 'event_site':        return $t->_('Event Site');
             case 'organizer':         return $t->_('Organizer');
             case 'priority':          return $t->_('Priority');
@@ -910,6 +911,14 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
                 return Tinebase_Config_KeyFieldRecord::getTranslatedValue('Calendar', Calendar_Config::EVENT_TRANSPARENCIES, $_value);
             case 'class':
                 return Tinebase_Config_KeyFieldRecord::getTranslatedValue('Calendar', Calendar_Config::EVENT_CLASSES, $_value);
+            case self::FLD_CONFERENCE:
+                // the online meetings: "label: uri", the uri only if the meeting has no label
+                return implode(', ', array_map(
+                    fn($conference) => empty($conference['label'])
+                        ? $conference['uri']
+                        : $conference['label'] . ': ' . $conference['uri'],
+                    array_filter(is_array($_value) ? $_value : [], fn($conference) => !empty($conference['uri']))
+                ));
             default:
                 return $_value;
         }
