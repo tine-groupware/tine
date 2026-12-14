@@ -20,6 +20,8 @@ declare(strict_types=1);
  */
 class Forms_Controller_FormResponseTest extends TestCase
 {
+    use Forms_ChoiceStatementsTestTrait;
+
     protected array $_ids = [];
 
     /** @var string[] owner models with a file owner of the test */
@@ -271,6 +273,59 @@ class Forms_Controller_FormResponseTest extends TestCase
             ], true));
             self::assertSame($valid, null === $error, var_export($value, true) . ': ' . $error);
         }
+    }
+
+    /**
+     * the places are booked and released in one pass in the order of the ids, also when a response changes its choices
+     * (the same row lock order for all responses: no deadlock) - lockPlaces() locks the chosen choices of the form in
+     * this order before
+     */
+    public function testPlacesAreBookedInTheOrderOfTheIds(): void
+    {
+        $form = $this->_createForm();
+        $responseController = Forms_Controller_FormResponse::getInstance();
+        $response = $this->_createResponse($form, $this->_getValidAnswers());
+
+        // single -> double, breakfast -> dinner: two places released, two booked
+        $this->_setAnswer($response, 'room', [Forms_Model_Answer::FLD_VALUE_CHOICES => [$this->_ids['double']]]);
+        $this->_setAnswer($response, 'extras', [Forms_Model_Answer::FLD_VALUE_CHOICES => [$this->_ids['dinner']]]);
+        $this->_setAnswer($response, 'car', [Forms_Model_Answer::FLD_VALUE_TEXT => 'HH-AB 123']);
+        $this->_setAnswer($response, 'parking', [Forms_Model_Answer::FLD_VALUE_NUMBER => 0]);
+        $statements = $this->_getChoiceStatements(function () use (&$response, $responseController) {
+            $response = $responseController->update($response);
+        });
+        self::assertSame($this->_sortedStatements('UPDATE', ['single', 'double', 'breakfast', 'dinner']), $statements);
+        self::assertSame(0, $this->_getBookedPlaces('single'));
+        self::assertSame(1, $this->_getBookedPlaces('double'));
+        self::assertSame(0, $this->_getBookedPlaces('breakfast'));
+        self::assertSame(1, $this->_getBookedPlaces('dinner'));
+
+        // the choices to save and the stored ones, each once - not the choices of other forms or unknown ones
+        $expandedForm = Forms_Controller_Form::getInstance()->getCachedExpandedForm($form->getId());
+        $statements = $this->_getChoiceStatements(fn() => $responseController->lockPlaces($expandedForm, [
+            [
+                Forms_Model_Answer::FLD_ITEM_ID         => $this->_ids['room'],
+                Forms_Model_Answer::FLD_VALUE_CHOICES   => [$this->_ids['single'], 'unknown-choice'],
+            ],
+            [Forms_Model_Answer::FLD_ITEM_ID => $this->_ids['name'], Forms_Model_Answer::FLD_VALUE_TEXT => 'Anna'],
+            new Forms_Model_Answer([
+                Forms_Model_Answer::FLD_ITEM_ID         => $this->_ids['extras'],
+                Forms_Model_Answer::FLD_VALUE_CHOICES   => [$this->_ids['dinner']],
+            ], true),
+        ], $response->{Forms_Model_FormResponse::FLD_ANSWERS}));
+        self::assertSame($this->_sortedStatements('LOCK', ['single', 'double', 'dinner']), $statements);
+
+        // a choice to book and to release stays as it is, each choice is booked / released once
+        $choiceController = Forms_Controller_Choice::getInstance();
+        self::assertSame([], $choiceController->bookPlaces([$this->_ids['double']], [$this->_ids['double']]));
+        self::assertSame(1, $this->_getBookedPlaces('double'));
+        $ids = [$this->_ids['dinner'], $this->_ids['breakfast'], $this->_ids['dinner']];
+        self::assertSame([], $choiceController->reservePlaces($ids));
+        self::assertSame(1, $this->_getBookedPlaces('breakfast'));
+        self::assertSame(2, $this->_getBookedPlaces('dinner'));
+        $choiceController->releasePlaces($ids);
+        self::assertSame(0, $this->_getBookedPlaces('breakfast'));
+        self::assertSame(1, $this->_getBookedPlaces('dinner'));
     }
 
     /**

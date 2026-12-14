@@ -184,7 +184,25 @@ msgstr ""
 msgid "There are no places left for \"%s\"."
 msgstr ""
 
+msgid "Page to fill in a public form"
+msgstr ""
+
+msgid "A public form with its questions"
+msgstr ""
+
+msgid "Saves the answers to a public form"
+msgstr ""
+
+msgid "Uploads a file as the answer to a question of a public form"
+msgstr ""
+
+msgid "File of a question of a public form"
+msgstr ""
+
 msgid "This form is closed."
+msgstr ""
+
+msgid "The response is being sent already, please try again later."
 msgstr ""
 
 msgid "Please check your answers"

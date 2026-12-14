@@ -185,8 +185,26 @@ msgstr "Please give your consent to send the form."
 msgid "There are no places left for \"%s\"."
 msgstr "There are no places left for \"%s\"."
 
+msgid "Page to fill in a public form"
+msgstr "Page to fill in a public form"
+
+msgid "A public form with its questions"
+msgstr "A public form with its questions"
+
+msgid "Saves the answers to a public form"
+msgstr "Saves the answers to a public form"
+
+msgid "Uploads a file as the answer to a question of a public form"
+msgstr "Uploads a file as the answer to a question of a public form"
+
+msgid "File of a question of a public form"
+msgstr "File of a question of a public form"
+
 msgid "This form is closed."
 msgstr "This form is closed."
+
+msgid "The response is being sent already, please try again later."
+msgstr "The response is being sent already, please try again later."
 
 msgid "Please check your answers"
 msgstr "Please check your answers"

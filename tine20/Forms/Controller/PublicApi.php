@@ -378,18 +378,66 @@ class Forms_Controller_PublicApi
         $request = json_decode((string)Tinebase_Core::get(Tinebase_Core::REQUEST)->getContent(), true) ?: [];
         $language = is_string($request['language'] ?? null) ? $request['language'] : null;
 
+        $lockId = $asUser ? $this->_lockUserResponse($form) : null;
+        try {
+            // another send booking the same places at the same time: the database may roll back - once more
+            return Forms_Controller::retryOnDbConflict(
+                fn() => $this->_saveResponseOfRequest($form, $request, $language, $asUser)
+            );
+        } finally {
+            if (null !== $lockId) {
+                Tinebase_Core::releaseMultiServerLock($lockId);
+            }
+        }
+    }
+
+    /**
+     * one response per user: a send of the user while another send of the user runs (e.g. two tabs) is refused, the
+     * next send finds and updates the response of the first one (anonymous responses are always new)
+     *
+     * The lock doesn't wait: Tinebase_Lock refuses a lock another request holds at once (IS_FREE_LOCK).
+     *
+     * @return string the id of the lock (release it after the commit: Tinebase_Core::releaseMultiServerLock())
+     * @throws Tinebase_Exception_SystemGeneric another send of the user runs
+     */
+    protected function _lockUserResponse(Forms_Model_Form $form): string
+    {
+        $lockId = 'Forms_userResponse_' . $form->getId() . '_' . Tinebase_Core::getUser()->getId();
+        if (!Tinebase_Core::acquireMultiServerLock($lockId)) {
+            $translate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
+            throw new Tinebase_Exception_SystemGeneric(
+                $translate->_('The response is being sent already, please try again later.')
+            );
+        }
+        return $lockId;
+    }
+
+    /**
+     * creates the response, or updates the one of the user - one try (see _saveResponse())
+     */
+    protected function _saveResponseOfRequest(
+        Forms_Model_Form $form,
+        array $request,
+        ?string $language,
+        bool $asUser
+    ): array {
         $controller = Forms_Controller_FormResponse::getInstance();
         $existing = $asUser ? $this->_findUserResponse($form, (string)Tinebase_Core::getUser()->getId()) : null;
+        // read before the transaction: the places are locked before the first read in it
+        $expandedForm = Forms_Controller_Form::getInstance()->getCachedExpandedForm($form->getId());
+        $answers = $this->_getAnswersOfRequest($request);
 
         $response = new Forms_Model_FormResponse([
             Forms_Model_FormResponse::FLD_FORM_ID       => $form->getId(),
             Forms_Model_FormResponse::FLD_OWNER_MODEL   => Forms_Model_Form::class,
             Forms_Model_FormResponse::FLD_OWNER_ID      => $form->getId(),
             Forms_Model_FormResponse::FLD_LANGUAGE      => Forms_Controller::getAvailableLanguage($language),
-            Forms_Model_FormResponse::FLD_ANSWERS       => $this->_getAnswersOfRequest($request),
+            Forms_Model_FormResponse::FLD_ANSWERS       => $answers,
         ], true);
 
         $transaction = Tinebase_RAII::getTransactionManagerRAII();
+        // the first statement of the transaction: a send that books the same places waits here, not in the middle
+        $controller->lockPlaces($expandedForm, $answers, $existing?->{Forms_Model_FormResponse::FLD_ANSWERS});
         if ($existing) {
             $response->setId($existing->getId());
             $response->seq = $existing->seq;

@@ -155,6 +155,40 @@ class Forms_Controller extends Tinebase_Controller_Event
     }
 
     /**
+     * runs $fn again (up to $tries times) when the database rolled back its transaction and a new try can succeed:
+     * a deadlock, or "1020 Record has changed since last read" (MariaDB innodb_snapshot_isolation) - e.g. two sends
+     * that book the same places at the same time (see Forms_Controller_Choice::lockPlaces())
+     *
+     * For a save outside of a transaction (e.g. a request of a public api; the json api does this already, see
+     * Tinebase_Server_Json): $fn opens the transaction, and it must not have changed anything outside of the database
+     * that a new try does again. Inside of an open transaction $fn runs once - the rollback ends the outer transaction
+     * too, its caller has to start again.
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public static function retryOnDbConflict(callable $fn, int $tries = 3): mixed
+    {
+        if (Tinebase_TransactionManager::getInstance()->hasOpenTransactions()) {
+            return $fn();
+        }
+        for ($try = 1;; $try++) {
+            try {
+                return $fn();
+            } catch (Throwable $e) {
+                if ($try >= $tries || !Tinebase_Exception::isDbTransactionRetryable($e)) {
+                    throw $e;
+                }
+                // the controllers roll back on their exceptions - a transaction of $fn itself might still be open
+                Tinebase_TransactionManager::getInstance()->rollBack();
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                    . ' Database conflict, try ' . ($try + 1) . ' of ' . $tries . ': ' . $e->getMessage());
+            }
+        }
+    }
+
+    /**
      * the default language of the texts of forms (config languagesAvailable)
      */
     public static function getDefaultLanguage(): string

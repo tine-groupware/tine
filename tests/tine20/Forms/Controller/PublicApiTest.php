@@ -21,6 +21,7 @@ declare(strict_types=1);
 class Forms_Controller_PublicApiTest extends TestCase
 {
     use Forms_AppFormTestTrait;
+    use Forms_ChoiceStatementsTestTrait;
 
     protected $_originalRequest = null;
     protected array $_oldFiles = [];
@@ -229,12 +230,43 @@ class Forms_Controller_PublicApiTest extends TestCase
         self::assertSame('Anna', $this->_getAnswerValue($data['answers'], 'name'));
 
         // the second post changes the response of the user, the hidden answer is removed
-        [$status, $second] = $this->_postResponse($form, $this->_getAnswersData('Anne', 'double', [[
-            Forms_Model_Answer::FLD_ITEM_ID     => $this->_ids['car'],
-            Forms_Model_Answer::FLD_VALUE_TEXT  => 'HH-AB 123',
-        ]]), true);
+        $statements = $this->_getChoiceStatements(function () use ($form, &$status, &$second) {
+            [$status, $second] = $this->_postResponse($form, $this->_getAnswersData('Anne', 'double', [[
+                Forms_Model_Answer::FLD_ITEM_ID     => $this->_ids['car'],
+                Forms_Model_Answer::FLD_VALUE_TEXT  => 'HH-AB 123',
+            ]]), true);
+        });
         self::assertSame(200, $status, print_r($second, true));
         self::assertSame($first['id'], $second['id']);
+        // the choices of the new and of the stored answer are locked first, then booked / released
+        self::assertSame(array_merge(
+            $this->_sortedStatements('LOCK', ['single', 'double']),
+            $this->_sortedStatements('UPDATE', ['single', 'double'])
+        ), $statements);
+        // the lock of the sends of the user (find + create) is released after each send
+        $lockName = sha1(Tinebase_Lock::preFixId('Forms_userResponse_' . $form->getId() . '_'
+            . $this->_originalTestUser->getId() . '::' . Tinebase_Core::getTinebaseId()));
+        $db = Tinebase_Core::getDb();
+        $isFree = fn() => (int)$db->fetchOne('SELECT IS_FREE_LOCK(?)', [$lockName]);
+        self::assertSame(1, $isFree());
+        $lockId = (new ReflectionMethod(Forms_Controller_PublicApi::class, '_lockUserResponse'))
+            ->invoke(Forms_Controller_PublicApi::getInstance(), $form);
+        self::assertSame(0, $isFree());
+        Tinebase_Core::releaseMultiServerLock($lockId);
+        self::assertSame(1, $isFree());
+
+        // a send while another send of the user holds the lock is refused, its answers are not saved
+        self::assertSame(1, (int)$db->fetchOne('SELECT GET_LOCK(?, 0)', [$lockName]));
+        try {
+            [$status, $data] = $this->_postResponse($form, $this->_getAnswersData('Annika'), true);
+        } finally {
+            $db->fetchOne('SELECT RELEASE_LOCK(?)', [$lockName]);
+        }
+        self::assertSame(422, $status, print_r($data, true));
+        self::assertSame(Tinebase_Translation::getTranslation(Forms_Config::APP_NAME)
+            ->_('The response is being sent already, please try again later.'), $data['error']);
+        self::assertSame(1, $isFree());
+
         [, $data] = $this->_call(fn($api) => $api->userApiGetForm($form->getId()));
         self::assertSame('Anne', $this->_getAnswerValue($data['answers'], 'name'));
         self::assertSame('HH-AB 123', $this->_getAnswerValue($data['answers'], 'car'));
