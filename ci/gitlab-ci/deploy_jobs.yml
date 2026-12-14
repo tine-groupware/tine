@@ -31,17 +31,6 @@
 #         - "8.2"
 #         - "8.3"
 # A less verbose solution might be not using needs, but we do not want to wait for arm64 builds to finish, before releasing amd64 builds. ((Emulated) Arm builds are slow (x10).)
-release-dev-image-to-dockerhub [amd64, 8.1]:
-  extends: .release-dev-image-to-dockerhub
-  variables:
-    ARCH: amd64
-    PHP_VERSION: "8.1"
-  needs:
-    - job: docker-build-dev
-      parallel:
-        matrix:
-          - ARCH: amd64
-            PHP_VERSION: "8.1"
 release-dev-image-to-dockerhub [amd64, 8.2]:
   extends: .release-dev-image-to-dockerhub
   variables:
@@ -86,17 +75,6 @@ release-dev-image-to-dockerhub [amd64, 8.5]:
         matrix:
           - ARCH: amd64
             PHP_VERSION: "8.5"
-release-dev-image-to-dockerhub [arm64, 8.1]:
-  extends: .release-dev-image-to-dockerhub
-  variables:
-    ARCH: arm64
-    PHP_VERSION: "8.1"
-  needs:
-    - job: docker-build-dev
-      parallel:
-        matrix:
-          - ARCH: arm64
-            PHP_VERSION: "8.1"
 release-dev-image-to-dockerhub [arm64, 8.2]:
   extends: .release-dev-image-to-dockerhub
   variables:
@@ -441,7 +419,9 @@ update-version-check:
   script:
     - !reference [.lib, script]
     - test_cloud_deploy
-  timeout: 20m
+  # longer than helm waits for the release (ci/test-cloud/helmfile.yaml helmDefaults.timeout: 30m) plus the teardown
+  # (nightly) - helm shall fail with its own message and the diagnostics of test_cloud_deploy
+  timeout: 45m
   interruptible: false
   artifacts:
     reports:

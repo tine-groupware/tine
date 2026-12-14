@@ -130,9 +130,11 @@ class Tinebase_Auth_CredentialCache extends Tinebase_Backend_Sql_Abstract implem
      * @param  string $key [optional]
      * @param  boolean $persist
      * @param  Tinebase_DateTime $validUntil
+     * @param  boolean $saveInSession cc that isn't persisted: false if it is only needed in this request
      * @return Tinebase_Model_CredentialCache
      */
-    public function cacheCredentials($username, $password, $key = NULL, $persist = FALSE, $validUntil = null)
+    public function cacheCredentials($username, $password, $key = NULL, $persist = FALSE, $validUntil = null,
+                                     bool $saveInSession = true)
     {
         $key ??= $this->_cacheAdapter->getDefaultKey();
         
@@ -149,7 +151,7 @@ class Tinebase_Auth_CredentialCache extends Tinebase_Backend_Sql_Abstract implem
         $this->_encrypt($cache);
         if ($persist) {
             $this->_persistCache($cache);
-        } else {
+        } elseif ($saveInSession) {
             $this->_saveInSession($cache);
         }
         
