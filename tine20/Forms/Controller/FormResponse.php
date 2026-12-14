@@ -99,6 +99,33 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
         $this->_bookPlaces($_record, $form, []);
     }
 
+    /**
+     * form and owner of a response never change, on every path (e.g. updateMultipleRecords), also for trusted code -
+     * before the access check, so the grants of the stored form are checked, and the answers are checked and booked
+     * against it:
+     *
+     * - another form is refused (like another parent of the questions, options and answers), no form: the stored one
+     * - the owner (e.g. the registration of an event) is kept, like the owner of a form
+     *
+     * @param Forms_Model_FormResponse $_record
+     * @param Forms_Model_FormResponse $_currentRecord
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _updateACLCheck($_record, $_currentRecord)
+    {
+        $formId = (string)$_currentRecord->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID);
+        $newFormId = (string)$_record->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID);
+        if ('' !== $newFormId && $newFormId !== $formId) {
+            throw new Tinebase_Exception_AccessDenied('The response ' . $_record->getId()
+                . ' belongs to another form');
+        }
+        $_record->{Forms_Model_FormResponse::FLD_FORM_ID} = $_currentRecord->{Forms_Model_FormResponse::FLD_FORM_ID};
+        $_record->{Forms_Model_FormResponse::FLD_OWNER_MODEL} =
+            $_currentRecord->{Forms_Model_FormResponse::FLD_OWNER_MODEL};
+        $_record->{Forms_Model_FormResponse::FLD_OWNER_ID} = $_currentRecord->{Forms_Model_FormResponse::FLD_OWNER_ID};
+        parent::_updateACLCheck($_record, $_currentRecord);
+    }
+
     protected function _inspectBeforeUpdate($_record, $_oldRecord)
     {
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
