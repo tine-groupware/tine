@@ -191,6 +191,63 @@ msgstr "This form is closed."
 msgid "Please check your answers"
 msgstr "Please check your answers"
 
+msgid "Please choose exactly one form for this export."
+msgstr "Please choose exactly one form for this export."
+
+msgid "Received"
+msgstr "Received"
+
+msgid "From"
+msgstr "From"
+
+msgid "Language"
+msgstr "Language"
+
+msgid "Count"
+msgstr "Count"
+
+msgid "Percent"
+msgstr "Percent"
+
+msgid "Value"
+msgstr "Value"
+
+msgid "Responses"
+msgstr "Responses"
+
+msgid "Answered"
+msgstr "Answered"
+
+msgid "anonymous"
+msgstr "anonymous"
+
+msgid "Answers"
+msgstr "Answers"
+
+msgid "Answers (CSV)"
+msgstr "Answers (CSV)"
+
+msgid "One row per response, one column per question"
+msgstr "One row per response, one column per question"
+
+msgid "Answers and evaluation (ODS)"
+msgstr "Answers and evaluation (ODS)"
+
+msgid "One row per response, one column per question - the evaluation on a second sheet"
+msgstr "One row per response, one column per question - the evaluation on a second sheet"
+
+msgid "Answers and evaluation (XLSX)"
+msgstr "Answers and evaluation (XLSX)"
+
+msgid "Evaluation (CSV)"
+msgstr "Evaluation (CSV)"
+
+msgid "Per question the number of answers, of each option, the numbers, dates and texts"
+msgstr "Per question the number of answers, of each option, the numbers, dates and texts"
+
+msgid "Evaluation"
+msgstr "Evaluation"
+
 msgid "Forms"
 msgstr "Forms"
 
@@ -243,12 +300,6 @@ msgstr "Link to fill in the form"
 
 msgid "Questions"
 msgstr "Questions"
-
-msgid "Answers"
-msgstr "Answers"
-
-msgid "Evaluation"
-msgstr "Evaluation"
 
 msgid "Delete"
 msgstr "Delete"
@@ -424,15 +475,6 @@ msgstr "Open file"
 msgid "The file could not be opened."
 msgstr "The file could not be opened."
 
-msgid "Received"
-msgstr "Received"
-
-msgid "From"
-msgstr "From"
-
-msgid "anonymous"
-msgstr "anonymous"
-
 msgid "Save answers"
 msgstr "Save answers"
 
@@ -599,14 +641,8 @@ msgid_plural "Form Responses"
 msgstr[0] "Form Response"
 msgstr[1] "Form Responses"
 
-msgid "Language"
-msgstr "Language"
-
 msgid "GENDER_Condition"
 msgstr "GENDER_Condition"
 
 msgid "Operator"
 msgstr "Operator"
-
-msgid "Value"
-msgstr "Value"

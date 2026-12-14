@@ -190,6 +190,63 @@ msgstr ""
 msgid "Please check your answers"
 msgstr ""
 
+msgid "Please choose exactly one form for this export."
+msgstr ""
+
+msgid "Received"
+msgstr ""
+
+msgid "From"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Count"
+msgstr ""
+
+msgid "Percent"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Responses"
+msgstr ""
+
+msgid "Answered"
+msgstr ""
+
+msgid "anonymous"
+msgstr ""
+
+msgid "Answers"
+msgstr ""
+
+msgid "Answers (CSV)"
+msgstr ""
+
+msgid "One row per response, one column per question"
+msgstr ""
+
+msgid "Answers and evaluation (ODS)"
+msgstr ""
+
+msgid "One row per response, one column per question - the evaluation on a second sheet"
+msgstr ""
+
+msgid "Answers and evaluation (XLSX)"
+msgstr ""
+
+msgid "Evaluation (CSV)"
+msgstr ""
+
+msgid "Per question the number of answers, of each option, the numbers, dates and texts"
+msgstr ""
+
+msgid "Evaluation"
+msgstr ""
+
 msgid "Forms"
 msgstr ""
 
@@ -241,12 +298,6 @@ msgid "Link to fill in the form"
 msgstr ""
 
 msgid "Questions"
-msgstr ""
-
-msgid "Answers"
-msgstr ""
-
-msgid "Evaluation"
 msgstr ""
 
 msgid "Delete"
@@ -423,15 +474,6 @@ msgstr ""
 msgid "The file could not be opened."
 msgstr ""
 
-msgid "Received"
-msgstr ""
-
-msgid "From"
-msgstr ""
-
-msgid "anonymous"
-msgstr ""
-
 msgid "Save answers"
 msgstr ""
 
@@ -598,14 +640,8 @@ msgid_plural "Form Responses"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "Language"
-msgstr ""
-
 msgid "GENDER_Condition"
 msgstr ""
 
 msgid "Operator"
-msgstr ""
-
-msgid "Value"
 msgstr ""

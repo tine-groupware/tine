@@ -191,6 +191,63 @@ msgstr "Dieses Formular ist geschlossen."
 msgid "Please check your answers"
 msgstr "Bitte prüfen Sie Ihre Antworten"
 
+msgid "Please choose exactly one form for this export."
+msgstr "Bitte wählen Sie für diesen Export genau ein Formular aus."
+
+msgid "Received"
+msgstr "Eingegangen"
+
+msgid "From"
+msgstr "Von"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Count"
+msgstr "Anzahl"
+
+msgid "Percent"
+msgstr "Prozent"
+
+msgid "Value"
+msgstr "Wert"
+
+msgid "Responses"
+msgstr "Rückmeldungen"
+
+msgid "Answered"
+msgstr "Beantwortet"
+
+msgid "anonymous"
+msgstr "anonym"
+
+msgid "Answers"
+msgstr "Antworten"
+
+msgid "Answers (CSV)"
+msgstr "Antworten (CSV)"
+
+msgid "One row per response, one column per question"
+msgstr "Eine Zeile pro Rückmeldung, eine Spalte pro Frage"
+
+msgid "Answers and evaluation (ODS)"
+msgstr "Antworten und Auswertung (ODS)"
+
+msgid "One row per response, one column per question - the evaluation on a second sheet"
+msgstr "Eine Zeile pro Rückmeldung, eine Spalte pro Frage - die Auswertung auf einem zweiten Tabellenblatt"
+
+msgid "Answers and evaluation (XLSX)"
+msgstr "Antworten und Auswertung (XLSX)"
+
+msgid "Evaluation (CSV)"
+msgstr "Auswertung (CSV)"
+
+msgid "Per question the number of answers, of each option, the numbers, dates and texts"
+msgstr "Pro Frage die Anzahl der Antworten und jeder Antwortmöglichkeit, die Zahlen, Daten und Texte"
+
+msgid "Evaluation"
+msgstr "Auswertung"
+
 msgid "Forms"
 msgstr "Formulare"
 
@@ -243,12 +300,6 @@ msgstr "Link zum Ausfüllen des Formulars"
 
 msgid "Questions"
 msgstr "Fragen"
-
-msgid "Answers"
-msgstr "Antworten"
-
-msgid "Evaluation"
-msgstr "Auswertung"
 
 msgid "Delete"
 msgstr "Löschen"
@@ -424,15 +475,6 @@ msgstr "Datei öffnen"
 msgid "The file could not be opened."
 msgstr "Die Datei konnte nicht geöffnet werden."
 
-msgid "Received"
-msgstr "Eingegangen"
-
-msgid "From"
-msgstr "Von"
-
-msgid "anonymous"
-msgstr "anonym"
-
 msgid "Save answers"
 msgstr "Antworten speichern"
 
@@ -599,17 +641,11 @@ msgid_plural "Form Responses"
 msgstr[0] "Rückmeldung"
 msgstr[1] "Rückmeldungen"
 
-msgid "Language"
-msgstr "Sprache"
-
 msgid "GENDER_Condition"
 msgstr "female"
 
 msgid "Operator"
 msgstr "Operator"
-
-msgid "Value"
-msgstr "Wert"
 
 #~ msgid "Item Type"
 #~ msgstr "Fragetyp"

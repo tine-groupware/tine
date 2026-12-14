@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <model>Forms_Model_Form</model>
+    <name>forms_evaluation_csv</name>
+    <!-- _('Evaluation (CSV)') -->
+    <label>Evaluation (CSV)</label>
+    <!-- _('Per question the number of answers, of each option, the numbers, dates and texts') -->
+    <description>Per question the number of answers, of each option, the numbers, dates and texts</description>
+    <type>export</type>
+    <plugin>Forms_Export_EvaluationCsv</plugin>
+    <icon_class>tinebase-action-export-csv</icon_class>
+    <favorite>true</favorite>
+    <order>130</order>
+</config>
