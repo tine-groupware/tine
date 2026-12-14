@@ -56,13 +56,11 @@ docker-build-dev:
       matrix:
         - ARCH: amd64
           PHP_VERSION:
-            - "8.2"
             - "8.3"
             - "8.4"
             - "8.5"
         - ARCH: arm64
           PHP_VERSION:
-            - "8.2"
             - "8.3"
             - "8.4"
             - "8.5"
@@ -102,7 +100,6 @@ docker_build_test:
   parallel:
     matrix:
       - PHP_VERSION:
-          - "8.2"
           - "8.3"
           - "8.4"
           - "8.5"

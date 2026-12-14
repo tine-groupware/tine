@@ -61,7 +61,7 @@ Database updates: `php setup.php --update` from `tine20/`. For release/CLI-only 
 
 ### Supported stack
 
-- PHP 8.2–8.5 (composer requires `8.2 - 8.5`)
+- PHP 8.3–8.5 (composer requires `8.3 - 8.4 | ~8.5.4`)
 - MySQL 8.0.12–8.0.44 / MariaDB 10.4–12.2
 - Apache 2.4 / Nginx 1.26
 - Redis 7.0 / Valkey 9.0
