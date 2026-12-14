@@ -247,6 +247,9 @@ msgstr ""
 msgid "Participant E-mail, Registrant E-mail in CC"
 msgstr ""
 
+msgid "Form"
+msgstr ""
+
 msgid "A folder with this event name already exists."
 msgstr ""
 
@@ -265,13 +268,13 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
+msgid "Registrations"
+msgstr ""
+
 msgid "This option cannot be booked. Please remove it from the booked options."
 msgstr ""
 
 msgid "It is not possible to add the same participant multiple times"
-msgstr ""
-
-msgid "Registrations"
 msgstr ""
 
 msgid "Deregistered"
@@ -299,10 +302,13 @@ msgstr ""
 msgid "We have sent you a new link. Please check your emails."
 msgstr ""
 
+msgid "This type of file is not allowed."
+msgstr ""
+
 msgid "Participant list with answers (CSV)"
 msgstr ""
 
-msgid "One row per participant, one column per option they answer"
+msgid "One row per participant, one column per question of the form"
 msgstr ""
 
 msgid "Participant list with answers (XLSX)"
@@ -335,6 +341,12 @@ msgstr ""
 msgid "All Events in Event Manager"
 msgstr ""
 
+msgid "Failed"
+msgstr ""
+
+msgid "The questions of the form could not be copied."
+msgstr ""
+
 msgid "The event should end after the start date"
 msgstr ""
 
@@ -344,16 +356,7 @@ msgstr ""
 msgid " (Copy)"
 msgstr ""
 
-msgid "Failed"
-msgstr ""
-
 msgid "Could not create event from template."
-msgstr ""
-
-msgid "Notice"
-msgstr ""
-
-msgid "All selected options already exist in this event."
 msgstr ""
 
 msgid "Event"
@@ -367,13 +370,7 @@ msgstr ""
 msgid "This event is a template. Click here to create a new event based on it."
 msgstr ""
 
-msgid "Event Options"
-msgstr ""
-
-msgid "Ungrouped"
-msgstr ""
-
-msgid "Create Option from Template"
+msgid "The form can only be edited with the app Forms. Please ask your administrator for the right to use it."
 msgstr ""
 
 msgid "Search Participant"
@@ -613,24 +610,6 @@ msgstr ""
 msgid "Event Information:"
 msgstr ""
 
-msgid "characters"
-msgstr ""
-
-msgid "Price"
-msgstr ""
-
-msgid "Download file"
-msgstr ""
-
-msgid "I have read the document and accept the terms and conditions"
-msgstr ""
-
-msgid "Uploaded file"
-msgstr ""
-
-msgid "Delete file"
-msgstr ""
-
 msgid "Communication preference"
 msgstr ""
 
@@ -718,6 +697,9 @@ msgstr ""
 msgid "Could not download the file."
 msgstr ""
 
+msgid "The file could not be uploaded."
+msgstr ""
+
 msgid "The registration date for"
 msgstr ""
 
@@ -728,6 +710,9 @@ msgid "The event"
 msgstr ""
 
 msgid "is full. If you register you will be on our waiting list. Do you still want to register?"
+msgstr ""
+
+msgid "Please check your answers."
 msgstr ""
 
 msgid "Your registration was updated successfully."
@@ -900,10 +885,19 @@ msgstr ""
 msgid "Reminder:"
 msgstr ""
 
+msgid "Create Option from Template"
+msgstr ""
+
 msgid "Missing Participant"
 msgstr ""
 
 msgid "Please select a participant first"
+msgstr ""
+
+msgid "Answers"
+msgstr ""
+
+msgid "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
 msgstr ""
 
 msgid "Go to Homepage"
@@ -951,6 +945,9 @@ msgid_plural "Checkboxes"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Price"
+msgstr ""
+
 msgid "Total places"
 msgstr ""
 
@@ -993,6 +990,9 @@ msgid "Fee"
 msgstr ""
 
 msgid "Unlimited places"
+msgstr ""
+
+msgid "Event Options"
 msgstr ""
 
 msgid "Event Registrations"

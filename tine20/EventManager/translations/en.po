@@ -248,6 +248,9 @@ msgstr "Registrant E-mail"
 msgid "Participant E-mail, Registrant E-mail in CC"
 msgstr "Participant E-mail, Registrant E-mail in CC"
 
+msgid "Form"
+msgstr "Form"
+
 msgid "A folder with this event name already exists."
 msgstr "A folder with this event name already exists."
 
@@ -266,14 +269,14 @@ msgstr "deleted"
 msgid "Options"
 msgstr "Options"
 
+msgid "Registrations"
+msgstr "Registrations"
+
 msgid "This option cannot be booked. Please remove it from the booked options."
 msgstr "This option cannot be booked. Please remove it from the booked options."
 
 msgid "It is not possible to add the same participant multiple times"
 msgstr "It is not possible to add the same participant multiple times"
-
-msgid "Registrations"
-msgstr "Registrations"
 
 msgid "Deregistered"
 msgstr "Deregistered"
@@ -300,11 +303,14 @@ msgstr "Send a new link"
 msgid "We have sent you a new link. Please check your emails."
 msgstr "We have sent you a new link. Please check your emails."
 
+msgid "This type of file is not allowed."
+msgstr "This type of file is not allowed."
+
 msgid "Participant list with answers (CSV)"
 msgstr "Participant list with answers (CSV)"
 
-msgid "One row per participant, one column per option they answer"
-msgstr "One row per participant, one column per option they answer"
+msgid "One row per participant, one column per question of the form"
+msgstr "One row per participant, one column per question of the form"
 
 msgid "Participant list with answers (XLSX)"
 msgstr "Participant list with answers (XLSX)"
@@ -336,6 +342,12 @@ msgstr "Event Manager | RSS"
 msgid "All Events in Event Manager"
 msgstr "All Events in Event Manager"
 
+msgid "Failed"
+msgstr "Failed"
+
+msgid "The questions of the form could not be copied."
+msgstr "The questions of the form could not be copied."
+
 msgid "The event should end after the start date"
 msgstr "The event should end after the start date"
 
@@ -345,17 +357,8 @@ msgstr "Creating new event from template..."
 msgid " (Copy)"
 msgstr " (Copy)"
 
-msgid "Failed"
-msgstr "Failed"
-
 msgid "Could not create event from template."
 msgstr "Could not create event from template."
-
-msgid "Notice"
-msgstr "Notice"
-
-msgid "All selected options already exist in this event."
-msgstr "All selected options already exist in this event."
 
 msgid "Event"
 msgid_plural "Events"
@@ -368,14 +371,8 @@ msgstr "Event Information"
 msgid "This event is a template. Click here to create a new event based on it."
 msgstr "This event is a template. Click here to create a new event based on it."
 
-msgid "Event Options"
-msgstr "Event Options"
-
-msgid "Ungrouped"
-msgstr "Ungrouped"
-
-msgid "Create Option from Template"
-msgstr "Create Option from Template"
+msgid "The form can only be edited with the app Forms. Please ask your administrator for the right to use it."
+msgstr "The form can only be edited with the app Forms. Please ask your administrator for the right to use it."
 
 msgid "Search Participant"
 msgstr "Search Participant"
@@ -618,24 +615,6 @@ msgstr "I am the legal guardian"
 msgid "Event Information:"
 msgstr "Event Information:"
 
-msgid "characters"
-msgstr "characters"
-
-msgid "Price"
-msgstr "Price"
-
-msgid "Download file"
-msgstr "Download file"
-
-msgid "I have read the document and accept the terms and conditions"
-msgstr "I have read the document and accept the terms and conditions"
-
-msgid "Uploaded file"
-msgstr "Uploaded file"
-
-msgid "Delete file"
-msgstr "Delete file"
-
 msgid "Communication preference"
 msgstr "Communication preference"
 
@@ -723,6 +702,9 @@ msgstr "The file is being scanned for viruses, please try again later."
 msgid "Could not download the file."
 msgstr "Could not download the file."
 
+msgid "The file could not be uploaded."
+msgstr "The file could not be uploaded."
+
 msgid "The registration date for"
 msgstr "The registration date for"
 
@@ -734,6 +716,9 @@ msgstr "The event"
 
 msgid "is full. If you register you will be on our waiting list. Do you still want to register?"
 msgstr "is full. If you register you will be on our waiting list. Do you still want to register?"
+
+msgid "Please check your answers."
+msgstr "Please check your answers."
 
 msgid "Your registration was updated successfully."
 msgstr "Your registration was updated successfully."
@@ -905,11 +890,20 @@ msgstr "File"
 msgid "Reminder:"
 msgstr "Reminder:"
 
+msgid "Create Option from Template"
+msgstr "Create Option from Template"
+
 msgid "Missing Participant"
 msgstr "Missing Participant"
 
 msgid "Please select a participant first"
 msgstr "Please select a participant first"
+
+msgid "Answers"
+msgstr "Answers"
+
+msgid "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
+msgstr "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
 
 msgid "Go to Homepage"
 msgstr "Go to Homepage"
@@ -956,6 +950,9 @@ msgid_plural "Checkboxes"
 msgstr[0] "Checkbox"
 msgstr[1] "Checkboxes"
 
+msgid "Price"
+msgstr "Price"
+
 msgid "Total places"
 msgstr "Total places"
 
@@ -999,6 +996,9 @@ msgstr "Fee"
 
 msgid "Unlimited places"
 msgstr "Unlimited places"
+
+msgid "Event Options"
+msgstr "Event Options"
 
 msgid "Event Registrations"
 msgstr "Event Registrations"

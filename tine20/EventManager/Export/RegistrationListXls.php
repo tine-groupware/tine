@@ -13,8 +13,8 @@
 declare(strict_types=1);
 
 /**
- * participant list of one event with one column per answered option as xlsx - all values as text (the answers come
- * from the public registration form and must never become formulas, phone numbers keep their leading zeros)
+ * participant list of one event with one column per question of its form as xlsx - all values as text (the answers
+ * come from the public registration form and must never become formulas, phone numbers keep their leading zeros)
  *
  * @package     EventManager
  * @subpackage  Export

@@ -251,6 +251,9 @@ msgstr "E-Mail der Anmeldenden Person"
 msgid "Participant E-mail, Registrant E-mail in CC"
 msgstr "E-Mail der Teilnehmenden Person, Anmeldende Person in Kopie"
 
+msgid "Form"
+msgstr "Formular"
+
 msgid "A folder with this event name already exists."
 msgstr "Ein Ordner mit diesem Veranstaltungsnamen ist bereits vorhanden."
 
@@ -269,14 +272,14 @@ msgstr "gelöscht"
 msgid "Options"
 msgstr "Optionen"
 
+msgid "Registrations"
+msgstr "Anmeldungen"
+
 msgid "This option cannot be booked. Please remove it from the booked options."
 msgstr "Diese Option kann nicht gebucht werden. Bitte entfernen Sie sie aus den gebuchten Optionen."
 
 msgid "It is not possible to add the same participant multiple times"
 msgstr "Es ist nicht möglich, die selbe Person mehrmals hinzuzufügen"
-
-msgid "Registrations"
-msgstr "Anmeldungen"
 
 msgid "Deregistered"
 msgstr "Abgemeldet"
@@ -303,11 +306,14 @@ msgstr "Neuen Link senden"
 msgid "We have sent you a new link. Please check your emails."
 msgstr "Wir haben Ihnen einen neuen Link gesendet. Bitte prüfen Sie Ihre E-Mails."
 
+msgid "This type of file is not allowed."
+msgstr "Dieser Dateityp ist nicht erlaubt."
+
 msgid "Participant list with answers (CSV)"
 msgstr "Teilnehmendenliste mit Antworten (CSV)"
 
-msgid "One row per participant, one column per option they answer"
-msgstr "Eine Zeile je teilnehmender Person, eine Spalte je beantworteter Option"
+msgid "One row per participant, one column per question of the form"
+msgstr "Eine Zeile je teilnehmender Person, eine Spalte je Frage des Formulars"
 
 msgid "Participant list with answers (XLSX)"
 msgstr "Teilnehmendenliste mit Antworten (XLSX)"
@@ -339,6 +345,12 @@ msgstr "Veranstaltungsmanager | RSS"
 msgid "All Events in Event Manager"
 msgstr "Alle Veranstaltungen im Veranstaltungsmanager"
 
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+msgid "The questions of the form could not be copied."
+msgstr "Die Fragen des Formulars konnten nicht kopiert werden."
+
 msgid "The event should end after the start date"
 msgstr "Die Veranstaltung sollte nach dem Startdatum enden"
 
@@ -348,17 +360,8 @@ msgstr "Neue Veranstaltung aus Vorlage erstellen..."
 msgid " (Copy)"
 msgstr " (Kopie)"
 
-msgid "Failed"
-msgstr "Fehlgeschlagen"
-
 msgid "Could not create event from template."
 msgstr "Die Veranstaltung konnte nicht anhand der Vorlage erstellt werden."
-
-msgid "Notice"
-msgstr "Hinweis"
-
-msgid "All selected options already exist in this event."
-msgstr "Alle ausgewählten Optionen sind in dieser Veranstaltung bereits vorhanden."
 
 msgid "Event"
 msgid_plural "Events"
@@ -371,14 +374,8 @@ msgstr "Eventinformationen"
 msgid "This event is a template. Click here to create a new event based on it."
 msgstr "Diese Veranstaltung ist eine Vorlage. Klicken Sie hier, um eine neue Veranstaltung auf dieser Grundlage zu erstellen."
 
-msgid "Event Options"
-msgstr "Eventoptionen"
-
-msgid "Ungrouped"
-msgstr "Ungruppiert"
-
-msgid "Create Option from Template"
-msgstr "Option aus Vorlage erstellen"
+msgid "The form can only be edited with the app Forms. Please ask your administrator for the right to use it."
+msgstr "Das Formular kann nur mit der App Formulare bearbeitet werden. Bitte fragen Sie Ihre Administration nach der Berechtigung dafür."
 
 msgid "Search Participant"
 msgstr "Suche nach Teilnehmern"
@@ -621,24 +618,6 @@ msgstr "Ich bin sorgeberechtigt"
 msgid "Event Information:"
 msgstr "Veranstaltungsinformationen:"
 
-msgid "characters"
-msgstr "Zeichen"
-
-msgid "Price"
-msgstr "Preis"
-
-msgid "Download file"
-msgstr "Datei herunterladen"
-
-msgid "I have read the document and accept the terms and conditions"
-msgstr "Ich habe das Dokument gelesen und akzeptiere die Bedingungen"
-
-msgid "Uploaded file"
-msgstr "Hochgeladene Datei"
-
-msgid "Delete file"
-msgstr "Datei entfernen"
-
 msgid "Communication preference"
 msgstr "Kommunikationspräferenz"
 
@@ -708,6 +687,9 @@ msgstr "Sorgeberechtigte Person erforderlich"
 msgid "Could not download the file."
 msgstr "Die Datei konnte nicht heruntergeladen werden."
 
+msgid "The file could not be uploaded."
+msgstr "Die Datei konnte nicht hochgeladen werden."
+
 msgid "The registration date for"
 msgstr "Das Anmeldedatum für"
 
@@ -719,6 +701,9 @@ msgstr "Die Veranstaltung"
 
 msgid "is full. If you register you will be on our waiting list. Do you still want to register?"
 msgstr "ist voll. Wenn Sie sich anmelden, werden Sie auf unsere Warteliste gesetzt. Möchten Sie sich trotzdem anmelden?"
+
+msgid "Please check your answers."
+msgstr "Bitte prüfen Sie Ihre Antworten."
 
 msgid "Your registration was updated successfully."
 msgstr "Ihre Anmeldung wurde erfolgreich aktualisiert."
@@ -890,11 +875,20 @@ msgstr "Datei"
 msgid "Reminder:"
 msgstr "Erinnerung:"
 
+msgid "Create Option from Template"
+msgstr "Option aus Vorlage erstellen"
+
 msgid "Missing Participant"
 msgstr "Fehlende Teilnehmende"
 
 msgid "Please select a participant first"
 msgstr "Bitte wählen Sie zuerst eine teilnehmende Person aus"
+
+msgid "Answers"
+msgstr "Antworten"
+
+msgid "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
+msgstr "Die Antworten können nur mit der App Formulare angezeigt werden. Bitte fragen Sie Ihre Administration nach der Berechtigung dafür."
 
 msgid "Go to Homepage"
 msgstr "Zur Startseite"
@@ -941,6 +935,9 @@ msgid_plural "Checkboxes"
 msgstr[0] "Checkbox"
 msgstr[1] "Checkboxes"
 
+msgid "Price"
+msgstr "Preis"
+
 msgid "Total places"
 msgstr "Gesamtzahl der Plätze"
 
@@ -983,7 +980,10 @@ msgid "Fee"
 msgstr "Gebühr"
 
 msgid "Unlimited places"
-msgstr ""
+msgstr "Unbegrenzte Plätze"
+
+msgid "Event Options"
+msgstr "Eventoptionen"
 
 msgid "Event Registrations"
 msgstr "Veranstaltungsanmeldungen"
@@ -1266,6 +1266,39 @@ msgstr "Die Anmeldefrist für die Veranstaltung %1$s ist abgelaufen. Wir setzen 
 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf unsere Warteliste. Sobald ein Platz frei wird, werden wir Sie informieren."
+
+#~ msgid "One row per participant, one column per option they answer"
+#~ msgstr "Eine Zeile je teilnehmender Person, eine Spalte je beantworteter Option"
+
+#~ msgid "Notice"
+#~ msgstr "Hinweis"
+
+#~ msgid "All selected options already exist in this event."
+#~ msgstr "Alle ausgewählten Optionen sind in dieser Veranstaltung bereits vorhanden."
+
+#~ msgid "Ungrouped"
+#~ msgstr "Ungruppiert"
+
+#~ msgid "characters"
+#~ msgstr "Zeichen"
+
+#~ msgid "Download file"
+#~ msgstr "Datei herunterladen"
+
+#~ msgid "I have read the document and accept the terms and conditions"
+#~ msgstr "Ich habe das Dokument gelesen und akzeptiere die Bedingungen"
+
+#~ msgid "Uploaded file"
+#~ msgstr "Hochgeladene Datei"
+
+#~ msgid "Delete file"
+#~ msgstr "Datei entfernen"
+
+#~ msgid "EVENT SHARED CALENDAR NAME"
+#~ msgstr "NAME DES GEMEINSAMEN VERANSTALTUNGSKALENDERS"
+
+#~ msgid "To create the event there must be a shared calendar. Please create it first or contact your administrator."
+#~ msgstr "Um die Veranstaltung anzulegen, muss ein gemeinsamer Kalender vorhanden sein. Bitte legen Sie diesen zunächst an oder wenden Sie sich an Ihren Administrator."
 
 msgid "RSS feed of the active events"
 msgstr "RSS-Feed der aktiven Veranstaltungen"
