@@ -349,4 +349,53 @@ class Tinebase_Acl_RolesTest extends TestCase
         $roles->deleteRoles($role->getId());
         $this->assertFalse($hasRight(), 'role deleted');
     }
+
+    /**
+     * the roles of a public route (RouteHandler::PUBLIC_USER_ROLES) give the user their grants during the request
+     * only: they must not stay in the grant caches of the user
+     */
+    public function testRouteRoleGrantsStayOutOfTheGrantCaches()
+    {
+        $roles = Tinebase_Acl_Roles::getInstance();
+        $containers = Tinebase_Container::getInstance();
+        $role = $roles->createRole(new Tinebase_Model_Role([
+            'name' => 'phpunit route role ' . Tinebase_Record_Abstract::generateUID(8),
+        ]));
+        $container = $containers->addContainer(new Tinebase_Model_Container([
+            'name' => 'phpunit route role container',
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'Sql',
+            'application_id' => $this->objects['application']->getId(),
+            'model' => Addressbook_Model_Contact::class,
+        ]), new Tinebase_Record_RecordSet(Addressbook_Model_ContactGrants::class, [[
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE,
+            'account_id' => $role->getId(),
+            Tinebase_Model_Grants::GRANT_READ => true,
+        ], [
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+            'account_id' => Tinebase_Group::getInstance()->getDefaultAdminGroup()->getId(),
+            Tinebase_Model_Grants::GRANT_READ => true,
+            Tinebase_Model_Grants::GRANT_ADMIN => true,
+        ]], true), true);
+        $routeHandler = new Tinebase_Expressive_RouteHandler(Tinebase_Controller::class, 'getFavicon', [
+            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+            Tinebase_Expressive_RouteHandler::PUBLIC_USER_ROLES => [$role->name],
+        ]);
+        $user = Tinebase_User::getInstance()->getFullUserById($this->objects['user']->getId());
+        $canRead = fn () => [
+            $containers->hasGrant($user, $container, Tinebase_Model_Grants::GRANT_READ),
+            (bool) $containers->getGrantsOfAccount($user, $container)->{Tinebase_Model_Grants::GRANT_READ},
+        ];
+
+        $this->assertSame([false, false], $canRead(), 'no grant without the role');
+        Tinebase_Core::setUser($user);
+        $routeHandler->setPublicRoles();
+        try {
+            $this->assertSame([true, true], $canRead(), 'grant of the route role');
+        } finally {
+            $routeHandler->unsetPublicRoles();
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+        $this->assertSame([false, false], $canRead(), 'the grant of the route role stayed in a cache');
+    }
 }

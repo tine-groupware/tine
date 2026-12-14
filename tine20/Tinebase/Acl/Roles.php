@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Acl
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2007-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Philipp Schuele <p.schuele@metaways.de>
  * 
  * @todo        extend/use sql abstract backend
@@ -471,9 +471,8 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
             throw new Tinebase_Exception_InvalidArgument('Invalid type: ' . $type);
         }
 
-        if (isset($this->_classCache[__FUNCTION__][$classCacheId])) {
-            unset($this->_classCache[__FUNCTION__][$classCacheId]);
-        }
+        // the cached memberships of getRoleMemberships() don't contain the injected roles
+        unset($this->_classCache['getRoleMemberships'][$classCacheId]);
 
         static::$injectRoleMembers[$type][$accountId] = $roles;
     }
@@ -493,11 +492,26 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
             throw new Tinebase_Exception_InvalidArgument('Invalid type: ' . $type);
         }
 
-        if (isset($this->_classCache[__FUNCTION__][$classCacheId])) {
-            unset($this->_classCache[__FUNCTION__][$classCacheId]);
-        }
+        unset($this->_classCache['getRoleMemberships'][$classCacheId]);
 
         unset(static::$injectRoleMembers[$type][$accountId]);
+    }
+
+    /**
+     * the roles injected for the request (e.g. the roles of a public route): part of the key of caches that depend on
+     * the role memberships of an account (e.g. its container grants)
+     *
+     * @param int|string|Tinebase_Model_User $accountId
+     * @param string $type
+     * @return array role ids
+     */
+    public function getInjectedRoleMemberships($accountId, $type = Tinebase_Acl_Rights::ACCOUNT_TYPE_USER): array
+    {
+        $accountId = $type === Tinebase_Acl_Rights::ACCOUNT_TYPE_USER
+            ? Tinebase_Model_User::convertUserIdToInt($accountId)
+            : Tinebase_Model_Group::convertGroupIdToInt($accountId);
+
+        return static::$injectRoleMembers[$type][$accountId] ?? [];
     }
 
     /**

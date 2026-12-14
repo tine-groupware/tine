@@ -1639,7 +1639,9 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         $container          = ($_containerId instanceof Tinebase_Model_Container) ? $_containerId : $this->getContainerById($_containerId);
         $grantModel         = $container->getGrantClass();
 
-        $classCacheId = $accountId . $containerId . $container->seq . $grantModel;
+        // with the injected roles (a public route): its grants must not end up in the cache of the account
+        $classCacheId = $accountId . $containerId . $container->seq . $grantModel
+            . implode(',', Tinebase_Acl_Roles::getInstance()->getInjectedRoleMemberships($accountId));
 
         try {
             $grants = $this->loadFromClassCache(__FUNCTION__, $classCacheId, Tinebase_Cache_PerRequest::VISIBILITY_SHARED);

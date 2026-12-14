@@ -55,6 +55,12 @@ class Tinebase_PublicInterfacesTest extends TestCase
             $this->assertNotEmpty($route[Tinebase_PublicInterfaces::FLD_ACTS_AS], $id);
             $this->assertEmpty(array_diff($route[Tinebase_PublicInterfaces::FLD_ACTS_AS], self::ACTS_AS), $id);
             $this->assertNotEmpty($route[Tinebase_PublicInterfaces::FLD_DESCRIPTION], $id);
+            // a route acts as its route role exactly if it has one (RouteHandler::PUBLIC_USER_ROLES)
+            $this->assertSame(
+                in_array(RouteHandler::ACTS_AS_ROUTE_ROLE, $route[Tinebase_PublicInterfaces::FLD_ACTS_AS]),
+                !empty($route[Tinebase_PublicInterfaces::FLD_ROLES]),
+                $id . ": actsAs routeRole without route roles or the other way round"
+            );
             foreach ($route[Tinebase_PublicInterfaces::FLD_MODELS] as $model) {
                 $this->assertTrue(class_exists($model['model']), $id . ': no model ' . $model['model']);
                 $this->assertContains($model['access'], ['read', 'write'], $id);

@@ -6,7 +6,7 @@
  * @subpackage   Controller
  * @license      https://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author       Paul Mehrer <p.mehrer@metaways.de>
- * @copyright    Copyright (c) 2018-2025 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @copyright    Copyright (c) 2018-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  *
  */
 
@@ -363,7 +363,9 @@ class GDPR_Controller_DataIntendedPurposeRecord extends Tinebase_Controller_Reco
             $result['dip'] = $dataIntendedPurpose->toArray();
         }
 
-        if ($contactId && $contact = Addressbook_Controller_Contact::getInstance()->get($contactId, null, true, false, false)) {
+        $contact = $contactId instanceof Addressbook_Model_Contact ? $contactId : ($contactId
+            ? Addressbook_Controller_Contact::getInstance()->get($contactId, null, true, false, false) : null);
+        if ($contact) {
             $templateContext['contact'] = $contact;
 
             if (isset($contact[GDPR_Controller_DataIntendedPurposeRecord::ADB_CONTACT_CUSTOM_FIELD_NAME])
@@ -466,11 +468,12 @@ class GDPR_Controller_DataIntendedPurposeRecord extends Tinebase_Controller_Reco
         return $contact;
     }
 
+    /**
+     * the public routes run as the anonymous user with the role GDPR_Config::PUBLIC_ROLE_NAME: the ACL stays on, the
+     * grants of the role on the subscription container are what the request may do there
+     */
     protected function _handlePublicApiRequest(callable $callback): \Laminas\Diactoros\Response
     {
-        $assertAclUsage = $this->assertPublicUsage();
-        $contactCtrlRaii = new Tinebase_RAII(Addressbook_Controller_Contact::getInstance()->assertPublicUsage());
-
         try {
             $result = $callback();
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
@@ -481,9 +484,6 @@ class GDPR_Controller_DataIntendedPurposeRecord extends Tinebase_Controller_Reco
 
             $response = new \Laminas\Diactoros\Response('php://memory', 404, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($e->getMessage()));
-        } finally {
-            $assertAclUsage();
-            unset($contactCtrlRaii);
         }
         return $response;
     }
@@ -589,7 +589,10 @@ class GDPR_Controller_DataIntendedPurposeRecord extends Tinebase_Controller_Reco
             $result['error'] = self::ERROR_MESSAGE_TOKEN_EXPIRED;
         } else {
             $decodedToken = $this->_decodeJWTData($token, $requiredFields);
-            $result = $this->_getDefaultGDPRData($decodedToken['contact_id'] ?? null, $decodedToken['dipId'] ?? null);
+            $result = $this->_getDefaultGDPRData(
+                isset($decodedToken['contact_id']) ? $this->_getTokenContact($decodedToken['contact_id']) : null,
+                $decodedToken['dipId'] ?? null
+            );
         }
 
         foreach (['email', 'error'] as $key) {
@@ -602,27 +605,24 @@ class GDPR_Controller_DataIntendedPurposeRecord extends Tinebase_Controller_Reco
     }
 
 
+    /**
+     * the contact of a signed link token (e.g. the manage consent link of a mass mailing) can be in any address book:
+     * the token is the capability to read exactly this contact, without the grants of the route role
+     */
+    protected function _getTokenContact(string $contactId): Addressbook_Model_Contact
+    {
+        $contactController = Addressbook_Controller_Contact::getInstance();
+        $oldAclChecks = $contactController->doContainerACLChecks(false);
+        try {
+            return $contactController->get($contactId, null, true, false, false);
+        } finally {
+            $contactController->doContainerACLChecks($oldAclChecks);
+        }
+    }
+
     protected function _getDefaultGDPRContainerId()
     {
-        try {
-            if (!$containerId = GDPR_Config::getInstance()->get(GDPR_Config::SUBSCRIPTION_CONTAINER_ID)) {
-                throw new Tinebase_Exception_NotFound('subscriptionContainerId  is not set');
-            }
-            $GDPRAddressbook = Tinebase_Container::getInstance()->getContainerById($containerId);
-        } catch (Tinebase_Exception_NotFound $tenf) {
-            // create new internal adb
-            $GDPRAddressbook = Tinebase_Container::getInstance()->addContainer(new Tinebase_Model_Container(array(
-                'name'              => 'GDPR Contacts',
-                'type'              => Tinebase_Model_Container::TYPE_SHARED,
-                'backend'           => 'Sql',
-                'application_id'    => Tinebase_Application::getInstance()->getApplicationByName('Addressbook')->getId(),
-                'model'             => 'Addressbook_Model_Contact'
-            )), null, true);
-
-            GDPR_Config::getInstance()->set(GDPR_Config::SUBSCRIPTION_CONTAINER_ID, $GDPRAddressbook->getId());
-        }
-
-        return $GDPRAddressbook->getId();
+        return GDPR_Controller::getInstance()->getSubscriptionContainerId();
     }
 
     protected function _updateDipr($diprData, $contactId, $agreeOnly = false)
