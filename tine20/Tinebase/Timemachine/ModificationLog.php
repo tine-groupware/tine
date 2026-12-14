@@ -1792,9 +1792,12 @@ class Tinebase_Timemachine_ModificationLog implements Tinebase_Controller_Interf
                 . ' ID: ' . $_modification->record_id);
         }
 
+        // the primary checked the grants and rights already - and the app might be disabled here (no rights at all)
         $oldValue = $_controller->doContainerACLChecks(false);
-        $raii = new Tinebase_RAII(function() use($_controller, $oldValue) {
+        $oldRightChecks = $_controller->doRightChecks(false);
+        $raii = new Tinebase_RAII(function () use ($_controller, $oldValue, $oldRightChecks) {
             $_controller->doContainerACLChecks($oldValue);
+            $_controller->doRightChecks($oldRightChecks);
         });
 
         switch ($_modification->change_type) {
