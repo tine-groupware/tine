@@ -26,6 +26,7 @@ class Forms_AllTests
             $suite->addTestSuite(Forms_Controller_FormResponseTest::class);
             $suite->addTestSuite(Forms_Frontend_JsonTest::class);
             $suite->addTestSuite(Forms_Controller_PublicApiTest::class);
+            $suite->addTestSuite(Forms_Controller_EvaluationTest::class);
         }
         return $suite;
     }

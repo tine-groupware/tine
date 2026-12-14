@@ -240,6 +240,7 @@ class Forms_Controller_FormTest extends TestCase
         $smd = Tinebase_Server_Json::getServiceMap()->toArray();
         self::assertArrayHasKey('Forms.saveForm', $smd['services']);
         self::assertArrayHasKey('Forms.searchFormResponses', $smd['services']);
+        self::assertArrayHasKey('Forms.getFormEvaluation', $smd['services']);
         self::assertArrayNotHasKey('Forms.saveFormItem', $smd['services']);
         self::assertArrayNotHasKey('Forms.searchAnswers', $smd['services']);
 

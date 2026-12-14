@@ -179,6 +179,24 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
+     * the evaluation of the answers of all responses of a form (read grant of the form): per question the count of
+     * each option, the numbers, dates and texts (Forms_Controller_Evaluation::evaluate())
+     *
+     * @param string $formId
+     * @param string $language of the texts of the form, default: the language of the user
+     * @return array
+     */
+    public function getFormEvaluation($formId, $language = null)
+    {
+        $form = $this->_getAppForm((string)$formId);
+        $language = $language ?: Tinebase_Core::getLocale()->getLanguage();
+        // Forms checks no access for responses
+        return $this->_asOwnerOfResponses(
+            fn() => Forms_Controller_Evaluation::getInstance()->evaluate($form, (string)$language)
+        );
+    }
+
+    /**
      * changes the answers of a response (edit grant of the form) - not checked, like admins in the owners' dialogs
      *
      * @param array $recordData

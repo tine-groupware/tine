@@ -10,6 +10,7 @@
 import { translate } from './common'
 import './FormEditPanel'
 import './ResponsesPanel'
+import './EvaluationPanel'
 
 /**
  * the url of the page to fill in a form (Forms_Controller_PublicApi)
@@ -26,8 +27,9 @@ export const openFormPage = (formId) => {
 
 /**
  * edit dialog of a form of the app Forms: the default dialog of the model (record form: name, public link, open from
- * / until; description in the east panel) with the tabs "Questions" (Tine.Forms.FormEditPanel) and
- * "Answers" (Tine.Forms.ResponsesPanel), and the actions "Fill in" / "Copy link" for the page to fill in the form
+ * / until; description in the east panel) with the tabs "Questions" (Tine.Forms.FormEditPanel), "Answers"
+ * (Tine.Forms.ResponsesPanel) and "Evaluation" (Tine.Forms.EvaluationPanel), and the actions "Fill in" /
+ * "Copy link" for the page to fill in the form
  */
 Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   appName: 'Forms',
@@ -51,6 +53,8 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
       // deleted with the delete grant
       getGrants: () => this.storedGrants
     })
+    // the evaluation of the stored responses (not of unsaved changes of the answers)
+    this.evaluationPanel = new Tine.Forms.EvaluationPanel()
     Tine.Forms.FormEditDialog.superclass.initComponent.call(this)
   },
 
@@ -158,6 +162,11 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     if (this.responsesPanel.isVisible()) {
       this.responsesPanel.loadIfNeeded()
     }
+    // e.g. saved with "Apply": the texts of the changed questions
+    this.evaluationPanel.setFormId(saved ? this.record.id : null)
+    if (this.evaluationPanel.isVisible()) {
+      this.evaluationPanel.load()
+    }
   },
 
   onRecordUpdate () {
@@ -166,7 +175,8 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   },
 
   /**
-   * the default tabs of the model (record form, history) plus "Questions" and "Answers" after the first one
+   * the default tabs of the model (record form, history) plus "Questions", "Answers" and "Evaluation" after the first
+   * one
    */
   getFormItems () {
     const formItems = Tine.Forms.FormEditDialog.superclass.getFormItems.call(this)
@@ -185,6 +195,16 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
       listeners: {
         // the answers are shown with the stored questions (not the unsaved changes of the editor)
         activate: () => this.responsesPanel.loadIfNeeded()
+      }
+    }, {
+      title: translate('Evaluation'),
+      border: false,
+      frame: true,
+      layout: 'fit',
+      items: [this.evaluationPanel],
+      listeners: {
+        // all responses as stored now (also the answers changed or deleted in the tab "Answers")
+        activate: () => this.evaluationPanel.load()
       }
     })
     return formItems

@@ -134,6 +134,30 @@ msgstr "ist mindestens"
 msgid "is less than"
 msgstr "ist kleiner als"
 
+msgid "Deleted option"
+msgstr "Gelöschte Antwortmöglichkeit"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Average"
+msgstr "Durchschnitt"
+
+msgid "Median"
+msgstr "Median"
+
+msgid "Sum"
+msgstr "Summe"
+
+msgid "Earliest"
+msgstr "Frühestes Datum"
+
+msgid "Latest"
+msgstr "Spätestes Datum"
+
 #, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr "Die Frage \"%s\" hat Antworten und kann nicht gelöscht werden."
@@ -170,6 +194,29 @@ msgstr "Bitte prüfen Sie Ihre Antworten"
 msgid "Forms"
 msgstr "Formulare"
 
+msgid "Reload"
+msgstr "Neu laden"
+
+msgid "No responses yet."
+msgstr "Noch keine Rückmeldungen."
+
+#, python-brace-format
+msgid "{0} response"
+msgid_plural "{0} responses"
+msgstr[0] "{0} Rückmeldung"
+msgstr[1] "{0} Rückmeldungen"
+
+#, python-brace-format
+msgid "{0} of {1} answered"
+msgstr "{0} von {1} beantwortet"
+
+msgid "several answers possible"
+msgstr "mehrere Antworten möglich"
+
+#, python-brace-format
+msgid "Show all ({0})"
+msgstr "Alle anzeigen ({0})"
+
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -199,6 +246,9 @@ msgstr "Fragen"
 
 msgid "Answers"
 msgstr "Antworten"
+
+msgid "Evaluation"
+msgstr "Auswertung"
 
 msgid "Delete"
 msgstr "Löschen"
@@ -245,12 +295,6 @@ msgstr[1] "Formulare"
 
 msgid "Maximum length"
 msgstr "Maximale Länge"
-
-msgid "Minimum"
-msgstr "Minimum"
-
-msgid "Maximum"
-msgstr "Maximum"
 
 msgid "Whole numbers only"
 msgstr "Nur ganze Zahlen"
@@ -380,9 +424,6 @@ msgstr "Datei öffnen"
 msgid "The file could not be opened."
 msgstr "Die Datei konnte nicht geöffnet werden."
 
-msgid "No responses yet."
-msgstr "Noch keine Rückmeldungen."
-
 msgid "Received"
 msgstr "Eingegangen"
 
@@ -397,9 +438,6 @@ msgstr "Antworten speichern"
 
 msgid "Delete response"
 msgstr "Rückmeldung löschen"
-
-msgid "Reload"
-msgstr "Neu laden"
 
 msgid "Unsaved answers"
 msgstr "Ungespeicherte Antworten"

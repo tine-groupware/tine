@@ -133,6 +133,30 @@ msgstr ""
 msgid "is less than"
 msgstr ""
 
+msgid "Deleted option"
+msgstr ""
+
+msgid "Minimum"
+msgstr ""
+
+msgid "Maximum"
+msgstr ""
+
+msgid "Average"
+msgstr ""
+
+msgid "Median"
+msgstr ""
+
+msgid "Sum"
+msgstr ""
+
+msgid "Earliest"
+msgstr ""
+
+msgid "Latest"
+msgstr ""
+
 #, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr ""
@@ -169,6 +193,29 @@ msgstr ""
 msgid "Forms"
 msgstr ""
 
+msgid "Reload"
+msgstr ""
+
+msgid "No responses yet."
+msgstr ""
+
+#, python-brace-format
+msgid "{0} response"
+msgid_plural "{0} responses"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "{0} of {1} answered"
+msgstr ""
+
+msgid "several answers possible"
+msgstr ""
+
+#, python-brace-format
+msgid "Show all ({0})"
+msgstr ""
+
 msgid "Failed"
 msgstr ""
 
@@ -197,6 +244,9 @@ msgid "Questions"
 msgstr ""
 
 msgid "Answers"
+msgstr ""
+
+msgid "Evaluation"
 msgstr ""
 
 msgid "Delete"
@@ -243,12 +293,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Maximum length"
-msgstr ""
-
-msgid "Minimum"
-msgstr ""
-
-msgid "Maximum"
 msgstr ""
 
 msgid "Whole numbers only"
@@ -379,9 +423,6 @@ msgstr ""
 msgid "The file could not be opened."
 msgstr ""
 
-msgid "No responses yet."
-msgstr ""
-
 msgid "Received"
 msgstr ""
 
@@ -395,9 +436,6 @@ msgid "Save answers"
 msgstr ""
 
 msgid "Delete response"
-msgstr ""
-
-msgid "Reload"
 msgstr ""
 
 msgid "Unsaved answers"
