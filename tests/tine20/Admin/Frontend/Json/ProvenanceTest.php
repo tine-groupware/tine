@@ -171,6 +171,7 @@ class Admin_Frontend_Json_ProvenanceTest extends TestCase
         $apis = [
             Admin_Frontend_Json::class => ['Admin', ['getEffectivePermissions', 'getMembershipEffect',
                 'getObjectPermissions', 'getPermissionRules']],
+            Tinebase_Frontend_Json_Container::class => ['Tinebase_Container', ['getContainerPermissions']],
         ];
         foreach ($apis as $class => [$namespace, $methods]) {
             $server = new Tinebase_Server_ZendJsonWrapper();
@@ -179,6 +180,37 @@ class Admin_Frontend_Json_ProvenanceTest extends TestCase
             foreach ($methods as $method) {
                 $this->assertContains($namespace . '.' . $method, $services);
             }
+        }
+    }
+
+    /**
+     * the admins of a container get its permissions through Tinebase_Container - they usually have no Admin app,
+     * so they can't call Admin.getObjectPermissions
+     */
+    public function testContainerPermissionsForContainerAdmins(): void
+    {
+        $containerJson = new Tinebase_Frontend_Json_Container();
+        Tinebase_Core::setUser($this->_users[1]);
+        try {
+            $response = $containerJson->getContainerPermissions($this->_container->getId(), true);
+            $this->assertSame(count($response['results']), $response['totalcount']);
+            $subjects = [];
+            foreach ($response['results'] as $result) {
+                $subjects[] = $result['subject']['type'] . ':' . $result['subject']['id'];
+            }
+            $this->assertContains('group:' . $this->_group->getId(), $subjects);
+            $this->assertContains('user:' . $this->_users[1]->getId(), $subjects);
+            $this->assertSame(3, $response['members']['group:' . $this->_group->getId()]['totalcount']);
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+
+        Tinebase_Core::setUser($this->_users[4]);
+        try {
+            $this->expectException(Tinebase_Exception_AccessDenied::class);
+            $containerJson->getContainerPermissions($this->_container->getId());
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
         }
     }
 }

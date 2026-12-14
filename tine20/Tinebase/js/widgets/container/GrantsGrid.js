@@ -102,6 +102,24 @@ Tine.widgets.container.GrantsGrid = Ext.extend(Tine.widgets.account.PickerGridPa
         }, this);
     },
 
+    /**
+     * "Who has access, and why": the container of grantContainer (if no other object is configured)
+     */
+    provenanceObjectType: 'container',
+
+    initProvenanceButton: function () {
+        if (!this.provenanceObject) {
+            this.provenanceObject = () => this.grantContainer && this.grantContainer.id
+                ? {type: 'container', id: this.grantContainer.id, name: this.grantContainer.name}
+                : null;
+        }
+        Tine.widgets.container.GrantsGrid.superclass.initProvenanceButton.call(this);
+    },
+
+    getProvenanceAccountGrants: function () {
+        return this.grantContainer ? this.grantContainer.account_grants : null;
+    },
+
     onStoreUpdate: function(store, record, operation) {
         if (this.alwaysShowAdminGrant || (this.grantContainer && this.grantContainer.type == 'shared')) {
             if (record.get('adminGrant')) {

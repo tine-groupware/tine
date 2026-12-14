@@ -1253,9 +1253,31 @@ Tine.Admin.UserEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                     columnWidth: 0.5
                 },
                 items: this.initSmtp()
-            }].concat(this.app.featureEnabled('xpropsEditor') ? [new XPropsPanel({})] : [])
+            }].concat(this.getEffectivePermissionsTab())
+                .concat(this.app.featureEnabled('xpropsEditor') ? [new XPropsPanel({})] : [])
         };
         return config;
+    },
+
+    /**
+     * tab "Effective permissions": the permissions of the user and where they come from (needs the Admin rights to
+     * view accounts, roles and containers)
+     *
+     * @return {Array}
+     */
+    getEffectivePermissionsTab: function () {
+        if (!Tine.widgets.permissionProvenance.hasViewRights()) {
+            return [];
+        }
+        return [new Tine.widgets.permissionProvenance.Panel({
+            title: this.app.i18n.gettext('Effective permissions'),
+            loadData: () => {
+                if (!this.record || this.record.phantom || !this.record.id) {
+                    return Promise.resolve({results: [], totalcount: 0, rules: []});
+                }
+                return Tine.Admin.getEffectivePermissions('user', this.record.id);
+            }
+        })];
     },
 
     suggestNameBasedProps: function(refField, e) {

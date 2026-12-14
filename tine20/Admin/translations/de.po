@@ -1181,6 +1181,12 @@ msgstr "E-Mails"
 msgid "Public interfaces"
 msgstr "Öffentliche Schnittstellen"
 
+msgid "Effective permissions"
+msgstr "Effektive Berechtigungen"
+
+msgid "Effect of a membership"
+msgstr "Auswirkung einer Mitgliedschaft"
+
 msgid "Route"
 msgstr "Route"
 

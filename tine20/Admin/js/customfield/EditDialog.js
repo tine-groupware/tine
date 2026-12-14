@@ -379,6 +379,11 @@ Tine.Admin.CustomfieldEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             title:  i18n._('Permissions'),
             store: this.getGrantsStore(),
             hasAccountPrefix: true,
+            // "Who has access, and why"
+            provenanceObjectType: 'customfield',
+            provenanceObject: () => this.record && this.record.id
+                ? {type: 'customfield', id: this.record.id, name: this.record.get('name')}
+                : null,
             configColumns: [
                 new Ext.ux.grid.CheckColumn({
                    header: this.app.i18n._('View'),

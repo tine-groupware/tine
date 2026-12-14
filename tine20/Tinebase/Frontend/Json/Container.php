@@ -219,6 +219,24 @@ class Tinebase_Frontend_Json_Container extends  Tinebase_Frontend_Json_Abstract
         
         return $result;
     }
+
+    /**
+     * who has which permission on the container, and why (origin of rights and grants) - for the admins of the
+     * container: they usually don't have the Admin app, so they can't call Admin.getObjectPermissions
+     *
+     * @param string $containerId
+     * @param bool $expandMembers add the members of group / role recipients (first page)
+     * @return array {results, totalcount, rules, members?}
+     */
+    public function getContainerPermissions($containerId, $expandMembers = false): array
+    {
+        // checks the admin grant of the container (or the view rights of Admin)
+        return (new Admin_Frontend_Json())->getObjectPermissions(
+            Tinebase_Acl_Provenance_Provider_Container::OBJECT_TYPE,
+            (string)$containerId,
+            (bool)$expandMembers
+        );
+    }
     
     /**
      * resolve accounts in grants

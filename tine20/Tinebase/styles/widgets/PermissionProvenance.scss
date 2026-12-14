@@ -1,0 +1,51 @@
+// origin of rights and grants (Tine.widgets.permissionProvenance.Panel)
+.tine-provenance-chip {
+  display: inline-block;
+  margin: 0 4px 2px 0;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid #c5c5c5;
+  background-color: #f1f1f1;
+  white-space: nowrap;
+  line-height: 16px;
+
+  &.tine-provenance-chip-direct { background-color: #dff0d8; border-color: #a8d59a; }
+  &.tine-provenance-chip-group { background-color: #d9edf7; border-color: #9ccbe2; }
+  &.tine-provenance-chip-role { background-color: #e8e1f5; border-color: #bba9df; }
+  &.tine-provenance-chip-group_role { background-color: #e8e1f5; border-color: #bba9df; }
+  &.tine-provenance-chip-anyone { background-color: #fcf8e3; border-color: #e5d48a; }
+  &.tine-provenance-chip-implied { background-color: #f5f5f5; border-style: dashed; }
+  &.tine-provenance-chip-inherited { background-color: #f5f5f5; border-style: dotted; }
+
+  &.tine-provenance-chip-link {
+    cursor: pointer;
+    text-decoration: underline;
+  }
+}
+
+.tine-provenance-condition {
+  display: inline-block;
+  margin: 0 4px 2px 0;
+  padding: 0 6px;
+  border-radius: 3px;
+  background-color: #fcf8e3;
+  white-space: nowrap;
+
+  &.tine-provenance-condition-blocking {
+    background-color: #f2dede;
+    color: #a94442;
+  }
+}
+
+.tine-provenance-granted { color: #3c763d; font-weight: bold; }
+.tine-provenance-denied { color: #a94442; font-weight: bold; }
+.tine-provenance-new { color: #3c763d; }
+.tine-provenance-already { color: #777777; }
+.tine-provenance-count { color: #777777; }
+
+// the chips wrap inside the tree grid cells (the tree grid has a fixed row height)
+.tine-provenance-tree .x-treegrid-col {
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
+}

@@ -116,6 +116,61 @@ Tine.widgets.account.PickerGridPanel = Ext.extend(Tine.widgets.grid.PickerGridPa
         Tine.widgets.account.PickerGridPanel.superclass.initComponent.call(this);
 
         this.store.sort(this.recordPrefix + 'name');
+
+        this.initProvenanceButton();
+    },
+
+    /**
+     * @cfg {String} provenanceObjectType the type of the object of the grants (e.g. customfield, mailaccount) - shows
+     *   the button "Who has access, and why" (origin of rights and grants)
+     */
+    provenanceObjectType: null,
+
+    /**
+     * @cfg {Function} provenanceObject returns {type, id, name?} of the object of the grants (null while it isn't
+     *   saved)
+     */
+    provenanceObject: null,
+
+    /**
+     * @return {Object|null} the account grants of the current user on the object (containers)
+     */
+    getProvenanceAccountGrants: function () {
+        return null;
+    },
+
+    /**
+     * button "Who has access, and why" in the bottom toolbar
+     */
+    initProvenanceButton: function () {
+        const bbar = this.getBottomToolbar();
+        if (!this.provenanceObjectType || !bbar) {
+            return;
+        }
+        this.provenanceButton = Tine.widgets.permissionProvenance.createObjectButton(
+            () => this.provenanceObject ? this.provenanceObject() : null,
+            this.provenanceObjectType,
+            this.getProvenanceAccountGrants()
+        );
+        if (this.provenanceButton) {
+            bbar.add('->', this.provenanceButton);
+        }
+    },
+
+    /**
+     * "Who has access, and why" is also there for read only grants
+     */
+    setReadOnly: function (readOnly) {
+        Tine.widgets.account.PickerGridPanel.superclass.setReadOnly.apply(this, arguments);
+        const bbar = this.getBottomToolbar();
+        if (this.provenanceButton && bbar) {
+            bbar.items.each((item) => {
+                if (item !== this.provenanceButton && item.setVisible) {
+                    item.setVisible(!readOnly);
+                }
+            });
+            bbar.show();
+        }
     },
 
     /**

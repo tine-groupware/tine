@@ -325,11 +325,29 @@ Tine.Admin.Roles.EditDialog = Ext.extend(Tine.widgets.dialog.EditRecord, {
                 items: [
                     this.accountPickerGridPanel,
                     this.rightsTreePanel,
-                ].concat(Tine.Tinebase.appMgr.get('Admin').featureEnabled('xpropsEditor') ? [new XPropsPanel({})] : [])
+                ].concat(this.getMembershipEffectTab())
+                    .concat(Tine.Tinebase.appMgr.get('Admin').featureEnabled('xpropsEditor') ? [new XPropsPanel({})] : [])
             }]
         };
         
         return editRoleDialog;
+    },
+
+    /**
+     * tab "Effect of a membership": what a member gets through the role (needs the Admin rights to view accounts,
+     * roles and containers)
+     *
+     * @return {Array}
+     */
+    getMembershipEffectTab: function () {
+        if (!Tine.widgets.permissionProvenance.hasViewRights()) {
+            return [];
+        }
+        return [Tine.widgets.permissionProvenance.createMembershipPanel({
+            type: 'role',
+            title: this.translation.gettext('Effect of a membership'),
+            getId: () => (this.role && this.role.id) ? this.role.id : null
+        })];
     },
     
     initComponent: function () {
