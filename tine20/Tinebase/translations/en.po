@@ -4916,6 +4916,12 @@ msgstr "File double-clicking action"
 msgid "Which action should be executed by default when a file is double-clicked."
 msgstr "Which action should be executed by default when a file is double-clicked."
 
+msgid "Tabs that do not fit"
+msgstr "Tabs that do not fit"
+
+msgid "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+msgstr "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+
 msgid "GENDER_Text"
 msgstr "GENDER_Text"
 
@@ -5050,3 +5056,9 @@ msgstr "Neighbours only"
 
 msgid "Preview"
 msgstr "Preview"
+
+msgid "Wrap into further lines"
+msgstr "Wrap into further lines"
+
+msgid "Scroll (arrows, mouse wheel, swipe)"
+msgstr "Scroll (arrows, mouse wheel, swipe)"

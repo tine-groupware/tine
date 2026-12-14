@@ -111,6 +111,29 @@ ul.x-tab-strip li.x-tab-edge {
     width:1px;
 }
 
+/* tine: tabs that don't fit wrap into further lines (Ext.TabPanel tabOverflow 'wrap') */
+.x-tab-overflow-wrap ul.x-tab-strip {
+    width:auto;
+}
+
+/* the edge (it forces the height of an empty strip) never gets a line of its own */
+.x-tab-overflow-wrap ul.x-tab-strip li.x-tab-edge {
+    width:0;
+}
+
+/* tine: tabs that don't fit scroll (Ext.TabPanel tabOverflow 'scroll'): arrows, mouse wheel and natively with touch /
+   trackpad (swipe), without a scrollbar */
+.x-tab-overflow-scroll .x-tab-strip-wrap {
+    overflow-x:auto;
+    overflow-y:hidden;
+    overscroll-behavior-x:contain;
+    scrollbar-width:none;
+}
+
+.x-tab-overflow-scroll .x-tab-strip-wrap::-webkit-scrollbar {
+    display:none;
+}
+
 .x-tab-strip a, .x-tab-strip span, .x-tab-strip em {
 	display:block;
 }

@@ -4935,6 +4935,12 @@ msgstr "Datei Doppelklick-Verhalten"
 msgid "Which action should be executed by default when a file is double-clicked."
 msgstr "Welche Aktion soll ausgeführt werden, wenn eine Datei doppelt angeklickt wird."
 
+msgid "Tabs that do not fit"
+msgstr "Tabs, die nicht in eine Zeile passen"
+
+msgid "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+msgstr "Was mit den Tabs einer Tab-Leiste (z. B. eines Bearbeitungsdialogs) passiert, die nicht in eine Zeile passen."
+
 msgid "GENDER_Text"
 msgstr "Male"
 
@@ -5069,3 +5075,9 @@ msgstr "Nur Nachbarn"
 
 msgid "Preview"
 msgstr "Vorschau"
+
+msgid "Wrap into further lines"
+msgstr "In weitere Zeilen umbrechen"
+
+msgid "Scroll (arrows, mouse wheel, swipe)"
+msgstr "Scrollen (Pfeile, Mausrad, Wischen)"

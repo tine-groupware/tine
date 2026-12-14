@@ -4916,6 +4916,12 @@ msgstr ""
 msgid "Which action should be executed by default when a file is double-clicked."
 msgstr ""
 
+msgid "Tabs that do not fit"
+msgstr ""
+
+msgid "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+msgstr ""
+
 msgid "GENDER_Text"
 msgstr ""
 
@@ -5049,4 +5055,10 @@ msgid "Neighbours only"
 msgstr ""
 
 msgid "Preview"
+msgstr ""
+
+msgid "Wrap into further lines"
+msgstr ""
+
+msgid "Scroll (arrows, mouse wheel, swipe)"
 msgstr ""

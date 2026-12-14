@@ -84,6 +84,11 @@ class Tinebase_Preference extends Tinebase_Preference_Abstract
      * Preference for file row double click default action
      */
     public const FILE_DBLCLICK_ACTION = 'fileDblClickAction';
+
+    /**
+     * tabs of tab panels that don't fit into one line: wrap or scroll
+     */
+    public const TAB_OVERFLOW = 'tabOverflow';
     
     /**************************** public functions *********************************/
     
@@ -105,7 +110,8 @@ class Tinebase_Preference extends Tinebase_Preference_Abstract
                 self::GRID_RESIZING_STRATEGY,
                 self::FILTER_CHANGE_AUTO_SEARCH,
                 self::ADVANCED_SEARCH,
-                self::FILE_DBLCLICK_ACTION
+                self::FILE_DBLCLICK_ACTION,
+                self::TAB_OVERFLOW,
             ] : [];
             
         return $allPrefs;
@@ -164,7 +170,13 @@ class Tinebase_Preference extends Tinebase_Preference_Abstract
             self::FILE_DBLCLICK_ACTION => array(
                 'label' => $translate->_('File double-clicking action'),
                 'description' => $translate->_('Which action should be executed by default when a file is double-clicked.'),
-            )
+            ),
+            self::TAB_OVERFLOW => array(
+                'label' => $translate->_('Tabs that do not fit'),
+                'description' => $translate->_(
+                    'What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line.'
+                ),
+            ),
         );
         
         return $prefDescriptions;
@@ -298,6 +310,20 @@ class Tinebase_Preference extends Tinebase_Preference_Abstract
                             <value>openwithonlyoffice</value>
                             <label>' . $translate->_('Edit') . '</label>
                         </option>' : '') . '
+                    </options>';
+                break;
+            case self::TAB_OVERFLOW:
+                $preference->value = 'wrap';
+                $preference->options = '<?xml version="1.0" encoding="UTF-8"?>
+                    <options>
+                        <option>
+                            <value>wrap</value>
+                            <label>' . $translate->_('Wrap into further lines') . '</label>
+                        </option>
+                        <option>
+                            <value>scroll</value>
+                            <label>' . $translate->_('Scroll (arrows, mouse wheel, swipe)') . '</label>
+                        </option>
                     </options>';
                 break;
             default:
