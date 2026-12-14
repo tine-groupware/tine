@@ -194,6 +194,43 @@ class CrewScheduling_ControllerTest extends TestCase
             ->{CrewScheduling_Model_EventRoleConfig::FLD_NUM_REQUIRED_ROLE_ATTENDEE});
     }
 
+    /**
+     * the modlogs of a disabled app are replicated - the scheduling role used to fail with
+     * "manage_scheduling_roles right required to create" (nobody has rights in a disabled app)
+     */
+    public function testReplicationOfDisabledApplication(): void
+    {
+        $modLog = Tinebase_Timemachine_ModificationLog::getInstance();
+        $instance_seq = $modLog->getMaxInstanceSeq();
+        $roleController = CrewScheduling_Controller_SchedulingRole::getInstance();
+        $schedulingRole = $roleController->create(new CrewScheduling_Model_SchedulingRole([
+            CrewScheduling_Model_SchedulingRole::FLD_KEY => 'key',
+            CrewScheduling_Model_SchedulingRole::FLD_NAME => 'name',
+        ]));
+        $modifications = $modLog->getReplicationModificationsByInstanceSeq($instance_seq);
+        $this->assertCount(1, $modifications->filter('record_type', CrewScheduling_Model_SchedulingRole::class));
+
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        $this->_transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        Tinebase_Container::getInstance()->resetClassCache();
+
+        $appController = Tinebase_Application::getInstance();
+        $appController->setApplicationStatus(CrewScheduling_Config::APP_NAME, Tinebase_Application::DISABLED);
+        try {
+            $result = $modLog->applyReplicationModLogs($modifications);
+        } finally {
+            $appController->setApplicationStatus(CrewScheduling_Config::APP_NAME, Tinebase_Application::ENABLED);
+        }
+
+        $this->assertTrue($result, 'applyReplicationModLogs failed');
+        $this->assertEquals($modifications->getLastRecord()->instance_seq, $appController->getApplicationState(
+            'Tinebase', Tinebase_Application::STATE_REPLICATION_MASTER_ID));
+        $replicatedRole = $roleController->get($schedulingRole->getId());
+        $this->assertSame('name', $replicatedRole->{CrewScheduling_Model_SchedulingRole::FLD_NAME});
+        $this->assertSame($schedulingRole->container_id, $replicatedRole->container_id);
+        $this->assertSame('name', Tinebase_Container::getInstance()->get($schedulingRole->container_id)->name);
+    }
+
 
     /**
      * @throws Tinebase_Exception_AccessDenied

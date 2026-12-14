@@ -1407,20 +1407,23 @@ class Tinebase_Timemachine_ModificationLog implements Tinebase_Controller_Interf
                 ' Processing master sequence ' . $modification->instance_seq);
 
             try {
-                if ($currentRecordType !== $modification->record_type || !isset($controller)) {
-                    $currentRecordType = $modification->record_type;
-                    if (!isset($controllerCache[$modification->record_type])) {
-                        $controller = Tinebase_Core::getApplicationInstance($modification->record_type, '', true);
-                        $controllerCache[$modification->record_type] = $controller;
-                    } else {
-                        $controller = $controllerCache[$modification->record_type];
+                // modlogs of apps not installed on this replica are skipped
+                if ($this->isApplicationOfModificationInstalled($modification)) {
+                    if ($currentRecordType !== $modification->record_type || !isset($controller)) {
+                        $currentRecordType = $modification->record_type;
+                        if (!isset($controllerCache[$modification->record_type])) {
+                            $controller = Tinebase_Core::getApplicationInstance($modification->record_type, '', true);
+                            $controllerCache[$modification->record_type] = $controller;
+                        } else {
+                            $controller = $controllerCache[$modification->record_type];
+                        }
                     }
-                }
 
-                if (method_exists($controller, 'applyReplicationModificationLog')) {
-                    $controller->applyReplicationModificationLog($modification);
-                } else {
-                    static::defaultApply($modification, $controller);
+                    if (method_exists($controller, 'applyReplicationModificationLog')) {
+                        $controller->applyReplicationModificationLog($modification);
+                    } else {
+                        static::defaultApply($modification, $controller);
+                    }
                 }
 
                 if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ .
@@ -1457,6 +1460,38 @@ class Tinebase_Timemachine_ModificationLog implements Tinebase_Controller_Interf
         $this->_externalInstanceId = null;
 
         return true;
+    }
+
+    /**
+     * Is the app of a replicated modlog installed on this replica?
+     *
+     * The primary replicates the modlogs of all its apps - a replica may not have all of them installed. Applying
+     * them fails (e.g. the right checks of the app's controller, or the foreign key of a container to its app) and
+     * the replication stops for good. Such modlogs are skipped. Modlogs of disabled apps are applied.
+     *
+     * @param Tinebase_Model_ModificationLog $modification the modlog of the primary
+     * @param ?string                        $application  name or id of the app, default: app of the record_type
+     *
+     * @return bool false: the app is not installed on this replica, skip the modlog
+     */
+    public function isApplicationOfModificationInstalled(
+        Tinebase_Model_ModificationLog $modification,
+        ?string $application = null
+    ): bool {
+        $application = $application ?: Tinebase_Application::extractAppAndModel($modification->record_type)['appName'];
+        if (Tinebase_Application::getInstance()->isInstalled($application)) {
+            return true;
+        }
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+            Tinebase_Core::getLogger()->notice(
+                __METHOD__ . '::' . __LINE__ . ' Skipping master sequence ' . $modification->instance_seq
+                . ' (' . $modification->change_type . ' ' . $modification->record_type . ' '
+                . $modification->record_id . '): application ' . $application . ' is not installed'
+            );
+        }
+
+        return false;
     }
 
     public static function getModLogFields(): array
@@ -1501,9 +1536,12 @@ class Tinebase_Timemachine_ModificationLog implements Tinebase_Controller_Interf
                 . ' ID: ' . $_modification->record_id);
         }
 
+        // the primary checked the grants and rights already - and the app might be disabled here (no rights at all)
         $oldValue = $_controller->doContainerACLChecks(false);
-        $raii = new Tinebase_RAII(function() use($_controller, $oldValue) {
+        $oldRightChecks = $_controller->doRightChecks(false);
+        $raii = new Tinebase_RAII(function () use ($_controller, $oldValue, $oldRightChecks) {
             $_controller->doContainerACLChecks($oldValue);
+            $_controller->doRightChecks($oldRightChecks);
         });
 
         switch ($_modification->change_type) {
