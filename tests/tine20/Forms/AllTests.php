@@ -28,6 +28,7 @@ class Forms_AllTests
             $suite->addTestSuite(Forms_Controller_PublicApiTest::class);
             $suite->addTestSuite(Forms_Controller_EvaluationTest::class);
             $suite->addTestSuite(Forms_Export_AnswersTest::class);
+            $suite->addTestSuite(Forms_Setup_DemoDataTest::class);
         }
         return $suite;
     }
