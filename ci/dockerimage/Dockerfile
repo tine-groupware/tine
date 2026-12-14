@@ -1,4 +1,4 @@
-ARG PHP_IMAGE=php8.1
+ARG PHP_IMAGE=php8.5
 ARG BASE_IMAGE=base
 ARG DEPENDENCY_IMAGE=dependency
 ARG SOURCE_IMAGE=source
@@ -9,48 +9,6 @@ ARG BUILT_IMAGE=built
 ARG PACKAGING_IMAGE=packaging
 ARG DOCKER_HUB_PROXY=""
 
-
-
-
-
-FROM ${DOCKER_HUB_PROXY}library/ubuntu:jammy AS php8.1
-ARG APT_MIRROR=""
-ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
-COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
-COPY ci/dockerimage/sources.list.d/jammy.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
-RUN apt-mirror activate \
- && apt-get update \
- && apt-get -y install lsb-release ca-certificates curl \
- && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
- && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
- && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
- && apt-mirror activate \
- && apt-get update \
- && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
-    php8.1 \
-    php8.1-apcu \
-    php8.1-bcmath \
-    php8.1-curl \
-    php8.1-fpm \
-    php8.1-gd \
-    php8.1-igbinary \
-    php8.1-imagick \
-    php8.1-intl \
-    php8.1-ldap \
-    php8.1-mbstring \
-    php8.1-mysql \
-    php8.1-phpdbg \
-    php8.1-redis \
-    php8.1-soap \
-    php8.1-xml \
-    php8.1-yaml \
-    php8.1-zip \
-    tzdata \
- && rm -rf /var/lib/apt/lists/* \
- && apt-mirror deactivate \
- && ln -s /etc/php/8.1 /etc/php/default \
- && ln -s /usr/sbin/php-fpm8.1 /usr/sbin/php-fpm \
- && echo "php8.1" > /etc/php/container-php-package-name
 
 
 
