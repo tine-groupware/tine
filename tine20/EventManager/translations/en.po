@@ -299,14 +299,44 @@ msgstr "Send a new link"
 msgid "We have sent you a new link. Please check your emails."
 msgstr "We have sent you a new link. Please check your emails."
 
+msgid "Participant list with answers (CSV)"
+msgstr "Participant list with answers (CSV)"
+
+msgid "One row per participant, one column per option they answer"
+msgstr "One row per participant, one column per option they answer"
+
+msgid "Participant list with answers (XLSX)"
+msgstr "Participant list with answers (XLSX)"
+
 msgid "Export Events"
 msgstr "Export Events"
+
+msgid "The participant list can only be exported for exactly one event."
+msgstr "The participant list can only be exported for exactly one event."
+
+msgid "Registration date"
+msgstr "Registration date"
+
+msgid "Registrant"
+msgstr "Registrant"
+
+msgid "Registrant E-Mail"
+msgstr "Registrant E-Mail"
+
+msgid "Description"
+msgstr "Description"
+
+msgid "Participants"
+msgstr "Participants"
 
 msgid "Event Manager | RSS"
 msgstr "Event Manager | RSS"
 
 msgid "All Events in Event Manager"
 msgstr "All Events in Event Manager"
+
+msgid "The event should end after the start date"
+msgstr "The event should end after the start date"
 
 msgid "Creating new event from template..."
 msgstr "Creating new event from template..."
@@ -336,14 +366,6 @@ msgstr "Event Information"
 
 msgid "This event is a template. Click here to create a new event based on it."
 msgstr "This event is a template. Click here to create a new event based on it."
-
-msgid "Registration"
-msgid_plural "Registrations"
-msgstr[0] "Registration"
-msgstr[1] "Registrations"
-
-msgid "The event should end after the start date"
-msgstr "The event should end after the start date"
 
 msgid "Event Options"
 msgstr "Event Options"
@@ -886,9 +908,6 @@ msgstr "Start Time"
 msgid "End Time"
 msgstr "End Time"
 
-msgid "Description"
-msgstr "Description"
-
 msgid "GENDER_Booked Option"
 msgstr "GENDER_Booked Option"
 
@@ -1051,11 +1070,13 @@ msgstr "Value"
 msgid "GENDER_Registration"
 msgstr "GENDER_Registration"
 
+msgid "Registration"
+msgid_plural "Registrations"
+msgstr[0] "Registration"
+msgstr[1] "Registrations"
+
 msgid "This participant has been registered by another person"
 msgstr "This participant has been registered by another person"
-
-msgid "Registrant"
-msgstr "Registrant"
 
 msgid "Only change this field if someone else is responsible for the registration of the participant"
 msgstr "Only change this field if someone else is responsible for the registration of the participant"
@@ -1068,9 +1089,6 @@ msgstr "Reason waiting list"
 
 msgid "Booked options"
 msgstr "Booked options"
-
-msgid "Registration date"
-msgstr "Registration date"
 
 msgid "The registrant is the legal guardian of the participant"
 msgstr "The registrant is the legal guardian of the participant"
