@@ -64,6 +64,14 @@ describe('Forms public form', () => {
     expect(state.car).toMatchObject({ id: null, value_text: '' })
   })
 
+  it('handles a closed form - the server sends no questions and no answers', () => {
+    const closed = { id: 'form', name: 'Summer party', items: [] }
+    const state = createAnswerState(closed, [], itemTypes)
+    expect(state).toEqual({})
+    expect(getVisibleItems(closed, state, itemTypes)).toEqual([])
+    expect(toAnswers(closed, state, itemTypes)).toEqual([])
+  })
+
   it('shows questions by their rules and saves only the shown answers', () => {
     const state = createAnswerState(form, [], itemTypes)
     state.car.value_text = 'HH-1'

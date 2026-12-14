@@ -266,23 +266,44 @@ class Forms_Controller_PublicApiTest extends TestCase
         self::assertCount(0, $this->_getResponses($form));
     }
 
+    /**
+     * a closed form: no questions, no answers, no files to acknowledge - and nothing can be sent
+     */
     public function testClosedForm(): void
     {
-        $form = $this->_createAppForm(null, [
-            Forms_Model_Form::FLD_IS_PUBLIC     => true,
-            Forms_Model_Form::FLD_VALID_UNTIL   => Tinebase_DateTime::now()->subDay(1),
-        ]);
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true], true);
+        $ackNodeId = $this->_getAckNodeId($form);
+        // the user has a response, then the form closes
+        [$status, $data] = $this->_postResponse($form, $this->_getAnswersData(), true);
+        self::assertSame(200, $status, print_r($data, true));
+        [$status, $data] = $this->_call(fn($api) => $api->userApiGetForm($form->getId()));
+        self::assertNotEmpty($data['form'][Forms_Model_Form::FLD_ITEMS]);
+        self::assertNotEmpty($data['answers']);
+        $form = $this->_asOwner(function () use ($form) {
+            $stored = Forms_Controller_Form::getInstance()->get($form->getId());
+            $stored->{Forms_Model_Form::FLD_VALID_UNTIL} = Tinebase_DateTime::now()->subDay(1);
+            return Forms_Controller_Form::getInstance()->update($stored);
+        });
         self::assertFalse($form->isOpen());
 
         foreach ([false, true] as $asUser) {
+            Tinebase_Core::setUser($this->_originalTestUser);
             [$status, $data] = $this->_call(fn($api) => $asUser
                 ? $api->userApiGetForm($form->getId())
                 : $api->publicApiGetForm($form->getId()));
             self::assertSame(200, $status, print_r($data, true));
             self::assertFalse($data['isOpen']);
+            self::assertSame($form->{Forms_Model_Form::FLD_NAME}, $data['form'][Forms_Model_Form::FLD_NAME]);
+            self::assertSame([], $data['form'][Forms_Model_Form::FLD_ITEMS]);
+            self::assertSame([], $data['answers']);
+            [$status] = $this->_call(fn($api) => $asUser
+                ? $api->userApiGetFile($form->getId(), $ackNodeId)
+                : $api->publicApiGetFile($form->getId(), $ackNodeId));
+            self::assertSame(403, $status);
             [$status, $data] = $this->_postResponse($form, $this->_getAnswersData(), $asUser);
             self::assertSame(403, $status, print_r($data, true));
         }
+        Tinebase_Core::setUser($this->_originalTestUser);
 
         // not open yet
         $form = $this->_createAppForm(null, [
@@ -291,6 +312,7 @@ class Forms_Controller_PublicApiTest extends TestCase
         ]);
         [$status, $data] = $this->_call(fn($api) => $api->publicApiGetForm($form->getId()));
         self::assertFalse($data['isOpen']);
+        self::assertSame([], $data['form'][Forms_Model_Form::FLD_ITEMS]);
         [$status] = $this->_postResponse($form, $this->_getAnswersData(), false);
         self::assertSame(403, $status);
         self::assertCount(0, $this->_getResponses($form));

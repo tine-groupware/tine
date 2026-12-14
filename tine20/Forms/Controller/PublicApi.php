@@ -108,12 +108,13 @@ class Forms_Controller_PublicApi
     }
 
     /**
-     * the file to acknowledge of a question
+     * the file to acknowledge of a question - not of a closed form (its questions aren't sent either)
      */
     public function publicApiGetFile($id, $node_id): ResponseInterface
     {
         return $this->_handle(function () use ($id, $node_id) {
             $form = $this->_getFillableForm((string)$id, false);
+            $this->_assertOpen($form);
             return $this->_fileResponse($form, (string)$node_id);
         }, true);
     }
@@ -122,6 +123,7 @@ class Forms_Controller_PublicApi
     {
         return $this->_handle(function () use ($id, $node_id) {
             $form = $this->_getFillableForm((string)$id, true);
+            $this->_assertOpen($form);
             return $this->_fileResponse($form, (string)$node_id);
         }, false);
     }
@@ -263,12 +265,17 @@ class Forms_Controller_PublicApi
 
     /**
      * the data of the page: the form (only what the page needs), the item types, and for users their response
+     *
+     * A closed form (open from in the future, open until passed) has neither questions nor answers: the page shows
+     * only that it is closed - e.g. the questions of a form that opens next week aren't known before.
      */
     protected function _getFormData(string $id, bool $asUser): array
     {
         $form = $this->_getFillableForm($id, $asUser);
-        $expanded = Forms_Controller_Form::getInstance()->getExpandedForm($form->getId());
-        $formData = $expanded->toArray();
+        $isOpen = $form->isOpen();
+        $formData = $isOpen
+            ? Forms_Controller_Form::getInstance()->getExpandedForm($form->getId())->toArray()
+            : $form->toArray();
 
         $data = [
             'form'          => [
@@ -277,9 +284,9 @@ class Forms_Controller_PublicApi
                 Forms_Model_Form::FLD_DESCRIPTION   => $formData[Forms_Model_Form::FLD_DESCRIPTION],
                 Forms_Model_Form::FLD_VALID_FROM    => $formData[Forms_Model_Form::FLD_VALID_FROM],
                 Forms_Model_Form::FLD_VALID_UNTIL   => $formData[Forms_Model_Form::FLD_VALID_UNTIL],
-                Forms_Model_Form::FLD_ITEMS         => $formData[Forms_Model_Form::FLD_ITEMS] ?? [],
+                Forms_Model_Form::FLD_ITEMS         => $isOpen ? ($formData[Forms_Model_Form::FLD_ITEMS] ?? []) : [],
             ],
-            'isOpen'        => $form->isOpen(),
+            'isOpen'        => $isOpen,
             'itemTypes'     => array_map(
                 fn(Forms_ItemType_Abstract $type) => $type->toArray(),
                 Forms_ItemType_Abstract::getAll()
@@ -294,7 +301,7 @@ class Forms_Controller_PublicApi
         if ($asUser) {
             $user = Tinebase_Core::getUser();
             $data['user'] = ['name' => $user->accountDisplayName];
-            $response = $this->_findUserResponse($form, (string)$user->getId());
+            $response = $isOpen ? $this->_findUserResponse($form, (string)$user->getId()) : null;
             if ($response) {
                 $data['answers'] = $this->_answersToArray($response);
             }
