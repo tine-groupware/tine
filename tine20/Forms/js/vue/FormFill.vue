@@ -109,9 +109,16 @@
       <!-- consent / file to acknowledge -->
       <template v-else-if="isCheckType(item)">
         <div v-if="item.type === 'file_ack' && item.config?.node_id" class="forms-fill-file">
-          <BButton size="sm" variant="outline-secondary" :disabled="!downloadFile" @click="downloadFile && downloadFile(item)">
+          <BButton
+            size="sm"
+            variant="outline-secondary"
+            :disabled="!downloadFile || downloading[item.id]"
+            @click="onDownloadFile(item)"
+          >
             {{ item.config.file_name || formatMessage('Download file') }}
           </BButton>
+          <small v-if="downloading[item.id]" class="text-muted ms-2">{{ formatMessage('Loading ...') }}</small>
+          <div v-if="downloadErrors[item.id]" class="forms-fill-error">{{ downloadErrors[item.id] }}</div>
         </div>
         <!-- yes or no (e.g. consents of the GDPR): two checkboxes, ticking one unticks the other, none = no answer -->
         <div v-if="isYesNo(item)" class="forms-fill-yes-no">
@@ -200,7 +207,10 @@ const props = defineProps({
   currency: { type: String, default: 'EUR' },
   /** async (file, item) => temp file {id, name} - the owner uploads the file */
   uploadFile: { type: Function, default: null },
-  /** (item) => void - the owner downloads the file to acknowledge */
+  /**
+   * (item) => void | Promise - the owner downloads the file to acknowledge; a rejected promise: its message is shown
+   * below the button (e.g. the file is refused by the virus scan)
+   */
   downloadFile: { type: Function, default: null },
   acceptedFileTypes: { type: String, default: '' },
   /** the booked / total places of the choices are shown (e.g. for admins) */
@@ -229,6 +239,9 @@ const domId = (kind, id) => instanceId + '-' + kind + '-' + id
 const clientErrors = ref({})
 const uploading = reactive({})
 watch(() => Object.values(uploading).some(Boolean), (value) => emit('uploading', value))
+// files to acknowledge: being downloaded (item id => true), the message of a failed download (item id => text)
+const downloading = reactive({})
+const downloadErrors = reactive({})
 // counts the loads of answers: an upload that ends after another load (e.g. another response) is dropped
 let loadCount = 0
 // questions changed since the last errors of the server: their server error is not shown any more
@@ -366,6 +379,22 @@ const removeFile = (item) => {
   state[item.id].value_node_id = null
   state[item.id].value_label = null
   onChange(item)
+}
+
+const onDownloadFile = async (item) => {
+  if (!props.downloadFile || downloading[item.id]) {
+    return
+  }
+  downloading[item.id] = true
+  delete downloadErrors[item.id]
+  try {
+    await props.downloadFile(item)
+  } catch (e) {
+    // the message of the host, e.g. the file is refused by the virus scan
+    downloadErrors[item.id] = e?.message || formatMessage('The file could not be opened.')
+  } finally {
+    delete downloading[item.id]
+  }
 }
 
 /**

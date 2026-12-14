@@ -148,8 +148,8 @@ class Forms_Controller_PublicApi
     // --- implementation ---
 
     /**
-     * runs the request, errors as json: 404 not found, 403 not allowed / closed, 422 answers not accepted (with the
-     * errors per question), 400 bad request
+     * runs the request, errors as json: 404 not found (form, or a file of the form / of an answer), 403 not allowed /
+     * closed, 422 answers not accepted (with the errors per question), 400 bad request
      *
      * @param bool $public anonymous usage (public routes)
      */
@@ -170,6 +170,10 @@ class Forms_Controller_PublicApi
             return $this->_json($result);
         } catch (Forms_Exception_Validation $e) {
             return $this->_json(['error' => $e->getMessage(), 'errors' => $e->getErrors()], 422);
+        } catch (Forms_Exception_FileNotFound $e) {
+            // shown by the answers panel - not "Form not found" (e.g. a new file the virus scan hides)
+            $translate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
+            return $this->_json(['error' => $translate->_('The file could not be opened.')], 404);
         } catch (Tinebase_Exception_NotFound $e) {
             return $this->_json(['error' => 'Form not found'], 404);
         } catch (Tinebase_Exception_AccessDenied $e) {
@@ -443,23 +447,72 @@ class Forms_Controller_PublicApi
     }
 
     /**
+     * the messages of the virus scan - the texts (and translations) of Filemanager and Tinebase
+     */
+    protected const AV_SCAN_PENDING = 'The file is being scanned for viruses, please try again later.';
+    protected const QUARANTINED = 'This file could potentially harm your computer.'
+        . ' Therefore it has been quarantined and cannot be edited or downloaded.';
+
+    /**
      * the file as download - never shown inline (name and type of uploads come from anonymous users)
      */
     protected function _nodeDownload(string $nodeId): ResponseInterface
     {
         $fs = Tinebase_FileSystem::getInstance();
-        $node = $fs->get($nodeId);
+        try {
+            $node = $fs->get($nodeId);
+        } catch (Tinebase_Exception_NotFound) {
+            throw new Forms_Exception_FileNotFound('File not found');
+        }
+        $this->_assertNotBlockedByAvScan($node);
         $handle = $fs->fopen($fs->getPathOfNode($node, true), 'r', $node->revision);
         if (false === $handle) {
-            throw new Tinebase_Exception_NotFound('Could not open file');
+            throw new Forms_Exception_FileNotFound('Could not open file');
         }
         // streamed from the file system: the file is not read into memory
         return new \Laminas\Diactoros\Response(new \Laminas\Diactoros\Stream($handle), 200, [
             'Content-Type'              => $node->contenttype ?: 'application/octet-stream',
             'Content-Length'            => (string)(int)$node->size,
-            'Content-Disposition'       => 'attachment; filename="'
-                . str_replace(['"', "\r", "\n"], '', $node->name) . '"',
+            'Content-Disposition'       => $this->_getContentDisposition((string)$node->name),
             'X-Content-Type-Options'    => 'nosniff',
         ]);
+    }
+
+    /**
+     * the name of the download (RFC 6266): the real name (UTF-8) in filename*, an ASCII version in filename for
+     * clients without filename* - a raw UTF-8 name in filename is read as ISO-8859-1 by fetch() (the answers panel
+     * downloads the files with it), e.g. "Groß" became "GroÃ"
+     */
+    protected function _getContentDisposition(string $name): string
+    {
+        $name = str_replace(["\r", "\n"], '', $name);
+        $ascii = str_replace(['"', '\\'], '', $name);
+        $ascii = preg_replace('/[^\x20-\x7e]/u', '_', $ascii) ?? preg_replace('/[^\x20-\x7e]/', '_', $ascii);
+        return 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
+    }
+
+    /**
+     * the checks of the virus scan before a download, like the Filemanager (Filemanager_Controller_Node) and WebDAV:
+     * a new file the scan hides (only its uploader sees it) is not found, a file whose scan is pending or a
+     * quarantined file is refused
+     *
+     * @throws Forms_Exception_FileNotFound
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _assertNotBlockedByAvScan(Tinebase_Model_Tree_Node $node): void
+    {
+        if ($node->isHiddenByAvScan()) {
+            throw new Forms_Exception_FileNotFound('File not found');
+        }
+        if ($node->isContentBlockedByAvScan()) {
+            throw new Tinebase_Exception_AccessDenied(
+                Tinebase_Translation::getTranslation('Filemanager')->_(self::AV_SCAN_PENDING)
+            );
+        }
+        if ($node->is_quarantined) {
+            throw new Tinebase_Exception_AccessDenied(
+                Tinebase_Translation::getTranslation(Tinebase_Config::APP_NAME)->_(self::QUARANTINED)
+            );
+        }
     }
 }
