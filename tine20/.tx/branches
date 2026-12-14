@@ -13,6 +13,7 @@ apps[] = EventManager
 apps[] = ExampleApplication
 apps[] = Felamimail
 apps[] = Filemanager
+apps[] = Forms
 apps[] = GDPR
 apps[] = HumanResources
 apps[] = Inventory

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <model>Forms_Model_Form</model>
+    <name>forms_answers_xlsx</name>
+    <!-- _('Answers and evaluation (XLSX)') -->
+    <label>Answers and evaluation (XLSX)</label>
+    <!-- _('One row per response, one column per question - the evaluation on a second sheet') -->
+    <description>One row per response, one column per question - the evaluation on a second sheet</description>
+    <type>export</type>
+    <plugin>Forms_Export_AnswersXls</plugin>
+    <icon_class>tinebase-action-export-xls</icon_class>
+    <favorite>true</favorite>
+    <order>110</order>
+</config>

@@ -1,0 +1,843 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Tine 2.0 - Forms\n"
+"POT-Creation-Date: 2008-05-17 22:12+0100\n"
+"PO-Revision-Date: 2008-07-29 21:14+0100\n"
+"Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
+"Language-Team: Tine 2.0 Translators\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Poedit-Language: German\n"
+"X-Poedit-Country: \n"
+"X-Poedit-SourceCharset: utf-8\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+msgid "Allowed file types"
+msgstr "Erlaubte Dateitypen"
+
+msgid "File extensions that may be uploaded as answer to a form of the app Forms"
+msgstr "Dateiendungen, die als Antwort auf ein Formular der App Formulare hochgeladen werden dürfen"
+
+msgid "Available Languages"
+msgstr "Verfügbare Sprachen"
+
+msgid "List of the languages in which the texts of forms are available."
+msgstr "Liste der Sprachen, in denen die Texte der Formulare verfügbar sind."
+
+msgid "Question Type"
+msgstr "Fragetyp"
+
+msgid "Types of the questions of a form"
+msgstr "Typen der Fragen eines Formulars"
+
+msgid "Section"
+msgstr "Abschnitt"
+
+msgid "Text"
+msgstr "Text"
+
+msgid "Short answer"
+msgstr "Kurze Antwort"
+
+msgid "Paragraph"
+msgstr "Absatz"
+
+msgid "Number"
+msgstr "Zahl"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Single choice"
+msgstr "Einfachauswahl"
+
+msgid "Multiple choice"
+msgstr "Mehrfachauswahl"
+
+msgid "Dropdown"
+msgstr "Auswahlliste"
+
+msgid "Consent"
+msgstr "Zustimmung"
+
+msgid "File to acknowledge"
+msgstr "Datei zur Kenntnisnahme"
+
+msgid "File upload"
+msgstr "Datei-Upload"
+
+msgid "Required"
+msgstr "Pflichtfrage"
+
+msgid "Whether a question of a form must be answered"
+msgstr "Ob eine Frage eines Formulars beantwortet werden muss"
+
+msgid "Yes"
+msgstr "Ja"
+
+msgid "No"
+msgstr "Nein"
+
+msgid "If a condition or set of conditions is met"
+msgstr "Wenn eine Bedingung oder mehrere Bedingungen erfüllt sind"
+
+msgid "Visibility"
+msgstr "Sichtbarkeit"
+
+msgid "When a question of a form is shown"
+msgstr "Wann eine Frage eines Formulars angezeigt wird"
+
+msgid "Always"
+msgstr "Immer"
+
+msgid "Condition Match"
+msgstr "Verknüpfung der Bedingungen"
+
+msgid "How the conditions of a question are combined"
+msgstr "Wie die Bedingungen einer Frage verknüpft werden"
+
+msgid "At least one condition is met"
+msgstr "Mindestens eine Bedingung ist erfüllt"
+
+msgid "All conditions are met"
+msgstr "Alle Bedingungen sind erfüllt"
+
+msgid "Condition Operator"
+msgstr "Operator der Bedingung"
+
+msgid "Operators of the conditions of a question"
+msgstr "Operatoren der Bedingungen einer Frage"
+
+msgid "is chosen"
+msgstr "ist ausgewählt"
+
+msgid "is not chosen"
+msgstr "ist nicht ausgewählt"
+
+msgid "is answered"
+msgstr "ist beantwortet"
+
+msgid "is not answered"
+msgstr "ist nicht beantwortet"
+
+msgid "is"
+msgstr "ist"
+
+msgid "is not"
+msgstr "ist nicht"
+
+msgid "is at least"
+msgstr "ist mindestens"
+
+msgid "is less than"
+msgstr "ist kleiner als"
+
+msgid "Deleted option"
+msgstr "Gelöschte Antwortmöglichkeit"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Average"
+msgstr "Durchschnitt"
+
+msgid "Median"
+msgstr "Median"
+
+msgid "Sum"
+msgstr "Summe"
+
+msgid "Earliest"
+msgstr "Frühestes Datum"
+
+msgid "Latest"
+msgstr "Spätestes Datum"
+
+#, python-format, php-format
+msgid "The question \"%s\" has answers and cannot be deleted."
+msgstr "Die Frage \"%s\" hat Antworten und kann nicht gelöscht werden."
+
+#, python-format, php-format
+msgid "The option \"%s\" has been chosen and cannot be deleted."
+msgstr "Die Antwortmöglichkeit \"%s\" wurde gewählt und kann nicht gelöscht werden."
+
+msgid "Please upload the file again."
+msgstr "Bitte laden Sie die Datei erneut hoch."
+
+msgid "This type of file is not allowed."
+msgstr "Dieser Dateityp ist nicht erlaubt."
+
+msgid "This answer does not belong to the form."
+msgstr "Diese Antwort gehört nicht zum Formular."
+
+msgid "Please answer this question."
+msgstr "Bitte beantworten Sie diese Frage."
+
+msgid "Please give your consent to send the form."
+msgstr "Bitte stimmen Sie zu, um das Formular zu senden."
+
+#, python-format, php-format
+msgid "There are no places left for \"%s\"."
+msgstr "Für \"%s\" sind keine Plätze mehr frei."
+
+msgid "This form is closed."
+msgstr "Dieses Formular ist geschlossen."
+
+msgid "Please check your answers"
+msgstr "Bitte prüfen Sie Ihre Antworten"
+
+msgid "Please choose exactly one form for this export."
+msgstr "Bitte wählen Sie für diesen Export genau ein Formular aus."
+
+msgid "Received"
+msgstr "Eingegangen"
+
+msgid "From"
+msgstr "Von"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Count"
+msgstr "Anzahl"
+
+msgid "Percent"
+msgstr "Prozent"
+
+msgid "Value"
+msgstr "Wert"
+
+msgid "Responses"
+msgstr "Rückmeldungen"
+
+msgid "Answered"
+msgstr "Beantwortet"
+
+msgid "anonymous"
+msgstr "anonym"
+
+msgid "Answers"
+msgstr "Antworten"
+
+msgid "Answers (CSV)"
+msgstr "Antworten (CSV)"
+
+msgid "One row per response, one column per question"
+msgstr "Eine Zeile pro Rückmeldung, eine Spalte pro Frage"
+
+msgid "Answers and evaluation (ODS)"
+msgstr "Antworten und Auswertung (ODS)"
+
+msgid "One row per response, one column per question - the evaluation on a second sheet"
+msgstr "Eine Zeile pro Rückmeldung, eine Spalte pro Frage - die Auswertung auf einem zweiten Tabellenblatt"
+
+msgid "Answers and evaluation (XLSX)"
+msgstr "Antworten und Auswertung (XLSX)"
+
+msgid "Evaluation (CSV)"
+msgstr "Auswertung (CSV)"
+
+msgid "Per question the number of answers, of each option, the numbers, dates and texts"
+msgstr "Pro Frage die Anzahl der Antworten und jeder Antwortmöglichkeit, die Zahlen, Daten und Texte"
+
+msgid "Evaluation"
+msgstr "Auswertung"
+
+msgid "Forms"
+msgstr "Formulare"
+
+msgid "Reload"
+msgstr "Neu laden"
+
+msgid "No responses yet."
+msgstr "Noch keine Rückmeldungen."
+
+#, python-brace-format
+msgid "{0} response"
+msgid_plural "{0} responses"
+msgstr[0] "{0} Rückmeldung"
+msgstr[1] "{0} Rückmeldungen"
+
+#, python-brace-format
+msgid "{0} of {1} answered"
+msgstr "{0} von {1} beantwortet"
+
+msgid "several answers possible"
+msgstr "mehrere Antworten möglich"
+
+#, python-brace-format
+msgid "Show all ({0})"
+msgstr "Alle anzeigen ({0})"
+
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+msgid "The questions could not be copied."
+msgstr "Die Fragen konnten nicht kopiert werden."
+
+msgid "Fill in"
+msgstr "Ausfüllen"
+
+msgid "Opens the page to fill in the form in a new tab"
+msgstr "Öffnet die Seite zum Ausfüllen des Formulars in einem neuen Tab"
+
+msgid "Copy link"
+msgstr "Link kopieren"
+
+msgid "Copies the link of the page to fill in the form"
+msgstr "Kopiert den Link der Seite zum Ausfüllen des Formulars"
+
+msgid "The link was copied."
+msgstr "Der Link wurde kopiert."
+
+msgid "Link to fill in the form"
+msgstr "Link zum Ausfüllen des Formulars"
+
+msgid "Questions"
+msgstr "Fragen"
+
+msgid "Add question"
+msgstr "Frage hinzufügen"
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Indent less"
+msgstr "Weniger einrücken"
+
+msgid "Indent more"
+msgstr "Mehr einrücken"
+
+msgid "Preview"
+msgstr "Vorschau"
+
+msgid "No questions yet - add one with \"Add question\"."
+msgstr "Noch keine Fragen - fügen Sie eine mit \"Frage hinzufügen\" hinzu."
+
+msgid "Question"
+msgid_plural "Questions"
+msgstr[0] "Frage"
+msgstr[1] "Fragen"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "Has conditions"
+msgstr "Hat Bedingungen"
+
+msgid "if"
+msgstr "wenn"
+
+msgid "Delete question"
+msgstr "Frage löschen"
+
+msgid "Conditions of other questions refer to this question. These conditions will be deleted as well. Continue?"
+msgstr "Bedingungen anderer Fragen beziehen sich auf diese Frage. Diese Bedingungen werden ebenfalls gelöscht. Fortfahren?"
+
+msgid "Form"
+msgid_plural "Forms"
+msgstr[0] "Formular"
+msgstr[1] "Formulare"
+
+msgid "Maximum length"
+msgstr "Maximale Länge"
+
+msgid "Whole numbers only"
+msgstr "Nur ganze Zahlen"
+
+msgid "Minimum number of chosen options"
+msgstr "Mindestanzahl gewählter Antwortmöglichkeiten"
+
+msgid "Maximum number of chosen options"
+msgstr "Höchstanzahl gewählter Antwortmöglichkeiten"
+
+msgid "File"
+msgstr "Datei"
+
+msgid "With time"
+msgstr "Mit Uhrzeit"
+
+msgid "Answer with yes or no (two checkboxes)"
+msgstr "Mit Ja oder Nein beantworten (zwei Kontrollkästchen)"
+
+msgid "Select a question on the left or add a new one."
+msgstr "Wählen Sie links eine Frage aus oder fügen Sie eine neue hinzu."
+
+msgid "(unknown question)"
+msgstr "(unbekannte Frage)"
+
+msgid "Condition"
+msgid_plural "Conditions"
+msgstr[0] "Bedingung"
+msgstr[1] "Bedingungen"
+
+msgid "Answer"
+msgid_plural "Answers"
+msgstr[0] "Antwort"
+msgstr[1] "Antworten"
+
+msgid "Conditions"
+msgstr "Bedingungen"
+
+msgid "No conditions yet."
+msgstr "Noch keine Bedingungen."
+
+msgid "Add condition"
+msgstr "Bedingung hinzufügen"
+
+msgid "There is no other question with an answer yet."
+msgstr "Es gibt noch keine andere Frage mit einer Antwort."
+
+msgid "Delete condition"
+msgstr "Bedingung löschen"
+
+msgid "No options yet."
+msgstr "Noch keine Antwortmöglichkeiten."
+
+msgid "Leave empty for an unlimited number of places."
+msgstr "Leer lassen für eine unbegrenzte Anzahl an Plätzen."
+
+msgid "Delete option"
+msgstr "Antwortmöglichkeit löschen"
+
+msgid "This option has been chosen and cannot be deleted."
+msgstr "Diese Antwortmöglichkeit wurde gewählt und kann nicht gelöscht werden."
+
+msgid "Upload file"
+msgstr "Datei hochladen"
+
+msgid "(file)"
+msgstr "(Datei)"
+
+msgid "No file yet"
+msgstr "Noch keine Datei"
+
+msgid "Section title"
+msgstr "Abschnittstitel"
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Loading ..."
+msgstr "Wird geladen ..."
+
+msgid "Log in"
+msgstr "Anmelden"
+
+msgid "Thank you! Your answers have been saved."
+msgstr "Vielen Dank! Ihre Antworten wurden gespeichert."
+
+msgid "You can change them as long as the form is open."
+msgstr "Sie können sie ändern, solange das Formular geöffnet ist."
+
+#, python-brace-format
+msgid "Logged in as {name}."
+msgstr "Angemeldet als {name}."
+
+msgid "Your previous answers are shown - you can change them."
+msgstr "Ihre bisherigen Antworten werden angezeigt - Sie können sie ändern."
+
+msgid "Send"
+msgstr "Absenden"
+
+msgid "This form does not exist."
+msgstr "Dieses Formular existiert nicht."
+
+msgid "This form can only be filled in after logging in."
+msgstr "Dieses Formular kann nur nach der Anmeldung ausgefüllt werden."
+
+msgid "The form could not be loaded. Please try again later."
+msgstr "Das Formular konnte nicht geladen werden. Bitte versuchen Sie es später noch einmal."
+
+msgid "The file could not be uploaded."
+msgstr "Die Datei konnte nicht hochgeladen werden."
+
+msgid "Please check your answers."
+msgstr "Bitte prüfen Sie Ihre Antworten."
+
+msgid "Your answers could not be saved."
+msgstr "Ihre Antworten konnten nicht gespeichert werden."
+
+msgid "The form has no questions yet."
+msgstr "Das Formular hat noch keine Fragen."
+
+msgid "Open file"
+msgstr "Datei öffnen"
+
+msgid "The file could not be opened."
+msgstr "Die Datei konnte nicht geöffnet werden."
+
+msgid "Save answers"
+msgstr "Antworten speichern"
+
+msgid "Delete response"
+msgstr "Rückmeldung löschen"
+
+#, python-brace-format
+msgid "You changed the answers of: {0}."
+msgstr "Sie haben die Antworten folgender Personen geändert: {0}."
+
+msgid "Answers of someone else"
+msgstr "Antworten einer anderen Person"
+
+msgid "Do you want to save the changed answers?"
+msgstr "Möchten Sie die geänderten Antworten speichern?"
+
+msgid "Saving ..."
+msgstr "Wird gespeichert ..."
+
+msgid "Response deleted"
+msgstr "Rückmeldung gelöscht"
+
+msgid "Answers changed in the meantime"
+msgstr "Antworten inzwischen geändert"
+
+#, python-brace-format
+msgid "The response of {0} has been deleted in the meantime. Your changes to its answers have been discarded."
+msgstr "Die Rückmeldung von {0} wurde inzwischen gelöscht. Ihre Änderungen an den Antworten wurden verworfen."
+
+#, python-brace-format
+msgid "Someone else has saved the answers of {0} in the meantime. Your changes to them have been discarded - please make them again."
+msgstr "Die Antworten von {0} wurden inzwischen von jemand anderem gespeichert. Ihre Änderungen daran wurden verworfen - bitte nehmen Sie sie erneut vor."
+
+msgid "Answers not saved"
+msgstr "Antworten nicht gespeichert"
+
+#, python-brace-format
+msgid "The answers of {0} could not be saved. The response is on another page of the list, marked as changed."
+msgstr "Die Antworten von {0} konnten nicht gespeichert werden. Die Rückmeldung steht auf einer anderen Seite der Liste und ist als geändert markiert."
+
+#, python-brace-format
+msgid "{0} (received {1})"
+msgstr "{0} (eingegangen {1})"
+
+msgid "Do you really want to delete this response?"
+msgstr "Möchten Sie diese Rückmeldung wirklich löschen?"
+
+#, python-brace-format
+msgid "Please enter at most {max} characters."
+msgstr "Bitte geben Sie höchstens {max} Zeichen ein."
+
+msgid "Please enter a number."
+msgstr "Bitte geben Sie eine Zahl ein."
+
+msgid "Please enter a whole number."
+msgstr "Bitte geben Sie eine ganze Zahl ein."
+
+#, python-brace-format
+msgid "Please enter a number of at least {min}."
+msgstr "Bitte geben Sie eine Zahl von mindestens {min} ein."
+
+#, python-brace-format
+msgid "Please enter a number of at most {max}."
+msgstr "Bitte geben Sie eine Zahl von höchstens {max} ein."
+
+msgid "Please enter a date and a time."
+msgstr "Bitte geben Sie ein Datum und eine Uhrzeit ein."
+
+msgid "Please enter a date."
+msgstr "Bitte geben Sie ein Datum ein."
+
+#, python-brace-format
+msgid "Please choose at least {min} options."
+msgstr "Bitte wählen Sie mindestens {min} Antwortmöglichkeiten."
+
+#, python-brace-format
+msgid "Please choose at most {max} options."
+msgstr "Bitte wählen Sie höchstens {max} Antwortmöglichkeiten."
+
+msgid "There are no places left for this option."
+msgstr "Für diese Antwortmöglichkeit sind keine Plätze mehr frei."
+
+#, python-brace-format
+msgid "{booked} of {total} places booked"
+msgstr "{booked} von {total} Plätzen gebucht"
+
+msgid "fully booked"
+msgstr "ausgebucht"
+
+msgid "Download file"
+msgstr "Datei herunterladen"
+
+msgid "Uploaded file"
+msgstr "Hochgeladene Datei"
+
+msgid "Remove file"
+msgstr "Datei entfernen"
+
+msgid "Uploading ..."
+msgstr "Wird hochgeladen ..."
+
+msgid "GENDER_Answer"
+msgstr "female"
+
+msgid "Chosen Options"
+msgstr "Gewählte Antwortmöglichkeiten"
+
+msgid "Yes / No"
+msgstr "Ja / Nein"
+
+msgid "Question (copy)"
+msgstr "Frage (Kopie)"
+
+msgid "Answer (copy)"
+msgstr "Antwort (Kopie)"
+
+msgid "GENDER_Option"
+msgstr "female"
+
+msgid "Option"
+msgid_plural "Options"
+msgstr[0] "Antwortmöglichkeit"
+msgstr[1] "Antwortmöglichkeiten"
+
+msgid "Sorting"
+msgstr "Sortierung"
+
+msgid "Price"
+msgstr "Preis"
+
+msgid "Total Places"
+msgstr "Plätze gesamt"
+
+msgid "Booked Places"
+msgstr "Gebuchte Plätze"
+
+msgid "GENDER_Question"
+msgstr "female"
+
+msgid "Applies if"
+msgstr "Gilt, wenn"
+
+msgid "Indentation"
+msgstr "Einrückung"
+
+msgid "The higher the number, the further the question is indented (1: not indented)."
+msgstr "Je höher die Zahl, desto weiter ist die Frage eingerückt (1: nicht eingerückt)."
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Options"
+msgstr "Antwortmöglichkeiten"
+
+msgid "GENDER_Form"
+msgstr "neuter"
+
+msgid "Form folder"
+msgid_plural "Form folders"
+msgstr[0] "Formularordner"
+msgstr[1] "Formularordner"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Public link"
+msgstr "Öffentlicher Link"
+
+msgid "Open from"
+msgstr "Geöffnet ab"
+
+msgid "Open until"
+msgstr "Geöffnet bis"
+
+msgid "GENDER_Form Response"
+msgstr "female"
+
+msgid "Form Response"
+msgid_plural "Form Responses"
+msgstr[0] "Rückmeldung"
+msgstr[1] "Rückmeldungen"
+
+msgid "GENDER_Condition"
+msgstr "female"
+
+msgid "Operator"
+msgstr "Operator"
+
+#~ msgid "Unsaved answers"
+#~ msgstr "Ungespeicherte Antworten"
+
+#~ msgid "The changed answers have not been saved yet. Do you want to discard them?"
+#~ msgstr "Die geänderten Antworten wurden noch nicht gespeichert. Möchten Sie sie verwerfen?"
+
+#~ msgid "These answers were sent anonymously."
+#~ msgstr "Diese Antworten wurden anonym abgeschickt."
+
+#, python-brace-format
+#~ msgid "These are the answers of {0}."
+#~ msgstr "Dies sind die Antworten von {0}."
+
+#~ msgid "Item Type"
+#~ msgstr "Fragetyp"
+
+#~ msgid "Types of the items of a form"
+#~ msgstr "Typen der Fragen eines Formulars"
+
+#~ msgid "Acknowledge file"
+#~ msgstr "Datei zur Kenntnisnahme"
+
+#~ msgid "Whether an item of a form must be answered"
+#~ msgstr "Ob eine Frage eines Formulars beantwortet werden muss"
+
+#~ msgid "If the rules match"
+#~ msgstr "Wenn die Regeln zutreffen"
+
+#~ msgid "When an item of a form is shown"
+#~ msgstr "Wann eine Frage eines Formulars angezeigt wird"
+
+#~ msgid "Rule Match"
+#~ msgstr "Regelverknüpfung"
+
+#~ msgid "How the rules of an item of a form are combined"
+#~ msgstr "Wie die Regeln einer Frage eines Formulars verknüpft werden"
+
+#~ msgid "One or more conditions are fulfilled"
+#~ msgstr "Eine oder mehrere Bedingungen sind erfüllt"
+
+#~ msgid "All conditions are fulfilled"
+#~ msgstr "Alle Bedingungen sind erfüllt"
+
+#~ msgid "Rule Operator"
+#~ msgstr "Regeloperator"
+
+#~ msgid "Operators of the rules of an item of a form"
+#~ msgstr "Operatoren der Regeln einer Frage eines Formulars"
+
+#, python-format, php-format
+#~ msgid "The answer \"%s\" has been chosen and cannot be deleted."
+#~ msgstr "Die Antwort \"%s\" wurde gewählt und kann nicht gelöscht werden."
+
+#~ msgid "Has rules"
+#~ msgstr "Hat Regeln"
+
+#~ msgid "Rules of other questions refer to this question. These rules will be deleted as well. Continue?"
+#~ msgstr "Regeln anderer Fragen beziehen sich auf diese Frage. Diese Regeln werden ebenfalls gelöscht. Fortfahren?"
+
+#~ msgid "Minimum number of answers"
+#~ msgstr "Mindestanzahl Antworten"
+
+#~ msgid "Maximum number of answers"
+#~ msgstr "Höchstanzahl Antworten"
+
+#~ msgid "No rules yet."
+#~ msgstr "Noch keine Regeln."
+
+#~ msgid "Add rule"
+#~ msgstr "Regel hinzufügen"
+
+#~ msgid "Rules"
+#~ msgstr "Regeln"
+
+#~ msgid "Delete rule"
+#~ msgstr "Regel löschen"
+
+#~ msgid "No answers yet."
+#~ msgstr "Noch keine Antworten."
+
+#~ msgid "Delete answer"
+#~ msgstr "Antwort löschen"
+
+#~ msgid "This answer has been chosen and cannot be deleted."
+#~ msgstr "Diese Antwort wurde gewählt und kann nicht gelöscht werden."
+
+#, python-brace-format
+#~ msgid "Please choose at least {min} answers."
+#~ msgstr "Bitte wählen Sie mindestens {min} Antworten."
+
+#, python-brace-format
+#~ msgid "Please choose at most {max} answers."
+#~ msgstr "Bitte wählen Sie höchstens {max} Antworten."
+
+#~ msgid "There are no places left for this answer."
+#~ msgstr "Für diese Antwort sind keine Plätze mehr frei."
+
+#~ msgid "Chosen Answers"
+#~ msgstr "Gewählte Antworten"
+
+#~ msgid "GENDER_Choice"
+#~ msgstr "female"
+
+#~ msgid "Choice"
+#~ msgid_plural "Choices"
+#~ msgstr[0] "Antwortmöglichkeit"
+#~ msgstr[1] "Antwortmöglichkeiten"
+
+#~ msgid "GENDER_Form Item"
+#~ msgstr "female"
+
+#~ msgid "Form Item"
+#~ msgid_plural "Form Items"
+#~ msgstr[0] "Frage"
+#~ msgstr[1] "Fragen"
+
+#~ msgid "Rules apply if"
+#~ msgstr "Regeln gelten, wenn"
+
+#~ msgid "Config"
+#~ msgstr "Einstellungen"
+
+#~ msgid "Choices"
+#~ msgstr "Antwortmöglichkeiten"
+
+#~ msgid "Items"
+#~ msgstr "Fragen"
+
+#~ msgid "GENDER_Rule"
+#~ msgstr "female"
+
+#~ msgid "Rule"
+#~ msgid_plural "Rules"
+#~ msgstr[0] "Regel"
+#~ msgstr[1] "Regeln"
+
+#~ msgid "Item"
+#~ msgstr "Frage"
+
+#~ msgid "Upload failed"
+#~ msgstr "Hochladen fehlgeschlagen"
+
+#~ msgid "greater or equal to"
+#~ msgstr "größer oder gleich"
+
+#~ msgid "smaller than"
+#~ msgstr "kleiner als"
+
+#~ msgid "equals"
+#~ msgstr "ist gleich"
+
+#~ msgid "does not equal"
+#~ msgstr "ist ungleich"
+
+#~ msgid "Places"
+#~ msgstr "Plätze"
+
+#~ msgid "Empty: no limit"
+#~ msgstr "Leer: unbegrenzt"
+
+#~ msgid "Booked"
+#~ msgstr "Gebucht"
+
+#~ msgid "Add answer"
+#~ msgstr "Antwort hinzufügen"
+
+#~ msgid "Move up"
+#~ msgstr "Nach oben"
+
+#~ msgid "Move down"
+#~ msgstr "Nach unten"
+
+#, python-brace-format
+#~ msgid "{0} of {1} places booked"
+#~ msgstr "{0} von {1} Plätzen gebucht"
+
+#~ msgid "Is Template"
+#~ msgstr "Vorlage"

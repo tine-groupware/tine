@@ -394,4 +394,29 @@ class Tinebase_Record_RecordTest extends Tinebase_Record_AbstractTest
         $this->assertEquals('baz', $uit->xprops()['foo']['bar']);
         $this->assertEquals(array('bar' => 'baz'), $uit->xprops()['foo']);
     }
+
+    public function testGetLocalizedText(): void
+    {
+        $texts = [
+            ['language' => 'de', 'text' => ''],
+            ['language' => 'en', 'text' => 'Room'],
+            ['language' => 'fr', 'text' => 'Chambre'],
+        ];
+        $getText = [Tinebase_Record_PropertyLocalization::class, 'getLocalizedText'];
+
+        // the first language with a text, empty texts don't count
+        self::assertSame('Chambre', $getText($texts, ['fr', 'en']));
+        self::assertSame('Room', $getText($texts, ['de', null, 'en']));
+        // no text in the languages: null or, with anyLanguage, the first text
+        self::assertNull($getText($texts, ['it']));
+        self::assertSame('Room', $getText($texts, ['it'], true));
+        self::assertNull($getText(null, ['de'], true));
+        // records and record sets too
+        $records = new Tinebase_Record_RecordSet(Sales_Model_ProductLocalization::class, [
+            ['language' => 'de', 'text' => 'Zimmer'],
+            ['language' => 'en', 'text' => 'Room'],
+        ], true);
+        self::assertSame('Zimmer', $getText($records, ['de']));
+        self::assertSame('Room', $getText($records->getClone(true)->filter('language', 'en'), ['de'], true));
+    }
 }

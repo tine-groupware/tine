@@ -506,37 +506,8 @@ class Tinebase_Twig
             $locale = Tinebase_Translation::getLocale($locale ?? Tinebase_Core::getLocale());
             $language = $locale->getLanguage();
 
-            if (is_array($records)) {
-                // Find by language in plain array
-                $record = array_filter($records, fn($r) =>
-                    (is_array($r) ? $r[Tinebase_Record_PropertyLocalization::FLD_LANGUAGE] ?? null
-                        : $r->{Tinebase_Record_PropertyLocalization::FLD_LANGUAGE} ?? null) === $language
-                );
-                $record = array_values($record)[0] ?? null;
-
-                // Fallback to 'en'
-                if (!$record) {
-                    $record = array_filter($records, fn($r) =>
-                        (is_array($r) ? $r[Tinebase_Record_PropertyLocalization::FLD_LANGUAGE] ?? null
-                            : $r->{Tinebase_Record_PropertyLocalization::FLD_LANGUAGE} ?? null) === 'en'
-                    );
-                    $record = array_values($record)[0] ?? null;
-                }
-
-                if (!$record) {
-                    return '';
-                }
-
-                return $record[Tinebase_Record_PropertyLocalization::FLD_TEXT] ?? '';
-            }
-
-            $record = $records?->find(Tinebase_Record_PropertyLocalization::FLD_LANGUAGE, $language);
-
-            if (!$record) {
-                $record = $records?->find(Tinebase_Record_PropertyLocalization::FLD_LANGUAGE, 'en');
-            }
-
-            return $record ? $record->{Tinebase_Record_PropertyLocalization::FLD_TEXT} : '';
+            // in the language of the locale, falls back to english
+            return Tinebase_Record_PropertyLocalization::getLocalizedText($records, [$language, 'en']) ?? '';
         }));
         $this->_twigEnvironment->addFunction(new \Twig\TwigFunction('getMimeIconCls', function ($node) {
             // Map MIME types to icon filenames

@@ -1,0 +1,117 @@
+/*
+ * tine Groupware
+ *
+ * @package     Forms
+ * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @author      Tonia Wulff <t.wulff@metaways.de>
+ * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ */
+
+.forms-flag-required {
+  color: #c00;
+  font-weight: bold;
+}
+
+.forms-flag-rules {
+  color: #666;
+  font-size: 0.85em;
+  font-style: italic;
+}
+
+.forms-item-empty,
+.forms-response-empty {
+  color: #888;
+  padding: 20px 0;
+}
+
+// the form (FormFill) in the dialogs: the unchecked boxes are visible on the grey background of the dialog
+.forms-response-fill .form-check-input {
+  border-color: #868e96;
+}
+
+// the tab "Evaluation" of the edit dialog (Tine.Forms.EvaluationPanel): the font size of the other tabs (form fields,
+// the form in the answers) instead of the smaller one of a panel
+.forms-evaluation .x-panel-body {
+  font-size: 12px;
+  padding: 10px 15px;
+}
+
+.forms-evaluation-summary {
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.forms-evaluation-section {
+  border-bottom: 1px solid var(--bs-border-color, #ccc);
+  // like the sections of the form in the answers
+  font-size: 15px;
+  font-weight: bold;
+  margin: 18px 0 6px;
+  padding-bottom: 2px;
+}
+
+.forms-evaluation-item {
+  margin-bottom: 16px;
+}
+
+.forms-evaluation-question {
+  font-weight: bold;
+}
+
+.forms-evaluation-answered {
+  color: var(--bs-secondary-color, #666);
+  font-size: 11px;
+  margin: 2px 0 4px;
+}
+
+// the whole width of the tab: the bars take the space next to the answers, count and percent are aligned in all
+// questions
+.forms-evaluation-rows {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+
+  td {
+    padding: 2px 8px 2px 0;
+    vertical-align: middle;
+  }
+
+  .forms-evaluation-label {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    width: 30%;
+  }
+
+  .forms-evaluation-bar {
+    > div {
+      background-color: var(--bs-secondary-bg, #e9ecef);
+      border-radius: 3px;
+      height: 10px;
+      overflow: hidden;
+
+      > div {
+        background-color: var(--bs-primary, #0d6efd);
+        height: 100%;
+      }
+    }
+  }
+
+  .forms-evaluation-count,
+  .forms-evaluation-percent {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .forms-evaluation-count {
+    width: 4em;
+  }
+
+  .forms-evaluation-percent {
+    width: 5.5em;
+  }
+}
+
+.forms-evaluation-more {
+  display: inline-block;
+  margin-top: 2px;
+}

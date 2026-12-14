@@ -992,8 +992,13 @@ class Tinebase_Record_NewAbstract extends Tinebase_ModelConfiguration_Const impl
             return $template->render($data);
         } else {
             $title = $this->$titleProperty;
-            return $title instanceof Tinebase_Record_RecordSet && is_subclass_of($title->getRecordClassName(), Tinebase_Record_PropertyLocalization::class) ?
-                ($title->find(fn($rec) => $rec->{Tinebase_Record_PropertyLocalization::FLD_LANGUAGE} === Tinebase_Core::getLocale()->getLanguage(), null) ?? $title->find(fn($rec) => $rec->{Tinebase_Record_PropertyLocalization::FLD_LANGUAGE} === 'en', null))?->{Tinebase_Record_PropertyLocalization::FLD_TEXT}
+            // a localized title: in the language of the user, falls back to english
+            return $title instanceof Tinebase_Record_RecordSet
+                && is_subclass_of($title->getRecordClassName(), Tinebase_Record_PropertyLocalization::class)
+                ? Tinebase_Record_PropertyLocalization::getLocalizedText(
+                    $title,
+                    [Tinebase_Core::getLocale()->getLanguage(), 'en']
+                )
                 : $title;
         }
     }

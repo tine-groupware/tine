@@ -148,4 +148,36 @@ abstract class Tinebase_Record_PropertyLocalization extends Tinebase_Record_NewA
         }
         unset($raii);
     }
+
+    /**
+     * the text of a localized property (records or arrays with language and text) in the first of the languages that
+     * has a not empty text - with $anyLanguage the first text of any language after that
+     *
+     * @param iterable<Tinebase_Record_PropertyLocalization|array<string, mixed>>|null $localizations
+     * @param array<string|null> $languages in the order of preference, e.g. [language of the user, 'en']
+     * @return string|null null: no text
+     */
+    public static function getLocalizedText(
+        ?iterable $localizations,
+        array $languages,
+        bool $anyLanguage = false
+    ): ?string {
+        $texts = [];
+        foreach ($localizations ?? [] as $localization) {
+            $language = is_array($localization)
+                ? ($localization[self::FLD_LANGUAGE] ?? null)
+                : $localization->{self::FLD_LANGUAGE};
+            $text = is_array($localization) ? ($localization[self::FLD_TEXT] ?? null) : $localization->{self::FLD_TEXT};
+            if (null !== $language && null !== $text && '' !== (string)$text) {
+                $texts[$language] ??= (string)$text;
+            }
+        }
+
+        foreach ($languages as $language) {
+            if (null !== $language && isset($texts[$language])) {
+                return $texts[$language];
+            }
+        }
+        return $anyLanguage && $texts ? reset($texts) : null;
+    }
 }

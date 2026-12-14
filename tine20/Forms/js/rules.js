@@ -1,0 +1,210 @@
+/*
+ * tine Groupware
+ *
+ * @package     Forms
+ * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @author      Tonia Wulff <t.wulff@metaways.de>
+ * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ */
+
+/**
+ * the rules of the items (visibility = if / required = if), the same as on the server
+ * (Forms_Controller_FormResponse::_isVisible() / _ruleMatches()) - the server decides, the client only shows /
+ * hides the questions while the form is filled in
+ *
+ * items: plain data of Forms_Model_FormItem, answersByItem: item id => plain data of Forms_Model_Answer,
+ * itemTypes: registry itemTypes of Forms (type id => {expectsAnswer, hasChoices, valueField})
+ */
+
+const BOOL_FIELD = 'value_bool'
+const CHOICES_FIELD = 'value_choices'
+
+const isTicked = (value) => value === true || value === 1 || value === '1' || value === 'true'
+
+/**
+ * true / false, null: no value (yes / no of a consent)
+ */
+export const parseBool = (value) => {
+  if (isTicked(value)) {
+    return true
+  }
+  return value === false || value === 0 || value === '0' || value === 'false' ? false : null
+}
+
+/**
+ * whether a consent is answered with yes or no (two checkboxes) instead of a single checkbox - config yes_no of the
+ * item type (like Forms_ItemType_Consent::isYesNo(), a type without it: no)
+ */
+export const isYesNo = (item, itemTypes) => {
+  const definition = itemTypes?.[item?.type]?.config?.yes_no
+  if (!definition) {
+    return false
+  }
+  const value = item.config?.yes_no
+  return value === null || value === undefined || value === '' ? !!definition.default : !!value
+}
+
+/**
+ * the chosen choice ids of an answer (strings, unique)
+ */
+export const getChosenIds = (answer) => {
+  const value = answer?.[CHOICES_FIELD]
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return [...new Set(value.filter((id) => typeof id === 'string' && id !== ''))]
+}
+
+export const expectsAnswer = (item, itemTypes) => !!itemTypes?.[item?.type]?.expectsAnswer
+
+/**
+ * whether the answer of the item is empty (a consent with yes / no: neither, a single checkbox: not ticked)
+ */
+export const isEmpty = (item, answer, itemTypes) => {
+  const valueField = itemTypes?.[item?.type]?.valueField
+  if (!answer || !valueField) {
+    return true
+  }
+  if (valueField === CHOICES_FIELD) {
+    return getChosenIds(answer).length === 0
+  }
+  if (valueField === BOOL_FIELD) {
+    return isYesNo(item, itemTypes) ? parseBool(answer[BOOL_FIELD]) === null : !isTicked(answer[BOOL_FIELD])
+  }
+  const value = answer[valueField]
+  return value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
+}
+
+const getComparableValue = (item, answer, itemTypes) => {
+  const valueField = itemTypes[item.type].valueField
+  if (valueField === CHOICES_FIELD) {
+    return getChosenIds(answer)
+  }
+  if (valueField === BOOL_FIELD) {
+    return isYesNo(item, itemTypes) ? parseBool(answer[BOOL_FIELD]) : isTicked(answer[BOOL_FIELD])
+  }
+  return answer[valueField]
+}
+
+const isNumeric = (value) => (typeof value === 'number' && isFinite(value)) ||
+  (typeof value === 'string' && value.trim() !== '' && isFinite(Number(value)))
+
+const valueEquals = (value, ruleValue) => {
+  if (Array.isArray(value)) {
+    return value.includes(String(ruleValue))
+  }
+  if (typeof value === 'boolean') {
+    return value === ['1', 'true', 'on', 'yes'].includes(String(ruleValue).trim().toLowerCase())
+  }
+  if (isNumeric(value) && isNumeric(ruleValue)) {
+    return Number(value) === Number(ruleValue)
+  }
+  return String(value ?? '').trim().toLowerCase() === String(ruleValue ?? '').trim().toLowerCase()
+}
+
+/**
+ * evaluates the rules of a form for the given answers
+ */
+export class RuleEvaluator {
+  constructor (items, answersByItem, itemTypes) {
+    this.items = items || []
+    this.itemsById = Object.fromEntries(this.items.map((item) => [item.id, item]))
+    this.answersByItem = answersByItem || {}
+    this.itemTypes = itemTypes || {}
+    this.visible = {}
+  }
+
+  isVisible (item) {
+    if (item.id in this.visible) {
+      return this.visible[item.id]
+    }
+    if (item.visibility !== 'if') {
+      return (this.visible[item.id] = true)
+    }
+    // rules in a cycle: not visible
+    this.visible[item.id] = false
+    return (this.visible[item.id] = this.rulesMatch(item) ?? true)
+  }
+
+  isRequired (item) {
+    if (item.required === 'yes') {
+      return true
+    }
+    return item.required === 'if' && !!this.rulesMatch(item)
+  }
+
+  /**
+   * @return {Boolean|null} null: the item has no rules
+   */
+  rulesMatch (item) {
+    const rules = item.rules || []
+    if (rules.length === 0) {
+      return null
+    }
+    const matchAll = item.rule_match === 'all'
+    for (const rule of rules) {
+      const matches = this.ruleMatches(rule)
+      if (matchAll && !matches) {
+        return false
+      }
+      if (!matchAll && matches) {
+        return true
+      }
+    }
+    return matchAll
+  }
+
+  ruleMatches (rule) {
+    const refItem = this.itemsById[rule.item_id]
+    if (!refItem || !expectsAnswer(refItem, this.itemTypes)) {
+      return false
+    }
+    // answers of items that are not shown don't count
+    const answer = this.isVisible(refItem) ? this.answersByItem[refItem.id] : null
+    const empty = isEmpty(refItem, answer, this.itemTypes)
+    const value = empty ? null : getComparableValue(refItem, answer, this.itemTypes)
+    const ruleValue = rule.value
+    const choiceId = rule.choice_id
+
+    switch (rule.operator) {
+      case 'chosen':
+      case 'not_chosen': {
+        // a consent is chosen with yes (ticked), not with no
+        const chosen = !empty && (choiceId
+          ? Array.isArray(value) && value.includes(choiceId)
+          : typeof value !== 'boolean' || value)
+        return rule.operator === 'chosen' ? chosen : !chosen
+      }
+      case 'answered':
+        return !empty
+      case 'not_answered':
+        return empty
+      case 'equals':
+        return !empty && valueEquals(value, choiceId || ruleValue)
+      case 'not_equals':
+        return empty || !valueEquals(value, choiceId || ruleValue)
+      case 'greater_or_equal':
+        return isNumeric(value) && isNumeric(ruleValue) && Number(value) >= Number(ruleValue)
+      case 'less':
+        return isNumeric(value) && isNumeric(ruleValue) && Number(value) < Number(ruleValue)
+    }
+    return false
+  }
+}
+
+/**
+ * the operators that fit the referenced item
+ */
+export const getOperators = (refItem, itemTypes) => {
+  const type = itemTypes?.[refItem?.type]
+  if (!type?.expectsAnswer) {
+    return []
+  }
+  if (type.hasChoices || type.valueField === BOOL_FIELD) {
+    return ['chosen', 'not_chosen']
+  }
+  if (type.valueField === 'value_number') {
+    return ['answered', 'not_answered', 'equals', 'not_equals', 'greater_or_equal', 'less']
+  }
+  return ['answered', 'not_answered', 'equals', 'not_equals']
+}
