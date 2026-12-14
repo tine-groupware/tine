@@ -50,6 +50,6 @@ class Sales_AllTests
 
     public static function estimatedRunTime()
     {
-        return 45;
+        return 190;
     }
 }
