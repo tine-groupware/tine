@@ -333,13 +333,18 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->assertSame(['marked.txt', 'second.txt'], $supportingNames($document), 'stored');
     }
 
+    /**
+     * @param bool $autoInvoice false: an invoice of the contract written by hand (without the billing date of the auto
+     *  invoicing)
+     */
     protected function _createContractInvoice(
         Sales_Model_Customer $customer,
         string $contractId,
         string $positionTitle,
         bool $withPdf,
         bool $positionsFromPreviousInvoicePdf = false,
-        ?string $documentDate = null
+        ?string $documentDate = null,
+        bool $autoInvoice = true
     ): Sales_Model_Document_Invoice {
         $invoice = new Sales_Model_Document_Invoice([
             Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
@@ -347,6 +352,8 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
             Sales_Model_Document_Invoice::FLD_INVOICE_STATUS => Sales_Model_Document_Invoice::STATUS_PROFORMA,
             Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => $customer->postal,
             Sales_Model_Document_Invoice::FLD_DOCUMENT_DATE => new Tinebase_DateTime($documentDate ?? 'now'),
+            Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE =>
+                $autoInvoice ? new Tinebase_DateTime($documentDate ?? 'now') : null,
             Sales_Model_Document_Invoice::FLD_POSITIONS => new Tinebase_Record_RecordSet(Sales_Model_DocumentPosition_Invoice::class, [
                 new Sales_Model_DocumentPosition_Invoice([
                     Sales_Model_DocumentPosition_Invoice::FLD_TITLE => $positionTitle,
@@ -383,9 +390,53 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         );
 
         $copy = Sales_Controller_Document_Invoice::getInstance()->copy($invoice->getId(), persist: true);
+        $copy = Sales_Controller_Document_Invoice::getInstance()->get($copy->getId());
         $this->assertArrayNotHasKey(
             Sales_Model_Document_Invoice::XPROP_POSITIONS_FROM_PREVIOUS_INVOICE_PDF,
-            Sales_Controller_Document_Invoice::getInstance()->get($copy->getId())->xprops()
+            $copy->xprops()
+        );
+        // a copy is written by hand, no auto invoice
+        $this->assertNull($copy->{Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE});
+        $this->assertContains(
+            Sales_Model_Document_Invoice::FLD_AUTO_INVOICE_BILLING_DATE,
+            Sales_Model_Document_Invoice::getConfiguration()->copyOmitFields,
+            'the client copies it'
+        );
+    }
+
+    /**
+     * the auto invoicing takes the positions from the previous invoice: an invoice of the contract written by hand
+     * (e.g. between two runs of the auto invoicing) is none, also not when it is the latest one
+     */
+    public function testFindPreviousInvoiceSkipsInvoicesWrittenByHand(): void
+    {
+        $customer = $this->_createCustomer();
+        $contractId = Sales_Controller_Contract::getInstance()->create(
+            new Sales_Model_Contract(['title' => 'by hand'], true)
+        )->getId();
+        $older = $this->_createContractInvoice($customer, $contractId, 'pos 1', true, false, '2026-03-01');
+        $byHand = $this->_createContractInvoice($customer, $contractId, 'pos 1', true, false, '2026-03-15', false);
+
+        // the next run of the auto invoicing (no invoice yet), the invoice dialog of a new invoice
+        $this->assertSame($older->getId(), Sales_Model_Document_Invoice::findPreviousInvoice($contractId)?->getId());
+        $this->assertSame($older->getId(), $this->_instance->getPreviousInvoice($contractId)['id'] ?? null);
+
+        // the auto invoice after it
+        $current = $this->_createContractInvoice($customer, $contractId, 'pos 1', false, true, '2026-04-01');
+        $this->assertSame(
+            $older->getId(),
+            Sales_Model_Document_Invoice::findPreviousInvoice($contractId, $current->getId())?->getId()
+        );
+        $this->assertSame(
+            $older->getId(),
+            $this->_instance->getPreviousInvoice($contractId, $current->getId())['id'] ?? null
+        );
+        $this->assertSame($current->getId(), Sales_Model_Document_Invoice::findPreviousInvoice($contractId)?->getId());
+
+        // the invoice written by hand itself has the auto invoice before it as previous invoice
+        $this->assertSame(
+            $older->getId(),
+            $this->_instance->getPreviousInvoice($contractId, $byHand->getId())['id'] ?? null
         );
     }
 

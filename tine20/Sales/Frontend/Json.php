@@ -1027,7 +1027,7 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * the previous invoice of the contract (the latest one before the invoice that is not reversed, see
+     * the previous auto invoice of the contract (the latest one before the invoice that is not reversed, see
      * Sales_Model_Document_Invoice::findPreviousInvoice) like getDocument_Invoice, e.g. to show its pdf in the invoice
      * dialog
      *
