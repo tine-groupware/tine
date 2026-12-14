@@ -303,14 +303,44 @@ msgstr "Neuen Link senden"
 msgid "We have sent you a new link. Please check your emails."
 msgstr "Wir haben Ihnen einen neuen Link gesendet. Bitte prüfen Sie Ihre E-Mails."
 
+msgid "Participant list with answers (CSV)"
+msgstr "Teilnehmendenliste mit Antworten (CSV)"
+
+msgid "One row per participant, one column per option they answer"
+msgstr "Eine Zeile je teilnehmender Person, eine Spalte je beantworteter Option"
+
+msgid "Participant list with answers (XLSX)"
+msgstr "Teilnehmendenliste mit Antworten (XLSX)"
+
 msgid "Export Events"
 msgstr "Veranstaltungen exportieren"
+
+msgid "The participant list can only be exported for exactly one event."
+msgstr "Die Teilnehmendenliste kann nur für genau eine Veranstaltung exportiert werden."
+
+msgid "Registration date"
+msgstr "Anmeldedatum"
+
+msgid "Registrant"
+msgstr "Anmeldende Person"
+
+msgid "Registrant E-Mail"
+msgstr "E-Mail der anmeldenden Person"
+
+msgid "Description"
+msgstr "Beschreibung"
+
+msgid "Participants"
+msgstr "Teilnehmende"
 
 msgid "Event Manager | RSS"
 msgstr "Veranstaltungsmanager | RSS"
 
 msgid "All Events in Event Manager"
 msgstr "Alle Veranstaltungen im Veranstaltungsmanager"
+
+msgid "The event should end after the start date"
+msgstr "Die Veranstaltung sollte nach dem Startdatum enden"
 
 msgid "Creating new event from template..."
 msgstr "Neue Veranstaltung aus Vorlage erstellen..."
@@ -340,14 +370,6 @@ msgstr "Eventinformationen"
 
 msgid "This event is a template. Click here to create a new event based on it."
 msgstr "Diese Veranstaltung ist eine Vorlage. Klicken Sie hier, um eine neue Veranstaltung auf dieser Grundlage zu erstellen."
-
-msgid "Registration"
-msgid_plural "Registrations"
-msgstr[0] "Anmeldung"
-msgstr[1] "Anmeldungen"
-
-msgid "The event should end after the start date"
-msgstr "Die Veranstaltung sollte nach dem Startdatum enden"
 
 msgid "Event Options"
 msgstr "Eventoptionen"
@@ -890,9 +912,6 @@ msgstr "Startzeit"
 msgid "End Time"
 msgstr "Endzeit"
 
-msgid "Description"
-msgstr "Beschreibung"
-
 msgid "GENDER_Booked Option"
 msgstr "female"
 
@@ -1055,11 +1074,13 @@ msgstr "Wert"
 msgid "GENDER_Registration"
 msgstr "female"
 
+msgid "Registration"
+msgid_plural "Registrations"
+msgstr[0] "Anmeldung"
+msgstr[1] "Anmeldungen"
+
 msgid "This participant has been registered by another person"
 msgstr "Diese teilnehmende Person wurde von einer anderen Person angemeldet"
-
-msgid "Registrant"
-msgstr "Anmeldende Person"
 
 msgid "Only change this field if someone else is responsible for the registration of the participant"
 msgstr "Ändern Sie dieses Feld nur, wenn eine andere Person für die Anmeldung die teilnehmende Person verantwortlich ist"
@@ -1072,9 +1093,6 @@ msgstr "Wartelistegrund"
 
 msgid "Booked options"
 msgstr "Gebuchte Optionen"
-
-msgid "Registration date"
-msgstr "Anmeldedatum"
 
 msgid "The registrant is the legal guardian of the participant"
 msgstr "Der Anmeldende Person ist der Sorgeberechtigten Person des Teilnehmers."

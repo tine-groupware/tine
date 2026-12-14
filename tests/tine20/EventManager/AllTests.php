@@ -17,6 +17,7 @@ class EventManager_AllTests
         if (Tinebase_Application::getInstance()->isInstalled('EventManager')) {
             $suite->addTestSuite('EventManager_ControllerTest');
             $suite->addTestSuite('EventManager_PublicApiRegistrationTest');
+            $suite->addTestSuite('EventManager_Export_RegistrationListTest');
         }
         return $suite;
     }

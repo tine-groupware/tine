@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <model>EventManager_Model_Event</model>
+    <name>eventmanager_registrations_csv</name>
+    <!-- _('Participant list with answers (CSV)') -->
+    <label>Participant list with answers (CSV)</label>
+    <!-- _('One row per participant, one column per option they answer') -->
+    <description>One row per participant, one column per option they answer</description>
+    <type>export</type>
+    <plugin>EventManager_Export_RegistrationListCsv</plugin>
+    <icon_class>tinebase-action-export-csv</icon_class>
+    <favorite>true</favorite>
+    <order>500</order>
+</config>
