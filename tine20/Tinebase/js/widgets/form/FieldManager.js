@@ -356,6 +356,14 @@ Tine.widgets.form.FieldManager = function() {
                     field.xtype = 'tw-modelpicker';
                     break
                 case 'dynamicRecord':
+                    if (fieldDefinition.uiconfig?.subjectTypes) {
+                        // one user, group or role (uiconfig subjectTypes: type => the value stored for it): the picker
+                        // sets the type field too (config.refModelField, without own control: uiconfig disabled)
+                        field.xtype = 'tw-subjectpicker';
+                        field.types = fieldDefinition.uiconfig.subjectTypes;
+                        field.typeField = fieldDefinition.config.refModelField;
+                        break;
+                    }
                     // NOTE: this editor depends and the className _data_ and therefore can't be assigned statically
                     //       as the editor api (get/setValue) does not know about the record the value comes from
                     //       it's not possible to auto create a editor here

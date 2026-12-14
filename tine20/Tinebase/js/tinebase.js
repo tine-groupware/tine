@@ -332,6 +332,7 @@ require("./widgets/ActivitiesPanel.js");
 require("./widgets/ActivitiesGridPanel.js");
 require("./widgets/PreferenceCombo.js");
 require("./widgets/form/RecordPickerComboBox.js");
+require("./widgets/form/SubjectPicker.js");
 require("./widgets/relation/PickerCombo.js");
 require("./widgets/form/ConfigPanel.js");
 require("./widgets/form/AutoCompleteField.js");
