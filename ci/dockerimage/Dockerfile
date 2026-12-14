@@ -136,47 +136,6 @@ RUN apt-mirror activate \
 
 
 
-FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.4
-ARG APT_MIRROR=""
-COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
-COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
-RUN apt-mirror activate \
- && apt-get update \
- && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC  apt-get -y install lsb-release ca-certificates curl \
- && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
- && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
- && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
- && apt-mirror activate \
- && apt-get update \
- && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
-    php8.4 \
-    php8.4-apcu \
-    php8.4-bcmath \
-    php8.4-curl \
-    php8.4-fpm \
-    php8.4-gd \
-    php8.4-igbinary \
-    php8.4-imagick \
-    php8.4-intl \
-    php8.4-ldap \
-    php8.4-mbstring \
-    php8.4-mysql \
-    php8.4-phpdbg \
-    php8.4-redis \
-    php8.4-soap \
-    php8.4-xml \
-    php8.4-yaml \
-    php8.4-zip \
-    tzdata-legacy \
- && rm -rf /var/lib/apt/lists/* \
- && apt-mirror deactivate \
- && ln -s /etc/php/8.4 /etc/php/default \
- && ln -s /usr/sbin/php-fpm8.4 /usr/sbin/php-fpm \
- && echo "php8.4" > /etc/php/container-php-package-name
-
-
-
-
 FROM ${DOCKER_HUB_PROXY}hairyhenderson/gomplate:stable-alpine AS gomplate
 
 FROM ${PHP_IMAGE} AS base
