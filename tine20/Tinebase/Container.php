@@ -374,6 +374,17 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
      */
     protected function _checkExistence(Tinebase_Model_Container $container)
     {
+        if ($this->_getDuplicate($container)) {
+            throw new Tinebase_Exception_SystemGeneric('The container already exists');
+        }
+    }
+
+    /**
+     * @param Tinebase_Model_Container $container
+     * @return Tinebase_Model_Container|null existing container with the same application, model and name (and owner)
+     */
+    protected function _getDuplicate(Tinebase_Model_Container $container): ?Tinebase_Model_Container
+    {
         $filter = [
             'application_id' => $container->application_id,
             'model' => $container->model,
@@ -382,10 +393,7 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         if (! empty($container->owner)) {
             $filter['owner'] = $container->owner;
         }
-        $existingContainer = $this->_getExistingContainer($filter);
-        if ($existingContainer) {
-            throw new Tinebase_Exception_SystemGeneric('The container already exists');
-        }
+        return $this->_getExistingContainer($filter);
     }
 
     /**
@@ -2406,6 +2414,7 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 if ($record->application_id === $_modification->instance_id) {
                     $record->application_id = Tinebase_Core::getTinebaseId();
                 }
+                $this->_deleteEmptyLocalDuplicate($record);
                 $this->addContainer($record, null, true);
                 break;
 
@@ -2439,6 +2448,31 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 throw new Tinebase_Exception('unknown Tinebase_Model_ModificationLog->change_type: '
                     . $_modification->change_type);
         }
+    }
+
+    /**
+     * the replica might have created a container of the primary itself already, with another id (e.g. a system
+     * container created on first use) - the replicated container would be a duplicate then. such a local container
+     * is deleted if it has no content, so the replication can go on. with content, it stays and the replication
+     * fails as before ("The container already exists").
+     *
+     * @param Tinebase_Model_Container $replicatedContainer
+     * @return void
+     */
+    protected function _deleteEmptyLocalDuplicate(Tinebase_Model_Container $replicatedContainer): void
+    {
+        $duplicate = $this->_getDuplicate($replicatedContainer);
+        if (! $duplicate || $duplicate->getId() === $replicatedContainer->getId() || ! empty($duplicate->content_seq)) {
+            return;
+        }
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
+            Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
+                . ' Deleting local container "' . $duplicate->name . '" (id ' . $duplicate->getId()
+                . ') without content - it is replaced by the replicated container with id '
+                . $replicatedContainer->getId());
+        }
+        $this->deleteContainer($duplicate, true);
     }
 
     /**

@@ -1146,3 +1146,15 @@ msgstr "Aufgaben Typ"
 
 msgid "Emails"
 msgstr "E-Mails"
+
+msgid "Manage scheduler tasks"
+msgstr "Zeitplaner-Aufgaben verwalten"
+
+msgid "Add and edit scheduler tasks."
+msgstr "Zeitplaner-Aufgaben hinzufügen und bearbeiten."
+
+msgid "Manage logs"
+msgstr "Protokolle verwalten"
+
+msgid "Add and delete application logs."
+msgstr "Anwendungsprotokolle hinzufügen und löschen."
