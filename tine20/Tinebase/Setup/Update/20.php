@@ -15,12 +15,17 @@ class Tinebase_Setup_Update_20 extends Setup_Update_Abstract
 {
     protected const RELEASE020_UPDATE000 = __CLASS__ . '::update000';
     protected const RELEASE020_UPDATE001 = __CLASS__ . '::update001';
+    protected const RELEASE020_UPDATE002 = __CLASS__ . '::update002';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_UPDATE          => [
             self::RELEASE020_UPDATE000          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update000',
+            ],
+            self::RELEASE020_UPDATE002          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update002',
             ],
         ],
         self::PRIO_TINEBASE_STRUCTURE       => [
@@ -57,5 +62,20 @@ class Tinebase_Setup_Update_20 extends Setup_Update_Abstract
             $this->setTableVersion('tags_context', 3);
         }
         $this->addApplicationUpdate(Tinebase_Config::APP_NAME, '20.1', self::RELEASE020_UPDATE001);
+    }
+
+    /**
+     * the app Poll is removed (replaced by the app Forms): uninstall it - its tables and data are dropped
+     */
+    public function update002(): void
+    {
+        // schema changes (DDL) must not run inside the open transaction of the update: they would wait for the
+        // metadata locks of that transaction forever
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
+        if (Tinebase_Application::getInstance()->isInstalled('Poll')) {
+            Setup_Controller::getInstance()->uninstallApplications(['Poll']);
+        }
+        $this->addApplicationUpdate(Tinebase_Config::APP_NAME, '20.2', self::RELEASE020_UPDATE002);
     }
 }
