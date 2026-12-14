@@ -30,22 +30,59 @@ describe('mainScreen', () => {
         {text:'Stammdaten', id:'coredata'},
         {text:'Zeiterfassung', id:'timetracker'}
     ];
-    test('all apps', async () => {
-        await page.waitForSelector('.action_menu.application-menu-btn');
-        for (let i = 0; i < Apps.length; i++) {
-            await expect(page).toClick('.action_menu.application-menu-btn');
-            await page.waitForSelector('.popover-body');
-            try {
-                await expect(page).toClick('.application-menu-item__text', {text: Apps[i].text});
-                await page.waitForSelector('#tine-docked-app-'+Apps[i].id);
-            } catch (e) {
-                //console.log('Application ' + Apps[i] + ' isn\'t install');
+    const menuButton = '.action_menu.application-menu-btn';
+
+    // opens the app menu: waits until its button isn't covered (e.g. by the loading mask of an app), clicks it and
+    // waits for the menu items; retries - like lib.openAppMenu() of 2026.11
+    const openAppMenu = async (attempts = 4) => {
+        for (let i = 1; i <= attempts; i++) {
+            const unblocked = await page.evaluate((selector) => {
+                const el = document.querySelector(selector);
+                if (!el) return false;
+                const r = el.getBoundingClientRect();
+                const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                return !!top && (top === el || el.contains(top));
+            }, menuButton);
+            if (unblocked) {
+                await expect(page).toClick(menuButton);
+                try {
+                    await page.waitForSelector('.application-menu-item', {visible: true, timeout: 10000});
+                    return;
+                } catch (e) {
+                    console.warn('openAppMenu: menu did not open (attempt ' + i + ')');
+                }
+            } else {
+                console.warn('openAppMenu: menu button still blocked (attempt ' + i + ')');
             }
+            await page.keyboard.press('Escape').catch(() => {});
+            await page.waitForTimeout(500);
+        }
+        throw new Error('openAppMenu: could not open the application menu');
+    };
+
+    // NOTE: the CI hung after an app was opened: the click on the menu button hit while the app was still loading, the
+    //       menu didn't open and the wait for it (30 s default timeout) let the test run into its timeout - and the
+    //       other tests of the file after it. openAppMenu() waits until the button isn't covered and retries.
+    //       Apps that aren't installed are not in the menu: the test reads the apps of the menu once and opens only
+    //       these (a failed click waited 10 s; closing the menu again with Escape didn't work in the CI).
+    test('all apps', async () => {
+        await page.waitForSelector(menuButton);
+        await openAppMenu();
+        const menuApps = await page.$$eval('.application-menu-item__text',
+            (items) => items.filter((item) => item.offsetParent).map((item) => item.textContent.trim()));
+        for (const [index, app] of Apps.filter((app) => menuApps.includes(app.text)).entries()) {
+            // the click on an app closes the menu
+            if (index > 0) {
+                await openAppMenu();
+            }
+            await expect(page).toClick('.application-menu-item__text', {text: app.text});
+            await page.waitForSelector('#tine-docked-app-' + app.id, {timeout: 30000});
         }
         await expect(page).toClick('#tine-docked-app-addressbook');
         await page.waitForSelector('.tine-bar__active-app' , {text: 'Adressbuch'});
         await lib.makeScreenshot(page, {path: 'screenshots/StandardBedienhinweise/1_standardbedienhinweise_alle_reiter.png'});
-    })
+    // NOTE: opens up to 19 apps - 19 seconds in the CI, the default timeout (60 seconds) is tight on a busy runner
+    }, 120000);
 });
 
 describe('usersettings', () => {
