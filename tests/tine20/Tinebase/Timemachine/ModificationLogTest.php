@@ -731,6 +731,90 @@ class Tinebase_Timemachine_ModificationLogTest extends \PHPUnit\Framework\TestCa
     }
 
     /**
+     * the container of an app that is not installed on the replica is skipped - its creation used to fail with a
+     * foreign key violation (container.application_id) and the replication stopped
+     */
+    public function testContainerReplicationSkipsApplicationNotInstalled()
+    {
+        $instance_seq = Tinebase_Timemachine_ModificationLog::getInstance()->getMaxInstanceSeq();
+        $containerController = Tinebase_Container::getInstance();
+        $container = $containerController->addContainer(new Tinebase_Model_Container([
+            'name' => 'unittest container of an app not installed',
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'sql',
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Calendar')->getId(),
+            'model' => Calendar_Model_Event::class,
+        ]));
+        $containerController->deleteContainer($container->getId());
+
+        $modifications = Tinebase_Timemachine_ModificationLog::getInstance()
+            ->getReplicationModificationsByInstanceSeq($instance_seq)
+            ->filter('record_type', Tinebase_Model_Container::class);
+        static::assertCount(1, $modifications->filter('change_type', Tinebase_Timemachine_ModificationLog::CREATED));
+        static::assertGreaterThan(0,
+            $modifications->filter('change_type', Tinebase_Timemachine_ModificationLog::DELETED)->count());
+
+        // the primary's app is not installed on the replica
+        $notInstalledAppId = sha1('application not installed on the replica');
+        /** @var Tinebase_Model_ModificationLog $mod */
+        foreach ($modifications as $mod) {
+            $value = json_decode($mod->new_value, true);
+            foreach (['diff', 'oldData'] as $key) {
+                if (isset($value[$key]['application_id'])) {
+                    $value[$key]['application_id'] = $notInstalledAppId;
+                }
+            }
+            $mod->new_value = json_encode($value);
+        }
+
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        $containerController->resetClassCache();
+
+        $result = Tinebase_Timemachine_ModificationLog::getInstance()->applyReplicationModLogs($modifications);
+        static::assertTrue($result, 'applyReplicationModLogs failed');
+        static::assertEquals($modifications->getLastRecord()->instance_seq, Tinebase_Application::getInstance()
+            ->getApplicationState('Tinebase', Tinebase_Application::STATE_REPLICATION_MASTER_ID));
+        try {
+            $containerController->get($container->getId(), true);
+            static::fail('container should not be replicated');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
+    /**
+     * a record of an app that is not installed on the replica is skipped - the replication used to stop
+     */
+    public function testReplicationSkipsRecordOfApplicationNotInstalled()
+    {
+        $instance_seq = Tinebase_Timemachine_ModificationLog::getInstance()->getMaxInstanceSeq();
+        Tinebase_Container::getInstance()->addContainer(new Tinebase_Model_Container([
+            'name' => 'unittest record of an app not installed',
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'sql',
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Calendar')->getId(),
+            'model' => Calendar_Model_Event::class,
+        ]));
+        $mod = Tinebase_Timemachine_ModificationLog::getInstance()
+            ->getReplicationModificationsByInstanceSeq($instance_seq)
+            ->filter('change_type', Tinebase_Timemachine_ModificationLog::CREATED)
+            ->getFirstRecord();
+        static::assertNotNull($mod);
+
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+
+        // the primary's app is not installed on the replica
+        $mod->record_type = 'NotInstalledApplication_Model_Record';
+        $result = Tinebase_Timemachine_ModificationLog::getInstance()->applyReplicationModLogs(
+            new Tinebase_Record_RecordSet(Tinebase_Model_ModificationLog::class, [$mod])
+        );
+        static::assertTrue($result, 'applyReplicationModLogs failed');
+        static::assertEquals($mod->instance_seq, Tinebase_Application::getInstance()
+            ->getApplicationState('Tinebase', Tinebase_Application::STATE_REPLICATION_MASTER_ID));
+    }
+
+    /**
      * creates a container (primary), returns its create modlog, rolls it back and creates a container with the same
      * name and another id (replica)
      *
