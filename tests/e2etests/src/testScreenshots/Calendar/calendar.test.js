@@ -154,6 +154,21 @@ describe('editDialog', () => {
     });
 });
 
+// the week of the test event: "Heute" shows the week of today in the time zone of the browser, the event is created
+// today in the time zone of the user (Europe/Berlin) - on Sunday between 23:00 and 24:00 UTC the browser (UTC) is still
+// in the week before (the event is on Monday): then the next week is shown
+const showWeekOfTestEvent = async () => {
+    await expectPuppeteer(page).toClick('.t-app-calendar .tine-mainscreen-centerpanel-west button', {text: 'Heute'});
+    const shown = await page.waitForFunction(() => [...document.querySelectorAll('.t-app-calendar .cal-daysviewpanel-event-body')]
+        .some((el) => el.textContent.trim() === 'Test Event' && el.getBoundingClientRect().width > 0),
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}).catch(() => null);
+    if (!shown) {
+        const next = await page.waitForFunction(() => [...document.querySelectorAll('.t-app-calendar .x-tbar-page-next')]
+            .find((el) => el.getBoundingClientRect().width > 0) || null, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
+        await next.asElement().click();
+    }
+};
+
 describe('context menu', () => {
     test('email', async () => {
         if (appointmentHasConflict) throw new Error('appointment conflict, skipping this test');
@@ -166,8 +181,7 @@ describe('context menu', () => {
         await new Promise(r => setTimeout(r, 2000));
         await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Woche'});
         await new Promise(r => setTimeout(r, 2000));
-        await expectPuppeteer(page).toClick('.t-app-calendar .tine-mainscreen-centerpanel-west button', {text: 'Heute'});
-        await new Promise(r => setTimeout(r, 2000));
+        await showWeekOfTestEvent();
         await lib.clickOnElementWithLabel(page, '.t-app-calendar .cal-daysviewpanel-event-body', 'Test Event', {button: 'right'});
 
         await new Promise(r => setTimeout(r, 1000));
@@ -195,7 +209,7 @@ describe('context menu', () => {
         await page.waitForSelector('.ext-el-mask', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
         await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Woche'});
         await page.waitForSelector('.ext-el-mask', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
-        await expectPuppeteer(page).toClick('.t-app-calendar .tine-mainscreen-centerpanel-west button', {text: 'Heute'});
+        await showWeekOfTestEvent();
         await page.waitForSelector('.ext-el-mask', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
 
         // Wait for the event, right-click it, then select "Termin löschen".
