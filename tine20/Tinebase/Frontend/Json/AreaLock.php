@@ -19,7 +19,14 @@ class Tinebase_Frontend_Json_AreaLock extends  Tinebase_Frontend_Json_Abstract
 {
     public function unlock(string $areaLockName, string $userMfaId, ?string $password = null): array
     {
-        $result = Tinebase_AreaLock::getInstance()->unlock($areaLockName, $userMfaId, $password, Tinebase_Core::getUser());
+        try {
+            $result = Tinebase_AreaLock::getInstance()->unlock($areaLockName, $userMfaId, $password, Tinebase_Core::getUser());
+        } catch (Exception $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' ' . $e->getMessage());
+            }
+            $result = Tinebase_Model_AreaLockState::expired($areaLockName);
+        }
 
         return $this->_recordToJson($result);
     }

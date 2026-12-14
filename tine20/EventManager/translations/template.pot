@@ -299,13 +299,43 @@ msgstr ""
 msgid "We have sent you a new link. Please check your emails."
 msgstr ""
 
+msgid "Participant list with answers (CSV)"
+msgstr ""
+
+msgid "One row per participant, one column per option they answer"
+msgstr ""
+
+msgid "Participant list with answers (XLSX)"
+msgstr ""
+
 msgid "Export Events"
+msgstr ""
+
+msgid "The participant list can only be exported for exactly one event."
+msgstr ""
+
+msgid "Registration date"
+msgstr ""
+
+msgid "Registrant"
+msgstr ""
+
+msgid "Registrant E-Mail"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Participants"
 msgstr ""
 
 msgid "Event Manager | RSS"
 msgstr ""
 
 msgid "All Events in Event Manager"
+msgstr ""
+
+msgid "The event should end after the start date"
 msgstr ""
 
 msgid "Creating new event from template..."
@@ -335,14 +365,6 @@ msgid "Event Information"
 msgstr ""
 
 msgid "This event is a template. Click here to create a new event based on it."
-msgstr ""
-
-msgid "Registration"
-msgid_plural "Registrations"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "The event should end after the start date"
 msgstr ""
 
 msgid "Event Options"
@@ -882,9 +904,6 @@ msgstr ""
 msgid "End Time"
 msgstr ""
 
-msgid "Description"
-msgstr ""
-
 msgid "GENDER_Booked Option"
 msgstr ""
 
@@ -1047,10 +1066,12 @@ msgstr ""
 msgid "GENDER_Registration"
 msgstr ""
 
-msgid "This participant has been registered by another person"
-msgstr ""
+msgid "Registration"
+msgid_plural "Registrations"
+msgstr[0] ""
+msgstr[1] ""
 
-msgid "Registrant"
+msgid "This participant has been registered by another person"
 msgstr ""
 
 msgid "Only change this field if someone else is responsible for the registration of the participant"
@@ -1063,9 +1084,6 @@ msgid "Reason waiting list"
 msgstr ""
 
 msgid "Booked options"
-msgstr ""
-
-msgid "Registration date"
 msgstr ""
 
 msgid "The registrant is the legal guardian of the participant"
