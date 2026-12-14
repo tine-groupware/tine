@@ -20,4 +20,12 @@ declare(strict_types=1);
  */
 class Forms_Controller_ChoiceLocalization extends Tinebase_Controller_Record_PropertyLocalization
 {
+    use Forms_Controller_AclTrait;
+
+    protected function __construct()
+    {
+        parent::__construct();
+        // the texts get the grants of their form (delegated acl)
+        $this->_doContainerACLChecks = true;
+    }
 }

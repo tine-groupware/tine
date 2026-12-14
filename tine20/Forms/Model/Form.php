@@ -14,8 +14,16 @@ declare(strict_types=1);
 
 /**
  * a form: an ordered list of items, belongs to an owner record (e.g. an event) or is a form of the app Forms (in a
- * container, with grants). Forms of owners have no container: they are read / written through
- * their owner only, the json api of Forms works with container grants.
+ * container, with grants). Forms of owners have no container.
+ *
+ * The grants of a form (delegated acl of Tinebase, see Forms_Controller_AclTrait): a form of an owner has the grants
+ * of its owner record (DELEGATED_ACL_FIELD owner_id, a dynamic record), a form of the app the grants of its container
+ * (container fallback). The questions, options, responses and answers delegate their grants to the form.
+ *
+ * An owner app adds its model to the AVAILABLE_MODELS of owner_model, with a system custom field of this model with a
+ * model config hook (Tinebase_Model_CustomField_Config::DEF_HOOK, like Tasks_Controller::timesheetMCHookFun()). The
+ * forms of an owner model that isn't available are denied (only trusted code reads them, see
+ * Forms_Controller::setAclChecks()).
  *
  * owners reference their form as dependent record, e.g.:
  *   TYPE => TYPE_RECORD, CONFIG => [APP_NAME => Forms, MODEL_NAME => Form, DEPENDENT_RECORDS => true,
@@ -51,6 +59,8 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
         self::RECORDS_NAME              => 'Forms', // ngettext('Form', 'Forms', n)
         self::TITLE_PROPERTY            => self::FLD_NAME,
         self::CONTAINER_PROPERTY        => self::FLD_CONTAINER_ID,
+        // forms of an owner: the grants of the owner record - forms of the app: the grants of the container
+        self::DELEGATED_ACL_FIELD       => self::FLD_OWNER_ID,
         self::HAS_PERSONAL_CONTAINER    => true,
         self::CONTAINER_NAME            => 'Form folder',
         self::CONTAINERS_NAME           => 'Form folders', // ngettext('Form folder', 'Form folders', n)
@@ -100,15 +110,25 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
 
         self::FIELDS                    => [
             self::FLD_OWNER_MODEL           => [
-                self::TYPE                      => self::TYPE_STRING,
+                self::TYPE                      => self::TYPE_MODEL,
                 self::LENGTH                    => 255,
+                self::CONFIG                    => [
+                    // the owner apps add their model (see the class comment)
+                    self::AVAILABLE_MODELS          => [],
+                ],
                 self::NULLABLE                  => true,
                 self::DISABLED                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],
             self::FLD_OWNER_ID              => [
-                self::TYPE                      => self::TYPE_STRING,
+                self::TYPE                      => self::TYPE_DYNAMIC_RECORD,
                 self::LENGTH                    => 40,
+                self::CONFIG                    => [
+                    self::REF_MODEL_FIELD           => self::FLD_OWNER_MODEL,
+                    // the id of the owner record (the owner references its form with REF_ID_FIELD owner_id)
+                    self::PERSISTENT                => Tinebase_Model_Converter_DynamicRecord::REFID,
+                ],
+                self::FILTER_DEFINITION         => [self::FILTER => Tinebase_Model_Filter_Id::class],
                 self::NULLABLE                  => true,
                 self::DISABLED                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],

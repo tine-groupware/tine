@@ -131,7 +131,8 @@ class Forms_Frontend_JsonTest extends TestCase
             Forms_Model_Form::FLD_OWNER_ID      => 'test-owner',
         ]);
         try {
-            Forms_Controller_Form::getInstance()->create(new Forms_Model_Form($data));
+            // as owner: without the grants of the owner, the acl denies it already
+            $this->_asOwner(fn() => Forms_Controller_Form::getInstance()->create(new Forms_Model_Form($data)));
             self::fail('form with owner and container accepted');
         } catch (Tinebase_Exception_Record_Validation $e) {
             self::assertStringContainsString('no container', $e->getMessage());

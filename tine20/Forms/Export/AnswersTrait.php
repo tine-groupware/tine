@@ -57,8 +57,8 @@ trait Forms_Export_AnswersTrait
     /**
      * writes the header of the answers (received, from, language, one column per question) and returns the writer of
      * the rows of a chunk of responses (one row per response) for Forms_Controller_Evaluation::walkResponses() /
-     * evaluate(): the rows are written chunk by chunk - Forms checks no access for responses, the grant of the form
-     * is checked (_getExportForm())
+     * evaluate(): the rows are written chunk by chunk - the responses have the grants of their form, the export grant
+     * of the form is checked (_getExportForm())
      *
      * @return callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void
      */

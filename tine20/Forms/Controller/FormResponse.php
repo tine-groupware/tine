@@ -15,8 +15,8 @@ declare(strict_types=1);
 /**
  * controller for the responses to forms
  *
- * the records are read / written through their owner (e.g. a registration), which checks its access rights - any
- * other access gets nothing (see Forms_Controller_OwnedRecordTrait). The models expose no generic json api.
+ * the records get the grants of their form (delegated acl, see Forms_Controller_AclTrait). The models expose no
+ * generic json api.
  *
  * On create / update the answers are checked against the form (see validate()), the copies of question and answer
  * text are written and the places of the chosen choices are booked / released.
@@ -28,7 +28,7 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
 {
     /** @use Tinebase_Controller_SingletonTrait<Forms_Controller_FormResponse> */
     use Tinebase_Controller_SingletonTrait;
-    use Forms_Controller_OwnedRecordTrait;
+    use Forms_Controller_AclTrait;
 
     protected bool $_doValidation = true;
 

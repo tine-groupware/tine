@@ -129,8 +129,8 @@ class Forms_Controller extends Tinebase_Controller_Event
     }
 
     /**
-     * switches the access check of the record controllers of Forms (see Forms_Controller_OwnedRecordTrait), e.g. off
-     * for a migration that creates the forms of the owners
+     * switches the access check of the record controllers of Forms off for trusted code without the grants of the user
+     * (e.g. the page to fill in a form, a migration that creates the forms of the owners) - or on again
      *
      * @return Closure restores the old values
      */
@@ -139,7 +139,9 @@ class Forms_Controller extends Tinebase_Controller_Event
         $controllers = [
             Forms_Controller_Form::getInstance(),
             Forms_Controller_FormItem::getInstance(),
+            Forms_Controller_FormItemLocalization::getInstance(),
             Forms_Controller_Choice::getInstance(),
+            Forms_Controller_ChoiceLocalization::getInstance(),
             Forms_Controller_FormResponse::getInstance(),
             Forms_Controller_Answer::getInstance(),
         ];

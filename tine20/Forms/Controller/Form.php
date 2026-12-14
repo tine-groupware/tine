@@ -15,9 +15,9 @@ declare(strict_types=1);
 /**
  * controller for forms
  *
- * forms of owners (e.g. an event) are read / written through their owner, which checks its access rights - any other
- * access gets nothing. The forms of the app (in a container, no owner) get the container acl of Tinebase (see
- * Forms_Controller_OwnedRecordTrait).
+ * the forms of the app (in a container, no owner) have the grants of their container, the forms of an owner (e.g. an
+ * event) the grants of their owner record - the delegated acl of Tinebase (see Forms_Model_Form and
+ * Forms_Controller_AclTrait).
  *
  * The files of its own forms are record attachments: the files to acknowledge of the form, the uploaded files of a
  * response - with the access rights of the record, deleted with it.
@@ -30,7 +30,7 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
 {
     /** @use Tinebase_Controller_SingletonTrait<Forms_Controller_Form> */
     use Tinebase_Controller_SingletonTrait;
-    use Forms_Controller_OwnedRecordTrait;
+    use Forms_Controller_AclTrait;
 
     /**
      * the constructor
@@ -91,9 +91,38 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
     }
 
     /**
-     * the grant of the current user for an action (get, update, delete, …) on a form of the app - the grants of its
-     * folder (the responses of a form have no own grants). Also while the access checks are switched off (e.g. in the
-     * public api).
+     * the grants of the owner of the stored form: the owner never changes (a client can't move a form to an owner
+     * whose grants it has) - Tinebase would check a new owner like a move (add grant on the new owner, delete grant
+     * on the old one)
+     *
+     * @param Forms_Model_Form $_record
+     * @param Forms_Model_Form $_currentRecord
+     */
+    protected function _updateACLCheck($_record, $_currentRecord)
+    {
+        $_record->{Forms_Model_Form::FLD_OWNER_MODEL} = $_currentRecord->{Forms_Model_Form::FLD_OWNER_MODEL};
+        $_record->{Forms_Model_Form::FLD_OWNER_ID} = $_currentRecord->{Forms_Model_Form::FLD_OWNER_ID};
+        parent::_updateACLCheck($_record, $_currentRecord);
+    }
+
+    /**
+     * runs $fn without the access checks of Forms: the services for the owners of forms (they checked the access) -
+     * see Forms_Controller::setAclChecks()
+     */
+    protected function _asOwner(callable $fn): mixed
+    {
+        $restoreAcl = Forms_Controller::setAclChecks(false);
+        try {
+            return $fn();
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    /**
+     * the grant of the current user for an action (get, update, delete, …) on a form - the grants of its folder or of
+     * its owner record (the responses of a form have no own grants). Also while the access checks are switched off
+     * (e.g. in the public api).
      *
      * @throws Tinebase_Exception_AccessDenied ($throw)
      */

@@ -27,4 +27,17 @@ class Forms_Model_ChoiceLocalization extends Tinebase_Record_PropertyLocalizatio
      * @var Tinebase_ModelConfiguration
      */
     protected static $_configurationObject = null;
+
+    /**
+     * the texts get the grants of their option, that is of its form (see Forms_Controller_AclTrait)
+     *
+     * @param array $_definition
+     */
+    public static function inheritModelConfigHook(array &$_definition)
+    {
+        parent::inheritModelConfigHook($_definition);
+        $_definition[self::DELEGATED_ACL_FIELD] = self::FLD_RECORD_ID;
+        // no account grants of the record: the client uses the grants of the form
+        $_definition[self::JSON_EXPANDER] = null;
+    }
 }

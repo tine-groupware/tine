@@ -89,6 +89,8 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
         self::TITLE_PROPERTY            => self::FLD_LABEL,
         self::DEFAULT_SORT_INFO         => [self::FIELD => self::FLD_SORTING],
         self::IS_DEPENDENT              => true,
+        // the grants of the form (see Forms_Controller_AclTrait)
+        self::DELEGATED_ACL_FIELD       => self::FLD_FORM_ID,
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,
@@ -121,6 +123,9 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
         ],
 
         self::JSON_EXPANDER             => [
+            // no account grants of the record: the client uses the grants of the form (the expansion would read the
+            // form and its folder or owner for the records)
+            Tinebase_Record_Expander::EXPANDER_PROPERTY_CLASSES => null,
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 self::FLD_CHOICES               => [
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
@@ -167,6 +172,9 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::TYPE                      => self::TYPE_LOCALIZED_STRING,
                 self::CONFIG                    => [
                     self::TYPE                      => self::TYPE_FULLTEXT,
+                    // the grants of the form (delegated acl) are checked for the question / option
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                 ],
                 self::QUERY_FILTER              => true,
                 self::NULLABLE                  => true,
@@ -177,6 +185,9 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
                 self::TYPE                      => self::TYPE_LOCALIZED_STRING,
                 self::CONFIG                    => [
                     self::TYPE                      => self::TYPE_FULLTEXT,
+                    // the grants of the form (delegated acl) are checked for the question / option
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                 ],
                 self::NULLABLE                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],

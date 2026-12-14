@@ -133,13 +133,16 @@ trait Forms_AppFormTestTrait
     }
 
     /**
-     * a form of an owner (no container), like the form of an event
+     * a form of an owner (no container), like the form of an event - the default owner model isn't available for the
+     * acl delegation (see Forms_Model_Form): only trusted code gets its records
      */
-    protected function _createOwnerForm(): Forms_Model_Form
-    {
+    protected function _createOwnerForm(
+        string $ownerModel = 'Forms_Test_Owner',
+        string $ownerId = 'test-owner'
+    ): Forms_Model_Form {
         $data = $this->_getAppFormData(null, [
-            Forms_Model_Form::FLD_OWNER_MODEL   => 'Forms_Test_Owner',
-            Forms_Model_Form::FLD_OWNER_ID      => 'test-owner',
+            Forms_Model_Form::FLD_OWNER_MODEL   => $ownerModel,
+            Forms_Model_Form::FLD_OWNER_ID      => $ownerId,
         ]);
         return $this->_asOwner(fn() => Forms_Controller_Form::getInstance()->create(new Forms_Model_Form($data)));
     }
