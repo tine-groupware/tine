@@ -144,6 +144,19 @@ Ext.TabPanel = Ext.extend(Ext.Panel,  {
      */
     enableTabScroll : true,
     /**
+     * @cfg {String} tabOverflow What happens with tabs that don't fit into the strip of this tab panel, whatever the
+     * user chose: <tt>'wrap'</tt> into further lines or <tt>'scroll'</tt> (arrows, mouse wheel, swipe with touch /
+     * trackpad - needs {@link #enableTabScroll}). Defaults to null: the overflow chosen by the user
+     * ({@link #tabOverflowPreference}).
+     */
+    tabOverflow : null,
+    /**
+     * @property tabOverflowPreference 'wrap' (defaults) or 'scroll': the overflow chosen by the user for the tab
+     * panels without an own {@link #tabOverflow}
+     * @type String
+     */
+    tabOverflowPreference : 'wrap',
+    /**
      * @cfg {Number} scrollIncrement The number of pixels to scroll each time a tab scroll button is pressed
      * (defaults to <tt>100</tt>, or if <tt>{@link #resizeTabs} = true</tt>, the calculated tab width).  Only
      * applies when <tt>{@link #enableTabScroll} = true</tt>.
@@ -326,6 +339,13 @@ var tabs = new Ext.TabPanel({
 
         var st = this[this.stripTarget];
 
+        // tabs that don't fit wrap into further lines or scroll (css: x-tab-overflow-wrap / -scroll)
+        this.tabOverflowMode = this.enableTabScroll ? this.getTabOverflow() : 'wrap';
+        if(this.tabOverflowMode == 'wrap'){
+            this.enableTabScroll = false;
+        }
+        st.addClass('x-tab-overflow-' + this.tabOverflowMode);
+
         this.stripWrap = st.createChild({cls:'x-tab-strip-wrap', cn:{
             tag:'ul', cls:'x-tab-strip x-tab-strip-'+this.tabPosition}});
 
@@ -438,8 +458,19 @@ new Ext.TabPanel({
             contextmenu: this.onStripContextMenu
         });
         if(this.enableTabScroll){
-            this.mon(this.strip, 'mousewheel', this.onWheel, this);
+            // NOTE: wheel, not mousewheel - with the horizontal deltas of trackpads, which scroll the strip natively
+            //       (swipe), as touch does
+            this.mon(this.strip, 'wheel', this.onWheel, this);
+            this.mon(this.stripWrap, 'scroll', this.onStripScroll, this, {buffer: 50});
         }
+    },
+
+    /**
+     * @return {String} 'wrap' or 'scroll': the overflow of this tab panel, else the one chosen by the user
+     */
+    getTabOverflow : function(){
+        var mode = this.tabOverflow || this.tabOverflowPreference;
+        return mode == 'scroll' && this.tabPosition == 'top' ? 'scroll' : 'wrap';
     },
 
     // private
@@ -677,6 +708,8 @@ new Ext.TabPanel({
         var el = this.getTabEl(item);
         if(el){
             Ext.fly(el).child('span.x-tab-strip-text', true).innerHTML = item.title;
+            // the tabs may fit / wrap / scroll differently
+            this.delegateUpdates();
         }
     },
 
@@ -704,6 +737,8 @@ new Ext.TabPanel({
     // private
     onResize : function(){
         Ext.TabPanel.superclass.onResize.apply(this, arguments);
+        // the height of the body is the one left by the strip as it is now (wrapped tabs)
+        this.stripHeight = this[this.stripTarget].dom.offsetHeight;
         this.delegateUpdates();
     },
 
@@ -759,6 +794,24 @@ new Ext.TabPanel({
         }
         if(this.enableTabScroll && this.rendered){
             this.autoScrollTabs();
+        }
+        if(this.tabOverflowMode == 'wrap' && this.rendered){
+            this.syncStripHeight();
+        }
+    },
+
+    // private
+    // tabs wrapped into another line or one line less without a resize (tab added, hidden, renamed, ...): the body
+    // gets the height left by the strip
+    syncStripHeight : function(){
+        var h = this[this.stripTarget].dom.offsetHeight;
+        // display:none, or not layed out yet
+        if(!h || this.stripHeight === undefined || h == this.stripHeight){
+            return;
+        }
+        this.stripHeight = h;
+        if(!this.autoHeight && this.lastSize && Ext.isNumber(this.lastSize.height)){
+            this.syncSize();
         }
     },
 
@@ -1005,16 +1058,31 @@ new Ext.TabPanel({
     },
 
     onWheel : function(e){
-        var d = e.getWheelDelta()*this.wheelIncrement*-1;
+        var be = e.browserEvent;
+        // all tabs fit: the wheel scrolls the page / dialog as usual
+        // horizontal (trackpad swipe): the strip scrolls natively, the buttons follow (onStripScroll)
+        if(!this.scrolling || Math.abs(be.deltaX) >= Math.abs(be.deltaY)){
+            return;
+        }
         e.stopEvent();
 
-        var pos = this.getScrollPos(),
-            newpos = pos + d,
+        // a mouse wheel scrolls the tabs sideways - deltaMode 1: lines (firefox), 2: pages
+        var unit = be.deltaMode == 1 ? this.wheelIncrement : (be.deltaMode == 2 ? this.getScrollArea() : 1),
+            pos = this.getScrollPos(),
+            newpos = pos + be.deltaY * unit,
             sw = this.getScrollWidth()-this.getScrollArea();
 
         var s = Math.max(0, Math.min(sw, newpos));
         if(s != pos){
             this.scrollTo(s, false);
+        }
+    },
+
+    // private
+    // the strip was scrolled natively (swipe with touch / trackpad)
+    onStripScroll : function(){
+        if(this.scrolling && this.scrollLeft){
+            this.updateScrollButtons();
         }
     },
 

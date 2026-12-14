@@ -5069,3 +5069,15 @@ msgstr "Generate easy to read download link passwords"
 
 msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
 msgstr "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
+
+msgid "Tabs that do not fit"
+msgstr "Tabs that do not fit"
+
+msgid "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+msgstr "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+
+msgid "Wrap into further lines"
+msgstr "Wrap into further lines"
+
+msgid "Scroll (arrows, mouse wheel, swipe)"
+msgstr "Scroll (arrows, mouse wheel, swipe)"

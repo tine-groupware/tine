@@ -5121,3 +5121,15 @@ msgstr "Leicht lesbare Passwörter für Download-Links erzeugen"
 
 msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
 msgstr "Erzeugte Passwörter für Download-Links bestehen aus durch Bindestriche getrennten Buchstabengruppen, z.B. \"Adgrg-hfner-hndf7\", statt aus zufälligen Zeichen."
+
+msgid "Tabs that do not fit"
+msgstr "Tabs, die nicht in eine Zeile passen"
+
+msgid "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+msgstr "Was mit den Tabs einer Tab-Leiste (z. B. eines Bearbeitungsdialogs) passiert, die nicht in eine Zeile passen."
+
+msgid "Wrap into further lines"
+msgstr "In weitere Zeilen umbrechen"
+
+msgid "Scroll (arrows, mouse wheel, swipe)"
+msgstr "Scrollen (Pfeile, Mausrad, Wischen)"

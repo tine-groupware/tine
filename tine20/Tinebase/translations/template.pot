@@ -5069,3 +5069,15 @@ msgstr ""
 
 msgid "Generated download link passwords consist of groups of letters separated by hyphens, e.g. \"Adgrg-hfner-hndf7\", instead of random characters."
 msgstr ""
+
+msgid "Tabs that do not fit"
+msgstr ""
+
+msgid "What happens with the tabs of a tab panel (e.g. of an edit dialog) that do not fit into one line."
+msgstr ""
+
+msgid "Wrap into further lines"
+msgstr ""
+
+msgid "Scroll (arrows, mouse wheel, swipe)"
+msgstr ""
