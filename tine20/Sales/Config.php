@@ -50,6 +50,10 @@ class Sales_Config extends Tinebase_Config_Abstract
     const CONTRACT_NUMBER_VALIDATION = 'contractNumberValidation';
 
     const DEFAULT_DEBITOR_EDOCUMENT_DISPATCH_TYPE = 'defaultDebitorEDocumentDispatchType';
+    /**
+     * price type (net / gross) of new debitors
+     */
+    public const DEFAULT_DEBITOR_PRICE_TYPE = 'defaultDebitorPriceType';
     const DEFAULT_EDOCUMENT_DISPATCH_DOCUMENT_TYPES = 'defaultEDocumentDispatchDocumentTypes';
 
     const PAYMENT_REMINDER_LEVEL = 'paymentReminderLevel';
@@ -476,6 +480,23 @@ class Sales_Config extends Tinebase_Config_Abstract
             self::SETBYADMINMODULE      => false,
             self::SETBYSETUPMODULE      => false,
             self::DEFAULT_STR           => Sales_Model_EDocument_Dispatch_Email::class,
+        ],
+        self::DEFAULT_DEBITOR_PRICE_TYPE => [
+            //_('Price Type of new Debitors')
+            self::LABEL                 => 'Price Type of new Debitors',
+            //_('The positions of the documents of a debitor show net or gross prices (e.g. business or private customers).')
+            self::DESCRIPTION           => 'The positions of the documents of a debitor show net or gross prices (e.g. business or private customers).',
+            self::TYPE                  => self::TYPE_KEYFIELD,
+            self::OPTIONS               => [
+                'records'                   => [
+                    ['id' => self::PRICE_TYPE_NET,   'value' => 'Net'], //_('Net')
+                    ['id' => self::PRICE_TYPE_GROSS, 'value' => 'Gross'], //_('Gross')
+                ],
+            ],
+            self::CLIENTREGISTRYINCLUDE => true,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => false,
+            self::DEFAULT_STR           => self::PRICE_TYPE_NET,
         ],
         self::DEFAULT_EDOCUMENT_DISPATCH_DOCUMENT_TYPES => [
             self::TYPE                  => self::TYPE_MIXED,
