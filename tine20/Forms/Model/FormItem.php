@@ -226,6 +226,10 @@ class Forms_Model_FormItem extends Tinebase_Record_NewAbstract
             ],
             self::FLD_INDENTATION           => [
                 self::LABEL                     => 'Indentation', // _('Indentation')
+                // the info icon of the field
+                // _('The higher the number, the further the question is indented (1: not indented).')
+                self::DESCRIPTION               =>
+                    'The higher the number, the further the question is indented (1: not indented).',
                 self::TYPE                      => self::TYPE_INTEGER,
                 self::DEFAULT_VAL               => 1,
                 self::UNSIGNED                  => true,

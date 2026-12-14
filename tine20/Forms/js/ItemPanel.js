@@ -134,10 +134,11 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     this.indentationField = this.recordFields.indentation
     this.ruleMatchCombo = this.recordFields.rule_match
     this.rulesGrid = this.createRulesGrid()
+    // "Applies if" (any / all) refers to the conditions above it
     this.rulesContainer = new Ext.Container({
       layout: 'form',
       labelWidth: this.labelWidth,
-      items: [this.ruleMatchCombo, this.rulesGrid]
+      items: [this.rulesGrid, this.ruleMatchCombo]
     })
 
     this.configContainer = new Ext.Container({ layout: 'form', labelWidth: this.labelWidth, defaults: { anchor: '100%' } })
@@ -332,6 +333,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
 
     // edits the text of one language: its language is set in beforeedit
     this.choiceLabelEditor = field('label', { isConfigured: true })
+    // the text of a new option - after Enter the next option is typed in it
+    this.choiceQuickaddField = new Ext.form.TextField()
 
     const grid = new Tine.widgets.grid.QuickaddGridPanel({
       fieldLabel: translate('Answers'),
@@ -359,7 +362,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
         { id: 'sorting', dataIndex: 'sorting', hidden: true, hideable: false },
         column('label', {
           editor: new Ext.grid.GridEditor(this.choiceLabelEditor),
-          quickaddField: new Ext.form.TextField()
+          quickaddField: this.choiceQuickaddField
         }),
         column('price', { width: 90, editor: field('price'), quickaddField: field('price') }),
         column('total_places', {
@@ -407,6 +410,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       record.set('booked_places', 0)
       grid.store.addSorted(record)
       this.commit()
+      // the grid gives the focus back only to records it adds itself: the next option is typed right away
+      _.delay(() => this.choiceQuickaddField.focus(), 100)
       return false
     })
     grid.on('beforeremoverecord', (record) => this.beforeRemoveChoice(record))

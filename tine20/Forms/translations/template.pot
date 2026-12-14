@@ -517,6 +517,9 @@ msgstr ""
 msgid "Indentation"
 msgstr ""
 
+msgid "The higher the number, the further the question is indented (1: not indented)."
+msgstr ""
+
 msgid "Settings"
 msgstr ""
 

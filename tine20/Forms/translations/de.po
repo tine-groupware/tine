@@ -518,6 +518,9 @@ msgstr "Gilt, wenn"
 msgid "Indentation"
 msgstr "Einrückung"
 
+msgid "The higher the number, the further the question is indented (1: not indented)."
+msgstr "Je höher die Zahl, desto weiter ist die Frage eingerückt (1: nicht eingerückt)."
+
 msgid "Settings"
 msgstr "Einstellungen"
 

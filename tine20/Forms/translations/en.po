@@ -518,6 +518,9 @@ msgstr "Applies if"
 msgid "Indentation"
 msgstr "Indentation"
 
+msgid "The higher the number, the further the question is indented (1: not indented)."
+msgstr "The higher the number, the further the question is indented (1: not indented)."
+
 msgid "Settings"
 msgstr "Settings"
 
