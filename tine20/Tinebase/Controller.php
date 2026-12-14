@@ -227,7 +227,11 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         $this->initUser($user);
 
         if (null !== $password) {
-            $this->_updateCredentialCache($user->accountLoginName, $password);
+            // sync clients (WebDAV, ActiveSync) authenticate every request and never get the credential cache cookie,
+            // so their cc is only needed in this request. It must not replace the cc of the web client in the
+            // session: a WebDAV request with basic auth can come with its session cookie (e.g. a calendar attachment
+            // url /webdav/... opened in the browser) - since the session holds only one cc, the web client lost its cc
+            $this->_updateCredentialCache($user->accountLoginName, $password, ! $this->_isSyncClient($accessLog));
         }
 
         $this->_updateAccessLog($user, $accessLog);
@@ -830,10 +834,12 @@ class Tinebase_Controller extends Tinebase_Controller_Event
      * 
      * @param string $loginName
      * @param string $password
+     * @param bool $saveInSession
      */
-    protected function _updateCredentialCache($loginName, $password)
+    protected function _updateCredentialCache($loginName, $password, bool $saveInSession = true)
     {
-        $credentialCache = Tinebase_Auth_CredentialCache::getInstance()->cacheCredentials($loginName, $password);
+        $credentialCache = Tinebase_Auth_CredentialCache::getInstance()->cacheCredentials($loginName, $password,
+            saveInSession: $saveInSession);
         Tinebase_Core::set(Tinebase_Core::USERCREDENTIALCACHE, $credentialCache);
     }
     
