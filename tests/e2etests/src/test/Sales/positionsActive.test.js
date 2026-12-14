@@ -54,13 +54,28 @@ const waitForNetSum = async (expected) => {
     }
 };
 
-const rowCell = (title, column) => global.page.evaluateHandle((gridSelector, title, column) => {
-    const scroller = [...document.querySelectorAll(gridSelector)]
-        .find((el) => el.offsetParent && el.querySelector('.x-grid3-col-title'));
-    const row = [...scroller.querySelectorAll('.x-grid3-row')]
-        .find((r) => r.querySelector('.sales-document-positiongrid-title')?.textContent.trim() === title);
-    return row?.querySelector(`.x-grid3-td-${column}`);
-}, GRID, title, column);
+// clicks a cell of the positions grid where it is now, as soon as nothing covers it (e.g. the backdrop of a closing
+// message box) - the grid renders its rows again now and then (e.g. after the sums are calculated), so a handle of the
+// cell could be detached from the document by the time of the click
+const clickCell = async (title, column, options = {}) => {
+    let center;
+    try {
+        center = await (await global.page.waitForFunction((gridSelector, title, column) => {
+            const scroller = [...document.querySelectorAll(gridSelector)]
+                .find((el) => el.offsetParent && el.querySelector('.x-grid3-col-title'));
+            const row = [...(scroller?.querySelectorAll('.x-grid3-row') || [])]
+                .find((r) => r.querySelector('.sales-document-positiongrid-title')?.textContent.trim() === title);
+            const cell = row?.querySelector(`.x-grid3-td-${column}`);
+            const rect = cell?.getBoundingClientRect();
+            if (!rect) return false;
+            const point = {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+            return cell.contains(document.elementFromPoint(point.x, point.y)) && point;
+        }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, GRID, title, column)).jsonValue();
+    } catch (e) {
+        throw new Error(`the cell "${column}" of the position "${title}" can't be clicked`, {cause: e});
+    }
+    await global.page.mouse.click(center.x, center.y, options);
+};
 
 // opens the invoice as an Ext window (double click on its row)
 const openInvoice = async () => {
@@ -87,7 +102,7 @@ const closeInvoice = () => cancelDialog('.x-window:has(.sales-document-positiong
 
 // a click on the title of an inactive position starts no editor (the inline editor starts delayed)
 const expectNoEditorOn = async (title) => {
-    await (await rowCell(title, 'title')).click();
+    await clickCell(title, 'title');
     await global.page.waitForFunction(() => {
         const grid = Ext.ComponentMgr.all.items.find((c) => c.ddSortCol === 'sorting' && c.rendered && c.getEl().isVisible(true));
         return grid && !grid.delayedEditing;
@@ -99,7 +114,7 @@ const expectNoEditorOn = async (title) => {
 // a click on the title of an active position starts its editor - the counterpart of expectNoEditorOn, which would also
 // pass with a grid that starts no editor at all
 const expectEditorOn = async (title) => {
-    await (await rowCell(title, 'title')).click();
+    await clickCell(title, 'title');
     await global.page.waitForFunction(() => document.activeElement?.closest('.sales-document-positiongrid-title-editor'),
         {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
     await global.page.keyboard.press('Escape');
@@ -114,8 +129,8 @@ const getWindowTitles = () => global.page.evaluate(() => [...document.querySelec
 // a double click on an inactive position opens no position dialog: checked by the dialog of an active position
 // opened after it (the double clicks are handled in their order)
 const expectNoDialogFor = async (inactiveTitle, activeTitle) => {
-    await (await rowCell(inactiveTitle, 'title')).click({count: 2});
-    await (await rowCell(activeTitle, 'title')).click({count: 2});
+    await clickCell(inactiveTitle, 'title', {count: 2});
+    await clickCell(activeTitle, 'title', {count: 2});
     try {
         await global.page.waitForFunction((title) => [...document.querySelectorAll('.x-window .x-window-header-text')]
             .some((el) => el.offsetParent && el.textContent.includes(title)), {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, activeTitle);
@@ -182,13 +197,17 @@ test('with the feature: the first column activates positions, inactive ones are 
     await waitForNetSum('40,00');
 
     await expectNoEditorOn('pos B');
+    // an inline edit ended with a key (Escape) before: the dialog of a position still closes with the first click on
+    // "Abbrechen" - the focus of the dialog doesn't scroll the page and move the dialog under the mouse (Tinebase
+    // accessibility.scss, focus-visible after a key)
+    await expectEditorOn('pos A');
     await expectNoDialogFor('pos B', 'pos C');
 
     // deactivate the heading (no prices: the sum stays) and pos A, activate pos B - the clicks are handled in their order
-    await (await rowCell('heading D', 'active')).click();
-    await (await rowCell('pos A', 'active')).click();
+    await clickCell('heading D', 'active');
+    await clickCell('pos A', 'active');
     await waitForNetSum('30,00');
-    await (await rowCell('pos B', 'active')).click();
+    await clickCell('pos B', 'active');
     await waitForNetSum('50,00');
     state = await getGridState();
     expect(state.rows.map((r) => [r.title, r.inactive])).toEqual([['pos A', true], ['pos B', false], ['pos C', false], ['heading D', true]]);
