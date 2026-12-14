@@ -38,6 +38,12 @@ Ext.extend(Tine.Tinebase.AppTabsPanel, Ext.TabPanel, {
     stateful: true,
     stateEvents: ['add', 'remove', 'tabchange', 'tabsort'],
     stateId: 'tinebase-mainscreen-apptabs',
+
+    /**
+     * the app tabs of the main screen get narrower (TabPanelStripCompressorPlugin) and scroll - whatever the user
+     * chose for the tabs of other tab panels (preference tabOverflow)
+     */
+    tabOverflow: 'scroll',
     
     /**
      * @cfg {Array} of Strings currentTab ids

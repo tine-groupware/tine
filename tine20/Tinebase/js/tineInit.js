@@ -1188,6 +1188,8 @@ Tine.Tinebase.tineInit = {
         Ext.form.NumberField.prototype.decimalSeparator = Tine.Tinebase.registry.get('decimalSeparator');
         Ext.ux.form.NumberField.prototype.thousandSeparator = Tine.Tinebase.registry.get('thousandSeparator');
         Ext.grid.GridView.prototype.resizingStrategy = Tine.Tinebase.registry.peek('preferences')?.get('gridResizingStrategy');
+        // tabs that don't fit into the strip of tab panels: wrap / scroll
+        Ext.TabPanel.prototype.tabOverflowPreference = Tine.Tinebase.registry.peek('preferences')?.get('tabOverflow') || 'wrap';
 
         formatMessage.setup({
             locale: Tine.Tinebase.registry.get('locale').locale || 'en'
@@ -1321,6 +1323,10 @@ Tine.Tinebase.tineInit = {
                     clearCache: key == 'locale'
                 });
 
+                break;
+            case 'tabOverflow':
+                // tab panels rendered from now on
+                Ext.TabPanel.prototype.tabOverflowPreference = newValue;
                 break;
         }
     },
