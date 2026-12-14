@@ -120,6 +120,82 @@ class Forms_Controller_FormResponseTest extends TestCase
         self::assertSame('HH-AB 123', $this->_getAnswer($response, 'car')->{Forms_Model_Answer::FLD_VALUE_TEXT});
     }
 
+    /**
+     * a consent answered with yes or no (the default, e.g. for the GDPR): no is an answer, but only yes is chosen and
+     * gives a required consent
+     */
+    public function testConsentWithYesOrNo(): void
+    {
+        foreach (['photos', 'newsletter', 'names'] as $key) {
+            $this->_ids[$key] = Tinebase_Record_Abstract::generateUID();
+        }
+        $label = fn(string $de) => [['language' => 'de', 'text' => $de]];
+        $form = Forms_Controller_Form::getInstance()->create(new Forms_Model_Form([
+            Forms_Model_Form::FLD_OWNER_MODEL => 'Forms_Test_Owner',
+            Forms_Model_Form::FLD_OWNER_ID    => 'test-owner',
+            Forms_Model_Form::FLD_ITEMS       => [[
+                'id' => $this->_ids['photos'], Forms_Model_FormItem::FLD_SORTING => 1,
+                Forms_Model_FormItem::FLD_TYPE => Forms_Model_FormItem::TYPE_CONSENT,
+                Forms_Model_FormItem::FLD_LABEL => $label('Fotos dürfen veröffentlicht werden'),
+                Forms_Model_FormItem::FLD_REQUIRED => Forms_Model_FormItem::REQUIRED_YES,
+            ], [
+                'id' => $this->_ids['newsletter'], Forms_Model_FormItem::FLD_SORTING => 2,
+                Forms_Model_FormItem::FLD_TYPE => Forms_Model_FormItem::TYPE_CONSENT,
+                Forms_Model_FormItem::FLD_LABEL => $label('Newsletter'),
+            ], [
+                'id' => $this->_ids['names'], Forms_Model_FormItem::FLD_SORTING => 3,
+                Forms_Model_FormItem::FLD_TYPE => Forms_Model_FormItem::TYPE_SHORT_TEXT,
+                Forms_Model_FormItem::FLD_LABEL => $label('Namen auf den Fotos'),
+                Forms_Model_FormItem::FLD_REQUIRED => Forms_Model_FormItem::REQUIRED_YES,
+                Forms_Model_FormItem::FLD_VISIBILITY => Forms_Model_FormItem::VISIBILITY_IF,
+                Forms_Model_FormItem::FLD_RULES => [[
+                    Forms_Model_Rule::FLD_ITEM_ID => $this->_ids['photos'],
+                    Forms_Model_Rule::FLD_OPERATOR => Forms_Model_Rule::OPERATOR_CHOSEN,
+                ]],
+            ]],
+        ]));
+        $form = Forms_Controller_Form::getInstance()->getExpandedForm($form->getId());
+        /** @var Forms_ItemType_Consent $type */
+        $type = Forms_ItemType_Abstract::getInstance(Forms_Model_FormItem::TYPE_CONSENT);
+        self::assertTrue($type->isYesNo($form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['photos'])));
+        self::assertSame(
+            ['type' => 'bool', 'default' => true],
+            $type->toArray()['config'][Forms_ItemType_Consent::CONFIG_YES_NO],
+            'the default for the editor and the page to fill in'
+        );
+
+        // neither yes nor no: not answered
+        $notAnswered = $this->_getValidationErrors($form, []);
+        self::assertSame([$this->_ids['photos']], array_keys($notAnswered));
+        self::assertSame([$this->_ids['photos']], array_keys($this->_getValidationErrors($form, [
+            'photos' => [Forms_Model_Answer::FLD_VALUE_BOOL => null],
+        ])));
+
+        // no is an answer, but a required consent is given with yes only
+        $errors = $this->_getValidationErrors($form, ['photos' => [Forms_Model_Answer::FLD_VALUE_BOOL => '0']]);
+        self::assertSame([$this->_ids['photos']], array_keys($errors));
+        self::assertNotSame($notAnswered[$this->_ids['photos']], $errors[$this->_ids['photos']]);
+
+        // yes shows the question with its rule ("chosen"), no of the optional consent is an answer
+        self::assertSame([$this->_ids['names']], array_keys($this->_getValidationErrors($form, [
+            'photos' => [Forms_Model_Answer::FLD_VALUE_BOOL => true],
+        ])));
+        $response = $this->_createResponse($form, [
+            'photos'     => [Forms_Model_Answer::FLD_VALUE_BOOL => true],
+            'newsletter' => [Forms_Model_Answer::FLD_VALUE_BOOL => '0'],
+            'names'      => [Forms_Model_Answer::FLD_VALUE_TEXT => 'Anna, Ben'],
+        ]);
+        self::assertSame('Ja', $this->_getAnswer($response, 'photos')->{Forms_Model_Answer::FLD_VALUE_LABEL});
+        $newsletter = $this->_getAnswer($response, 'newsletter');
+        self::assertFalse((bool)$newsletter->{Forms_Model_Answer::FLD_VALUE_BOOL});
+        self::assertNotNull($newsletter->{Forms_Model_Answer::FLD_VALUE_BOOL});
+        self::assertSame('Nein', $newsletter->{Forms_Model_Answer::FLD_VALUE_LABEL});
+        self::assertSame(
+            ['Ja', 'Nein', 'Anna, Ben'],
+            array_column(Forms_Controller_FormResponse::getInstance()->getAnswerList($response), 'value')
+        );
+    }
+
     public function testPlaces(): void
     {
         $form = $this->_createForm();
@@ -737,6 +813,8 @@ class Forms_Controller_FormResponseTest extends TestCase
             Forms_Model_FormItem::FLD_TYPE => Forms_Model_FormItem::TYPE_CONSENT,
             Forms_Model_FormItem::FLD_LABEL => $label('Einverstanden', 'Agreed'),
             Forms_Model_FormItem::FLD_REQUIRED => Forms_Model_FormItem::REQUIRED_YES,
+            // a single checkbox that has to be ticked (terms)
+            Forms_Model_FormItem::FLD_CONFIG => [Forms_ItemType_Consent::CONFIG_YES_NO => false],
         ]];
         if ($withFileItems) {
             $items[] = [

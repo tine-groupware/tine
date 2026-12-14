@@ -1,11 +1,18 @@
-import { RuleEvaluator, getChosenIds, getOperators, isEmpty } from 'Forms/rules'
+import { RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool } from 'Forms/rules'
 
 const itemTypes = {
   section: { expectsAnswer: false, hasChoices: false, valueField: null },
   short_text: { expectsAnswer: true, hasChoices: false, valueField: 'value_text' },
   number: { expectsAnswer: true, hasChoices: false, valueField: 'value_number' },
   single_choice: { expectsAnswer: true, hasChoices: true, valueField: 'value_choices' },
-  consent: { expectsAnswer: true, hasChoices: false, valueField: 'value_bool' }
+  // like the registry: answered with yes / no by default
+  consent: {
+    expectsAnswer: true,
+    hasChoices: false,
+    valueField: 'value_bool',
+    config: { yes_no: { type: 'bool', default: true } }
+  },
+  file_ack: { expectsAnswer: true, hasChoices: false, valueField: 'value_bool', config: { node_id: { type: 'file' } } }
 }
 
 // room (single / double), car (visible if double), parking (required if car answered),
@@ -39,7 +46,12 @@ const items = [
   },
   { id: 'a', type: 'short_text', visibility: 'if', rules: [{ item_id: 'b', operator: 'not_answered' }] },
   { id: 'b', type: 'short_text', visibility: 'if', rules: [{ item_id: 'a', operator: 'not_answered' }] },
-  { id: 'consent', type: 'consent', visibility: 'always' },
+  // a single checkbox to tick
+  { id: 'consent', type: 'consent', visibility: 'always', config: { yes_no: false } },
+  // yes or no (the default)
+  { id: 'photos', type: 'consent', visibility: 'always' },
+  { id: 'photoNames', type: 'short_text', visibility: 'if', rules: [{ item_id: 'photos', operator: 'chosen' }] },
+  { id: 'terms', type: 'file_ack', visibility: 'always' },
   {
     id: 'thanks',
     type: 'short_text',
@@ -85,6 +97,21 @@ describe('Forms rules', () => {
   it('treats a not ticked consent as not chosen, rules to items without answers never match', () => {
     expect(evaluate({ consent: { value_bool: false } }).isVisible(byId('thanks'))).toBe(false)
     expect(evaluate({ consent: { value_bool: '1' } }).isVisible(byId('thanks'))).toBe(true)
+  })
+
+  it('answers a consent with yes or no: no is an answer, but only yes is chosen', () => {
+    expect(isYesNo(byId('photos'), itemTypes)).toBe(true)
+    expect(isYesNo(byId('consent'), itemTypes)).toBe(false)
+    // a file to acknowledge has no such config
+    expect(isYesNo(byId('terms'), itemTypes)).toBe(false)
+    expect(isEmpty(byId('photos'), { value_bool: false }, itemTypes)).toBe(false)
+    expect(isEmpty(byId('photos'), { value_bool: '0' }, itemTypes)).toBe(false)
+    expect(isEmpty(byId('photos'), { value_bool: null }, itemTypes)).toBe(true)
+    expect(isEmpty(byId('terms'), { value_bool: false }, itemTypes)).toBe(true)
+    expect(evaluate({ photos: { value_bool: true } }).isVisible(byId('photoNames'))).toBe(true)
+    expect(evaluate({ photos: { value_bool: false } }).isVisible(byId('photoNames'))).toBe(false)
+    expect(evaluate({ photos: { value_bool: null } }).isVisible(byId('photoNames'))).toBe(false)
+    expect([true, '1', false, 0, 'false', null, ''].map(parseBool)).toEqual([true, true, false, false, false, null, null])
   })
 
   it('has helpers for the answers and the rule editor', () => {

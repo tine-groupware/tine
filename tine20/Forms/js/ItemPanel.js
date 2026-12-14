@@ -23,7 +23,8 @@ const getConfigLabels = () => ({
   min_choices: translate('Minimum number of chosen options'),
   max_choices: translate('Maximum number of chosen options'),
   node_id: translate('File'),
-  with_time: translate('With time')
+  with_time: translate('With time'),
+  yes_no: translate('Answer with yes or no (two checkboxes)')
 })
 
 const localCombo = (config, data) => new Ext.form.ComboBox({
@@ -467,6 +468,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
         field = new Ext.form.TextField({ fieldLabel: labels[key] || key, listeners: { change: onChange } })
       }
       field.configKey = key
+      field.configDefault = def.default
       this.configFields[key] = field
       this.configContainer.add(field)
     })
@@ -514,6 +516,9 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     _.forEach(this.configFields, (field, key) => {
       if (field.isFileField) {
         field.setFileValue(config)
+      } else if (field instanceof Ext.form.Checkbox) {
+        // not set (e.g. a question saved without the setting): the default of the type, like the server
+        field.setValue(config?.[key] ?? field.configDefault ?? false)
       } else {
         field.setValue(config?.[key] ?? '')
       }

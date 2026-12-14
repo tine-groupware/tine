@@ -37,7 +37,7 @@ class Forms_ItemType_FileUpload extends Forms_ItemType_Abstract
      */
     public function toText(Forms_Model_FormItem $item, Forms_Model_Answer $answer, string $language): string
     {
-        if ($this->isEmpty($answer)) {
+        if ($this->isEmpty($answer, $item)) {
             return '';
         }
         return (string)($answer->{Forms_Model_Answer::FLD_VALUE_LABEL}

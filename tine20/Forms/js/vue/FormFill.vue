@@ -19,7 +19,7 @@
       :style="{ marginLeft: (getIndentation(item) - 1) * 2 + 'em' }"
     >
       <h5 v-if="item.type === 'section'" class="forms-fill-section">{{ getLabel(item) }}</h5>
-      <div v-else-if="!isCheckType(item)" class="forms-fill-label">
+      <div v-else-if="!isCheckType(item) || isYesNo(item)" class="forms-fill-label">
         {{ getLabel(item) }}<span v-if="isRequired(item)" class="forms-fill-required"> *</span>
       </div>
       <MarkdownRenderer v-if="getDescription(item)" :content="getDescription(item)" class="forms-fill-description" />
@@ -113,7 +113,23 @@
             {{ item.config.file_name || formatMessage('Download file') }}
           </BButton>
         </div>
-        <div class="form-check">
+        <!-- yes or no (e.g. consents of the GDPR): two checkboxes, ticking one unticks the other, none = no answer -->
+        <div v-if="isYesNo(item)" class="forms-fill-yes-no">
+          <div v-for="option in [true, false]" :key="String(option)" class="form-check form-check-inline">
+            <input
+              :id="domId(option ? 'yes' : 'no', item.id)"
+              :checked="state[item.id].value_bool === option"
+              class="form-check-input"
+              type="checkbox"
+              :disabled="disabled"
+              @change="(event) => { state[item.id].value_bool = event.target.checked ? option : null; onChange(item) }"
+            >
+            <label class="form-check-label" :for="domId(option ? 'yes' : 'no', item.id)">
+              {{ option ? formatMessage('Yes') : formatMessage('No') }}
+            </label>
+          </div>
+        </div>
+        <div v-else class="form-check">
           <input
             :id="domId('check', item.id)"
             v-model="state[item.id].value_bool"
@@ -162,7 +178,7 @@ import { computed, inject, reactive, ref, watch, nextTick, useId } from 'vue'
 import { BButton, BFormInput, BFormSelect, BFormTextarea } from 'bootstrap-vue-next'
 import MarkdownRenderer from '../../../Tinebase/js/MarkdownRenderer.vue'
 import { getText as getLocalizedText } from '../localized'
-import { getChosenIds } from '../rules'
+import { getChosenIds, isYesNo as isYesNoItem } from '../rules'
 import {
   createAnswerState, createEvaluator, getSortedChoices, getStoredChoiceIds, getVisibleItems, isChoiceFull,
   toAnswers, validate as validateAnswers
@@ -250,6 +266,7 @@ const getDescription = (item) => getText(item.description)
 const getIndentation = (item) => Math.min(Math.max(parseInt(item.indentation, 10) || 1, 1), 5)
 const isRequired = (item) => evaluator.value.isRequired(item)
 const isCheckType = (item) => item.type === 'consent' || item.type === 'file_ack'
+const isYesNo = (item) => isYesNoItem(item, props.itemTypes)
 const getChoices = (item) => getSortedChoices(item)
 const getMaxLength = (item) => Number(item.config?.max_length) || (item.type === 'short_text' ? 255 : 16383)
 const isChosen = (item, choice) => getChosenIds(state[item.id]).includes(choice.id)

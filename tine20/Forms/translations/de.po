@@ -154,6 +154,9 @@ msgstr "Diese Antwort gehört nicht zum Formular."
 msgid "Please answer this question."
 msgstr "Bitte beantworten Sie diese Frage."
 
+msgid "Please give your consent to send the form."
+msgstr "Bitte stimmen Sie zu, um das Formular zu senden."
+
 #, python-format, php-format
 msgid "There are no places left for \"%s\"."
 msgstr "Für \"%s\" sind keine Plätze mehr frei."
@@ -263,6 +266,9 @@ msgstr "Datei"
 
 msgid "With time"
 msgstr "Mit Uhrzeit"
+
+msgid "Answer with yes or no (two checkboxes)"
+msgstr "Mit Ja oder Nein beantworten (zwei Kontrollkästchen)"
 
 msgid "Select a question on the left or add a new one."
 msgstr "Wählen Sie links eine Frage aus oder fügen Sie eine neue hinzu."

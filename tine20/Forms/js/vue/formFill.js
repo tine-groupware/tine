@@ -15,7 +15,7 @@
  * errors before sending.
  */
 
-import { RuleEvaluator, getChosenIds, isEmpty } from '../rules'
+import { RuleEvaluator, getChosenIds, isEmpty, isYesNo, parseBool } from '../rules'
 
 export const getSortedItems = (form) => [...(form?.items || [])]
   .sort((a, b) => (a.sorting || 0) - (b.sorting || 0))
@@ -45,7 +45,8 @@ export const createAnswerState = (form, answers, itemTypes) => {
       value_text: answer.value_text ?? '',
       value_number: answer.value_number ?? '',
       value_choices: getChosenIds(answer),
-      value_bool: [true, 1, '1', 'true'].includes(answer.value_bool),
+      // a consent with yes / no: true / false / null (not answered), a single checkbox: ticked
+      value_bool: isYesNo(item, itemTypes) ? parseBool(answer.value_bool) : parseBool(answer.value_bool) === true,
       value_node_id: answer.value_node_id || null,
       value_label: answer.value_label || null
     }
@@ -144,6 +145,11 @@ export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds 
       if (evaluator.isRequired(item)) {
         errors[item.id] = formatMessage('Please answer this question.')
       }
+      continue
+    }
+    // a required consent is given with yes only - no is an answer, but the form can't be sent with it
+    if (isYesNo(item, itemTypes) && parseBool(values.value_bool) === false && evaluator.isRequired(item)) {
+      errors[item.id] = formatMessage('Please give your consent to send the form.')
       continue
     }
     switch (item.type) {

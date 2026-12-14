@@ -25,7 +25,7 @@ class Forms_ItemType_Section extends Forms_ItemType_Abstract
         return null;
     }
 
-    public function isEmpty(Forms_Model_Answer $answer): bool
+    public function isEmpty(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): bool
     {
         return true;
     }

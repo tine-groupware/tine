@@ -30,12 +30,12 @@ class Forms_ItemType_SingleChoice extends Forms_ItemType_Abstract
         return true;
     }
 
-    public function isEmpty(Forms_Model_Answer $answer): bool
+    public function isEmpty(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): bool
     {
         return count(static::getChosenIds($answer)) === 0;
     }
 
-    public function getComparableValue(Forms_Model_Answer $answer): mixed
+    public function getComparableValue(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): mixed
     {
         return static::getChosenIds($answer);
     }

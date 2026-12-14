@@ -8,7 +8,13 @@ const itemTypes = {
   number: { expectsAnswer: true, hasChoices: false, valueField: 'value_number' },
   single_choice: { expectsAnswer: true, hasChoices: true, valueField: 'value_choices' },
   multi_choice: { expectsAnswer: true, hasChoices: true, valueField: 'value_choices' },
-  consent: { expectsAnswer: true, hasChoices: false, valueField: 'value_bool' },
+  // like the registry: answered with yes / no by default
+  consent: {
+    expectsAnswer: true,
+    hasChoices: false,
+    valueField: 'value_bool',
+    config: { yes_no: { type: 'bool', default: true } }
+  },
   file_upload: { expectsAnswer: true, hasChoices: false, valueField: 'value_node_id' },
   date: { expectsAnswer: true, hasChoices: false, valueField: 'value_text' }
 }
@@ -37,7 +43,8 @@ const form = {
     },
     { id: 'nights', type: 'number', required: 'no', config: { min: 1, max: 14, integer: true }, sorting: 4 },
     { id: 'extras', type: 'multi_choice', config: { max_choices: 1 }, sorting: 5, choices: [{ id: 'a' }, { id: 'b' }] },
-    { id: 'consent', type: 'consent', required: 'yes', sorting: 6 },
+    // a single checkbox to tick
+    { id: 'consent', type: 'consent', required: 'yes', config: { yes_no: false }, sorting: 6 },
     { id: 'upload', type: 'file_upload', sorting: 7 }
   ]
 }
@@ -100,6 +107,32 @@ describe('Forms public form', () => {
     expect(validate(form, state, itemTypes, t).nights).toBe('Please enter a number of at most 14.')
     state.nights.value_number = 'x'
     expect(validate(form, state, itemTypes, t).nights).toBe('Please enter a number.')
+  })
+
+  it('answers a consent with yes or no - no is an answer, none is not, a required one needs yes', () => {
+    const gdprForm = {
+      id: 'gdpr',
+      items: [
+        { id: 'photos', type: 'consent', required: 'yes', sorting: 1 },
+        { id: 'newsletter', type: 'consent', sorting: 2 }
+      ]
+    }
+    const state = createAnswerState(gdprForm, [{ item_id: 'newsletter', value_bool: '0' }], itemTypes)
+    expect(state.photos.value_bool).toBe(null)
+    expect(state.newsletter.value_bool).toBe(false)
+    expect(validate(gdprForm, state, itemTypes, t)).toEqual({ photos: 'Please answer this question.' })
+    expect(toAnswers(gdprForm, state, itemTypes)).toEqual([{ item_id: 'newsletter', value_bool: false }])
+
+    // no is an answer, but a required consent is given with yes only
+    state.photos.value_bool = false
+    expect(validate(gdprForm, state, itemTypes, t)).toEqual({ photos: 'Please give your consent to send the form.' })
+    expect(toAnswers(gdprForm, state, itemTypes)).toEqual([
+      { item_id: 'photos', value_bool: false },
+      { item_id: 'newsletter', value_bool: false }
+    ])
+
+    state.photos.value_bool = true
+    expect(validate(gdprForm, state, itemTypes, t)).toEqual({})
   })
 
   it('knows full choices - a stored choice stays possible', () => {

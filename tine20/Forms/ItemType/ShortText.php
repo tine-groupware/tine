@@ -41,7 +41,7 @@ class Forms_ItemType_ShortText extends Forms_ItemType_Abstract
         ];
     }
 
-    public function getComparableValue(Forms_Model_Answer $answer): mixed
+    public function getComparableValue(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): mixed
     {
         return trim((string)$answer->{Forms_Model_Answer::FLD_VALUE_TEXT});
     }

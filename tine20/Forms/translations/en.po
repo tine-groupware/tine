@@ -154,6 +154,9 @@ msgstr "This answer does not belong to the form."
 msgid "Please answer this question."
 msgstr "Please answer this question."
 
+msgid "Please give your consent to send the form."
+msgstr "Please give your consent to send the form."
+
 #, python-format, php-format
 msgid "There are no places left for \"%s\"."
 msgstr "There are no places left for \"%s\"."
@@ -263,6 +266,9 @@ msgstr "File"
 
 msgid "With time"
 msgstr "With time"
+
+msgid "Answer with yes or no (two checkboxes)"
+msgstr "Answer with yes or no (two checkboxes)"
 
 msgid "Select a question on the left or add a new one."
 msgstr "Select a question on the left or add a new one."

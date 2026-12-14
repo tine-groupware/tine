@@ -153,6 +153,9 @@ msgstr ""
 msgid "Please answer this question."
 msgstr ""
 
+msgid "Please give your consent to send the form."
+msgstr ""
+
 #, python-format, php-format
 msgid "There are no places left for \"%s\"."
 msgstr ""
@@ -261,6 +264,9 @@ msgid "File"
 msgstr ""
 
 msgid "With time"
+msgstr ""
+
+msgid "Answer with yes or no (two checkboxes)"
 msgstr ""
 
 msgid "Select a question on the left or add a new one."

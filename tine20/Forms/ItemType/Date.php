@@ -35,7 +35,7 @@ class Forms_ItemType_Date extends Forms_ItemType_Abstract
         ];
     }
 
-    public function getComparableValue(Forms_Model_Answer $answer): mixed
+    public function getComparableValue(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): mixed
     {
         $value = trim((string)$answer->{Forms_Model_Answer::FLD_VALUE_TEXT});
         return '' === $value ? null : $value;
@@ -43,7 +43,7 @@ class Forms_ItemType_Date extends Forms_ItemType_Abstract
 
     public function validate(Forms_Model_FormItem $item, Forms_Model_Answer $answer): ?string
     {
-        $value = $this->getComparableValue($answer);
+        $value = $this->getComparableValue($answer, $item);
         $withTime = (bool)$this->getConfigValue($item, self::CONFIG_WITH_TIME);
         $date = null === $value ? null : $this->_parse($value, $withTime);
         if (null === $date) {
@@ -58,7 +58,7 @@ class Forms_ItemType_Date extends Forms_ItemType_Abstract
 
     public function toText(Forms_Model_FormItem $item, Forms_Model_Answer $answer, string $language): string
     {
-        $value = $this->getComparableValue($answer);
+        $value = $this->getComparableValue($answer, $item);
         $withTime = (bool)$this->getConfigValue($item, self::CONFIG_WITH_TIME);
         $date = null === $value ? null : $this->_parse($value, $withTime);
         if (null === $date) {

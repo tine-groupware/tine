@@ -38,7 +38,7 @@ class Forms_ItemType_Number extends Forms_ItemType_Abstract
         ];
     }
 
-    public function getComparableValue(Forms_Model_Answer $answer): mixed
+    public function getComparableValue(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): mixed
     {
         $value = $answer->{Forms_Model_Answer::FLD_VALUE_NUMBER};
         return is_numeric($value) ? (float)$value : null;
@@ -67,7 +67,7 @@ class Forms_ItemType_Number extends Forms_ItemType_Abstract
 
     public function toText(Forms_Model_FormItem $item, Forms_Model_Answer $answer, string $language): string
     {
-        $value = $this->getComparableValue($answer);
+        $value = $this->getComparableValue($answer, $item);
         if (null === $value) {
             return '';
         }

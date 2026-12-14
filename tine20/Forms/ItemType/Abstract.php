@@ -98,16 +98,29 @@ abstract class Forms_ItemType_Abstract
         return $this->getConfigDefinition()[$key]['default'] ?? null;
     }
 
-    public function isEmpty(Forms_Model_Answer $answer): bool
+    /**
+     * @param Forms_Model_FormItem|null $item the question - answers may depend on its settings (consent: yes / no)
+     */
+    public function isEmpty(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): bool
     {
         $value = $answer->{$this->getValueField()};
         return null === $value || '' === $value || (is_string($value) && '' === trim($value));
     }
 
     /**
-     * the value for rules with equals / greater_or_equal / ...
+     * whether the (not empty) answer fulfills a required question - a consent only with yes
      */
-    public function getComparableValue(Forms_Model_Answer $answer): mixed
+    public function isRequiredFulfilled(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): bool
+    {
+        return !$this->isEmpty($answer, $item);
+    }
+
+    /**
+     * the value for rules with equals / greater_or_equal / ...
+     *
+     * @param Forms_Model_FormItem|null $item the question - answers may depend on its settings (consent: yes / no)
+     */
+    public function getComparableValue(Forms_Model_Answer $answer, ?Forms_Model_FormItem $item = null): mixed
     {
         return $answer->{$this->getValueField()};
     }
@@ -127,7 +140,7 @@ abstract class Forms_ItemType_Abstract
      */
     public function toText(Forms_Model_FormItem $item, Forms_Model_Answer $answer, string $language): string
     {
-        return $this->isEmpty($answer) ? '' : (string)$answer->{$this->getValueField()};
+        return $this->isEmpty($answer, $item) ? '' : (string)$answer->{$this->getValueField()};
     }
 
     /**

@@ -22,6 +22,29 @@ const CHOICES_FIELD = 'value_choices'
 const isTicked = (value) => value === true || value === 1 || value === '1' || value === 'true'
 
 /**
+ * true / false, null: no value (yes / no of a consent)
+ */
+export const parseBool = (value) => {
+  if (isTicked(value)) {
+    return true
+  }
+  return value === false || value === 0 || value === '0' || value === 'false' ? false : null
+}
+
+/**
+ * whether a consent is answered with yes or no (two checkboxes) instead of a single checkbox - config yes_no of the
+ * item type (like Forms_ItemType_Consent::isYesNo(), a type without it: no)
+ */
+export const isYesNo = (item, itemTypes) => {
+  const definition = itemTypes?.[item?.type]?.config?.yes_no
+  if (!definition) {
+    return false
+  }
+  const value = item.config?.yes_no
+  return value === null || value === undefined || value === '' ? !!definition.default : !!value
+}
+
+/**
  * the chosen choice ids of an answer (strings, unique)
  */
 export const getChosenIds = (answer) => {
@@ -35,7 +58,7 @@ export const getChosenIds = (answer) => {
 export const expectsAnswer = (item, itemTypes) => !!itemTypes?.[item?.type]?.expectsAnswer
 
 /**
- * whether the answer of the item is empty (a consent that is not ticked is empty)
+ * whether the answer of the item is empty (a consent with yes / no: neither, a single checkbox: not ticked)
  */
 export const isEmpty = (item, answer, itemTypes) => {
   const valueField = itemTypes?.[item?.type]?.valueField
@@ -46,7 +69,7 @@ export const isEmpty = (item, answer, itemTypes) => {
     return getChosenIds(answer).length === 0
   }
   if (valueField === BOOL_FIELD) {
-    return !isTicked(answer[BOOL_FIELD])
+    return isYesNo(item, itemTypes) ? parseBool(answer[BOOL_FIELD]) === null : !isTicked(answer[BOOL_FIELD])
   }
   const value = answer[valueField]
   return value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
@@ -58,7 +81,7 @@ const getComparableValue = (item, answer, itemTypes) => {
     return getChosenIds(answer)
   }
   if (valueField === BOOL_FIELD) {
-    return isTicked(answer[BOOL_FIELD])
+    return isYesNo(item, itemTypes) ? parseBool(answer[BOOL_FIELD]) : isTicked(answer[BOOL_FIELD])
   }
   return answer[valueField]
 }
@@ -146,7 +169,10 @@ export class RuleEvaluator {
     switch (rule.operator) {
       case 'chosen':
       case 'not_chosen': {
-        const chosen = !empty && (choiceId ? Array.isArray(value) && value.includes(choiceId) : true)
+        // a consent is chosen with yes (ticked), not with no
+        const chosen = !empty && (choiceId
+          ? Array.isArray(value) && value.includes(choiceId)
+          : typeof value !== 'boolean' || value)
         return rule.operator === 'chosen' ? chosen : !chosen
       }
       case 'answered':

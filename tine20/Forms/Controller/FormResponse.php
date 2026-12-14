@@ -170,7 +170,7 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
             $answer = $answersByItem[$item->getId()] ?? null;
             unset($answersByItem[$item->getId()]);
             $type = $item->getItemType();
-            if (null === $answer || $type->isEmpty($answer)) {
+            if (null === $answer || $type->isEmpty($answer, $item)) {
                 if (!$includeEmpty) {
                     continue;
                 }
@@ -306,9 +306,13 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
             }
 
             if ($validate) {
-                $isEmpty = null === $answer || $type->isEmpty($answer);
-                if ($isEmpty && $this->_isRequired($item, $items, $answersByItem, $visible)) {
+                $isEmpty = null === $answer || $type->isEmpty($answer, $item);
+                $isRequired = $this->_isRequired($item, $items, $answersByItem, $visible);
+                if ($isEmpty && $isRequired) {
                     $errors[$item->getId()] = $translate->_('Please answer this question.');
+                } elseif (!$isEmpty && $isRequired && !$type->isRequiredFulfilled($answer, $item)) {
+                    // a required consent answered with no
+                    $errors[$item->getId()] = $translate->_('Please give your consent to send the form.');
                 } elseif (!$isEmpty && null !== ($error = $type->validate($item, $answer))) {
                     $errors[$item->getId()] = $error;
                 }
@@ -470,15 +474,18 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
             ? ($answersByItem[$refItem->getId()] ?? null)
             : null;
         $type = $refItem->getItemType();
-        $isEmpty = null === $answer || $type->isEmpty($answer);
-        $value = $isEmpty ? null : $type->getComparableValue($answer);
+        $isEmpty = null === $answer || $type->isEmpty($answer, $refItem);
+        $value = $isEmpty ? null : $type->getComparableValue($answer, $refItem);
         $ruleValue = $rule->{Forms_Model_Rule::FLD_VALUE};
         $choiceId = $rule->{Forms_Model_Rule::FLD_CHOICE_ID};
 
         switch ($rule->{Forms_Model_Rule::FLD_OPERATOR}) {
             case Forms_Model_Rule::OPERATOR_CHOSEN:
             case Forms_Model_Rule::OPERATOR_NOT_CHOSEN:
-                $chosen = !$isEmpty && ($choiceId ? is_array($value) && in_array($choiceId, $value, true) : true);
+                // a consent is chosen with yes (ticked), not with no
+                $chosen = !$isEmpty && ($choiceId
+                    ? is_array($value) && in_array($choiceId, $value, true)
+                    : (!is_bool($value) || $value));
                 return Forms_Model_Rule::OPERATOR_CHOSEN === $rule->{Forms_Model_Rule::FLD_OPERATOR}
                     ? $chosen
                     : !$chosen;

@@ -290,7 +290,7 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
             $itemId = $answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID);
             $oldItem = $oldItems->getById($itemId);
             $type = $oldItem instanceof Forms_Model_FormItem ? $oldItem->getItemType() : null;
-            if (in_array($itemId, $removedItemIds, true) && $type && !$type->isEmpty($answer)) {
+            if (in_array($itemId, $removedItemIds, true) && $type && !$type->isEmpty($answer, $oldItem)) {
                 throw new Tinebase_Exception_SystemGeneric(sprintf(
                     $translate->_('The question "%s" has answers and cannot be deleted.'),
                     $answer->{Forms_Model_Answer::FLD_ITEM_LABEL}
