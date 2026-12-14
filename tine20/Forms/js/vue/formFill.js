@@ -15,7 +15,7 @@
  * errors before sending.
  */
 
-import { RuleEvaluator, getChosenIds, isEmpty, isYesNo, parseBool } from '../rules'
+import { RuleEvaluator, getChosenIds, isEmpty, isNumeric, isYesNo, parseBool, parseNumber } from '../rules'
 
 export const getSortedItems = (form) => [...(form?.items || [])]
   .sort((a, b) => (a.sorting || 0) - (b.sorting || 0))
@@ -94,7 +94,8 @@ export const toAnswers = (form, state, itemTypes) => {
       answer.id = values.id
     }
     if (valueField === 'value_number') {
-      answer.value_number = Number(values.value_number)
+      // like the server parses it - a value that is no number goes as it is (the server refuses it)
+      answer.value_number = parseNumber(values.value_number) ?? values.value_number
     } else if (valueField === 'value_choices') {
       answer.value_choices = getChosenIds(values)
     } else if (valueField === 'value_node_id') {
@@ -124,7 +125,16 @@ export const isValidDate = (value, withTime) => {
   return dateOk && (!withTime || (Number(m[4]) <= 23 && Number(m[5]) <= 59))
 }
 
-const isNumber = (value) => String(value).trim() !== '' && isFinite(Number(value))
+const isNumber = (value) => isNumeric(value)
+
+/**
+ * the longest text of a short / long text question, like the server: its setting max_length, at most 16383
+ * (Forms_ItemType_ShortText::MAX_LENGTH)
+ */
+export const getMaxLength = (item) => Math.min(
+  Number(item?.config?.max_length) || (item?.type === 'short_text' ? 255 : 16383),
+  16383
+)
 
 /**
  * the errors of the shown questions (item id => message), like the server checks them
@@ -155,7 +165,7 @@ export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds 
     switch (item.type) {
       case 'short_text':
       case 'long_text': {
-        const max = Number(config.max_length) || (item.type === 'short_text' ? 255 : 16383)
+        const max = getMaxLength(item)
         if (String(values.value_text).length > max) {
           errors[item.id] = formatMessage('Please enter at most {max} characters.', { max })
         }
@@ -165,11 +175,11 @@ export const validate = (form, state, itemTypes, formatMessage, storedChoiceIds 
         const value = values.value_number
         if (!isNumber(value)) {
           errors[item.id] = formatMessage('Please enter a number.')
-        } else if (config.integer && !Number.isInteger(Number(value))) {
+        } else if (config.integer && !Number.isInteger(parseNumber(value))) {
           errors[item.id] = formatMessage('Please enter a whole number.')
-        } else if (isNumber(config.min ?? '') && Number(value) < Number(config.min)) {
+        } else if (isNumber(config.min ?? '') && parseNumber(value) < parseNumber(config.min)) {
           errors[item.id] = formatMessage('Please enter a number of at least {min}.', { min: config.min })
-        } else if (isNumber(config.max ?? '') && Number(value) > Number(config.max)) {
+        } else if (isNumber(config.max ?? '') && parseNumber(value) > parseNumber(config.max)) {
           errors[item.id] = formatMessage('Please enter a number of at most {max}.', { max: config.max })
         }
         break

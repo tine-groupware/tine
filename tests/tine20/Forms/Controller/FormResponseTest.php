@@ -254,6 +254,26 @@ class Forms_Controller_FormResponseTest extends TestCase
     }
 
     /**
+     * numbers are taken like on the page (parseNumber() of Forms/js/rules.js, same values in rules.test.js): decimal
+     * with sign, decimal point, exponent and blanks around - no hex, no decimal comma
+     */
+    public function testNumbersAreParsedLikeOnThePage(): void
+    {
+        $item = new Forms_Model_FormItem([
+            Forms_Model_FormItem::FLD_TYPE      => Forms_Model_FormItem::TYPE_NUMBER,
+            Forms_Model_FormItem::FLD_CONFIG    => [],
+        ], true);
+        $values = ['-3' => true, ' 12 ' => true, '1e3' => true, '.5' => true, '0x10' => false, '12,5' => false,
+            'Infinity' => false, '' => false];
+        foreach ($values as $value => $valid) {
+            $error = $item->getItemType()->validate($item, new Forms_Model_Answer([
+                Forms_Model_Answer::FLD_VALUE_NUMBER => (string)$value,
+            ], true));
+            self::assertSame($valid, null === $error, var_export($value, true) . ': ' . $error);
+        }
+    }
+
+    /**
      * an update without answers (null: not loaded, e.g. an owner changes other fields) keeps the answers, their
      * places and files - also without validation
      */
