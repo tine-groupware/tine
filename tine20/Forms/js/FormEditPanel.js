@@ -47,6 +47,8 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     this.itemTypes = getItemTypes()
     this.formData = { items: [] }
     this.originalItemIds = {}
+    // the questions are shown, they can't be changed (setReadOnly())
+    this.readOnly = false
 
     // the questions as records of the model FormItem (Tine.Forms.Model.FormItem)
     this.store = new Ext.data.JsonStore({
@@ -83,6 +85,11 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
         handler: () => this.addItem(type)
       }))
     })
+    this.actionAdd = new Ext.Action({
+      text: translate('Add question'),
+      iconCls: 'action_add',
+      menu: this.addMenu
+    })
     this.actionDelete = new Ext.Action({
       text: translate('Delete'),
       iconCls: 'action_delete',
@@ -107,11 +114,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       toggleHandler: (btn, pressed) => this.showPreview(pressed)
     })
 
-    this.tbar = [{
-      text: translate('Add question'),
-      iconCls: 'action_add',
-      menu: this.addMenu
-    }, this.actionDelete, '-', this.actionOutdent, this.actionIndent, '-', this.previewButton]
+    this.tbar = [this.actionAdd, this.actionDelete, '-', this.actionOutdent, this.actionIndent, '-', this.previewButton]
 
     Tine.Forms.FormEditPanel.superclass.initComponent.call(this)
 
@@ -203,6 +206,8 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
       })]
     })
     grid.getSelectionModel().on('selectionchange', this.onSelectionChange, this)
+    // the drag zone of the rows exists once the grid is rendered
+    grid.on('viewready', this.updateDragDrop, this)
     return grid
   },
 
@@ -228,8 +233,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     const record = sm.getSelected()
     this.itemPanel.commit()
     this.itemPanel.loadItem(record)
-    this.actionDelete.setDisabled(!record)
-    this.updateIndentationActions()
+    this.updateActions()
   },
 
   onItemChange (record) {
@@ -239,26 +243,49 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     }
   },
 
-  updateIndentationActions () {
+  /**
+   * the actions of the toolbar: not in the preview, not read only, delete / indentation for the selected question
+   */
+  updateActions () {
     const record = this.itemsGrid.getSelectionModel().getSelected()
     const indentation = parseInt(record?.get('indentation'), 10) || 1
-    this.actionOutdent.setDisabled(!record || indentation <= 1)
-    this.actionIndent.setDisabled(!record || indentation >= MAX_INDENTATION)
+    const locked = this.readOnly || !!this.previewButton.pressed
+    this.actionAdd.setDisabled(locked)
+    this.actionDelete.setDisabled(locked || !record)
+    this.actionOutdent.setDisabled(locked || !record || indentation <= 1)
+    this.actionIndent.setDisabled(locked || !record || indentation >= MAX_INDENTATION)
+    // read only: only the preview (and the language) - disabled buttons look almost like enabled ones
+    this.getTopToolbar()?.items?.each((item) => {
+      if (item !== this.previewButton && item !== this.localizedLangPicker && !item.isXType?.('tbfill')) {
+        item.setVisible(!this.readOnly)
+      }
+    })
+  },
+
+  /**
+   * the order of the questions is changed by drag & drop - not if read only
+   */
+  updateDragDrop () {
+    const dragZone = this.itemsGrid.rendered ? this.itemsGrid.getView().dragZone : null
+    dragZone?.[this.readOnly ? 'lock' : 'unlock']()
   },
 
   changeIndentation (diff) {
     const record = this.itemsGrid.getSelectionModel().getSelected()
-    if (!record) {
+    if (!record || this.readOnly) {
       return
     }
     this.itemPanel.commit()
     const indentation = Math.min(Math.max((parseInt(record.get('indentation'), 10) || 1) + diff, 1), MAX_INDENTATION)
     record.set('indentation', indentation)
     this.itemPanel.loadItem(record)
-    this.updateIndentationActions()
+    this.updateActions()
   },
 
   addItem (type) {
+    if (this.readOnly) {
+      return
+    }
     this.itemPanel.commit()
     const selected = this.itemsGrid.getSelectionModel().getSelected()
     const maxSorting = _.max(_.map(this.store.getRange(), (r) => r.get('sorting'))) || 0
@@ -300,7 +327,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
 
   onDeleteItem () {
     const record = this.itemsGrid.getSelectionModel().getSelected()
-    if (!record) {
+    if (!record || this.readOnly) {
       return
     }
     const itemId = record.get('id')
@@ -365,11 +392,7 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
     if (this.previewButton.pressed !== show) {
       this.previewButton.toggle(show, true)
     }
-    this.getTopToolbar().items.each((item) => {
-      if (item !== this.previewButton && item !== this.localizedLangPicker && item.setDisabled && !item.isXType?.('tbspacer')) {
-        item.setDisabled(show)
-      }
-    })
+    this.updateActions()
     if (!show) {
       this.onSelectionChange(this.itemsGrid.getSelectionModel())
     }
@@ -450,9 +473,14 @@ Tine.Forms.FormEditPanel = Ext.extend(Ext.Panel, {
 
   clearInvalid: Ext.emptyFn,
 
+  /**
+   * the questions are shown, they can't be changed (e.g. without the edit grant on the form) - the preview stays
+   */
   setReadOnly (readOnly) {
-    this.getTopToolbar()?.setDisabled(readOnly)
-    this.itemPanel.setDisabled(readOnly)
+    this.readOnly = !!readOnly
+    this.itemPanel.setReadOnly(this.readOnly)
+    this.updateActions()
+    this.updateDragDrop()
   }
 })
 

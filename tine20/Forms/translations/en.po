@@ -301,6 +301,9 @@ msgstr "Link to fill in the form"
 msgid "Questions"
 msgstr "Questions"
 
+msgid "Add question"
+msgstr "Add question"
+
 msgid "Delete"
 msgstr "Delete"
 
@@ -312,9 +315,6 @@ msgstr "Indent more"
 
 msgid "Preview"
 msgstr "Preview"
-
-msgid "Add question"
-msgstr "Add question"
 
 msgid "No questions yet - add one with \"Add question\"."
 msgstr "No questions yet - add one with \"Add question\"."
@@ -481,18 +481,9 @@ msgstr "Save answers"
 msgid "Delete response"
 msgstr "Delete response"
 
-msgid "Unsaved answers"
-msgstr "Unsaved answers"
-
-msgid "The changed answers have not been saved yet. Do you want to discard them?"
-msgstr "The changed answers have not been saved yet. Do you want to discard them?"
-
-msgid "These answers were sent anonymously."
-msgstr "These answers were sent anonymously."
-
 #, python-brace-format
-msgid "These are the answers of {0}."
-msgstr "These are the answers of {0}."
+msgid "You changed the answers of: {0}."
+msgstr "You changed the answers of: {0}."
 
 msgid "Answers of someone else"
 msgstr "Answers of someone else"
@@ -502,6 +493,31 @@ msgstr "Do you want to save the changed answers?"
 
 msgid "Saving ..."
 msgstr "Saving ..."
+
+msgid "Response deleted"
+msgstr "Response deleted"
+
+msgid "Answers changed in the meantime"
+msgstr "Answers changed in the meantime"
+
+#, python-brace-format
+msgid "The response of {0} has been deleted in the meantime. Your changes to its answers have been discarded."
+msgstr "The response of {0} has been deleted in the meantime. Your changes to its answers have been discarded."
+
+#, python-brace-format
+msgid "Someone else has saved the answers of {0} in the meantime. Your changes to them have been discarded - please make them again."
+msgstr "Someone else has saved the answers of {0} in the meantime. Your changes to them have been discarded - please make them again."
+
+msgid "Answers not saved"
+msgstr "Answers not saved"
+
+#, python-brace-format
+msgid "The answers of {0} could not be saved. The response is on another page of the list, marked as changed."
+msgstr "The answers of {0} could not be saved. The response is on another page of the list, marked as changed."
+
+#, python-brace-format
+msgid "{0} (received {1})"
+msgstr "{0} (received {1})"
 
 msgid "Do you really want to delete this response?"
 msgstr "Do you really want to delete this response?"

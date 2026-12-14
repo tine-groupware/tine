@@ -88,6 +88,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
 
   initComponent () {
     this.itemTypes = getItemTypes()
+    // the question is shown, it can't be changed (setReadOnly())
+    this.readOnly = false
     this.addEvents('itemchange')
     const onChange = () => this.onFieldChange()
     // texts: the question is written while typing (buffered), the layout doesn't change
@@ -273,6 +275,9 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     })
 
     grid.on('beforeedit', (e) => {
+      if (this.readOnly) {
+        return false
+      }
       const refItem = this.formEditPanel.getItemData(e.record.get('item_id'))
       if (e.field === 'item_id') {
         itemEditor.store.loadData(this.formEditPanel.getRuleItems(this.record?.get('id'))
@@ -469,6 +474,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       }
       field.configKey = key
       field.configDefault = def.default
+      this.setConfigFieldReadOnly(field)
       this.configFields[key] = field
       this.configContainer.add(field)
     })
@@ -483,33 +489,46 @@ const ItemPanel = Ext.extend(Ext.Panel, {
   createFileField (label) {
     // no Ext.form.CompositeField in this ExtJS build: a labelled container (not a field of the form)
     const nameField = new Ext.form.DisplayField({})
+    const uploadButton = new Tine.widgets.form.FileUploadButton({
+      text: translate('Upload file'),
+      iconCls: 'action_attach',
+      scale: 'small',
+      iconAlign: 'left',
+      // the name of the file is shown in the name field
+      showFileName: false,
+      allowedTypes: getAllowedFileTypes(),
+      handler: (upload, fileRecord) => {
+        const tempFile = fileRecord.get('tempFile')
+        field.fileValue = { node_id: tempFile.id, file_name: tempFile.name }
+        nameField.setValue(Ext.util.Format.htmlEncode(tempFile.name))
+        this.onFieldChange()
+      }
+    })
     const field = new Ext.Container({
       fieldLabel: label,
       layout: 'hbox',
       height: 26,
-      items: [nameField, { xtype: 'spacer', width: 10 }, new Tine.widgets.form.FileUploadButton({
-        text: translate('Upload file'),
-        iconCls: 'action_attach',
-        scale: 'small',
-        iconAlign: 'left',
-        // the name of the file is shown in the name field
-        showFileName: false,
-        allowedTypes: getAllowedFileTypes(),
-        handler: (upload, fileRecord) => {
-          const tempFile = fileRecord.get('tempFile')
-          field.fileValue = { node_id: tempFile.id, file_name: tempFile.name }
-          nameField.setValue(Ext.util.Format.htmlEncode(tempFile.name))
-          this.onFieldChange()
-        }
-      })]
+      items: [nameField, { xtype: 'spacer', width: 10 }, uploadButton]
     })
     field.isFileField = true
+    field.uploadButton = uploadButton
     field.setFileValue = (config) => {
       field.fileValue = { node_id: config?.node_id || null, file_name: config?.file_name || null }
       nameField.setValue(Ext.util.Format.htmlEncode(field.fileValue.file_name ||
         (field.fileValue.node_id ? translate('(file)') : translate('No file yet'))))
     }
     return field
+  },
+
+  setConfigFieldReadOnly (field) {
+    if (field.isFileField) {
+      field.uploadButton.setDisabled(this.readOnly)
+    } else if (field instanceof Ext.form.Checkbox) {
+      // a read only checkbox can still be clicked
+      field.setDisabled(this.readOnly)
+    } else {
+      field.setReadOnly(this.readOnly)
+    }
   },
 
   setConfigValues (config) {
@@ -557,7 +576,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
 
     if (record) {
       this.typeCombo.setValue(data.type)
-      this.typeCombo.setDisabled(!this.formEditPanel.isNewItem(data.id))
+      this.typeCombo.setDisabled(this.readOnly || !this.formEditPanel.isNewItem(data.id))
 
       const labelName = type.expectsAnswer ? translate('Question') : (data.type === 'section' ? translate('Section title') : translate('Title'))
       this.setFieldLabel(this.labelField, labelName)
@@ -670,9 +689,25 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     return _.filter(_.cloneDeep(field.getValue() || []), (l) => l.text !== '' && l.text !== null && l.text !== undefined)
   },
 
+  /**
+   * the question is shown, it can't be changed (e.g. without the edit grant on the form)
+   */
+  setReadOnly (readOnly) {
+    this.readOnly = !!readOnly
+    _.forEach(this.recordFields, (field) => {
+      if (field !== this.typeCombo) {
+        field.setReadOnly?.(this.readOnly)
+      }
+    })
+    this.typeCombo.setDisabled(this.readOnly || !this.record || !this.formEditPanel.isNewItem(this.record.get('id')))
+    this.rulesGrid.getTopToolbar()?.setDisabled(this.readOnly)
+    this.choicesGrid.setReadOnly(this.readOnly)
+    _.forEach(this.configFields, (field) => this.setConfigFieldReadOnly(field))
+  },
+
   commit () {
     const record = this.record
-    if (!record || !this.rendered || this.loading) {
+    if (!record || !this.rendered || this.loading || this.readOnly) {
       return
     }
     const type = this.itemTypes[record.get('type')] || {}

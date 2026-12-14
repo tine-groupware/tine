@@ -180,6 +180,18 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
     this.fillProps.form = form
   },
 
+  /**
+   * shows changed answers of the response of setForm() (e.g. kept while another response was shown) - the response
+   * stays the original value, so the panel is dirty
+   *
+   * @param {Array} answers the answers of FormFill (update:modelValue)
+   */
+  setAnswers (answers) {
+    // a new array: FormFill loads it (it skips the array it emitted last)
+    this.answers = [...(answers || [])]
+    this.fillProps.modelValue = this.answers
+  },
+
   onAnswersChange (answers) {
     this.answers = answers
     this.fillProps.modelValue = answers

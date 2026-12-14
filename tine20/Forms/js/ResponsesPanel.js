@@ -7,7 +7,7 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
-import { translate } from './common'
+import { getText, translate } from './common'
 import './ResponsePanel'
 
 // login name of the system user of the responses sent with the public link (Tinebase_User::SYSTEM_USER_ANONYMOUS)
@@ -25,7 +25,10 @@ const getSender = (createdBy) => {
 /**
  * the responses of a form of the app (tab "Answers" of Tine.Forms.FormEditDialog): the list of the responses on the
  * left, the answers of the selected one on the right (Tine.Forms.ResponsePanel) - users with edit grant change them
- * (also the answers of others, after a warning), with delete grant delete them (checked by the server as well)
+ * (also the answers of others, after a warning), with delete grant delete them (checked by the server as well).
+ *
+ * The changed answers of several responses are kept (marked in the list) until they are saved - with "Save answers" or
+ * with the dialog (saveChanges()) - or discarded with the dialog.
  */
 Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   layout: 'border',
@@ -49,6 +52,10 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   initComponent () {
     this.formId = null
     this.loadedFormId = null
+    // the changed answers not saved yet: response id => { record, answers (of FormFill), value (to save) }
+    this.changes = new Map()
+    // the response shown in the answers panel
+    this.shownRecord = null
     // the responses of the form page by page (Forms.searchFormResponses with paging), newest first
     const panel = this
     const ResponsesProxy = Ext.extend(Ext.data.DataProxy, {
@@ -67,14 +74,11 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       reader: new Ext.data.JsonReader({ root: 'results', totalProperty: 'totalcount', idProperty: 'id' },
         Tine.Tinebase.data.RecordMgr.get('Forms', 'FormResponse')),
       listeners: {
-        // reload, another page: changed answers of the selected response are discarded only after asking
-        beforeload: (store, options) => {
-          if (!this.confirmDiscard(() => store.load(options))) {
-            return false
-          }
+        // reload, another page: the changed answers of the shown response are kept as well
+        beforeload: (store) => {
+          this.keepChanges()
           store.removeAll()
-          this.responsePanel.setForm(null, {})
-          this.updateActions()
+          this.showResponse(null)
           return true
         }
       }
@@ -87,6 +91,7 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       dataIndex: name,
       ...config
     })
+    const received = column('creation_time')
     const createdBy = column('created_by')
 
     this.responsesGrid = new Ext.grid.GridPanel({
@@ -103,7 +108,19 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
         emptyText: translate('No responses yet.'),
         deferEmptyText: false
       },
-      columns: [column('creation_time', { header: translate('Received'), width: 120 }), {
+      columns: [{
+        ...received,
+        header: translate('Received'),
+        width: 120,
+        renderer: (value, metaData, record, ...args) => {
+          const text = received.renderer ? received.renderer(value, metaData, record, ...args) : Ext.util.Format.htmlEncode(value)
+          // changed answers not saved yet: the marker of changed cells (after the renderer, it sets the css)
+          if (this.changes.has(record.id)) {
+            metaData.css = (metaData.css || '') + ' x-grid3-dirty-cell'
+          }
+          return text
+        }
+      }, {
         ...createdBy,
         header: translate('From'),
         // responses of the public link: the anonymous system user
@@ -112,11 +129,8 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
           : Ext.util.Format.htmlEncode(translate('anonymous'))
       }]
     })
-    const selectionModel = this.responsesGrid.getSelectionModel()
-    // another response: changed answers of the selected one are discarded only after asking
-    selectionModel.on('beforerowselect', (sm, rowIndex) => this.confirmDiscard(() => sm.selectRow(rowIndex)))
     // buffered: selecting another row fires selectionchange for the deselect and the select - render only once
-    selectionModel.on('selectionchange', this.onSelectionChange, this, { buffer: 10 })
+    this.responsesGrid.getSelectionModel().on('selectionchange', this.onSelectionChange, this, { buffer: 10 })
 
     this.responsePanel = new Tine.Forms.ResponsePanel({
       region: 'center',
@@ -130,6 +144,7 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     })
     // no saving while a file is uploaded (the answer would be saved without it)
     this.responsePanel.on('uploadingchange', this.updateActions, this)
+    this.responsePanel.on('answerchange', this.keepChanges, this)
 
     this.actionSave = new Ext.Action({
       text: translate('Save answers'),
@@ -166,9 +181,9 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     if (formId !== this.formId) {
       this.formId = formId
       this.loadedFormId = null
+      this.changes.clear()
       this.store.removeAll()
-      this.responsePanel.setForm(null, {})
-      this.updateActions()
+      this.showResponse(null)
     }
   },
 
@@ -188,55 +203,93 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       this.store.load({ params: { start: 0, limit: this.pageSize } })
     } else {
       this.store.removeAll()
-      this.responsePanel.setForm(null, {})
-      this.updateActions()
+      this.showResponse(null)
     }
   },
 
   onSelectionChange () {
-    const record = this.getSelected()
+    const record = this.getSelected() || null
+    if (record !== this.shownRecord) {
+      this.keepChanges()
+      this.showResponse(record)
+    }
+  },
+
+  /**
+   * shows the answers of a response - with its changed answers if they were kept
+   *
+   * @param {Ext.data.Record|null} record
+   */
+  showResponse (record) {
+    this.shownRecord = record || null
     this.responsePanel.setForm(record ? this.getForm() : null, record ? { ...record.data } : {})
+    const kept = record ? this.changes.get(record.id) : null
+    if (kept) {
+      this.responsePanel.setAnswers(kept.answers)
+    }
     this.updateActions()
   },
 
   /**
-   * the stored form changed (e.g. saved with "Apply"): the selected response is shown with it, its changed answers
-   * stay
+   * keeps the changed answers of the shown response (or forgets them if they are the stored ones again)
+   */
+  keepChanges () {
+    const record = this.shownRecord
+    if (!record) {
+      return
+    }
+    const wasChanged = this.changes.has(record.id)
+    if (this.responsePanel.isDirty()) {
+      this.changes.set(record.id, {
+        record,
+        answers: this.responsePanel.answers,
+        value: this.responsePanel.getValue()
+      })
+    } else {
+      this.changes.delete(record.id)
+    }
+    if (wasChanged !== this.changes.has(record.id)) {
+      this.refreshRow(record.id)
+      this.updateActions()
+    }
+  },
+
+  refreshRow (responseId) {
+    const row = this.store.indexOfId(responseId)
+    if (row >= 0 && this.responsesGrid.rendered) {
+      this.responsesGrid.getView().refreshRow(row)
+    }
+  },
+
+  /**
+   * the stored form changed (e.g. saved with "Apply"): the shown response is shown with it, its changed answers stay
    */
   refreshForm () {
-    if (this.getSelected()) {
+    if (this.shownRecord) {
       this.responsePanel.setForm(this.getForm(), null)
     }
   },
 
   /**
-   * the answers of the selected response were changed and not saved yet
+   * answers of responses were changed and not saved yet
    */
   isDirty () {
-    return !!this.getSelected() && this.responsePanel.isDirty()
+    this.keepChanges()
+    return this.changes.size > 0
   },
 
   /**
-   * asks before changed answers of the selected response are discarded
-   *
-   * @param {Function} onDiscard called after the user agreed to discard them (they are reset before)
-   * @return {Boolean} true: nothing changed, go on - false: asked, onDiscard is called if the user agrees
+   * discards the changed answers of all responses
    */
-  confirmDiscard (onDiscard) {
-    if (!this.isDirty()) {
-      return true
+  discardChanges () {
+    this.changes.clear()
+    if (this.shownRecord) {
+      this.responsePanel.reset()
     }
-    Ext.MessageBox.confirm(
-      translate('Unsaved answers'),
-      translate('The changed answers have not been saved yet. Do you want to discard them?'),
-      (btn) => {
-        if (btn === 'yes') {
-          this.responsePanel.reset()
-          onDiscard()
-        }
-      }
-    )
-    return false
+    if (this.responsesGrid.rendered) {
+      this.responsesGrid.getView().refresh()
+    }
+    this.updateActions()
   },
 
   getSelected () {
@@ -252,50 +305,53 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   },
 
   updateActions () {
-    const selected = !!this.getSelected()
     const canEdit = this.hasGrant('editGrant')
-    this.actionSave.setDisabled(!selected || !canEdit || this.responsePanel.isUploading())
-    this.actionDelete.setDisabled(!selected || !this.hasGrant('deleteGrant'))
+    this.actionSave.setDisabled(!canEdit || !this.changes.size || this.responsePanel.isUploading())
+    this.actionDelete.setDisabled(!this.getSelected() || !this.hasGrant('deleteGrant'))
     this.responsePanel.setReadOnly(!canEdit)
   },
 
   /**
-   * the warning that the selected response was sent by someone else (another user, anonymous with the public link) -
-   * null for the own response
+   * the warning that changed answers were sent by someone else (other users, anonymous with the public link) - null if
+   * only the own answers were changed
    */
   getOthersWarning () {
-    const createdBy = this.getSelected()?.get('created_by')
-    const sender = getSender(createdBy)
-    if (!sender) {
-      return translate('These answers were sent anonymously.')
+    const currentAccountId = Tine.Tinebase.registry.get('currentAccount').accountId
+    const names = []
+    let anonymous = 0
+    for (const { record } of this.changes.values()) {
+      const sender = getSender(record.get('created_by'))
+      if (!sender) {
+        anonymous++
+      } else if (sender.accountId !== currentAccountId) {
+        names.push(sender.accountDisplayName || sender.accountFullName || sender.accountLoginName)
+      }
     }
-    if (sender.accountId === Tine.Tinebase.registry.get('currentAccount').accountId) {
-      return null
+    if (anonymous) {
+      names.push(translate('anonymous') + (anonymous > 1 ? ' (' + anonymous + ')' : ''))
     }
-    return String.format(translate('These are the answers of {0}.'), Ext.util.Format.htmlEncode(
-      sender.accountDisplayName || sender.accountFullName || sender.accountLoginName
-    ))
+    return names.length
+      ? String.format(translate('You changed the answers of: {0}.'), Ext.util.Format.htmlEncode(_.uniq(names).join(', ')))
+      : null
   },
 
   /**
-   * asks before the changed answers of the selected response are saved: the answers of someone else only after a
-   * warning
+   * asks before the changed answers are saved: the answers of someone else only after a warning
    *
-   * @param {Boolean} closing the dialog is closed: also the own answers are saved only after asking, "No" discards
-   *  the changes, "Cancel" keeps the dialog open
+   * @param {Boolean} closing the dialog is closed: "No" discards the changes, "Cancel" keeps the dialog open
    * @return {Promise<String>} 'yes': save them - 'no', 'cancel'
    */
   confirmSave (closing) {
     const warning = this.getOthersWarning()
-    if (!warning && !closing) {
+    if (!warning) {
       return Promise.resolve('yes')
     }
     return new Promise((resolve) => {
       Ext.MessageBox.show({
-        title: warning ? translate('Answers of someone else') : translate('Unsaved answers'),
-        msg: (warning ? warning + ' ' : '') + translate('Do you want to save the changed answers?'),
+        title: translate('Answers of someone else'),
+        msg: warning + ' ' + translate('Do you want to save the changed answers?'),
         buttons: closing ? Ext.MessageBox.YESNOCANCEL : Ext.MessageBox.YESNO,
-        icon: warning ? Ext.MessageBox.WARNING : Ext.MessageBox.QUESTION,
+        icon: Ext.MessageBox.WARNING,
         // closed with the close button of the box: 'cancel'
         fn: (btn) => resolve(btn === 'yes' || btn === 'no' ? btn : 'cancel')
       })
@@ -303,40 +359,145 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   },
 
   async onSave () {
-    if (!this.getSelected() || this.responsePanel.isUploading()) {
+    if (!this.isDirty() || this.responsePanel.isUploading()) {
       return
     }
     if (await this.confirmSave(false) === 'yes') {
-      await this.saveAnswers()
+      await this.saveChanges()
     }
   },
 
   /**
-   * saves the answers of the selected response (without asking)
+   * saves the changed answers of all responses (without asking), one response after the other
    *
-   * @return {Promise<Boolean>} saved
+   * @return {Promise<Boolean>} all saved - else saving stopped at the response that was not saved (onSaveFailed())
    */
-  async saveAnswers () {
-    const record = this.getSelected()
-    if (!record || this.responsePanel.isUploading()) {
+  async saveChanges () {
+    if (!this.isDirty()) {
+      return true
+    }
+    if (this.responsePanel.isUploading()) {
       return false
     }
     const mask = new Ext.LoadMask(this.getEl(), { msg: translate('Saving ...') })
     mask.show()
     try {
-      const saved = await Tine.Forms.saveFormResponse(this.responsePanel.getValue())
-      record.data = { ...record.data, ...saved }
-      record.commit()
-      this.responsePanel.setForm(this.getForm(), { ...record.data })
-      return true
-    } catch (e) {
-      if (e?.data?.errors) {
-        this.responsePanel.markErrors(e.data.errors)
+      for (const [responseId, change] of [...this.changes]) {
+        let saved
+        try {
+          saved = await Tine.Forms.saveFormResponse(change.value)
+        } catch (e) {
+          this.onSaveFailed(responseId, change, e)
+          return false
+        }
+        this.changes.delete(responseId)
+        const record = this.store.getById(responseId)
+        if (record) {
+          record.data = { ...record.data, ...saved }
+          record.commit()
+          if (record === this.shownRecord) {
+            this.responsePanel.setForm(this.getForm(), { ...record.data })
+          }
+          this.refreshRow(responseId)
+        }
       }
-      Tine.Tinebase.ExceptionHandler.handleRequestException(e)
-      return false
+      return true
     } finally {
       mask.hide()
+      this.updateActions()
+    }
+  },
+
+  /**
+   * a response that was not saved:
+   * - deleted (404) or saved by someone else (409) in the meantime: its changes are discarded - saving them would fail
+   *   every time (the stored seq is older) - with a message whose answers they were
+   * - on the shown page of the list: shown with the errors of the server per question
+   * - on another page: the message says whose answers they are (they stay changed, marked on their page) and what is
+   *   wrong
+   *
+   * @param {String} responseId
+   * @param {Object} change of this.changes
+   * @param {Object} e the exception of the server (data: code, message, errors - item id => message)
+   */
+  onSaveFailed (responseId, change, e) {
+    const record = this.store.getById(responseId)
+    const name = Ext.util.Format.htmlEncode(this.getResponseName(change.record))
+    const code = e?.data?.code
+    if (code === 404 || code === 409) {
+      this.changes.delete(responseId)
+      if (this.shownRecord?.id === responseId) {
+        this.showResponse(null)
+      }
+      if (record && code === 404) {
+        this.store.remove(record)
+      } else if (record) {
+        // the answers saved by someone else (the changes of the other responses stay)
+        this.store.reload()
+      }
+      Ext.MessageBox.show({
+        title: code === 404 ? translate('Response deleted') : translate('Answers changed in the meantime'),
+        msg: String.format(code === 404
+          ? translate('The response of {0} has been deleted in the meantime. Your changes to its answers have been discarded.')
+          : translate('Someone else has saved the answers of {0} in the meantime. Your changes to them have been discarded - please make them again.'),
+        name),
+        buttons: Ext.MessageBox.OK,
+        icon: Ext.MessageBox.WARNING
+      })
+      return
+    }
+    if (!record) {
+      const errors = _.map(e?.data?.errors || {}, (message, itemId) => {
+        const item = _.find(this.getForm()?.items || [], { id: itemId })
+        const question = item ? getText(item.label, change.value?.language) : ''
+        return Ext.util.Format.htmlEncode((question ? question + ': ' : '') + message)
+      })
+      Ext.MessageBox.show({
+        title: translate('Answers not saved'),
+        msg: String.format(translate(
+          'The answers of {0} could not be saved. The response is on another page of the list, marked as changed.'
+        ), name) + (errors.length ? '<br><br>' + errors.join('<br>') : ''),
+        buttons: Ext.MessageBox.OK,
+        icon: Ext.MessageBox.WARNING,
+        // other errors (no answers of questions): the message of the server after this one
+        fn: errors.length ? undefined : () => Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+      })
+      return
+    }
+    this.showFailedResponse(record, e)
+    Tine.Tinebase.ExceptionHandler.handleRequestException(e)
+  },
+
+  /**
+   * who sent the response and when, e.g. "Paul Smith (received 14.12.2026 10:15)"
+   */
+  getResponseName (record) {
+    const sender = getSender(record?.get('created_by'))
+    const name = sender
+      ? sender.accountDisplayName || sender.accountFullName || sender.accountLoginName || ''
+      : translate('anonymous')
+    const received = record?.get('creation_time')
+    return received
+      ? String.format(translate('{0} (received {1})'), name, Tine.Tinebase.common.dateTimeRenderer(received))
+      : name
+  },
+
+  /**
+   * a response of the shown page that was not saved: shown with the errors of the server per question
+   */
+  showFailedResponse (record, e) {
+    // the tab "Answers" of the dialog
+    const tabPanel = this.findParentByType('tabpanel')
+    let tab = this
+    while (tab.ownerCt && tab.ownerCt !== tabPanel) {
+      tab = tab.ownerCt
+    }
+    tabPanel?.setActiveTab(tab)
+    this.responsesGrid.getSelectionModel().selectRecords([record])
+    // now, not buffered: the errors are shown with the answers of this response
+    this.onSelectionChange()
+    if (e?.data?.errors) {
+      this.responsePanel.markErrors(e.data.errors)
     }
   },
 
@@ -351,9 +512,9 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
       }
       try {
         await Tine.Forms.deleteFormResponses([record.id])
+        this.changes.delete(record.id)
         this.store.remove(record)
-        this.responsePanel.setForm(null, {})
-        this.updateActions()
+        this.showResponse(null)
       } catch (e) {
         Tine.Tinebase.ExceptionHandler.handleRequestException(e)
       }

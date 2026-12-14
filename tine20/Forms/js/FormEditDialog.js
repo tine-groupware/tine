@@ -59,8 +59,8 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   },
 
   /**
-   * changed answers of a response (tab "Answers") are saved there, not with the form: closing the dialog asks before
-   * they are lost
+   * the changed answers of the responses (tab "Answers") are not in the record of the form: closing the dialog asks
+   * before they are lost
    */
   onBeforeClose () {
     if (this.checkUnsavedChanges && this.window.confirmLeavSite && this.responsesPanel.isDirty()) {
@@ -72,23 +72,40 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   },
 
   /**
-   * changed answers of a response (tab "Answers"): saved before the form after asking (a warning if they are the
-   * answers of someone else), discarded with "No", "Cancel" keeps the dialog open
+   * the changed answers of the responses (tab "Answers") are saved before the form - after a warning if answers of
+   * someone else were changed: "No" discards them, "Cancel" keeps the dialog open
    */
   async onSaveAndClose () {
     const saveAndClose = () => Tine.Forms.FormEditDialog.superclass.onSaveAndClose.call(this)
-    if (!this.responsesPanel.isDirty()) {
+    if (this.readOnly || !this.responsesPanel.isDirty()) {
       return saveAndClose()
     }
     const answer = await this.responsesPanel.confirmSave(true)
     if (answer === 'yes') {
-      // not saved (e.g. an error of the server, shown at the answer): the dialog stays open
-      if (await this.responsesPanel.saveAnswers()) {
+      // not saved (e.g. an error of the server, shown at the answers): the dialog stays open
+      if (await this.responsesPanel.saveChanges()) {
         saveAndClose()
       }
     } else if (answer === 'no') {
-      this.responsesPanel.responsePanel.reset()
+      this.responsesPanel.discardChanges()
       saveAndClose()
+    }
+  },
+
+  /**
+   * without the edit grant the dialog only shows the form: nothing can be changed - neither the form with its
+   * questions nor the answers ("Close" instead of "Cancel", no "Ok"). The default dialog sets its fields read only in
+   * onAfterRecordLoad() if readOnly is set.
+   *
+   * @param {Boolean} editable
+   */
+  setEditable (editable) {
+    const readOnly = !!this.initialConfig?.readOnly || !editable
+    if (readOnly !== !!this.readOnly) {
+      this.readOnly = readOnly
+      this.action_saveAndClose.setHidden(readOnly)
+      // the texts of the default dialog (Tinebase)
+      this.action_cancel.setText(readOnly ? window.i18n._hidden('Close') : window.i18n._hidden('Cancel'))
     }
   },
 
@@ -143,17 +160,21 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   },
 
   onAfterRecordLoad () {
-    Tine.Forms.FormEditDialog.superclass.onAfterRecordLoad.apply(this, arguments)
     const saved = !!this.record.id && !this.record.phantom
-    this.action_fillIn.setDisabled(!saved)
-    this.action_copyLink.setDisabled(!saved)
-    this.formEditPanel.setValue(this.record.data)
-    // a copy: the editor and the record change, this one stays as loaded
-    this.storedForm = _.cloneDeep(this.record.data)
     // the grants of the loaded form: the server checks them on the stored form, and the record keeps only the id of
     // the folder once the form of the dialog updated it
     this.storedGrants = _.get(this.record, this.recordClass.getMeta('grantsPath')) ||
       this.containerSelectCombo?.selectedContainer?.account_grants || null
+    // before the default dialog sets its fields: the answers are changed with the edit grant - without it the form and
+    // its questions can't be changed either (a new form: the grants of a new record)
+    this.setEditable(!saved || !!(this.storedGrants?.editGrant || this.storedGrants?.adminGrant))
+    Tine.Forms.FormEditDialog.superclass.onAfterRecordLoad.apply(this, arguments)
+    this.action_fillIn.setDisabled(!saved)
+    this.action_copyLink.setDisabled(!saved)
+    this.formEditPanel.setValue(this.record.data)
+    this.formEditPanel.setReadOnly(this.readOnly)
+    // a copy: the editor and the record change, this one stays as loaded
+    this.storedForm = _.cloneDeep(this.record.data)
     // the responses are loaded when the tab "Answers" is opened
     this.responsesPanel.setFormId(saved ? this.record.id : null)
     this.responsesPanel.updateActions()

@@ -300,6 +300,9 @@ msgstr ""
 msgid "Questions"
 msgstr ""
 
+msgid "Add question"
+msgstr ""
+
 msgid "Delete"
 msgstr ""
 
@@ -310,9 +313,6 @@ msgid "Indent more"
 msgstr ""
 
 msgid "Preview"
-msgstr ""
-
-msgid "Add question"
 msgstr ""
 
 msgid "No questions yet - add one with \"Add question\"."
@@ -480,17 +480,8 @@ msgstr ""
 msgid "Delete response"
 msgstr ""
 
-msgid "Unsaved answers"
-msgstr ""
-
-msgid "The changed answers have not been saved yet. Do you want to discard them?"
-msgstr ""
-
-msgid "These answers were sent anonymously."
-msgstr ""
-
 #, python-brace-format
-msgid "These are the answers of {0}."
+msgid "You changed the answers of: {0}."
 msgstr ""
 
 msgid "Answers of someone else"
@@ -500,6 +491,31 @@ msgid "Do you want to save the changed answers?"
 msgstr ""
 
 msgid "Saving ..."
+msgstr ""
+
+msgid "Response deleted"
+msgstr ""
+
+msgid "Answers changed in the meantime"
+msgstr ""
+
+#, python-brace-format
+msgid "The response of {0} has been deleted in the meantime. Your changes to its answers have been discarded."
+msgstr ""
+
+#, python-brace-format
+msgid "Someone else has saved the answers of {0} in the meantime. Your changes to them have been discarded - please make them again."
+msgstr ""
+
+msgid "Answers not saved"
+msgstr ""
+
+#, python-brace-format
+msgid "The answers of {0} could not be saved. The response is on another page of the list, marked as changed."
+msgstr ""
+
+#, python-brace-format
+msgid "{0} (received {1})"
 msgstr ""
 
 msgid "Do you really want to delete this response?"

@@ -301,6 +301,9 @@ msgstr "Link zum Ausfüllen des Formulars"
 msgid "Questions"
 msgstr "Fragen"
 
+msgid "Add question"
+msgstr "Frage hinzufügen"
+
 msgid "Delete"
 msgstr "Löschen"
 
@@ -312,9 +315,6 @@ msgstr "Mehr einrücken"
 
 msgid "Preview"
 msgstr "Vorschau"
-
-msgid "Add question"
-msgstr "Frage hinzufügen"
 
 msgid "No questions yet - add one with \"Add question\"."
 msgstr "Noch keine Fragen - fügen Sie eine mit \"Frage hinzufügen\" hinzu."
@@ -481,18 +481,9 @@ msgstr "Antworten speichern"
 msgid "Delete response"
 msgstr "Rückmeldung löschen"
 
-msgid "Unsaved answers"
-msgstr "Ungespeicherte Antworten"
-
-msgid "The changed answers have not been saved yet. Do you want to discard them?"
-msgstr "Die geänderten Antworten wurden noch nicht gespeichert. Möchten Sie sie verwerfen?"
-
-msgid "These answers were sent anonymously."
-msgstr "Diese Antworten wurden anonym abgeschickt."
-
 #, python-brace-format
-msgid "These are the answers of {0}."
-msgstr "Dies sind die Antworten von {0}."
+msgid "You changed the answers of: {0}."
+msgstr "Sie haben die Antworten folgender Personen geändert: {0}."
 
 msgid "Answers of someone else"
 msgstr "Antworten einer anderen Person"
@@ -502,6 +493,31 @@ msgstr "Möchten Sie die geänderten Antworten speichern?"
 
 msgid "Saving ..."
 msgstr "Wird gespeichert ..."
+
+msgid "Response deleted"
+msgstr "Rückmeldung gelöscht"
+
+msgid "Answers changed in the meantime"
+msgstr "Antworten inzwischen geändert"
+
+#, python-brace-format
+msgid "The response of {0} has been deleted in the meantime. Your changes to its answers have been discarded."
+msgstr "Die Rückmeldung von {0} wurde inzwischen gelöscht. Ihre Änderungen an den Antworten wurden verworfen."
+
+#, python-brace-format
+msgid "Someone else has saved the answers of {0} in the meantime. Your changes to them have been discarded - please make them again."
+msgstr "Die Antworten von {0} wurden inzwischen von jemand anderem gespeichert. Ihre Änderungen daran wurden verworfen - bitte nehmen Sie sie erneut vor."
+
+msgid "Answers not saved"
+msgstr "Antworten nicht gespeichert"
+
+#, python-brace-format
+msgid "The answers of {0} could not be saved. The response is on another page of the list, marked as changed."
+msgstr "Die Antworten von {0} konnten nicht gespeichert werden. Die Rückmeldung steht auf einer anderen Seite der Liste und ist als geändert markiert."
+
+#, python-brace-format
+msgid "{0} (received {1})"
+msgstr "{0} (eingegangen {1})"
 
 msgid "Do you really want to delete this response?"
 msgstr "Möchten Sie diese Rückmeldung wirklich löschen?"
@@ -646,6 +662,19 @@ msgstr "female"
 
 msgid "Operator"
 msgstr "Operator"
+
+#~ msgid "Unsaved answers"
+#~ msgstr "Ungespeicherte Antworten"
+
+#~ msgid "The changed answers have not been saved yet. Do you want to discard them?"
+#~ msgstr "Die geänderten Antworten wurden noch nicht gespeichert. Möchten Sie sie verwerfen?"
+
+#~ msgid "These answers were sent anonymously."
+#~ msgstr "Diese Antworten wurden anonym abgeschickt."
+
+#, python-brace-format
+#~ msgid "These are the answers of {0}."
+#~ msgstr "Dies sind die Antworten von {0}."
 
 #~ msgid "Item Type"
 #~ msgstr "Fragetyp"
