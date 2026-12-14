@@ -18,6 +18,8 @@
  */
 class Sales_Controller_Contract extends Sales_Controller_NumberableAbstract
 {
+    public const SHARED_CONTRACTS_CONTAINER_NAME = 'Shared Contracts';
+
     /**
      * the number gets prefixed zeros until this amount of chars is reached
      *
@@ -151,6 +153,9 @@ class Sales_Controller_Contract extends Sales_Controller_NumberableAbstract
     /**
      * get (create if it does not exist) container for shared contracts
      *
+     * replicas don't create it - they get it from the primary via replication (a container created by the replica
+     * itself would make the replication of the primary's container fail)
+     *
      * @return Tinebase_Model_Container
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_Backend
@@ -163,6 +168,20 @@ class Sales_Controller_Contract extends Sales_Controller_NumberableAbstract
      */
     public static function getSharedContractsContainer(): Tinebase_Model_Container
     {
+        if (Tinebase_Core::isReplica()) {
+            try {
+                return Tinebase_Container::getInstance()->getContainerByName(
+                    Sales_Model_Contract::class,
+                    self::SHARED_CONTRACTS_CONTAINER_NAME,
+                    Tinebase_Model_Container::TYPE_SHARED
+                );
+            } catch (Tinebase_Exception_NotFound) {
+                throw new Tinebase_Exception_NotFound(
+                    'On replicas, the shared contracts container needs to be replicated from the primary'
+                );
+            }
+        }
+
         $groupsBackend = Tinebase_Group::getInstance();
         $grants = new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, [
             [
@@ -183,7 +202,7 @@ class Sales_Controller_Contract extends Sales_Controller_NumberableAbstract
         ]);
         return Tinebase_Container::getInstance()->createSystemContainer('Sales',
             Sales_Model_Contract::class,
-            'Shared Contracts',
+            self::SHARED_CONTRACTS_CONTAINER_NAME,
             Sales_Model_Config::SHAREDCONTRACTSID,
             $grants);
     }

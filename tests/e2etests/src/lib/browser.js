@@ -366,10 +366,12 @@ export default {
         // reject unhandled after its timeout.
         popupPromise.catch(() => {
         });
+        const clickStart = Date.now();
         // marks the document: if it is gone after the click, the page was reloaded meanwhile
         await ctx.evaluate(() => { window.__e2eGetEditDialogClick = true; });
         // NOTE: a click that didn't reach the element (e.g. it moved meanwhile) is repeated
         const click = await internal.clickOnElementWithLabelChecked(ctx, selector, text, {clickCount});
+        const clickTime = Date.now() - clickStart;
         let popupWindow;
         try {
             popupWindow = await popupPromise;
@@ -377,7 +379,14 @@ export default {
             // No window after the click: report the state of the page, so that a random failure tells its cause.
             const state = await ctx.evaluate(this.getClickTargetState, selector, (text || '').replace(/\s+/g, ' ').trim())
                 .catch((e) => `not readable: ${e.message}`);
-            err.message += ` - click: ${JSON.stringify(click)} - state after the click on "${text}": ${JSON.stringify(state)}`;
+            // NOTE: the timeout of the new window runs from before the lookup of the element: a slow lookup / click
+            //       (busy page, repeated clicks) used up a part of it. And the open pages tell a window that was
+            //       opened late (or without its targetcreated event) from no window at all.
+            const pages = await global.browser.pages()
+                .then((pages) => pages.map((p) => p.url().slice(0, 100)))
+                .catch((e) => `not readable: ${e.message}`);
+            err.message += ` - click: ${JSON.stringify(click)} - state after the click on "${text}" `
+                + `(lookup and click took ${clickTime}ms): ${JSON.stringify(state)}, open pages: ${JSON.stringify(pages)}`;
             throw err;
         }
         // proxyConsole was already attached by getNewWindow() (idempotent).

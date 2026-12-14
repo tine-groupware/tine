@@ -7,6 +7,25 @@ beforeAll(async () => {
     await lib.getBrowser('Adressbuch', 'Kontakte');
 });
 
+// Starts to listen for the next load of the contacts grid (call it before the action that loads the grid) and returns a
+// function that waits for that load.
+const onNextGridLoad = async () => {
+    const loadId = await page.evaluate(() => {
+        const appEl = document.querySelector('.t-app-addressbook');
+        const grid = Ext.ComponentMgr.all.items.find((c) => c instanceof Tine.widgets.grid.GridPanel && c.rendered
+            && c.store && c.recordClass?.getMeta('modelName') === 'Contact' && appEl?.contains(c.getEl().dom));
+        if (!grid) return null;
+        const loadId = `e2eContactsGridLoad${Date.now()}`;
+        const done = () => { window[loadId] = true; };
+        grid.store.on('load', done, null, {single: true});
+        grid.store.on('exception', done, null, {single: true});
+        return loadId;
+    });
+    if (!loadId) throw new Error('onNextGridLoad: the contacts grid was not found');
+    return () => page.waitForFunction((id) => window[id] === true,
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, loadId);
+};
+
 describe('Contacts', () => {
     describe('Test MainPage', () => {
         test('choose grid fields', async () => {
@@ -29,16 +48,23 @@ describe('Contacts', () => {
             await expectPuppeteer(importDialog).toClick('button', {text: 'Vorwärts'});
             await lib.makeScreenshot(importDialog,{path: 'screenshots/Adressbuch/4_adressbuch_mit_import_optionen_setzen.png.png'});
             await expectPuppeteer(importDialog).toClick('button', {text: 'Vorwärts'});
+            // the summary: "Ende" is enabled when the check of the file (dry run of the import) is done - a click before
+            // was lost and nothing was imported
+            await lib.waitForActionableButton(importDialog, 'Ende', lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY'));
             await expectPuppeteer(importDialog).toMatchElement('span', {text: 'Zusammenfassung'});
             await lib.makeScreenshot(importDialog,{path: 'screenshots/Adressbuch/8_adressbuch_mit_import_zusammenfassung.png'});
-            // TODO: "Ende" closes the popup already. Wait until popup is closed and don't forcefully close it.
-            await expectPuppeteer(importDialog).toClick('button', {text: 'Ende'});
-            await importDialog.close();
+            // "Ende" sends the import, the dialog closes itself when it is done and the contacts grid is loaded again.
+            // Wait for both: closing the popup right after the click cancelled the import request of the popup, and the
+            // next test clicked "Kontakte importieren" 500ms after that, while the import may still have been running
+            // (once no window opened then - the cause is not known)
+            const gridLoaded = await onNextGridLoad();
+            await lib.clickOnElementWaitPageClosed(importDialog, 'button', 'Ende',
+                {closeTimeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+            await gridLoaded();
         });
 
         test('Import conflicts', async () => {
             let importDialog ;
-            await new Promise(r => setTimeout(r, 500));
             importDialog = await lib.getEditDialog('Kontakte importieren', page, {selector: '.t-app-addressbook .x-btn-text'});
 
             await expectPuppeteer(importDialog).toMatchElement('.x-btn-text', {text: 'Wählen Sie die Datei aus, die Ihre Kontakte enthält'});
@@ -302,6 +328,16 @@ describe.skip('Group', () => {
 
 
 afterAll(async () => {
+    // the contacts imported from test.csv ("Import"): on the same database (e.g. locally) the next run would get to the
+    // conflicts of the import in "Import" already
+    await page.evaluate(async () => {
+        const ids = [];
+        for (const email of ['email@example.org', 'fritz@example.org']) {
+            const {results} = await Tine.Addressbook.searchContacts([{field: 'email', operator: 'equals', value: email}]);
+            ids.push(...results.map((contact) => contact.id));
+        }
+        if (ids.length) await Tine.Addressbook.deleteContacts(ids);
+    }).catch((e) => console.warn(`addressbook.test.js: the imported contacts were not deleted: ${e.message}`));
     await lib.closeBrowser();
 });
 

@@ -152,7 +152,17 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      */
     public function getRegistryData()
     {
-        $sharedContainer = Sales_Controller_Contract::getSharedContractsContainer();
+        try {
+            $sharedContainer = Sales_Controller_Contract::getSharedContractsContainer();
+        } catch (Tinebase_Exception_NotFound $tenf) {
+            if (! Tinebase_Core::isReplica()) {
+                throw $tenf;
+            }
+            // not replicated from the primary yet
+            return array(
+                'defaultContractContainer' => null,
+            );
+        }
         $sharedContainer->resolveGrantsAndPath();
         return array(
             'defaultContractContainer' => $sharedContainer->toArray(),

@@ -1177,9 +1177,3 @@ msgstr "Aufgaben Typ"
 
 msgid "Emails"
 msgstr "E-Mails"
-
-#~ msgid "Domain is not allowed. Check your SMTP domain configuration."
-#~ msgstr "Domäne ist nicht erlaubt. Bitte prüfen Sie Ihre SMTP-Domänen-Konfiguration."
-
-#~ msgid "Allowed Domains"
-#~ msgstr "Erlaubte Domänen"
