@@ -1837,20 +1837,72 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 return $cc->create($contact, false);
             }
 
-            if (
-                $emailVerified
-            ) {
-                $namesBefore = $this->_getContactNameValues($contact);
-                $this->_copyContactData($contact, $data, true);
-                if ($this->_getContactNameValues($contact) !== $namesBefore) {
-                    $this->_applyContactNames($contact);
-                }
-                return $cc->update($contact);
+            if ($emailVerified) {
+                $this->_takeOverContactData($contact, $data, $email);
+                return $this->_updateAddressbookContact($contact);
             }
 
             return $contact;
         } finally {
             $cc->doContainerACLChecks($oldAcl);
+        }
+    }
+
+    /**
+     * takes the data of the registration form over into an existing addressbook contact (non-empty fields only),
+     * except:
+     * - the email address of a contact found by another of its addresses (e.g. the private one in email_home)
+     * - the email address and the names of the contact of a tine account: they are the data of the account, changing
+     *   them needs the right to manage accounts (see Addressbook_Controller_Contact::_inspectBeforeUpdate())
+     *
+     * @param string $verifiedEmail the email address the contact was found by ('': found by its name)
+     */
+    private function _takeOverContactData(
+        Addressbook_Model_Contact $contact,
+        array $data,
+        string $verifiedEmail = ''
+    ): void {
+        $keep = [];
+        if ($verifiedEmail !== '' && strtolower(trim((string) $contact->email)) !== $verifiedEmail) {
+            $keep[] = 'email';
+        }
+        if ($this->_isAccountContact($contact)) {
+            $keep = array_merge($keep, ['email'], self::CONTACT_NAME_FIELDS);
+        }
+        $data = array_diff_key($data, array_flip($keep));
+
+        $namesBefore = $this->_getContactNameValues($contact);
+        $this->_copyContactData($contact, $data, true);
+        if ($this->_getContactNameValues($contact) !== $namesBefore) {
+            $this->_applyContactNames($contact);
+        }
+    }
+
+    private function _isAccountContact(Addressbook_Model_Contact $contact): bool
+    {
+        return $contact->type === Addressbook_Model_Contact::CONTACTTYPE_USER || !empty($contact->account_id);
+    }
+
+    /**
+     * saves a contact changed by _takeOverContactData() - the data of an account didn't change, so the account isn't
+     * updated (that would check its email address against the mail domains, e.g. one of an old domain)
+     */
+    private function _updateAddressbookContact(Addressbook_Model_Contact $contact): Addressbook_Model_Contact
+    {
+        $cc = Addressbook_Controller_Contact::getInstance();
+        if (!$this->_isAccountContact($contact)) {
+            return $cc->update($contact);
+        }
+
+        $oldContext = $cc->getRequestContext();
+        $oldContext = is_array($oldContext) ? $oldContext : [];
+        $cc->setRequestContext(
+            [Addressbook_Controller_Contact::CONTEXT_NO_ACCOUNT_UPDATE => true] + $oldContext
+        );
+        try {
+            return $cc->update($contact);
+        } finally {
+            $cc->setRequestContext($oldContext);
         }
     }
 
@@ -1922,12 +1974,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                     && $normalize($related->n_family) === $familyName
                 ) {
                     // the registrant is verified and manages this dependant: take over non-empty fields
-                    $namesBefore = $this->_getContactNameValues($related);
-                    $this->_copyContactData($related, $data, true);
-                    if ($this->_getContactNameValues($related) !== $namesBefore) {
-                        $this->_applyContactNames($related);
-                    }
-                    return $related->isDirty() ? $cc->update($related) : $related;
+                    $this->_takeOverContactData($related, $data);
+                    return $related->isDirty() ? $this->_updateAddressbookContact($related) : $related;
                 }
             }
 
@@ -2240,7 +2288,12 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 return $response;
             }
 
-            $token = JWT::encode(['email' => $email, 'exp' => time() + $this->_getPublicTokenTtl()], $key, 'HS256');
+            $claims = ['email' => $email, 'exp' => time() + $this->_getPublicTokenTtl()];
+            if ($sessionEmail !== '') {
+                // the email address of the account of the logged in user - only for the hint in the form
+                $claims['userAccount'] = true;
+            }
+            $token = JWT::encode($claims, $key, 'HS256');
             $contact = $this->findContactByEmail($email);
 
             $link = $event_id === 'null'

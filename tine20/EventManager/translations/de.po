@@ -664,6 +664,16 @@ msgstr "Frau"
 msgid "Person"
 msgstr "Person"
 
+msgid "This is the email address of your user account. To register with another email address, please log out and request a registration link for it."
+msgstr "Das ist die E-Mail-Adresse Ihres Benutzerkontos. Für eine Anmeldung mit einer anderen E-Mail-Adresse melden Sie sich bitte ab und fordern Sie für diese einen Anmeldelink an."
+
+msgid "This is the email address you confirmed. To register with another email address, please request a new registration link for it."
+msgstr "Das ist die von Ihnen bestätigte E-Mail-Adresse. Für eine Anmeldung mit einer anderen E-Mail-Adresse fordern Sie bitte für diese einen neuen Anmeldelink an."
+
+#, python-brace-format
+msgid "You register with the email address {email}."
+msgstr "Sie melden sich mit der E-Mail-Adresse {email} an."
+
 msgid "I (Participant)"
 msgstr "Ich (Teilnehmende Person)"
 
