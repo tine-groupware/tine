@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<config>
+    <model>Forms_Model_Form</model>
+    <name>forms_answers_csv</name>
+    <!-- _('Answers (CSV)') -->
+    <label>Answers (CSV)</label>
+    <!-- _('One row per response, one column per question') -->
+    <description>One row per response, one column per question</description>
+    <type>export</type>
+    <plugin>Forms_Export_AnswersCsv</plugin>
+    <icon_class>tinebase-action-export-csv</icon_class>
+    <favorite>true</favorite>
+    <order>100</order>
+</config>

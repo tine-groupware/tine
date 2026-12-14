@@ -133,6 +133,30 @@ msgstr ""
 msgid "is less than"
 msgstr ""
 
+msgid "Deleted option"
+msgstr ""
+
+msgid "Minimum"
+msgstr ""
+
+msgid "Maximum"
+msgstr ""
+
+msgid "Average"
+msgstr ""
+
+msgid "Median"
+msgstr ""
+
+msgid "Sum"
+msgstr ""
+
+msgid "Earliest"
+msgstr ""
+
+msgid "Latest"
+msgstr ""
+
 #, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr ""
@@ -166,7 +190,87 @@ msgstr ""
 msgid "Please check your answers"
 msgstr ""
 
+msgid "Please choose exactly one form for this export."
+msgstr ""
+
+msgid "Received"
+msgstr ""
+
+msgid "From"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Count"
+msgstr ""
+
+msgid "Percent"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Responses"
+msgstr ""
+
+msgid "Answered"
+msgstr ""
+
+msgid "anonymous"
+msgstr ""
+
+msgid "Answers"
+msgstr ""
+
+msgid "Answers (CSV)"
+msgstr ""
+
+msgid "One row per response, one column per question"
+msgstr ""
+
+msgid "Answers and evaluation (ODS)"
+msgstr ""
+
+msgid "One row per response, one column per question - the evaluation on a second sheet"
+msgstr ""
+
+msgid "Answers and evaluation (XLSX)"
+msgstr ""
+
+msgid "Evaluation (CSV)"
+msgstr ""
+
+msgid "Per question the number of answers, of each option, the numbers, dates and texts"
+msgstr ""
+
+msgid "Evaluation"
+msgstr ""
+
 msgid "Forms"
+msgstr ""
+
+msgid "Reload"
+msgstr ""
+
+msgid "No responses yet."
+msgstr ""
+
+#, python-brace-format
+msgid "{0} response"
+msgid_plural "{0} responses"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid "{0} of {1} answered"
+msgstr ""
+
+msgid "several answers possible"
+msgstr ""
+
+#, python-brace-format
+msgid "Show all ({0})"
 msgstr ""
 
 msgid "Failed"
@@ -194,9 +298,6 @@ msgid "Link to fill in the form"
 msgstr ""
 
 msgid "Questions"
-msgstr ""
-
-msgid "Answers"
 msgstr ""
 
 msgid "Delete"
@@ -243,12 +344,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Maximum length"
-msgstr ""
-
-msgid "Minimum"
-msgstr ""
-
-msgid "Maximum"
 msgstr ""
 
 msgid "Whole numbers only"
@@ -379,25 +474,10 @@ msgstr ""
 msgid "The file could not be opened."
 msgstr ""
 
-msgid "No responses yet."
-msgstr ""
-
-msgid "Received"
-msgstr ""
-
-msgid "From"
-msgstr ""
-
-msgid "anonymous"
-msgstr ""
-
 msgid "Save answers"
 msgstr ""
 
 msgid "Delete response"
-msgstr ""
-
-msgid "Reload"
 msgstr ""
 
 msgid "Unsaved answers"
@@ -560,14 +640,8 @@ msgid_plural "Form Responses"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "Language"
-msgstr ""
-
 msgid "GENDER_Condition"
 msgstr ""
 
 msgid "Operator"
-msgstr ""
-
-msgid "Value"
 msgstr ""

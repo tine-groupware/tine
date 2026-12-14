@@ -329,6 +329,16 @@ class Forms_Frontend_JsonTest extends TestCase
         $this->_json->deleteFormResponses([$second->getId()]);
         $result = $this->_json->searchFormResponses($form->getId());
         self::assertSame([$first->getId()], array_column($result['results'], 'id'));
+
+        // the evaluation of the stored answers, in the language of the user (default: the language of the form)
+        $evaluation = $this->_json->getFormEvaluation($form->getId(), 'en');
+        self::assertSame(1, $evaluation['responses']);
+        $items = array_column($evaluation['items'], null, 'item_id');
+        self::assertSame('Room', $items[$this->_ids['room']]['label']);
+        // the room was removed from the answers
+        self::assertSame(0, $items[$this->_ids['room']]['answered']);
+        self::assertSame([['label' => 'Anne', 'count' => 1, 'percent' => 100.0]], $items[$this->_ids['name']]['rows']);
+        self::assertNotEmpty($this->_json->getFormEvaluation($form->getId())['language']);
     }
 
     /**
@@ -420,12 +430,13 @@ class Forms_Frontend_JsonTest extends TestCase
         $response = $this->_createAppResponse($form);
         $data = $this->_json->searchFormResponses($form->getId())['results'][0];
 
-        // read grant: the responses can be read, not changed / deleted
+        // read grant: the responses and their evaluation can be read, not changed / deleted
         Tinebase_Core::setUser($this->_personas['sclever']);
         self::assertSame([$response->getId()], array_column(
             $this->_json->searchFormResponses($form->getId())['results'],
             'id'
         ));
+        self::assertSame(1, $this->_json->getFormEvaluation($form->getId())['responses']);
         $this->_assertDenied([
             'saveFormResponse'      => fn() => $this->_json->saveFormResponse($data),
             'deleteFormResponses'   => fn() => $this->_json->deleteFormResponses([$response->getId()]),
@@ -435,6 +446,7 @@ class Forms_Frontend_JsonTest extends TestCase
         Tinebase_Core::setUser($this->_personas['pwulf']);
         $this->_assertDenied([
             'searchFormResponses'   => fn() => $this->_json->searchFormResponses($form->getId()),
+            'getFormEvaluation'     => fn() => $this->_json->getFormEvaluation($form->getId()),
             'saveFormResponse'      => fn() => $this->_json->saveFormResponse($data),
             'deleteFormResponses'   => fn() => $this->_json->deleteFormResponses([$response->getId()]),
         ]);

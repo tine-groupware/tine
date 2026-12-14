@@ -134,6 +134,30 @@ msgstr "is at least"
 msgid "is less than"
 msgstr "is less than"
 
+msgid "Deleted option"
+msgstr "Deleted option"
+
+msgid "Minimum"
+msgstr "Minimum"
+
+msgid "Maximum"
+msgstr "Maximum"
+
+msgid "Average"
+msgstr "Average"
+
+msgid "Median"
+msgstr "Median"
+
+msgid "Sum"
+msgstr "Sum"
+
+msgid "Earliest"
+msgstr "Earliest"
+
+msgid "Latest"
+msgstr "Latest"
+
 #, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr "The question \"%s\" has answers and cannot be deleted."
@@ -167,8 +191,88 @@ msgstr "This form is closed."
 msgid "Please check your answers"
 msgstr "Please check your answers"
 
+msgid "Please choose exactly one form for this export."
+msgstr "Please choose exactly one form for this export."
+
+msgid "Received"
+msgstr "Received"
+
+msgid "From"
+msgstr "From"
+
+msgid "Language"
+msgstr "Language"
+
+msgid "Count"
+msgstr "Count"
+
+msgid "Percent"
+msgstr "Percent"
+
+msgid "Value"
+msgstr "Value"
+
+msgid "Responses"
+msgstr "Responses"
+
+msgid "Answered"
+msgstr "Answered"
+
+msgid "anonymous"
+msgstr "anonymous"
+
+msgid "Answers"
+msgstr "Answers"
+
+msgid "Answers (CSV)"
+msgstr "Answers (CSV)"
+
+msgid "One row per response, one column per question"
+msgstr "One row per response, one column per question"
+
+msgid "Answers and evaluation (ODS)"
+msgstr "Answers and evaluation (ODS)"
+
+msgid "One row per response, one column per question - the evaluation on a second sheet"
+msgstr "One row per response, one column per question - the evaluation on a second sheet"
+
+msgid "Answers and evaluation (XLSX)"
+msgstr "Answers and evaluation (XLSX)"
+
+msgid "Evaluation (CSV)"
+msgstr "Evaluation (CSV)"
+
+msgid "Per question the number of answers, of each option, the numbers, dates and texts"
+msgstr "Per question the number of answers, of each option, the numbers, dates and texts"
+
+msgid "Evaluation"
+msgstr "Evaluation"
+
 msgid "Forms"
 msgstr "Forms"
+
+msgid "Reload"
+msgstr "Reload"
+
+msgid "No responses yet."
+msgstr "No responses yet."
+
+#, python-brace-format
+msgid "{0} response"
+msgid_plural "{0} responses"
+msgstr[0] "{0} response"
+msgstr[1] "{0} responses"
+
+#, python-brace-format
+msgid "{0} of {1} answered"
+msgstr "{0} of {1} answered"
+
+msgid "several answers possible"
+msgstr "several answers possible"
+
+#, python-brace-format
+msgid "Show all ({0})"
+msgstr "Show all ({0})"
 
 msgid "Failed"
 msgstr "Failed"
@@ -196,9 +300,6 @@ msgstr "Link to fill in the form"
 
 msgid "Questions"
 msgstr "Questions"
-
-msgid "Answers"
-msgstr "Answers"
 
 msgid "Delete"
 msgstr "Delete"
@@ -245,12 +346,6 @@ msgstr[1] "Forms"
 
 msgid "Maximum length"
 msgstr "Maximum length"
-
-msgid "Minimum"
-msgstr "Minimum"
-
-msgid "Maximum"
-msgstr "Maximum"
 
 msgid "Whole numbers only"
 msgstr "Whole numbers only"
@@ -380,26 +475,11 @@ msgstr "Open file"
 msgid "The file could not be opened."
 msgstr "The file could not be opened."
 
-msgid "No responses yet."
-msgstr "No responses yet."
-
-msgid "Received"
-msgstr "Received"
-
-msgid "From"
-msgstr "From"
-
-msgid "anonymous"
-msgstr "anonymous"
-
 msgid "Save answers"
 msgstr "Save answers"
 
 msgid "Delete response"
 msgstr "Delete response"
-
-msgid "Reload"
-msgstr "Reload"
 
 msgid "Unsaved answers"
 msgstr "Unsaved answers"
@@ -561,14 +641,8 @@ msgid_plural "Form Responses"
 msgstr[0] "Form Response"
 msgstr[1] "Form Responses"
 
-msgid "Language"
-msgstr "Language"
-
 msgid "GENDER_Condition"
 msgstr "GENDER_Condition"
 
 msgid "Operator"
 msgstr "Operator"
-
-msgid "Value"
-msgstr "Value"

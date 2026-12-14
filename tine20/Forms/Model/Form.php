@@ -65,7 +65,9 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
         self::CREATE_MODULE             => true,
         // the json api only knows forms in containers (Forms_Frontend_Json, container grants) - forms of owners are
         // read / written through their owner
-        self::EXPOSE_HTTP_API           => false,
+        // http api: only the export (Forms.exportForms, Tinebase_Server_Http::getCommonApiMethods()) - with the
+        // container grants of Forms_Controller_Form as well
+        self::EXPOSE_HTTP_API           => true,
         self::EXPOSE_JSON_API           => true,
 
         self::APP_NAME                  => Forms_Config::APP_NAME,
