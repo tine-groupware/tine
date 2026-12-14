@@ -135,10 +135,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
             }
         }
 
-        return new Tinebase_Model_AreaLockState([
-            'area' => $areaLockName,
-            'expires' => new Tinebase_DateTime('1970-01-01')
-        ]);
+        return Tinebase_Model_AreaLockState::expired($areaLockName);
     }
 
     /**
@@ -233,7 +230,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
         foreach ($states as $areaName => $expires) {
             $result->addRecord(new Tinebase_Model_AreaLockState([
                 'area' => $areaName,
-                'expires' => $expires ?: new Tinebase_DateTime('1970-01-01')
+                'expires' => $expires ?: new Tinebase_DateTime(Tinebase_Model_AreaLockState::EXPIRED_DATE)
             ]));
         }
 
@@ -249,7 +246,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
         foreach ($this->_getAuthValidity($area) as $areaName => $expires) {
             $result->addRecord(new Tinebase_Model_AreaLockState([
                 'area' => $areaName,
-                'expires' => $expires ?: new Tinebase_DateTime('1970-01-01')
+                'expires' => $expires ?: new Tinebase_DateTime(Tinebase_Model_AreaLockState::EXPIRED_DATE)
             ]));
         }
 
