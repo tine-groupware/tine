@@ -287,6 +287,37 @@ class Calendar_Controller_EventNotificationsTests extends Calendar_TestCase
 
     }
     
+    /**
+     * the online meetings of an event are in the details of the mail, a change of the meetings is an update
+     */
+    public function testConference()
+    {
+        $event = $this->_getEvent(true);
+        $event->attendee = $this->_getPersonaAttendee('jsmith, sclever, jmcblack');
+        $event->{Calendar_Model_Event::FLD_CONFERENCE} = [
+            ['uri' => 'https://meet.example.org/room', 'label' => 'Join', 'type' => 'video'],
+            ['uri' => 'tel:+4940123456', 'label' => null, 'type' => 'phone'],
+        ];
+
+        self::flushMailer();
+        $persistentEvent = $this->_eventController->create($event);
+        $this->_assertMail('jmcblack',
+            'Online Meeting:     Join: https://meet.example.org/room, tel:+4940123456', 'body');
+
+        // only the link of the meeting changes
+        $persistentEvent->{Calendar_Model_Event::FLD_CONFERENCE} = [
+            ['uri' => 'https://meet.example.org/other', 'label' => 'Join', 'type' => 'video'],
+            ['uri' => 'tel:+4940123456', 'label' => null, 'type' => 'phone'],
+        ];
+        self::flushMailer();
+        $this->_eventController->update($persistentEvent);
+        $this->_assertMail('jsmith, sclever', null);
+        $this->_assertMail('jmcblack', 'update');
+        $this->_assertMail('jmcblack',
+            'Online Meeting changed from "Join: https://meet.example.org/room, tel:+4940123456"'
+            . ' to "Join: https://meet.example.org/other, tel:+4940123456"', 'body');
+    }
+
     public function testStatusUpdatesReschedulesEvent()
     {
         $event = $this->_getEvent(TRUE);
