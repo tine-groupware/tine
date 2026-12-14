@@ -113,7 +113,10 @@ class Tinebase_Model_TagRight extends Tinebase_Record_Abstract
         $roleCondition = ( !empty($currentRoleIds) ) ? ' OR (' . $db->quoteInto($db->quoteIdentifier('acl.account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE) .
             ' AND ' . $db->quoteInto($db->quoteIdentifier('acl.account_id') . ' IN (?)', $currentRoleIds) . ' )' : '';
         
-        $where = '((' . $db->quoteInto($db->quoteIdentifier('acl.account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE) . ' OR (' .
+        $anyoneCondition = Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED) ? '' :
+            $db->quoteInto($db->quoteIdentifier('acl.account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE)
+            . ' OR ';
+        $where = '((' . $anyoneCondition . '(' .
             $db->quoteInto($db->quoteIdentifier('acl.account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_USER) . ' AND ' .
             $db->quoteInto($db->quoteIdentifier('acl.account_id')   . ' = ?', $currentAccountId) . ' ) ' .
             $groupCondition . $roleCondition . ') AND ' . $db->quoteInto($db->quoteIdentifier('acl.account_right') . ' = ?', $_right) .
