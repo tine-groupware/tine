@@ -394,7 +394,8 @@ Tine.Tinebase.tineInit = {
                         }
                     }
                 });
-                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', this.onColorSchemeChange);
+                // NOTE: the listener is called with the media query list as this
+                window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.onColorSchemeChange());
                 this.onColorSchemeChange();
             },
 
