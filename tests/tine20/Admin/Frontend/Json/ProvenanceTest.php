@@ -161,4 +161,24 @@ class Admin_Frontend_Json_ProvenanceTest extends TestCase
         $this->assertCount(1, $rest['members']['group:' . $this->_group->getId()]['results']);
         $this->assertContains('Addressbook.ownContact', array_column($response['rules'], 'id'));
     }
+
+    /**
+     * the JSON server offers the methods - a docblock type it doesn't know (e.g. string|null) makes it skip the
+     * method and all methods of the class after it
+     */
+    public function testJsonApiInServiceMap(): void
+    {
+        $apis = [
+            Admin_Frontend_Json::class => ['Admin', ['getEffectivePermissions', 'getMembershipEffect',
+                'getObjectPermissions', 'getPermissionRules']],
+        ];
+        foreach ($apis as $class => [$namespace, $methods]) {
+            $server = new Tinebase_Server_ZendJsonWrapper();
+            $server->setClass($class, $namespace);
+            $services = array_keys($server->getServiceMap()->getServices());
+            foreach ($methods as $method) {
+                $this->assertContains($namespace . '.' . $method, $services);
+            }
+        }
+    }
 }

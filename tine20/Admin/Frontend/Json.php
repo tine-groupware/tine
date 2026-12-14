@@ -2210,7 +2210,7 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      *
      * @param string $type group|role
      * @param string $id
-     * @param string|null $previewUserId
+     * @param string $previewUserId (optional) - the JSON server doesn't know the type null
      * @return array {results: [{permission, alreadyThere?}], totalcount}
      */
     public function getMembershipEffect($type, $id, $previewUserId = null)
@@ -2307,7 +2307,7 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     /**
      * the rules of the origin of rights and grants - all or of an application
      *
-     * @param string|null $app
+     * @param string $app (optional) - the JSON server doesn't know the type null
      * @return array {results, totalcount}
      */
     public function getPermissionRules($app = null)
