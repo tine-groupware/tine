@@ -36,8 +36,9 @@ class Tinebase_Frontend_WebDAV_Directory extends Tinebase_Frontend_WebDAV_Node i
      */
     public function getChildren()
     {
-        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG))
+        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
             Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' path: ' . $this->_path);
+        }
 
         $children = array();
 
