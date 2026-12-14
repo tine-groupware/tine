@@ -28,6 +28,8 @@ class Tinebase_Model_AreaLockState extends Tinebase_Record_Abstract
      */
     protected static $_configurationObject = NULL;
 
+    public const EXPIRED_DATE = '1970-01-01';
+
     /**
      * Holds the model configuration (must be assigned in the concrete class)
      *
@@ -58,4 +60,16 @@ class Tinebase_Model_AreaLockState extends Tinebase_Record_Abstract
             ],
         ]
     ];
+
+    /**
+     * @throws Tinebase_Exception_Record_DefinitionFailure
+     * @throws Tinebase_Exception_Record_Validation
+     */
+    public static function expired($areaLockName): Tinebase_Model_AreaLockState
+    {
+        return new self([
+            'area' => $areaLockName,
+            'expires' => new Tinebase_DateTime(self::EXPIRED_DATE)
+        ]);
+    }
 }
