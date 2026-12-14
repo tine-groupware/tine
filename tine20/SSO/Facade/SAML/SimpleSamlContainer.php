@@ -54,4 +54,13 @@ class SSO_Facade_SAML_SimpleSamlContainer extends \SimpleSAML\SAML2\Compat\Abstr
     {
         return \Beste\Clock\UTCClock::create();
     }
+
+    /**
+     * max bytes gzinflate() may return for a SAML message (HTTP-Redirect binding) - more is considered an attack
+     * (abstract since simplesamlphp/saml2 6.3.2; same value as the default of saml2-legacy)
+     */
+    public function getInflateSizeLimit(): int
+    {
+        return 100 * 1024;
+    }
 }

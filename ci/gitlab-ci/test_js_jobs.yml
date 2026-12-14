@@ -138,7 +138,6 @@ js-e2e-tests-source-php-version-matrix:
   parallel:
     matrix:
       - PHP_VERSION:
-          - "8.2"
           - "8.3"
           - "8.4"
           - "8.5"

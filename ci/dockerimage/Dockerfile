@@ -13,48 +13,6 @@ ARG DOCKER_HUB_PROXY=""
 
 
 
-FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.2
-ARG APT_MIRROR=""
-ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
-COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
-COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
-RUN apt-mirror activate \
- && apt-get update \
- && apt-get -y install lsb-release ca-certificates curl \
- && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
- && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
- && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
- && apt-mirror activate \
- && apt-get update \
- && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
-    php8.2 \
-    php8.2-apcu \
-    php8.2-bcmath \
-    php8.2-curl \
-    php8.2-fpm \
-    php8.2-gd \
-    php8.2-igbinary \
-    php8.2-imagick \
-    php8.2-intl \
-    php8.2-ldap \
-    php8.2-mbstring \
-    php8.2-mysql \
-    php8.2-phpdbg \
-    php8.2-redis \
-    php8.2-soap \
-    php8.2-xml \
-    php8.2-yaml \
-    php8.2-zip \
-    tzdata-legacy \
- && rm -rf /var/lib/apt/lists/* \
- && apt-mirror deactivate \
- && ln -s /etc/php/8.2 /etc/php/default \
- && ln -s /usr/sbin/php-fpm8.2 /usr/sbin/php-fpm \
- && echo "php8.2" > /etc/php/container-php-package-name
-
-
-
-
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.3
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
