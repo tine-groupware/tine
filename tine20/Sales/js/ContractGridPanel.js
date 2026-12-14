@@ -35,7 +35,7 @@ Tine.Sales.ContractGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
         Tine.Sales.ContractGridPanel.superclass.initComponent.call(this);
         this.action_addInNewWindow.actionUpdater = function() {
             let defaultContainer = this.app.getRegistry().get('defaultContractContainer');
-            this.action_addInNewWindow.setDisabled(! defaultContainer.account_grants[this.action_addInNewWindow.initialConfig.requiredGrant]);
+            this.action_addInNewWindow.setDisabled(! defaultContainer?.account_grants?.[this.action_addInNewWindow.initialConfig.requiredGrant]);
         }
     },
     

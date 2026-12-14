@@ -574,6 +574,53 @@ class Sales_JsonTest extends Sales_Document_Abstract
         $this->assertTrue(is_array($data['defaultContractContainer']['account_grants']));
     }
 
+    /**
+     * replicas must not create the shared contracts container themselves - they get it from the primary via
+     * replication (else the replication of the primary's container fails with "The container already exists")
+     */
+    public function testSharedContractsContainerOnReplica()
+    {
+        $onReplica = function (callable $fn) {
+            $replicaProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationSlave');
+            $primaryProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationMaster');
+            $oldReplica = $replicaProp->getValue();
+            $oldPrimary = $primaryProp->getValue();
+            try {
+                $replicaProp->setValue(null, true);
+                $primaryProp->setValue(null, false);
+                return $fn();
+            } finally {
+                $replicaProp->setValue(null, $oldReplica);
+                $primaryProp->setValue(null, $oldPrimary);
+            }
+        };
+
+        $sharedContainer = Sales_Controller_Contract::getSharedContractsContainer();
+        $this->assertSame(
+            $sharedContainer->getId(),
+            $onReplica(fn() => Sales_Controller_Contract::getSharedContractsContainer()->getId()),
+            'replica should use the replicated container'
+        );
+
+        // state of a replica before the primary's container got replicated
+        $containerController = Tinebase_Container::getInstance();
+        $containerController->deleteContainer($sharedContainer, true);
+        $containerController->resetClassCache();
+
+        $data = $onReplica(fn() => $this->_instance->getRegistryData());
+        $this->assertArrayHasKey('defaultContractContainer', $data);
+        $this->assertNull($data['defaultContractContainer']);
+        try {
+            $containerController->getContainerByName(
+                Sales_Model_Contract::class,
+                Sales_Controller_Contract::SHARED_CONTRACTS_CONTAINER_NAME,
+                Tinebase_Model_Container::TYPE_SHARED
+            );
+            $this->fail('replica must not create the shared contracts container');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
     public function testSMD()
     {
         $this->markTestSkipped('doesnt work running with all tests, locally it works');
