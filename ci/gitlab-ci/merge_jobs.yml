@@ -34,6 +34,9 @@ include:
 merge:
   stage: merge1
   extends: .abstract.merge
+  # one merge job at a time across all pipelines: merge jobs of pushes within seconds of each other (e.g. to 2026.11
+  # and 2025.11) ran in parallel and raced on their pushes - the slower one failed with "cannot lock ref"
+  resource_group: merge
   script:
     - merge_merge_upwards $TINE_VERSION_LTS $TINE_VERSION_BE
     - |
