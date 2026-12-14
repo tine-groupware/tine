@@ -2414,6 +2414,10 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 if ($record->application_id === $_modification->instance_id) {
                     $record->application_id = Tinebase_Core::getTinebaseId();
                 }
+                $modLog = Tinebase_Timemachine_ModificationLog::getInstance();
+                if (! $modLog->isApplicationOfModificationInstalled($_modification, $record->application_id)) {
+                    break;
+                }
                 $this->_deleteEmptyLocalDuplicate($record);
                 $this->addContainer($record, null, true);
                 break;
@@ -2441,6 +2445,15 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 break;
 
             case Tinebase_Timemachine_ModificationLog::DELETED:
+                // the container of an app not installed here has not been replicated
+                $oldData = json_decode((string) $_modification->new_value, true)['oldData'] ?? [];
+                $applicationId = $oldData['application_id'] ?? null;
+                if ($applicationId && $applicationId !== $_modification->instance_id) {
+                    $modLog = Tinebase_Timemachine_ModificationLog::getInstance();
+                    if (! $modLog->isApplicationOfModificationInstalled($_modification, $applicationId)) {
+                        break;
+                    }
+                }
                 $this->deleteContainer($_modification->record_id, true);
                 break;
 
