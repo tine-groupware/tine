@@ -44,4 +44,22 @@ class Forms_Controller_FormItem extends Tinebase_Controller_Record_Abstract
         ]);
         $this->_purgeRecords = false;
     }
+
+    /**
+     * the type of a saved question never changes, like in the editor: its answers belong to the type (e.g. the chosen
+     * options of a choice question) - also an update of the form (dependent records) comes here. A copy of a form has
+     * new questions.
+     *
+     * @param Forms_Model_FormItem $_record
+     * @param Forms_Model_FormItem $_oldRecord
+     * @throws Tinebase_Exception_Record_Validation
+     */
+    protected function _inspectBeforeUpdate($_record, $_oldRecord)
+    {
+        parent::_inspectBeforeUpdate($_record, $_oldRecord);
+        $type = (string)$_record->{Forms_Model_FormItem::FLD_TYPE};
+        if ($type !== (string)$_oldRecord->{Forms_Model_FormItem::FLD_TYPE}) {
+            throw new Tinebase_Exception_Record_Validation('The type of a question can\'t be changed');
+        }
+    }
 }
