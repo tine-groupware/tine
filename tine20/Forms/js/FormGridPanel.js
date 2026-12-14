@@ -44,12 +44,23 @@ Tine.Forms.FormGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
     return this.action_fillIn
   },
 
-  getActionToolbarItems () {
-    return [Ext.apply(new Ext.Button(this.getFillInAction()), {
-      scale: 'medium',
-      rowspan: 2,
-      iconAlign: 'top'
-    })]
+  /**
+   * the button "Fill in" goes before the import / export buttons (the button group with the small buttons of half the
+   * height) - the items of getActionToolbarItems() would come after them
+   */
+  getActionToolbar () {
+    if (!this.actionToolbar) {
+      Tine.Forms.FormGridPanel.superclass.getActionToolbar.call(this)
+      const buttons = this.actionToolbar.items.get(0)
+      const importExportIdx = buttons.items.findIndexBy(item => item.isXType('buttongroup'))
+      buttons.insert(importExportIdx < 0 ? buttons.items.getCount() : importExportIdx,
+        Ext.apply(new Ext.Button(this.getFillInAction()), {
+          scale: 'medium',
+          rowspan: 2,
+          iconAlign: 'top'
+        }))
+    }
+    return this.actionToolbar
   },
 
   getContextMenuItems () {
