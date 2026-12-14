@@ -41,6 +41,7 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
     public const FLD_EDOCUMENT_DISPATCH_CONFIG = 'edocument_dispatch_config';
 
     public const FLD_PAYMENT_MEANS = 'payment_means';
+    public const FLD_PRICE_TYPE = 'price_type';
 
     /**
      * Holds the model configuration (must be assigned in the concrete class)
@@ -48,7 +49,7 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION                   => 5,
+        self::VERSION                   => 6,
         self::APP_NAME                  => Sales_Config::APP_NAME,
         self::MODEL_NAME                => self::MODEL_NAME_PART,
         self::RECORD_NAME               => 'Debitor', // gettext('GENDER_Debitor')
@@ -165,6 +166,19 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                 self::VALIDATORS                => [
                     Zend_Filter_Input::ALLOW_EMPTY  => false,
                     Zend_Filter_Input::PRESENCE     => Zend_Filter_Input::PRESENCE_REQUIRED,
+                ],
+            ],
+            self::FLD_PRICE_TYPE            => [
+                self::LABEL                     => 'Price Type', //_('Price Type')
+                //_('The positions of the documents of the debitor show net or gross prices (e.g. business or private customers).')
+                self::DESCRIPTION               => 'The positions of the documents of the debitor show net or gross prices (e.g. business or private customers).',
+                self::TYPE                      => self::TYPE_KEY_FIELD,
+                self::NAME                      => Sales_Config::PRICE_TYPE,
+                self::CONFIG                    => [
+                    self::DEFAULT_FROM_CONFIG       => [
+                        self::APP_NAME                  => Sales_Config::APP_NAME,
+                        self::CONFIG                    => Sales_Config::DEFAULT_DEBITOR_PRICE_TYPE,
+                    ],
                 ],
             ],
             self::FLD_DELIVERY              => [

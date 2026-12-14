@@ -133,6 +133,11 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
 
         const document_price_type = positions.length ? sums.document_price_type : (this.document_price_type || 'net');
 
+        // the columns of the totals of the positions follow the price type of the document - without positions the one
+        // of the debitor (the sums keep their own rule above)
+        possField.setDocumentPriceType?.(positions.length ? sums.document_price_type
+            : (this.document_price_type || possField.getDebitorPriceType?.() || 'net'));
+
         // make sure discount calculations run
         if (this.getForm().findField('invoice_discount_sum')) {
             this.getForm().findField('invoice_discount_sum').price_field = document_price_type === 'gross' ? 'positions_gross_sum' : 'positions_net_sum';
