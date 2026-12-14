@@ -523,31 +523,116 @@ class Calendar_Controller extends Tinebase_Controller_Event implements
     {
         $routeCollector->addRoute('PROPFIND', '/.well-known/caldav', (new Tinebase_Expressive_RouteHandler(
             self::class, 'publicWellKnownCalDav', [
-            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+            Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+            Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+            // _('CalDAV service discovery (redirect)')
+            Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'CalDAV service discovery (redirect)',
         ]))->toArray());
 
         $routeCollector->addGroup('/Calendar', function (\FastRoute\RouteCollector $routeCollector) {
-            if (Calendar_Config::getInstance()->featureEnabled(Calendar_Config::FEATURE_POLLS)) {
+            // the register of the public interfaces lists the poll routes also while the feature is off
+            $withPolls = Tinebase_Expressive_RouteRecorder::isRecorder($routeCollector)
+                || Calendar_Config::getInstance()->featureEnabled(Calendar_Config::FEATURE_POLLS);
+            if ($withPolls) {
                 $routeCollector->get('/view/pollagb', (new Tinebase_Expressive_RouteHandler(
                     Calendar_Controller_Poll::class, 'publicApiGetAGB', [
-                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                        'app' => Calendar_Config::APP_NAME,
+                        'name' => Calendar_Config::FEATURE_POLLS,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Terms and conditions of the polls')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Terms and conditions of the polls',
                 ]))->toArray());
                 $routeCollector->get('/view/poll/{pollId}[/{userKey}[/{authKey}]]', (new Tinebase_Expressive_RouteHandler(
                     Calendar_Controller_Poll::class, 'publicApiMainScreen', [
                     Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                        'app' => Calendar_Config::APP_NAME,
+                        'name' => Calendar_Config::FEATURE_POLLS,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Poll page for participants')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Poll page for participants',
                     Tinebase_Expressive_RouteHandler::UNAUTHORIZED_REDIRECT_LOGIN => true,
                 ]))->toArray());
                 $routeCollector->get('/poll/{pollId}[/{userKey}[/{authKey}]]', (new Tinebase_Expressive_RouteHandler(
                     Calendar_Controller_Poll::class, 'publicApiGetPoll', [
-                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_PASSWORD,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                        'app' => Calendar_Config::APP_NAME,
+                        'name' => Calendar_Config::FEATURE_POLLS,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        Calendar_Model_Poll::class => 'read',
+                        Calendar_Model_Event::class => 'read',
+                        Calendar_Model_Attender::class => 'read',
+                        Addressbook_Model_Contact::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Poll data for participants')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Poll data for participants',
                 ]))->toArray());
                 $routeCollector->post('/poll/{pollId}', (new Tinebase_Expressive_RouteHandler(
                     Calendar_Controller_Poll::class, 'publicApiUpdateAttendeeStatus', [
-                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_PASSWORD,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                        'app' => Calendar_Config::APP_NAME,
+                        'name' => Calendar_Config::FEATURE_POLLS,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        Calendar_Model_Poll::class => 'read',
+                        Calendar_Model_Event::class => 'read',
+                        Calendar_Model_Attender::class => 'write',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Saves the answers of a poll participant')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Saves the answers of a poll participant',
                 ]))->toArray());
                 $routeCollector->post('/poll/join/{pollId}', (new Tinebase_Expressive_RouteHandler(
                     Calendar_Controller_Poll::class, 'publicApiAddAttendee', [
-                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_PASSWORD,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                        'app' => Calendar_Config::APP_NAME,
+                        'name' => Calendar_Config::FEATURE_POLLS,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        Calendar_Model_Poll::class => 'read',
+                        Addressbook_Model_Contact::class => 'write',
+                        Calendar_Model_Event::class => 'write',
+                        Calendar_Model_Attender::class => 'write',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Joins a poll as a new participant')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Joins a poll as a new participant',
                 ]))->toArray());
             }
             $routeCollector->get('/view/floorplan[/{floorplan}]', (new Tinebase_Expressive_RouteHandler(
@@ -558,6 +643,18 @@ class Calendar_Controller extends Tinebase_Controller_Event implements
             $routeCollector->get('/freebusy/{urlId}', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicFreeBusy', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Calendar_Model_FreeBusyUrl::class => 'read',
+                    Calendar_Model_Event::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => [
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_URL_OWNER,
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                ],
+                // _('Free/busy times of a user or resource (iCal)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Free/busy times of a user or resource (iCal)',
             ]))->toArray());
         });
     }

@@ -82,6 +82,18 @@ class Admin_Controller_Application extends Tinebase_Controller_Abstract
     }    
 
     /**
+     * the register of the public interfaces (Tinebase_PublicInterfaces)
+     *
+     * @return array<array<string, mixed>>
+     */
+    public function getPublicInterfaces(): array
+    {
+        $this->checkRight('VIEW_APPS');
+
+        return Tinebase_PublicInterfaces::getInstance()->getInterfaces();
+    }
+
+    /**
      * get application
      *
      * @param   int $_applicationId application id to get

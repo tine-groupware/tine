@@ -168,6 +168,21 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
+     * the register of the public interfaces: everything that can be called without a login, with its state (on / off),
+     * how it is secured, the data it touches and as whom it acts
+     *
+     * @return array with results array & totalcount (int)
+     */
+    public function getPublicInterfaces(): array
+    {
+        $interfaces = Admin_Controller_Application::getInstance()->getPublicInterfaces();
+        return [
+            'results'       => $interfaces,
+            'totalcount'    => count($interfaces),
+        ];
+    }
+
+    /**
      * set application state
      *
      * @param   array  $applicationIds  array of application ids

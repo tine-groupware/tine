@@ -89,19 +89,56 @@ class CrewScheduling_Controller extends Tinebase_Controller_Event implements
             $routeCollector->addRoute(['GET'], '/view/Poll/{pollId}[/{participantId}]', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicGetPollClient', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Poll page for participants')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Poll page for participants',
                 Tinebase_Expressive_RouteHandler::UNAUTHORIZED_REDIRECT_LOGIN => true,
             ]))->toArray());
             $routeCollector->addRoute(['GET'], '/Poll/active/{participantId}', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicGetActivePolls', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    CrewScheduling_Model_PollParticipant::class => 'read',
+                    CrewScheduling_Model_Poll::class => 'read',
+                    Addressbook_Model_Contact::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Active polls of a participant')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Active polls of a participant',
             ]))->toArray());
             $routeCollector->addRoute(['GET'], '/Poll/{pollId}[/{participantId}]', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicGetPoll', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    CrewScheduling_Model_Poll::class => 'read',
+                    CrewScheduling_Model_PollParticipant::class => 'read',
+                    Calendar_Model_Event::class => 'read',
+                    CrewScheduling_Model_PollReply::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Poll with its events for a participant')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Poll with its events for a participant',
             ]))->toArray());
             $routeCollector->addRoute(['POST'], '/Poll/{pollId}/{participantId}', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicPostPoll', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    CrewScheduling_Model_PollReply::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => [
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_LINK_CREATOR,
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                ],
+                // _('Saves the replies of a poll participant')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Saves the replies of a poll participant',
             ]))->toArray());
         });
     }

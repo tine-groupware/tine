@@ -37,6 +37,7 @@ import './config/FieldManager';
 import './config/GridPanel';
 import './QuotaManagement';
 import './SchedulerPanel';
+import './PublicInterfacesPanel';
 import './SchedulerModelPicker';
 import './TwigTemplatePanel';
 import './LogEntries';

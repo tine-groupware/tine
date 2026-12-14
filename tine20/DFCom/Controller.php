@@ -78,6 +78,21 @@ class DFCom_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/device/dispatchRecord', (new Tinebase_Expressive_RouteHandler(
                 DFCom_Controller_Device::class, 'dispatchRecord', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    DFCom_Model_Device::class => 'write',
+                    DFCom_Model_DeviceList::class => 'write',
+                    DFCom_Model_DeviceRecord::class => 'write',
+                    HumanResources_Model_Employee::class => 'read',
+                    HumanResources_Model_AttendanceRecord::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => [
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_ROUTE_ROLE,
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                ],
+                // _('Records of a DataFox device (clock in / out)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Records of a DataFox device (clock in / out)',
                 Tinebase_Expressive_RouteHandler::PUBLIC_USER_ROLES => [
                     DFCom_Config::PUBLIC_ROLE_NAME
                 ],
@@ -85,6 +100,21 @@ class DFCom_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/device/{deviceId}/list/{listId}[/{authKey}]', (new Tinebase_Expressive_RouteHandler(
                 DFCom_Controller_DeviceList::class, 'getDeviceList', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    DFCom_Model_Device::class => 'write',
+                    DFCom_Model_DeviceList::class => 'read',
+                    HumanResources_Model_Employee::class => 'read',
+                    HumanResources_Model_FreeTimeType::class => 'read',
+                    Timetracker_Model_Timeaccount::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => [
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_ROUTE_ROLE,
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                ],
+                // _('List download for a DataFox device')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'List download for a DataFox device',
                 Tinebase_Expressive_RouteHandler::PUBLIC_USER_ROLES => [
                     DFCom_Config::PUBLIC_ROLE_NAME
                 ],

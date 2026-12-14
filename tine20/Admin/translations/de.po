@@ -1177,3 +1177,123 @@ msgstr "Aufgaben Typ"
 
 msgid "Emails"
 msgstr "E-Mails"
+
+msgid "Public interfaces"
+msgstr "Öffentliche Schnittstellen"
+
+msgid "Route"
+msgstr "Route"
+
+msgid "HTTP API"
+msgstr "HTTP-API"
+
+msgid "JSON API"
+msgstr "JSON-API"
+
+msgid "JSON API (public class)"
+msgstr "JSON-API (öffentliche Klasse)"
+
+msgid "Setup"
+msgstr "Setup"
+
+msgid "Command line"
+msgstr "Kommandozeile"
+
+msgid "nothing"
+msgstr "nichts"
+
+msgid "secret in the link"
+msgstr "Geheimnis im Link"
+
+msgid "signed token (JWT)"
+msgstr "signiertes Token (JWT)"
+
+msgid "API key"
+msgstr "API-Schlüssel"
+
+msgid "IP address"
+msgstr "IP-Adresse"
+
+msgid "username and password"
+msgstr "Benutzername und Passwort"
+
+msgid "password of the link or poll"
+msgstr "Passwort des Links oder der Umfrage"
+
+msgid "protocol (OAuth2 / OpenID Connect / SAML)"
+msgstr "Protokoll (OAuth2 / OpenID Connect / SAML)"
+
+msgid "anonymous"
+msgstr "anonym"
+
+msgid "creator of the link"
+msgstr "Ersteller*in des Links"
+
+msgid "owner of the URL"
+msgstr "Besitzer*in der URL"
+
+msgid "anonymous with roles"
+msgstr "anonym mit Rollen"
+
+msgid "the user who logs in"
+msgstr "die Person, die sich anmeldet"
+
+msgid "No public interfaces found."
+msgstr "Keine öffentlichen Schnittstellen gefunden."
+
+msgid "State"
+msgstr "Status"
+
+msgid "Interface"
+msgstr "Schnittstelle"
+
+msgid "Secured by"
+msgstr "Gesichert durch"
+
+msgid "Acts as"
+msgstr "Handelt als"
+
+msgid "Data"
+msgstr "Daten"
+
+msgid "Switched on by"
+msgstr "Eingeschaltet durch"
+
+msgid "Search"
+msgstr "Suche"
+
+msgid "Only switched on"
+msgstr "Nur eingeschaltete"
+
+msgid "Applications can be switched on and off and configured in the applications module."
+msgstr "Anwendungen werden im Modul Anwendungen ein- und ausgeschaltet und konfiguriert."
+
+msgid "The application is switched off."
+msgstr "Die Anwendung ist ausgeschaltet."
+
+msgid "A switch is off."
+msgstr "Ein Schalter ist aus."
+
+msgid "on"
+msgstr "an"
+
+msgid "off"
+msgstr "aus"
+
+msgid "no details declared"
+msgstr "keine Angaben hinterlegt"
+
+msgid "write"
+msgstr "schreiben"
+
+msgid "read"
+msgstr "lesen"
+
+msgid "Application {0}"
+msgstr "Anwendung {0}"
+
+msgid "Feature"
+msgstr "Funktion"
+
+msgid "Configuration"
+msgstr "Konfiguration"

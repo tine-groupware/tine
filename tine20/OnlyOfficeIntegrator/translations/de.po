@@ -178,3 +178,12 @@ msgstr "In Bearbeitung"
 
 msgid "Current Editors"
 msgstr "Derzeitige Bearbeitende"
+
+msgid "Document download for the OnlyOffice document server"
+msgstr "Dokument-Download für den OnlyOffice-Dokumentenserver"
+
+msgid "Changes of a document revision for the OnlyOffice editor"
+msgstr "Änderungen einer Dokumentrevision für den OnlyOffice-Editor"
+
+msgid "Saves a document edited in OnlyOffice"
+msgstr "Speichert ein in OnlyOffice bearbeitetes Dokument"

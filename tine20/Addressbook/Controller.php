@@ -306,7 +306,11 @@ class Addressbook_Controller extends Tinebase_Controller_Event implements Tineba
     {
         $routeCollector->addRoute('PROPFIND', '/.well-known/carddav', (new Tinebase_Expressive_RouteHandler(
             self::class, 'publicWellKnownCardDav', [
-            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+            Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+            Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+            // _('CardDAV service discovery (redirect)')
+            Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'CardDAV service discovery (redirect)',
         ]))->toArray());
     }
 

@@ -663,6 +663,21 @@ msgstr "female"
 msgid "Operator"
 msgstr "Operator"
 
+msgid "Page to fill in a public form"
+msgstr "Seite zum Ausfüllen eines öffentlichen Formulars"
+
+msgid "A public form with its questions"
+msgstr "Ein öffentliches Formular mit seinen Fragen"
+
+msgid "Saves the answers to a public form"
+msgstr "Speichert die Antworten auf ein öffentliches Formular"
+
+msgid "Uploads a file as the answer to a question of a public form"
+msgstr "Lädt eine Datei als Antwort auf eine Frage eines öffentlichen Formulars hoch"
+
+msgid "File of a question of a public form"
+msgstr "Datei einer Frage eines öffentlichen Formulars"
+
 #~ msgid "Unsaved answers"
 #~ msgstr "Ungespeicherte Antworten"
 

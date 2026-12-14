@@ -650,3 +650,11 @@ msgstr "Zum Herunterladen Passwort eingeben"
 msgid "Submit"
 msgstr "Abschicken"
 
+msgid "Download of a file of a download link"
+msgstr "Download einer Datei eines Download-Links"
+
+msgid "Shows the file or folder of a download link"
+msgstr "Zeigt die Datei oder den Ordner eines Download-Links"
+
+msgid "Helper that only encodes its parameter"
+msgstr "Hilfsfunktion, die nur ihren Parameter kodiert"

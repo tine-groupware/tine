@@ -43,63 +43,250 @@ class SSO_Controller extends Tinebase_Controller_Event
     public static function addFastRoutes(FastRoute\RouteCollector $r): void {
         $r->get('/.well-known/openid-configuration', (new Tinebase_Expressive_RouteHandler(
             self::class, 'publicGetWellKnownOpenIdConfiguration', [
-            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+            Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+            Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                'app' => SSO_Config::APP_NAME,
+                'name' => SSO_Config::OAUTH2,
+                'key' => SSO_Config::ENABLED,
+            ],
+            Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+            // _('OpenID Connect discovery document')
+            Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'OpenID Connect discovery document',
         ]))->toArray());
 
         $r->addGroup('/sso', function (\FastRoute\RouteCollector $routeCollector) {
             $routeCollector->addRoute(['GET'], '/oid/auth/response', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicOidAuthResponse', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_PROTOCOL],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_ExternalIdp::class => 'read',
+                    Tinebase_Model_FullUser::class => 'write',
+                    Tinebase_Model_Group::class => 'write',
+                    SSO_Model_Token::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => [
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                ],
+                // _('Return from the login at an external OpenID Connect provider')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Return from the login at an external OpenID Connect provider',
             ]))->toArray());
             $routeCollector->addRoute(['GET', 'POST'], '/oauth2/authorize', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicAuthorize', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_PROTOCOL,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_RelyingParty::class => 'read',
+                    SSO_Model_Token::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('OAuth2 / OpenID Connect authorization endpoint')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'OAuth2 / OpenID Connect authorization endpoint',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
             $routeCollector->addRoute(['GET', 'POST'], '/oauth2/token', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicToken', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_PROTOCOL],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_Token::class => 'write',
+                    SSO_Model_RelyingParty::class => 'read',
+                    SSO_Model_OAuthDeviceCode::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('OAuth2 token endpoint')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'OAuth2 token endpoint',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
             $routeCollector->addRoute(['POST'], '/oauth2/device/auth', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicOAuthDeviceAuth', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_PROTOCOL],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_RelyingParty::class => 'read',
+                    SSO_Model_OAuthDeviceCode::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('OAuth2 device authorization endpoint')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'OAuth2 device authorization endpoint',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
             $routeCollector->addRoute(['GET', 'POST'], '/oauth2/device/user[/{userCode}]', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicOAuthDeviceUser', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_OAuthDeviceCode::class => 'write',
+                    SSO_Model_RelyingParty::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('Page to approve an OAuth2 device code')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Page to approve an OAuth2 device code',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
             $routeCollector->addRoute(['POST'], '/oauth2/device/userlogin[/{userCode}]', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicOAuthDeviceUserLogin', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Tinebase_Model_FullUser::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('Login of the page to approve an OAuth2 device code')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Login of the page to approve an OAuth2 device code',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
             $routeCollector->post('/oauth2/register', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicRegister', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('OAuth2 dynamic client registration (always refused)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'OAuth2 dynamic client registration (always refused)',
             ]))->toArray());
             $routeCollector->get('/oauth2/certs', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicCerts', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Public signing keys of OAuth2 / OpenID Connect (JWKS)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Public signing keys of OAuth2 / OpenID Connect (JWKS)',
             ]))->toArray());
             $routeCollector->get('/openidconnect/userinfo', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicOIUserInfo', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::OAUTH2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_Token::class => 'read',
+                    Tinebase_Model_FullUser::class => 'read',
+                    Tinebase_Model_Group::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('OpenID Connect userinfo endpoint')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'OpenID Connect userinfo endpoint',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
             $routeCollector->get('/saml2/idpmetadata', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicSaml2IdPMetaData', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::SAML2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('SAML2 identity provider metadata')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'SAML2 identity provider metadata',
             ]))->toArray());
             $routeCollector->addRoute(['GET', 'POST'], '/saml2/redirect/signon', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicSaml2RedirectRequest', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_PROTOCOL,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::SAML2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_RelyingParty::class => 'read',
+                    Tinebase_Model_FullUser::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('SAML2 single sign-on endpoint')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'SAML2 single sign-on endpoint',
             ]))->toArray());
             $routeCollector->addRoute(['GET', 'POST'], '/saml2/redirect/logout', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicSaml2RedirectLogout', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_PROTOCOL],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => SSO_Config::APP_NAME,
+                    'name' => SSO_Config::SAML2,
+                    'key' => SSO_Config::ENABLED,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    SSO_Model_RelyingParty::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('SAML2 single logout endpoint')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'SAML2 single logout endpoint',
             ]))->toArray());
         });
     }

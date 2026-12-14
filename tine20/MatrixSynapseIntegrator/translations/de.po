@@ -188,3 +188,6 @@ msgstr "Matrix-ID"
 
 msgid "MatrixSynapseIntegrator"
 msgstr "MatrixSynapseIntegrator"
+
+msgid "Password check for the Matrix Synapse REST auth"
+msgstr "Passwortprüfung für die REST-Authentifizierung von Matrix Synapse"

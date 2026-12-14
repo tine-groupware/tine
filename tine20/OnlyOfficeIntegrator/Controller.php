@@ -43,15 +43,50 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
         $r->addGroup('/' . OnlyOfficeIntegrator_Config::APP_NAME, function (\FastRoute\RouteCollector $routeCollector) {
             $routeCollector->get('/getDocument/{token}', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'getDocument', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_JWT,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    OnlyOfficeIntegrator_Model_AccessToken::class => 'read',
+                    Tinebase_Model_Tree_Node::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Document download for the OnlyOffice document server')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Document download for the OnlyOffice document server',
             ]))->toArray());
             $routeCollector->get('/getChanges/{token}[/{revision}]', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'getChanges', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    OnlyOfficeIntegrator_Model_AccessToken::class => 'read',
+                    Tinebase_Model_Tree_Node::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Changes of a document revision for the OnlyOffice editor')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Changes of a document revision for the OnlyOffice editor',
             ]))->toArray());
             $routeCollector->post('/updateStatus/{token}', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'updateStatus', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_JWT,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    OnlyOfficeIntegrator_Model_AccessToken::class => 'write',
+                    Tinebase_Model_Tree_Node::class => 'write',
+                    OnlyOfficeIntegrator_Model_History::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('Saves a document edited in OnlyOffice')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Saves a document edited in OnlyOffice',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
         });

@@ -270,3 +270,42 @@ msgstr ""
 
 msgid "TTL"
 msgstr ""
+
+msgid "OpenID Connect discovery document"
+msgstr "OpenID-Connect-Discovery-Dokument"
+
+msgid "Return from the login at an external OpenID Connect provider"
+msgstr "Rückkehr von der Anmeldung bei einem externen OpenID-Connect-Anbieter"
+
+msgid "OAuth2 / OpenID Connect authorization endpoint"
+msgstr "Autorisierungs-Endpunkt von OAuth2 / OpenID Connect"
+
+msgid "OAuth2 token endpoint"
+msgstr "Token-Endpunkt von OAuth2"
+
+msgid "OAuth2 device authorization endpoint"
+msgstr "Geräte-Autorisierungs-Endpunkt von OAuth2"
+
+msgid "Page to approve an OAuth2 device code"
+msgstr "Seite zum Bestätigen eines OAuth2-Gerätecodes"
+
+msgid "Login of the page to approve an OAuth2 device code"
+msgstr "Anmeldung der Seite zum Bestätigen eines OAuth2-Gerätecodes"
+
+msgid "OAuth2 dynamic client registration (always refused)"
+msgstr "Dynamische Client-Registrierung von OAuth2 (immer abgelehnt)"
+
+msgid "Public signing keys of OAuth2 / OpenID Connect (JWKS)"
+msgstr "Öffentliche Signaturschlüssel von OAuth2 / OpenID Connect (JWKS)"
+
+msgid "OpenID Connect userinfo endpoint"
+msgstr "Userinfo-Endpunkt von OpenID Connect"
+
+msgid "SAML2 identity provider metadata"
+msgstr "Metadaten des SAML2-Identity-Providers"
+
+msgid "SAML2 single sign-on endpoint"
+msgstr "Single-Sign-On-Endpunkt von SAML2"
+
+msgid "SAML2 single logout endpoint"
+msgstr "Single-Logout-Endpunkt von SAML2"

@@ -93,31 +93,97 @@ class GDPR_Controller extends Tinebase_Controller_Event implements
         $routeCollector->addGroup('/GDPR', function (\FastRoute\RouteCollector $routeCollector) {
             $routeCollector->get('/view[/{path:.+}]', (new Tinebase_Expressive_RouteHandler(
                 GDPR_Controller::class, 'publicApiMainScreen', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Consent website and legal pages')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Consent website and legal pages',
             ]))->toArray());
             $routeCollector->get('/manageConsent[/{token}]', (new Tinebase_Expressive_RouteHandler(
                 GDPR_Controller_DataIntendedPurposeRecord::class, 'publicApiGetManageConsentByToken', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_JWT,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    GDPR_Model_DataIntendedPurpose::class => 'read',
+                    Addressbook_Model_Contact::class => 'read',
+                    GDPR_Model_DataIntendedPurposeRecord::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Consents of a contact (manage link)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Consents of a contact (manage link)',
             ]))->toArray());
             $routeCollector->post('/manageConsent/{token}', (new Tinebase_Expressive_RouteHandler(
             GDPR_Controller_DataIntendedPurposeRecord::class, 'publicApiPostManageConsentByToken', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_JWT,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    GDPR_Model_DataIntendedPurposeRecord::class => 'write',
+                    Addressbook_Model_Contact::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Gives or withdraws consents (manage link)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Gives or withdraws consents (manage link)',
             ]))->toArray());
             $routeCollector->get('/register/for[/{dipId}]', (new Tinebase_Expressive_RouteHandler(
                 GDPR_Controller_DataIntendedPurposeRecord::class, 'publicApiGetRegisterForDataIntendedPurpose', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    GDPR_Model_DataIntendedPurpose::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Data intended purposes of the registration form')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Data intended purposes of the registration form',
             ]))->toArray());
             $routeCollector->post('/register/for[/{dipId}]', (new Tinebase_Expressive_RouteHandler(
                 GDPR_Controller_DataIntendedPurposeRecord::class, 'publicApiPostRegisterForDataIntendedPurpose', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Addressbook_Model_Contact::class => 'write',
+                    GDPR_Model_DataIntendedPurposeRecord::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Requests a registration link by email')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Requests a registration link by email',
             ]))->toArray());
             $routeCollector->get('/register/{token}', (new Tinebase_Expressive_RouteHandler(
                 GDPR_Controller_DataIntendedPurposeRecord::class, 'publicApiGetRegisterFromToken', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_JWT,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    GDPR_Model_DataIntendedPurpose::class => 'read',
+                    Addressbook_Model_Contact::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Registration form of an email link')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Registration form of an email link',
             ]))->toArray());
             $routeCollector->post('/register/{token}', (new Tinebase_Expressive_RouteHandler(
                 GDPR_Controller_DataIntendedPurposeRecord::class, 'publicApiPostRegisterFromToken', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Addressbook_Model_Contact::class => 'write',
+                    GDPR_Model_DataIntendedPurposeRecord::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Registers a contact and its consent')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Registers a contact and its consent',
             ]))->toArray());
         });
     }

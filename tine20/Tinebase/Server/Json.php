@@ -19,9 +19,10 @@
 class Tinebase_Server_Json extends Tinebase_Server_Abstract implements Tinebase_Server_Interface
 {
     /**
-     * methods that may be called without json key (e.g. before the login)
+     * methods that may be called without json key (e.g. before the login) - register of the public interfaces:
+     * Tinebase_PublicInterfaces
      */
-    protected const ANONYMOUS_METHODS = [
+    public const ANONYMOUS_METHODS = [
         '', //empty method
         'Tinebase.authenticate',
         'Tinebase.getRegistryData',

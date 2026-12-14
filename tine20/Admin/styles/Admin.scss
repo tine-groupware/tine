@@ -88,3 +88,33 @@
 .admin-checkbox-box{
     margin-bottom: 3px !important;
 }
+
+// register of the public interfaces (Tine.Admin.PublicInterfacesPanel)
+.tine-public-interfaces {
+    .tine-public-interfaces-state {
+        font-weight: bold;
+    }
+
+    .tine-public-interfaces-state-on {
+        color: #2e7d32;
+    }
+
+    .tine-public-interfaces-state-off {
+        color: #888;
+    }
+
+    .tine-public-interfaces-name {
+        font-family: monospace;
+        white-space: normal;
+        word-break: break-all;
+    }
+
+    .tine-public-interfaces-undocumented {
+        color: #c62828;
+        font-style: italic;
+    }
+
+    .x-grid3-cell-inner {
+        white-space: normal;
+    }
+}
