@@ -441,7 +441,9 @@ update-version-check:
   script:
     - !reference [.lib, script]
     - test_cloud_deploy
-  timeout: 20m
+  # longer than helm waits for the release (ci/test-cloud/helmfile.yaml helmDefaults.timeout: 30m) plus the teardown
+  # (nightly) - helm shall fail with its own message and the diagnostics of test_cloud_deploy
+  timeout: 45m
   interruptible: false
   artifacts:
     reports:
