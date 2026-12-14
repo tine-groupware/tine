@@ -58,6 +58,7 @@ class Tinebase_AllTests
         $suite->addTestSuite(Tinebase_TransactionManagerTest::class);
         $suite->addTestSuite(Tinebase_TranslationTest::class);
         $suite->addTestSuite(Tinebase_PublicInterfacesTest::class);
+        $suite->addTestSuite(Tinebase_PublicInterfacesCompletenessTest::class);
         $suite->addTestSuite(Tinebase_HelperTests::class);
         $suite->addTestSuite(Tinebase_FileSystem_StreamWrapperTest::class);
         $suite->addTestSuite(Tinebase_FileSystem_RecordAttachmentsTest::class);
