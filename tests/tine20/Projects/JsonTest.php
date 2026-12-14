@@ -580,4 +580,40 @@ class Projects_JsonTest extends TestCase
         $searchResult = $this->_json->searchProjects($filter, []);
         self::assertEquals(1, $searchResult['totalcount']);
     }
+
+    /**
+     * a task without a parent can be attached to an existing project - a task of another project can't
+     */
+    public function testAttachExistingTaskToProject(): void
+    {
+        // the refused update must not roll back the test transaction (the projects are checked afterwards)
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $projectData = $this->_json->saveProject($this->_getProjectData());
+        $task = Tasks_Controller_Task::getInstance()->create(new Tasks_Model_Task([
+            'status' => 'NEEDS-ACTION',
+            'summary' => 'standalone task',
+        ]));
+
+        $projectData[Projects_Model_Project::FLD_TASKS] = [$task->toArray()];
+        $projectData = $this->_json->saveProject($projectData);
+        self::assertSame(
+            [$task->getId()],
+            array_column($projectData[Projects_Model_Project::FLD_TASKS], 'id'),
+            'the task without a parent is attached'
+        );
+
+        $otherProjectData = $this->_json->saveProject($this->_getProjectData());
+        $otherProjectData[Projects_Model_Project::FLD_TASKS] = $projectData[Projects_Model_Project::FLD_TASKS];
+        try {
+            $this->_json->saveProject($otherProjectData);
+            self::fail('the task of another project was taken over');
+        } catch (Tinebase_Exception_UnexpectedValue $teuv) {
+            self::assertSame('refId mismatch', $teuv->getMessage());
+        }
+        self::assertSame(
+            [$task->getId()],
+            array_column($this->_json->getProject($projectData['id'])[Projects_Model_Project::FLD_TASKS], 'id'),
+            'the task stays in its project'
+        );
+    }
 }
