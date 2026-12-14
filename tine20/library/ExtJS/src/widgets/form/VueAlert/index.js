@@ -14,6 +14,10 @@ Ext.form.VueAlert = Ext.extend(Ext.BoxComponent, {
 
         const {createApp, h, reactive} = window.vue
         const {default: VueAlert} = await import(/* webpackChunkName: "Tinebase/js/VueAlert"*/'./VueAlert.vue')
+        // destroyed while the component was loaded (e.g. a dialog closed right away): nothing to mount into
+        if (this.isDestroyed) {
+            return
+        }
         this.props = reactive({
             label: this.label,
             variant: this.variant
@@ -26,7 +30,9 @@ Ext.form.VueAlert = Ext.extend(Ext.BoxComponent, {
     },
 
     beforeDestroy: function() {
-        this.vueHandle.unmount()
+        // not mounted yet: the component is still loaded (afterRender)
+        this.vueHandle?.unmount()
+        this.vueHandle = null
     },
 
     setText: function(t){
