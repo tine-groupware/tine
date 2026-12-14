@@ -67,7 +67,7 @@ const BoilerplatePanel = Ext.extend(Ext.Panel, {
         const fields = editDialog.getForm().items.items.filter((field) => { return String(field.name).match(/^boilerplate_/) });
         this.store.each((boilerplate, idx) => {
             const name = `boilerplate_${boilerplate.get('name')}`;
-            const fieldLabel = `${this.app.i18n._('Boilerplate')}: ${Tine.Tinebase.EncodingHelper.encode(boilerplate.getTitle())}`;
+            const fieldLabel = this.getFieldLabel(boilerplate);
             let field = editDialog.getForm().findField(name);
             if (field) {
                 fields.remove(field);
@@ -110,13 +110,25 @@ const BoilerplatePanel = Ext.extend(Ext.Panel, {
         this.ownerCt[(this.items.getCount() ? 'un' : '') +'hideTabStripItem'](this);
     },
 
+    /**
+     * the label of the field of a boilerplate: its name (title) as pill, the fields look alike otherwise (markdown
+     * editors one below the other)
+     *
+     * @param {Tine.Sales.Model.Document_Boilerplate} boilerplate
+     * @return {String} html
+     */
+    getFieldLabel(boilerplate) {
+        const title = Tine.Tinebase.EncodingHelper.encode(boilerplate.getTitle());
+        return `${this.app.i18n._('Boilerplate')} <span class="sales-boilerplate-name">${title}</span>`;
+    },
+
     assertChangeListener(name, field) {
         const flagName = `bp-${this.id}-listener`;
         if (!field[flagName]) {
             field.on('keyup', () => {
                 const boilerplate = this.store.getAt(this.store.findExact('name', name));
                 boilerplate.set('locally_changed', field.getValue() !== field.originalValue);
-                field.setFieldLabel(`${this.app.i18n._('Boilerplate')}: ${Tine.Tinebase.EncodingHelper.encode(boilerplate.getTitle())}`);
+                field.setFieldLabel(this.getFieldLabel(boilerplate));
             });
             field[flagName] = true;
         }
