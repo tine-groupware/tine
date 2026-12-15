@@ -1714,28 +1714,44 @@ abstract class Tinebase_Controller_Record_Abstract
     public function handleSetDependentRecords($updatedRecord, $record, $currentRecord, $isCreate): void
     {
         if ($this->_handleDependentRecords && ($config = $updatedRecord::getConfiguration())) {
-            if (is_array($config->recordsFields)) {
-                $this->_processDependentFields(
-                    $config->recordsFields,
-                    $updatedRecord,
-                    $record,
-                    $currentRecord,
-                    $isCreate,
-                    '_createDependentRecords',
-                    '_updateDependentRecords'
-                );
-            }
+            try {
+                if (is_array($config->recordsFields)) {
+                    $this->_processDependentFields(
+                        $config->recordsFields,
+                        $updatedRecord,
+                        $record,
+                        $currentRecord,
+                        $isCreate,
+                        '_createDependentRecords',
+                        '_updateDependentRecords'
+                    );
+                }
 
-            if (is_array($config->recordFields)) {
-                $this->_processDependentFields(
-                    $config->recordFields,
-                    $updatedRecord,
-                    $record,
-                    $currentRecord,
-                    $isCreate,
-                    '_createDependentRecord',
-                    '_updateDependentRecord'
-                );
+                if (is_array($config->recordFields)) {
+                    $this->_processDependentFields(
+                        $config->recordFields,
+                        $updatedRecord,
+                        $record,
+                        $currentRecord,
+                        $isCreate,
+                        '_createDependentRecord',
+                        '_updateDependentRecord'
+                    );
+                }
+            } catch (Throwable $t) {
+                // the controllers of the dependent records stop delaying (the RAIIs reset them) and drop the delayed
+                // records of the failed create / update. Otherwise e.g. the tasks controller of a refused project
+                // update kept delaying the dependent records (attendees, dependencies) of every task saved later in
+                // the same process, and never saved them
+                $this->_delayedDepRecRaiis = [];
+                $ctrls = $this->_delyedDepRecCtrls;
+                $this->_delyedDepRecCtrls = [];
+
+                /** @var Tinebase_Controller_Record_Abstract $ctrl */
+                foreach ($ctrls as $ctrl) {
+                    $ctrl->discardDelayedDependentRecords();
+                }
+                throw $t;
             }
 
             // unset them all
@@ -3167,6 +3183,14 @@ abstract class Tinebase_Controller_Record_Abstract
         foreach ($funcs as $fun) {
             $fun();
         }
+    }
+
+    /**
+     * drops the delayed dependent records, e.g. of a failed create / update of the parent record
+     */
+    public function discardDelayedDependentRecords(): void
+    {
+        $this->_delayedDepRecFuncs = [];
     }
 
     protected function _getDelayedCrUpFunc(Tinebase_Record_Interface $record, Tinebase_Controller_Record_Abstract $controller, bool $ignoreAcl, bool $create): Closure
