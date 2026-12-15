@@ -52,8 +52,12 @@ beforeAll(async () => {
     await lib.getBrowser('Admin', 'Container');
     ({container, subjects} = await global.page.evaluate(async (name) => {
         const currentAccountId = Tine.Tinebase.registry.get('currentAccount').accountId;
-        const group = (await Tine.Addressbook.searchLists([{field: 'type', operator: 'equals', value: 'group'}], {}))
-            .results.find((list) => /Users/.test(list.name));
+        // a group with a name that is in no other group name: e.g. the item of a group "0000 - Users" contains
+        // "Users" too, its choice would add that group, not "Users"
+        const groups = (await Tine.Addressbook.searchLists([{field: 'type', operator: 'equals', value: 'group'}], {}))
+            .results;
+        const group = groups.find((list) => /Users/.test(list.name)
+            && !groups.some((other) => other !== list && other.name.toLowerCase().includes(list.name.toLowerCase())));
         const role = (await Tine.Tinebase.searchRoles([], {})).results.find((r) => r.name === 'user role');
         const users = (await Tine.Addressbook.searchContacts([{field: 'type', operator: 'equals', value: 'user'}],
             {limit: 50, sort: 'n_fileas', dir: 'ASC'})).results.filter((contact) => contact.account_id);
