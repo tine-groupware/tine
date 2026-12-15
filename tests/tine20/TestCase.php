@@ -217,6 +217,13 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
         Felamimail_Controller_AccountMock::getInstance()->cleanUp();
         Tinebase_Record_Expander_DataRequest::clearCache();
+
+        // a request with an app password (Tinebase_Server_Abstract::_handleAppPwdAuth()) keeps it in the session: the
+        // JSON server of the next tests would only offer its channels - e.g. an empty service map after
+        // Addressbook_Export_YealinkXmlTest
+        if (Tinebase_Session::isStarted()) {
+            unset(Tinebase_Session::getSessionNamespace()->{Tinebase_Model_AppPassword::class});
+        }
     }
 
     /**
