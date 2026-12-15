@@ -270,12 +270,16 @@ class EventManager_ControllerTest extends TestCase
         return is_array($value) ? ($value['id'] ?? null) : $value;
     }
 
+    /**
+     * without duplicate check: the tests create contacts of the same name (e.g. a kid1 for each event), and the
+     * duplicate check of the contacts depends on the installation
+     */
     protected function _createContact(string $name): Addressbook_Model_Contact
     {
         return Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
             'n_given'  => $name,
             'n_family' => 'registrant test',
-        ]));
+        ]), false);
     }
 
     /**
