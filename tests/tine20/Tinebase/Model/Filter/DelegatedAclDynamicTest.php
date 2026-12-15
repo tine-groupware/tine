@@ -427,6 +427,38 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
         }
     }
 
+    /**
+     * getMultiple applies the delegated acl - of the holders, of the folders (container fallback) and of the records
+     * of the children (nested delegation), not only the container ids of the user
+     */
+    public function testGetMultipleAppliesDelegatedAcl()
+    {
+        $this->_createTestRecords();
+        $this->_createFolderRecords();
+        $childCtrl = Tinebase_Controller_Filter_DelegatedAclDynamicTestChild::getInstance();
+        $childIds = [];
+        foreach ($this->_records as $name => $record) {
+            $childIds[$name] = $childCtrl->create(new TestChild([
+                TestChild::FLD_RECORD_ID => $record->getId(),
+                TestChild::FLD_NAME => $name,
+            ]))->getId();
+        }
+        $ids = array_map(fn($record) => $record->getId(), $this->_records);
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+
+        $visible = ['contactEdit', 'contactRead', 'employeeOwn', 'employeeRead', 'folderEdit', 'folderRead'];
+        $this->assertSame($visible, $this->_getNames($this->_ctrl->getMultiple(array_values($ids))->getArrayOfIds()));
+        $children = array_keys(array_intersect(
+            $childIds,
+            $childCtrl->getMultiple(array_values($childIds))->getArrayOfIds()
+        ));
+        sort($children);
+        $this->assertSame($visible, $children);
+        $this->assertCount(9, $this->_ctrl->getMultiple(array_values($ids), true), 'ignoreACL: all records');
+        $this->assertCount(0, $this->_ctrl->getMultiple([$ids['contactNone'], $ids['folderNone']]));
+    }
+
     public function testDelegateModelNotAvailable()
     {
         $record = new TestRecord([

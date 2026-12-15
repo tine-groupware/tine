@@ -736,6 +736,22 @@ abstract class Tinebase_Controller_Record_Abstract
     {
         $this->_checkRight(self::ACTION_GET);
 
+        if (
+            $this->_doContainerACLChecks && $_ignoreACL !== true
+            && ($mc = ($this->_modelName)::getConfiguration()) && $mc->delegateAclField
+        ) {
+            // delegated acl: the container ids of the user don't cover the records of a delegate. Deleted records
+            // are read together with their delegate (e.g. resolving or undeleting a deleted record), which may be
+            // deleted as well and can't be checked - they stay unchecked, as before for the delegated models
+            // without container
+            return $this->getMultiple(
+                $_getDeleted ? $_ids : $this->_getIdsWithDelegatedGrant((array)$_ids),
+                true,
+                $_expander,
+                $_getDeleted
+            );
+        }
+
         // get all allowed containers and add them to getMultiple query
         $containerIds = ($this->_doContainerACLChecks && $_ignoreACL !== true)
            ? Tinebase_Container::getInstance()->getContainerByACL(
@@ -765,6 +781,32 @@ abstract class Tinebase_Controller_Record_Abstract
         $records->applyFieldGrants(self::ACTION_GET);
 
         return $records;
+    }
+
+    /**
+     * the ids of the records of a model with delegated acl the user may get: the search applies the acl filter of
+     * the delegates
+     *
+     * @param array $_ids
+     * @return string[]
+     */
+    protected function _getIdsWithDelegatedGrant(array $_ids): array
+    {
+        $ids = array_values(array_filter($_ids, fn($id) => null !== $id && '' !== $id));
+        if (count($ids) === 0) {
+            return [];
+        }
+
+        /** @var Tinebase_Record_Interface $model */
+        $model = $this->_modelName;
+        return $this->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel($model, [
+                ['field' => $model::getConfiguration()->getIdProperty(), 'operator' => 'in', 'value' => $ids],
+            ]),
+            null,
+            false,
+            true
+        );
     }
 
     /**
