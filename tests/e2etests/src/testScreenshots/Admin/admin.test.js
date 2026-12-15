@@ -53,6 +53,24 @@ describe('groups', () => {
         await lib.makeScreenshot(page, {path: 'screenshots/Administration/6_admin_gruppen.png'});
     });
     test('edit group', async () => {
+        // The groups grid sorts the groups by id and shows one page, so on an installation with many groups (e.g. more
+        // apps installed) Administrators may not be on it. Its search field loads the grid when the field loses the
+        // focus (formFillInputField leaves it with tab) - wait for the load of this search before the double click.
+        await page.evaluate(() => {
+            const store = Tine.Admin.Groups.Main.gridPanel.getStore();
+            window.e2eGroupsSearched = false;
+            // the search field sets the filter of each load (beforeload), the load event passes these options
+            const onLoad = (s, records, options) => {
+                if (options?.params?.filter === 'Administrators') {
+                    window.e2eGroupsSearched = true;
+                    store.un('load', onLoad);
+                }
+            };
+            store.on('load', onLoad);
+        });
+        await lib.formFillInputField(page, {selector: '#GroupsAdminQuickSearchField', value: 'Administrators'});
+        await page.waitForFunction(() => window.e2eGroupsSearched === true,
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
         let groupDialog = lib.getNewWindow();
         await expectPuppeteer(page).toClick('.t-app-admin .x-grid3-cell-inner.x-grid3-col-name', {text: 'Administrators', count: 2});
         groupDialog = await groupDialog;
