@@ -138,27 +138,28 @@ class Addressbook_Controller extends Tinebase_Controller_Event implements Tineba
                     $this->deletePersonalFolder($_eventObject->account, Addressbook_Model_Contact::class);
                 }
 
-                $oldAcl = Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(false);
-                $oldRight = Addressbook_Controller_Contact::getInstance()->doRightChecks(false);
-                $oldAreaLock = Addressbook_Controller_Contact::getInstance()->doAreaLockCheck(false);
-                $raii = new Tinebase_RAII(function() use ($oldAcl, $oldAreaLock, $oldRight) {
-                    Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($oldAcl);
-                    Addressbook_Controller_Contact::getInstance()->doRightChecks($oldRight);
-                    Addressbook_Controller_Contact::getInstance()->doAreaLockCheck($oldAreaLock);
-                });
+                $contactController = Addressbook_Controller_Contact::getInstance();
+                $oldAcl = $contactController->doContainerACLChecks(false);
+                $oldRight = $contactController->doRightChecks(false);
+                $oldAreaLock = $contactController->doAreaLockCheck(false);
+                try {
+                    // make to be deleted accounts (user) contact a normal contact
+                    if ($_eventObject->keepAsContact()) {
+                        $contact = $contactController->get($_eventObject->account->contact_id);
+                        $contact->type = Addressbook_Model_Contact::CONTACTTYPE_CONTACT;
+                        $contactController->update($contact);
 
-                // make to be deleted accounts (user) contact a normal contact
-                if ($_eventObject->keepAsContact()) {
-                    $contact = Addressbook_Controller_Contact::getInstance()->get($_eventObject->account->contact_id);
-                    $contact->type = Addressbook_Model_Contact::CONTACTTYPE_CONTACT;
-                    Addressbook_Controller_Contact::getInstance()->update($contact);
-
-                } else {
-                    // or just delete it
-                    Addressbook_Controller_Contact::getInstance()->delete([$_eventObject->account->contact_id]);
+                    } else {
+                        // or just delete it
+                        $contactController->delete([$_eventObject->account->contact_id]);
+                    }
+                } finally {
+                    // NOTE: not with a Tinebase_RAII - its destructor did not run at the end of this block but only
+                    //  with a later garbage collection, so the checks of the (singleton) controller stayed off
+                    $contactController->doContainerACLChecks($oldAcl);
+                    $contactController->doRightChecks($oldRight);
+                    $contactController->doAreaLockCheck($oldAreaLock);
                 }
-
-                unset($raii);
                 break;
             case 'Tinebase_Event_Container_BeforeCreate':
                 $this->_handleContainerBeforeCreateEvent($_eventObject);

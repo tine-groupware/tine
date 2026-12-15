@@ -1310,7 +1310,17 @@ class Addressbook_Controller_Contact extends Tinebase_Controller_Record_Abstract
         }
 
         $oldACL = $this->doContainerACLChecks(false);
+        try {
+            $this->_updateUserContact($_updatedUser, $_newUserProperties);
+        } finally {
+            // NOTE: also after the early return (contact not found -> new contact) and after exceptions - the checks
+            //  of the (singleton) controller stayed off for the rest of the request otherwise
+            $this->doContainerACLChecks($oldACL);
+        }
+    }
 
+    protected function _updateUserContact(Tinebase_Model_FullUser $_updatedUser, Tinebase_Model_FullUser $_newUserProperties): void
+    {
         try {
             $oldContact = $this->get($_updatedUser->contact_id);
         } catch(Tinebase_Exception_NotFound $tenf) {
@@ -1366,8 +1376,6 @@ class Addressbook_Controller_Contact extends Tinebase_Controller_Record_Abstract
 
             $this->_requestContext = $oldContext;
         }
-
-        $this->doContainerACLChecks($oldACL);
     }
 
     /**
