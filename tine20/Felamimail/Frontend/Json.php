@@ -17,8 +17,6 @@
  * @package     Felamimail
  * @subpackage  Frontend
  */
-
-
 class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
 {
     /**
@@ -223,7 +221,7 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         // close session to allow other requests
         Tinebase_Session::writeClose(true);
-
+        
         $folder = Felamimail_Controller_Cache_Message::getInstance()->updateCache($folderId, $time);
         
         return $this->_recordToJson($folder);
@@ -870,6 +868,16 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         
         return $this->_multipleRecordsToJson($rules);
     }
+
+    /**
+     * get available vacation message templates
+     * 
+     * @return array
+     */
+    public function getVacationMessageTemplates()
+    {
+        return $this->getTemplates(Felamimail_Config::getInstance()->{Felamimail_Config::VACATION_TEMPLATES_CONTAINER_ID});
+    }
     
     /**
      * get vacation message defined by template / do substitutions for dates and representative 
@@ -882,10 +890,11 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         $record = new Felamimail_Model_Sieve_Vacation(array(), TRUE);
         $record->setFromJsonInUsersTimezone($vacationData);
         
-        $message = Felamimail_Controller_Sieve::getInstance()->getVacationTemplate($record);
-
+        $message = Felamimail_Controller_Sieve::getInstance()->getVacationMessage($record);
+        $htmlMessage = Tinebase_Mail::convertFromTextToHTML($message, 'felamimail-body-blockquote');
+        
         return array(
-            'message' => $message
+            'message' => $htmlMessage
         );
     }
     
@@ -906,27 +915,9 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 'totalcount'    => count($supportedFlags),
             ),
         );
-
-        $twigTemplateController = Tinebase_Controller_TwigTemplate::getInstance();
-        $acl = $twigTemplateController->doContainerACLChecks(false);
-        try {
-            $vacationTemplates = $twigTemplateController->searchWithOriginals(
-                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_TwigTemplate::class, [
-                    ['field' => Tinebase_Model_TwigTemplate::FLD_PATH, 'operator' => 'contains',
-                        'value' => Felamimail_Sieve_Vacation::TEMPLATE_PATH_PREFIX],
-                ]),
-                checkManageTemplatesRight: false
-            );
-        } finally {
-            $twigTemplateController->doContainerACLChecks($acl);
-        }
-
-        $result['vacationTemplates'] = array_values(array_map(function (array $template) {
-            unset($template[Tinebase_Model_TwigTemplate::FLD_TWIG_TEMPLATE]);
-            unset($template[Tinebase_Model_TwigTemplate::FLD_ORIGINAL_TWIG]);
-            return $template;
-        }, $vacationTemplates->toArray()));
-
+        
+        $result['vacationTemplates'] = $this->getVacationMessageTemplates();
+        
         return $result;
     }
 

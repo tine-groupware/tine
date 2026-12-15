@@ -2442,251 +2442,118 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
     }
 
     /**
-     * save vacation with the twig template, without and with representatives
-     */
-    public function testSaveVacationMessageFromTemplate()
-    {
-        $vacationData = self::getVacationData($this->_account);
-        $vacationData['template_id'] = 'Felamimail/views/emails/vacation/vacation.text.twig';
-        $vacationData['start_date'] = '2012-04-18';
-        $vacationData['end_date'] = '2012-04-20';
-        $translate = Tinebase_Translation::getTranslation('Felamimail');
-
-        foreach ([[], $this->_getRepresentatives()] as $representatives) {
-            $vacationData['contact_ids'] = array_map(fn($c) => $c->getId(), $representatives);
-            $this->_json->saveVacation($vacationData);
-            $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-
-            $this->assertStringContainsString(sprintf($translate->_('I am on vacation from %s until %s.'),
-                $this->_getLocalizedDate('2012-04-18'), $this->_getLocalizedDate('2012-04-20')), $result);
-            $this->assertSame(empty($representatives), str_contains($result, $translate->_('Please contact other colleagues.')));
-            foreach ($representatives as $contact) {
-                $this->assertStringContainsString($contact->n_fn . ' (' . $contact->email . ')', $result);
-            }
-            $this->assertStringNotContainsString('{{', $result);
-        }
-    }
-
-    /**
-     * @return Addressbook_Model_Contact[] sclever, pwulf
-     */
-    protected function _getRepresentatives(): array
-    {
-        return array_map(fn($login) => Addressbook_Controller_Contact::getInstance()->get(
-            Tinebase_User::getInstance()->getFullUserByLoginName($login)->contact_id), ['sclever', 'pwulf']);
-    }
-
-    protected function _getLocalizedDate(string $date): string
-    {
-        // like the twig function dateFormat()
-        return Tinebase_Translation::dateToStringInTzAndLocaleFormat(
-            new Tinebase_DateTime($date, Tinebase_Core::getUserTimezone()), null, null, 'date');
-    }
-
-    /**
-     * the current legacy .tpl vacation templates are converted to twig templates, the representative parts are only
-     * shown for existing representatives
+     * testGetVacationTemplates
      *
-     * @dataProvider legacyVacationTemplateProvider
+     * @return array
      */
-    public function testConvertLegacyVacationTemplate(string $file)
+    public function testGetVacationTemplates()
     {
-        $fs = Tinebase_FileSystem::getInstance();
-        $dirPath = rtrim($fs->getApplicationBasePath(Felamimail_Config::APP_NAME,
-                Tinebase_FileSystem::FOLDER_TYPE_SHARED), '/') . '/Vacation Templates';
-        if (!$fs->isDir($dirPath)) {
-            $fs->createAclNode($dirPath);
-        }
-        $fh = $fs->fopen($dirPath . '/unittest_' . $file . '.tpl', 'w');
-        fwrite($fh, file_get_contents(dirname(__DIR__) . '/files/' . $file . '.tpl'));
-        $fs->fclose($fh);
+        $this->_addVacationTemplateFile();
+        $result = $this->_json->getVacationMessageTemplates();
 
-        $created = Felamimail_Controller::getInstance()->convertVacationTemplates();
-        $templateId = Felamimail_Sieve_Vacation::TEMPLATE_PATH_PREFIX . 'unittest_' . $file . '.text.twig';
-        $this->assertContains($templateId, array_column($created, Tinebase_Model_TwigTemplate::FLD_PATH));
-
-        $vacationData = self::getVacationData($this->_account);
-        $vacationData['template_id'] = $templateId;
-        $vacationData['start_date'] = '2012-04-18';
-        $vacationData['end_date'] = '2012-04-20';
-
-        $contacts = $this->_getRepresentatives();
-        $rep = fn(Addressbook_Model_Contact $c): string => $c->n_fn . ' (' . $c->email . ') ' . $c->tel_work;
-
-        $expected = [
-            // like the removed Felamimail_Controller_Sieve::_doMessageSubstitutions()
-            0 => [
-                'Bitte kontaktieren Sie andere Kollegen.',
-                'Please contact other colleagues.',
-            ],
-            1 => [
-                'Bitte kontaktieren Sie ' . $rep($contacts[0]) . ' I am on vacation',
-                'Please contact ' . $rep($contacts[0]) . ' ' . Tinebase_Core::getUser()->accountFullName,
-            ],
-            2 => [
-                'Bitte kontaktieren Sie ' . $rep($contacts[0]) . ' oder ' . $rep($contacts[1]) . '.',
-                'Please contact ' . $rep($contacts[0]) . ' or ' . $rep($contacts[1]) . ' instead.',
-            ],
-        ];
-
-        foreach ($expected as $count => $sentences) {
-            $vacationData['contact_ids'] = array_map(fn($c) => $c->getId(), array_slice($contacts, 0, $count));
-            $this->_json->saveVacation($vacationData);
-            $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-            // the representatives are on the next line in the templates
-            $text = preg_replace('/\s+/', ' ', $result);
-
-            $this->assertStringContainsString('Ich bin vom 18.04.2012 bis zum 20.04.2012 im Urlaub.', $text);
-            $this->assertStringContainsString('I am on vacation until Apr 20, 2012.', $text);
-            foreach ($sentences as $sentence) {
-                $this->assertStringContainsString($sentence, $text, $count . ' representative(s)');
+        $this->assertTrue($result['totalcount'] > 0, 'no templates found');
+        $found = FALSE;
+        foreach ($result['results'] as $template) {
+            if ($template['name'] === $this->_sieveVacationTemplateFile) {
+                $found = TRUE;
+                break;
             }
-            $this->assertStringContainsString(Tinebase_Core::getUser()->accountFullName, $result);
-            $this->assertStringNotContainsString('()', $result, $count . ' representative(s)');
-            $this->assertStringNotContainsString('{{', $result);
-            $this->assertStringNotContainsString('{%', $result);
-            $this->assertStringNotContainsString('representation-', $result);
         }
+
+        $this->assertTrue($found, 'wrong templates: ' . print_r($result['results'], TRUE));
+
+        return $template;
     }
 
     /**
-     * a vacation of a legacy template has the id of the template file as template_id: after the conversion it uses the
-     * converted template (before: "invalid vacation template id" when opening the vacation dialog)
+     * add vacation template file to vfs
      */
-    public function testConvertLegacyVacationTemplateOfVacation()
+    protected function _addVacationTemplateFile()
     {
-        $fs = Tinebase_FileSystem::getInstance();
-        $dirPath = rtrim($fs->getApplicationBasePath(Felamimail_Config::APP_NAME,
-                Tinebase_FileSystem::FOLDER_TYPE_SHARED), '/') . '/Vacation Templates';
-        if (!$fs->isDir($dirPath)) {
-            $fs->createAclNode($dirPath);
-        }
-        $fh = $fs->fopen($dirPath . '/unittest_legacy_vacation.tpl', 'w');
-        fwrite($fh, file_get_contents(dirname(__DIR__) . '/files/vacation_template.tpl'));
-        $fs->fclose($fh);
-        $nodeId = $fs->stat($dirPath . '/unittest_legacy_vacation.tpl')->getId();
-
-        // like a vacation saved by the old vacation dialog
-        $this->_json->saveVacation(self::getVacationData($this->_account));
-        $db = Tinebase_Core::getDb();
-        $db->update(SQL_TABLE_PREFIX . 'felamimail_sieve_vacation', ['template_id' => $nodeId],
-            $db->quoteInto($db->quoteIdentifier('account_id') . ' = ?', $this->_account->getId()));
-
-        Felamimail_Controller::getInstance()->convertVacationTemplates(false);
-
-        $vacation = $this->_json->getVacation($this->_account->getId());
-        $this->assertSame(Felamimail_Sieve_Vacation::TEMPLATE_PATH_PREFIX . 'unittest_legacy_vacation.text.twig',
-            $vacation['template_id']);
-        $this->assertStringContainsString('I am on vacation until',
-            $this->_json->getVacationMessage($vacation)['message']);
-    }
-
-    public static function legacyVacationTemplateProvider(): array
-    {
-        return [
-            'vacation_template' => ['vacation_template'],
-            'vacation_template_sig' => ['vacation_template_sig'],
-        ];
+        $webdavRoot = new DAV\Tree(new Tinebase_WebDav_Root());
+        $path = '/webdav/Felamimail/shared/Vacation Templates';
+        $node = $webdavRoot->getNodeForPath($path);
+        $this->_pathsToDelete[] = $path . '/' . $this->_sieveVacationTemplateFile;
+        $node->createFile($this->_sieveVacationTemplateFile, fopen(dirname(__FILE__) . '/../files/' . $this->_sieveVacationTemplateFile, 'r'));
     }
 
     /**
-     * the template is returned with the placeholders (they are replaced when the sieve script is created)
+     * testGetVacationMessage
      */
     public function testGetVacationMessage()
     {
-        $vacationData = self::getVacationData($this->_account);
-        $vacationData['template_id'] = 'Felamimail/views/emails/vacation/vacation.text.twig';
-        $result = $this->_json->getVacationMessage($vacationData);
-        $this->assertStringContainsString('dateFormat(startDate', $result['message']);
-        $this->assertStringContainsString('representative1.n_fn', $result['message']);
-
-        $vacationData['template_id'] = Felamimail_Sieve_Vacation::TEMPLATE_ID_CUSTOM;
-        $result = $this->_json->getVacationMessage($vacationData);
-        $this->assertEquals($vacationData['reason'], $result['message']);
+        $result = $this->_getVacationMessageWithTemplate();
+        $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
+        $pwulf = Tinebase_User::getInstance()->getFullUserByLoginName('pwulf');
+        $this->assertEquals("Ich bin vom 18.04.2012 bis zum 20.04.2012 im Urlaub. Bitte kontaktieren Sie" . 
+        "<br /> Paul Wulf (pwulf@mail.test) +441273-3766-376 oder Susan Clever (sclever@mail.test) +441273-3766-373.<br />" . 
+        "<br />I am on vacation until Apr 20, 2012. Please contact" .
+        "<br /> Paul Wulf (pwulf@mail.test) +441273-3766-376 or Susan Clever (sclever@mail.test) +441273-3766-373 instead.<br /><br />" .
+            Addressbook_Controller_Contact::getInstance()->getContactByUserId(Tinebase_Core::getUser()->getId())->n_fn . "<br />", 
+            $result['message'],
+        );
     }
 
     /**
-     * only vacation templates may be loaded
+     * testGetVacationMessage
      */
-    public function testGetVacationMessageInvalidTemplateId()
+    public function testGetVacationMessageWithoutContacts()
     {
-        foreach ([
-            'config.inc.php',
-            'Felamimail/views/emails/vacation/../../../../config.inc.php',
-            'Felamimail/views/emails/vacation/notExisting.text.twig',
-            'Tinebase/views/emails/base.html.twig',
-        ] as $templateId) {
-            $vacationData = self::getVacationData($this->_account);
-            $vacationData['template_id'] = $templateId;
-            try {
-                $this->_json->getVacationMessage($vacationData);
-                $this->fail('invalid template id should be rejected: ' . $templateId);
-            } catch (Tinebase_Exception_InvalidArgument $teia) {
-                $this->assertEquals('invalid vacation template id', $teia->getMessage());
-            }
-        }
+        $template = $this->testGetVacationTemplates();
+        $result = $this->_json->getVacationMessage(array(
+            'start_date' => '2012-04-18',
+            'end_date' => '2012-04-20',
+            'contact_ids' => array(
+            ),
+            'template_id' => $template['id'],
+            'signature' => $this->_account->signature
+        ));
 
-        // invalid template id on save -> the custom message is used
-        $vacationData = self::getVacationData($this->_account);
-        $vacationData['template_id'] = 'Felamimail/views/emails/vacation/../../../../config.inc.php';
-        $this->_json->saveVacation($vacationData);
-        $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-        $this->assertStringContainsString('unittest vacation message', $result);
-        $this->assertStringNotContainsString('database', $result);
+        $this->assertEquals("Ich bin vom 18.04.2012 bis zum 20.04.2012 im Urlaub. Bitte kontaktieren Sie andere Kollegen.<br /><br /><br />" .
+            "I am on vacation until Apr 20, 2012. Please contact other colleagues.<br /><br /><br />" .
+            Addressbook_Controller_Contact::getInstance()->getContactByUserId(Tinebase_Core::getUser()->getId())->n_fn . "<br />",
+            $result['message'],
+        );
     }
+
 
     /**
-     * custom messages may contain twig syntax by accident or placeholders
+     * get vacation message with template
+     *
+     * @return array
      */
-    public function testSaveCustomVacationMessage()
+    protected function _getVacationMessageWithTemplate()
     {
-        $vacationData = self::getVacationData($this->_account);
-        $vacationData['template_id'] = Felamimail_Sieve_Vacation::TEMPLATE_ID_CUSTOM;
-        $vacationData['start_date'] = '2012-04-18';
-        $vacationData['end_date'] = '2012-04-20';
-        $vacationData['reason'] = 'back on {{ endDate }}, {% for x in [1] %}{{ x }}{% endfor %}';
-        $this->_json->saveVacation($vacationData);
-        $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-        // "for" is not allowed -> message is used as it is
-        $this->assertStringContainsString('{% for x in [1] %}', $result);
+        $template = $this->testGetVacationTemplates();
+        $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
+        $result = $this->_json->getVacationMessage(array(
+            'start_date' => '2012-04-18',
+            'end_date' => '2012-04-20',
+            'contact_ids' => array(
+                Tinebase_User::getInstance()->getFullUserByLoginName('pwulf')->contact_id,
+                $sclever->contact_id,
+            ),
+            'template_id' => $template['id'],
+            'signature' => $this->_account->signature
+        ));
 
-        $vacationData['reason'] = 'some code: if (a) { b {{ c';
-        $this->_json->saveVacation($vacationData);
-        $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-        $this->assertStringContainsString('some code: if (a) { b {{ c', $result);
-
-        // no access to records (e.g. of the twig globals)
-        $vacationData['reason'] = 'login: {{ app.user.account.accountLoginName }}';
-        $this->_json->saveVacation($vacationData);
-        $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-        $this->assertMatchesRegularExpression('/login: *\r?\n/', $result);
-
-        $vacationData['reason'] = 'back on {{ dateFormat(endDate, "date") }}{% if representative1 %}, ask someone{% endif %}';
-        $this->_json->saveVacation($vacationData);
-        $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId())->getSieve();
-        $this->assertStringContainsString('back on ' . $this->_getLocalizedDate('2012-04-20'), $result);
-        $this->assertStringNotContainsString('ask someone', $result);
+        return $result;
     }
+
     /**
      * testGetVacationWithSignature
      *
      * @see 0006866: check signature linebreaks in vacation message from template
      */
-    public function testSaveVacationWithSignature()
+    public function testGetVacationWithSignature()
     {
+        $this->_sieveVacationTemplateFile = 'vacation_template_sig.tpl';
+
         // set signature with <br> + linebreaks
-        $this->_account->signatures = [[
-            'name' => 'signature',
-            'signature' => "llalala<br>\nxyz<br>\nblubb<br>",
-            'is_default' => 1,
-        ]];
-        $this->_account = Felamimail_Controller_Account::getInstance()->update($this->_account);
-        $vacationData = self::getVacationData($this->_account);
-        $vacationData['template_id'] = 'Felamimail/views/emails/vacation/vacation_signature.text.twig';
-        $this->_json->saveVacation($vacationData);
-        $result = Felamimail_Controller_Sieve::getInstance()->getSieveScript($this->_account->getId());
-        $result = $result->getSieve();
-        $this->assertMatchesRegularExpression("/llalala\r?\nxyz\r?\nblubb/", $result);
+        $this->_account->signature = "llalala<br>\nxyz<br>\nblubb<br>";
+
+        $result = $this->_getVacationMessageWithTemplate();
+        $this->assertStringContainsString('-- <br />llalala<br />xyz<br />blubb<br />', $result['message'], 'wrong linebreaks or missing signature');
     }
 
     /**
@@ -2718,7 +2585,7 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
             . '<br><br>asxa xasxaxsxxxxx <br>Metaways Infosystems GmbH <br>Pickhuben 2, D-20457 Hamburg <br><br>E-Mail: x.asxasxasxsas@ssssssss.de<br>Web: http://www.metaways.de'
             . '<br>Tel: +49 (0)40 111112-222 <br>Fax: +49 (0)11 212122-222<br>Mobile: +49 (0)1222 1212-222 <br><br>Metaways Infosystems GmbH - Sitz: D-22967 Tremsbüttel <br>'
             . 'Handelsregister: Amtsgericht Lübeck HRB 4508 AH<br>Geschäftsführung: Hermann Thaele, Lüder-H.Thaele<br><br><br>';
-        $this->_sieveTestHelper($vacationData, false, "Fax: +49 (0)11 212122-222\nMobile: +49 (0)1222 1212-222 ");
+        $this->_sieveTestHelper($vacationData, false, "Fax: +49 (0)11 212122-222\r\nMobile: +49 (0)1222 1212-222 ");
     }
 
     /**
@@ -2868,15 +2735,6 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
     {
         $regData = $this->_json->getRegistryData();
 
-        $found = FALSE;
-        foreach ($regData['vacationTemplates'] as $template) {
-            if ($template['name'] === 'vacation.html.twig') {
-                $found = true;
-                break;
-            }
-        }
-
-        $this->assertTrue($found, 'wrong templates: ' . print_r($regData['vacationTemplates'], TRUE));
         $this->assertFalse(isset($regData['defaults']));
         $this->assertFalse(isset($regData['accounts']));
         $this->assertGreaterThanOrEqual(8, $regData['supportedFlags']['totalcount']);
