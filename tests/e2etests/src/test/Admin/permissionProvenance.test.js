@@ -31,6 +31,28 @@ const openAdminModule = async (module) => {
     await lib.waitForAppReady(global.page);
 };
 
+// The groups grid sorts the groups by id and shows one page, so on an installation with many groups the group Users
+// may not be on it. It is not a generic grid of tine (lib.setQuickFilter does not find it) and has a search field of
+// its own, which loads the grid when the field loses the focus (formFillInputField leaves it with tab) or on enter.
+const filterGroups = async (value) => {
+    // listen before the search starts, so its load is not missed
+    await global.page.evaluate((v) => {
+        const store = Tine.Admin.Groups.Main.gridPanel.getStore();
+        window.e2eGroupsSearched = false;
+        // the search field sets the filter of each load (beforeload), the load event passes these options
+        const onLoad = (s, records, options) => {
+            if (options?.params?.filter === v) {
+                window.e2eGroupsSearched = true;
+                store.un('load', onLoad);
+            }
+        };
+        store.on('load', onLoad);
+    }, value);
+    await lib.formFillInputField(global.page, {selector: '#GroupsAdminQuickSearchField', value});
+    await global.page.waitForFunction(() => window.e2eGroupsSearched === true,
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
+};
+
 beforeAll(async () => {
     await lib.getBrowser('Admin');
     containerId = await global.page.evaluate(async (name) => {
@@ -85,8 +107,7 @@ describe('effective permissions of a user', () => {
 describe('effect of a membership', () => {
     test('the tab of the group Users shows the paths and what is new for a user', async () => {
         await openAdminModule('Gruppen');
-        // the groups grid has no quick filter - the demo data has only a few groups
-        await lib.waitForElement(global.page, `${APP} .x-grid3-col-name`, {visible: true});
+        await filterGroups('Users');
         const dialog = await lib.getEditDialog('Users', null,
             {selector: `${APP} .x-grid3-col-name`, clickCount: 2, timeout: timeout()});
         await lib.clickOnElementWithLabel(dialog, '.x-tab-strip-text', 'Auswirkung einer Mitgliedschaft');
