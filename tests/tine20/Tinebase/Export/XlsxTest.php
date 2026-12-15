@@ -405,7 +405,7 @@ class Tinebase_Export_XlsxTest extends TestCase
             'name' => 'adb_xls'
         ]))->getFirstRecord()->getId();
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'POST /Tinebase/export/' . $definitionId . ' HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'Authorization: Bearer lalalala' . "\r\n"
@@ -467,7 +467,7 @@ class Tinebase_Export_XlsxTest extends TestCase
             'account_id' => $this->_originalTestUser->getId(),
         ], 'unittest', 'HS256', 'unittest');
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'POST /Tinebase/export/' . $definitionId . ' HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'Authorization: Bearer ' . $token . "\r\n"
@@ -537,7 +537,7 @@ class Tinebase_Export_XlsxTest extends TestCase
         $emitter = new Tinebase_Server_UnittestEmitter();
         $server = new Tinebase_Server_Expressive($emitter);
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'POST /Tinebase/export/' . $definitionId . ' HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . "\r\n"

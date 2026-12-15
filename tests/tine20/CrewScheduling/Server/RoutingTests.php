@@ -482,7 +482,7 @@ class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
             $tRequest->getHeaders()->addHeaderLine('Content-Length', strlen($contentString));
             $tRequest->setContent($contentString);
         }
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest);
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest);
 
         /** @var \Symfony\Component\DependencyInjection\Container $container */
         $container = Tinebase_Core::getPreCompiledContainer();

@@ -95,7 +95,7 @@ class Setup_Core extends Tinebase_Core
      */
     public static function dispatchRequest()
     {
-        $request = new \Zend\Http\PhpEnvironment\Request();
+        $request = new \Laminas\Http\PhpEnvironment\Request();
         self::set(self::REQUEST, $request);
         
         /**************************** JSON API *****************************/

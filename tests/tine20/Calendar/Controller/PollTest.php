@@ -26,7 +26,7 @@ class Calendar_Controller_PollTest extends TestCase
     protected $jt = null;
 
     /**
-     * @var \Zend\Http\Request
+     * @var \Laminas\Http\Request
      */
     protected $_oldRequest = null;
 
@@ -96,7 +96,7 @@ class Calendar_Controller_PollTest extends TestCase
 
         $this->assertAnonymousTest();
 
-        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $pollData = json_decode($this->_uit->publicApiGetPoll($poll['id'])->getBody(), true);
 
         $this->assertEquals('test poll', $pollData['name'], 'poll base data missing');
@@ -121,7 +121,7 @@ class Calendar_Controller_PollTest extends TestCase
         $userKey = $responseData[0]['user_type'] . '-' . $responseData[0]['user_id'];
         $authKey = $responseData[0]['status_authkey'];
 
-        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $pollData = json_decode($this->_uit->publicApiGetPoll($pollId, $userKey, $authKey)->getBody(), true);
 
         foreach($pollData['attendee_status'] as $userStatus) {
@@ -147,7 +147,7 @@ class Calendar_Controller_PollTest extends TestCase
         $userKey = $responseData[0]['user_type'] . '-' . $responseData[0]['user_id'];
         $authKey = 'wrong';
 
-        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $response = $this->_uit->publicApiGetPoll($pollId, $userKey, $authKey);
 
         $this->assertEquals(401, $response->getStatusCode());
@@ -166,7 +166,7 @@ class Calendar_Controller_PollTest extends TestCase
         $authKey = 'not needed here';
 
 
-        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $pollData = json_decode($this->_uit->publicApiGetPoll($poll['id'])->getBody(), true);
 
         foreach($pollData['attendee_status'] as $userStatus) {
@@ -196,7 +196,7 @@ class Calendar_Controller_PollTest extends TestCase
         $this->assertAnonymousTest();
         Tinebase_Core::set(Tinebase_Core::USER, $pwulf);
 
-        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        Tinebase_Core::get(Tinebase_Core::REQUEST)->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $pollData = json_decode($this->_uit->publicApiGetPoll($pollId)->getBody(), true);
 
         // assert no authkeys at all
@@ -238,7 +238,7 @@ class Calendar_Controller_PollTest extends TestCase
 EOT;
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent($requestBody);
 
         $response = $this->_uit->publicApiUpdateAttendeeStatus($pollData['id']);
@@ -300,7 +300,7 @@ EOT;
         $responseData[1]['status'] = 'TENTATIVE';
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode(['status' => $responseData]));
 
         $response = $this->_uit->publicApiUpdateAttendeeStatus($pollData['id']);
@@ -326,7 +326,7 @@ EOT;
         $responseData[1]['status'] = 'TENTATIVE';
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode(['status' => $responseData]));
 
         $response = $this->_uit->publicApiUpdateAttendeeStatus($pollData['id']);
@@ -353,7 +353,7 @@ EOT;
         ]];
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode(['status' => $requestStatusData]));
 
         $response = $this->_uit->publicApiUpdateAttendeeStatus($pollData['id']);
@@ -380,7 +380,7 @@ EOT;
         }
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = $this->_uit->publicApiAddAttendee($pollData['id']);
@@ -431,7 +431,7 @@ EOT;
         ];
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = $this->_uit->publicApiAddAttendee($pollData['id']);
@@ -456,7 +456,7 @@ EOT;
         ];
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
          $response = $this->_uit->publicApiAddAttendee($poll['id']);
@@ -482,7 +482,7 @@ EOT;
         ];
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = $this->_uit->publicApiAddAttendee($pollData['id']);
@@ -517,7 +517,7 @@ EOT;
         }
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = $this->_uit->publicApiAddAttendee($pollData['id']);
@@ -550,7 +550,7 @@ EOT;
         }
 
         $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = $this->_uit->publicApiAddAttendee($pollData['id']);

@@ -74,7 +74,7 @@ class Tinebase_CoreTest extends TestCase
             "GET /index.php?frontend=webdav HTTP/1.1\r\n".
             "User-Agent: SAMSUNG-GT-I9300/101.403"
         );
-        $request->setQuery(new \Zend\Stdlib\Parameters(array('frontend' => 'webdav')));
+        $request->setQuery(new \Laminas\Stdlib\Parameters(array('frontend' => 'webdav')));
         
         $server = Tinebase_Core::getDispatchServer($request);
         

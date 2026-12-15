@@ -136,7 +136,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
 
         $raii->release();
 
-        return new \Zend\Diactoros\Response($stream, 200, [
+        return new \Laminas\Diactoros\Response($stream, 200, [
             'Content-Disposition'   => 'attachment; filename="' . $name . '"',
             'Content-Type'          => $contentType,
             'Access-Control-Allow-Origin' => '*',
@@ -176,7 +176,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
             } catch (Tinebase_Exception_NotFound $tenf) {
                 throw new Tinebase_Exception_Expressive_HttpStatus('node not found', 404);
             }
-            $stream = new \Zend\Diactoros\Stream($tempFile->path);
+            $stream = new \Laminas\Diactoros\Stream($tempFile->path);
             $name = $tempFile->name;
             $finfo = finfo_open(FILEINFO_MIME_TYPE);
             $contentType = finfo_file($finfo, $tempFile->path);
@@ -204,7 +204,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
 
         $raii->release();
 
-        return new \Zend\Diactoros\Response($stream, 200, [
+        return new \Laminas\Diactoros\Response($stream, 200, [
             'Content-Disposition'   => 'attachment; filename*=UTF-8\'\'' . urlencode($name),
             'Content-Type'          => $contentType,
         ]);
@@ -218,7 +218,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
      */
     protected function _checkJwt()
     {
-        /** @var \Zend\Diactoros\Request $request **/
+        /** @var \Laminas\Diactoros\Request $request **/
         $request = Tinebase_Core::getContainer()->get(RequestInterface::class);
         $jwt = $this->_getDecodedAuthToken($request, false);
         
@@ -308,7 +308,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
             throw $e;
         }
 
-        /** @var \Zend\Diactoros\Request $request */
+        /** @var \Laminas\Diactoros\Request $request */
         $request = Tinebase_Core::getContainer()->get(RequestInterface::class);
         $conf = OnlyOfficeIntegrator_Config::getInstance();
         // header auth signing check
@@ -340,7 +340,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
                 //case 3: document save error, try force save once, then treat like 4 -> invalidate token
                 case 3:
                     if ($this->processStatus3($token)) {
-                        $response = new \Zend\Diactoros\Response();
+                        $response = new \Laminas\Diactoros\Response();
                         $response->getBody()->write('{
     "error": 0
 }');
@@ -361,7 +361,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
                     return $this->processStatus6($requestData, $token);
 
                 default:
-                    $response = new \Zend\Diactoros\Response();
+                    $response = new \Laminas\Diactoros\Response();
                     $response->getBody()->write('{
     "error": 0
 }');
@@ -478,7 +478,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
 
         $this->createHistory($allTokens->getFirstRecord(), $requestData, $previousRevision);
 
-        $response = new \Zend\Diactoros\Response();
+        $response = new \Laminas\Diactoros\Response();
         $response->getBody()->write('{
     "error": 0
 }');
@@ -539,7 +539,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
         $raii->release();
 
 
-        $response = new \Zend\Diactoros\Response();
+        $response = new \Laminas\Diactoros\Response();
         $response->getBody()->write('{
     "error": 0
 }');
@@ -588,7 +588,7 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
             $this->createHistory($tokenRecord, $requestData, $previousRevision);
         }
 
-        $response = new \Zend\Diactoros\Response();
+        $response = new \Laminas\Diactoros\Response();
         $response->getBody()->write('{
     "error": 0
 }');

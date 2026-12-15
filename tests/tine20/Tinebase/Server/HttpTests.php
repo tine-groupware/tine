@@ -65,7 +65,7 @@ class Tinebase_Server_HttpTests extends TestCase
     }
 
     /**
-     * @return \Zend\Http\Request
+     * @return \Laminas\Http\Request
      */
     protected function _getRequest()
     {

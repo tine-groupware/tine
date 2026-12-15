@@ -224,7 +224,7 @@ class GDPR_PublicRouteRoleTest extends TestCase
         $container = Tinebase_Core::getPreCompiledContainer();
         $container->set(
             \Psr\Http\Message\RequestInterface::class,
-            \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request)
+            \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request)
         );
         Tinebase_Core::setContainer($container);
 

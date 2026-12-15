@@ -450,7 +450,7 @@ class GDPR_Controller_DataIntendedPurposeRecordTest extends TestCase
         if (! $request) {
             self::markTestSkipped('test needs REQUEST');
         }
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = GDPR_Controller_DataIntendedPurposeRecord::getInstance()->publicApiPostRegisterForDataIntendedPurpose();
@@ -511,7 +511,7 @@ class GDPR_Controller_DataIntendedPurposeRecordTest extends TestCase
             'org_name' => 'aglio e olio',
         ];
 
-        $request->getHeaders()->addHeader(new Zend\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
+        $request->getHeaders()->addHeader(new Laminas\Http\Header\Authorization('basic ' . base64_encode(':testpwd')));
         $request->setContent(json_encode($requestData));
 
         $response = GDPR_Controller_DataIntendedPurposeRecord::getInstance()->publicApiPostRegisterFromToken($token);

@@ -13,7 +13,7 @@
  * @package     DFCom
  * @subpackage  Model
  */
-class DFCom_Model_DeviceResponse //extends \Zend\Diactoros\Response
+class DFCom_Model_DeviceResponse //extends \Laminas\Diactoros\Response
 {
     const BEEP_OK = 1;
     const BEEP_ERROR = 2;
@@ -180,7 +180,7 @@ class DFCom_Model_DeviceResponse //extends \Zend\Diactoros\Response
 //            'Connection' => 'close',
         ]);
 
-        $response = new \Zend\Diactoros\Response('php://memory', 200, $headers);
+        $response = new \Laminas\Diactoros\Response('php://memory', 200, $headers);
         $response->getBody()->write($body);
 
         return $response;

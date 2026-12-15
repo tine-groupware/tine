@@ -370,7 +370,7 @@ class Calendar_Frontend_WebDAV_Event extends Sabre\DAV\File implements Sabre\Cal
                 }
                 // set a dummy if-match header
                 if (!Tinebase_Core::getRequest()->getHeaders()->has('If-Match')) {
-                    Tinebase_Core::getRequest()->getHeaders()->addHeader(new Zend\Http\Header\IfMatch('dummy'));
+                    Tinebase_Core::getRequest()->getHeaders()->addHeader(new Laminas\Http\Header\IfMatch('dummy'));
                 }
                 $vevent->put($vcalendar->serialize(), ignoreMove: $noOrganizerMove);
             } finally {
