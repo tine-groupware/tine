@@ -107,7 +107,7 @@ class Filemanager_Frontend_Download extends Tinebase_Frontend_Http_Abstract
      *
      * @return string
      *
-     * TODO improve this: maybe we can get the param from the Zend\Http\Request object
+     * TODO improve this: maybe we can get the param from the Laminas\Http\Request object
      *  -> $request = Tinebase_Core::get(Tinebase_Core::REQUEST);
      */
     protected function _getPassword()

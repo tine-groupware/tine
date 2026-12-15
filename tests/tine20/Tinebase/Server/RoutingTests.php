@@ -37,7 +37,7 @@ class Tinebase_Server_RoutingTests extends TestCase
         $emitter = new Tinebase_Server_UnittestEmitter();
         $server = new Tinebase_Server_Expressive($emitter);
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'GET /ExampleApplication/public/testRoute HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Mozilla/5.0 (X11; Linux i686; rv:15.0) Gecko/20120824 Thunderbird/15.0 Lightning/1.7' . "\r\n"
@@ -76,7 +76,7 @@ class Tinebase_Server_RoutingTests extends TestCase
         Tinebase_Application::getInstance()->setApplicationStatus(Tinebase_Application::getInstance()
             ->getApplicationByName('ExampleApplication'), Tinebase_Application::ENABLED);
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'GET /ExampleApplication/testRoute HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Mozilla/5.0 (X11; Linux i686; rv:15.0) Gecko/20120824 Thunderbird/15.0 Lightning/1.7' . "\r\n"
@@ -112,7 +112,7 @@ class Tinebase_Server_RoutingTests extends TestCase
      */
     public function testHealthCheck()
     {
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'GET /health HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Tine 2.0 UNITTEST' . "\r\n"
@@ -133,7 +133,7 @@ class Tinebase_Server_RoutingTests extends TestCase
         $apiKey = 'testmetrics123';
         Tinebase_Config::getInstance()->set(Tinebase_Config::METRICS_API_KEY, $apiKey);
         
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
             'GET /metrics/' . $apiKey . ' HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Tine 2.0 UNITTEST' . "\r\n"
@@ -199,7 +199,7 @@ class Tinebase_Server_RoutingTests extends TestCase
 
         $apiKey = 'testmetrics123';
         Tinebase_Config::getInstance()->set(Tinebase_Config::METRICS_API_KEY, $apiKey);
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
             'GET /metrics/' . $apiKey . ' HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Tine 2.0 UNITTEST' . "\r\n"

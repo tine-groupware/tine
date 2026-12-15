@@ -161,7 +161,6 @@
     "laminas/laminas-httphandlerrunner": "^2",
     "laminas/laminas-stdlib": "^3.5",
     "laminas/laminas-stratigility": "^3.2",
-    "laminas/laminas-zendframework-bridge": "^1.6",
     "league/flysystem": "^3.0",
     "league/flysystem-webdav": "^3.16",
     "maennchen/zipstream-php": "^3.1",

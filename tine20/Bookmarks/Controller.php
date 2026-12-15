@@ -35,7 +35,7 @@ class Bookmarks_Controller extends Tinebase_Controller_Event
 
     /**
      * @param string $id
-     * @return false|mixed|\Zend\Diactoros\Response
+     * @return false|mixed|\Laminas\Diactoros\Response
      */
     public function openBookmark($id)
     {
@@ -44,7 +44,7 @@ class Bookmarks_Controller extends Tinebase_Controller_Event
         try {
             $bookmark = $bc->get($id);
             $url = $bookmark->url = trim($bookmark->url);
-            $response = new \Zend\Diactoros\Response('php://memory', 307, [
+            $response = new \Laminas\Diactoros\Response('php://memory', 307, [
                 'Referrer-Policy'   => 'no-referrer',
                 'location'          => $url,
             ]);
@@ -70,7 +70,7 @@ class Bookmarks_Controller extends Tinebase_Controller_Event
                 }
             }
             
-            if ($response instanceof \Zend\Diactoros\Response && $response->getStatusCode() < 400) {
+            if ($response instanceof \Laminas\Diactoros\Response && $response->getStatusCode() < 400) {
                 Bookmarks_Controller_Bookmark::getInstance()->increaseAccessCount($bookmark);
             }
             return $response;
@@ -78,11 +78,11 @@ class Bookmarks_Controller extends Tinebase_Controller_Event
         } catch (Tinebase_Exception_AccessDenied $tead) {
             if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(
                 __METHOD__ . '::' . __LINE__ . ' ' . $tead->getMessage());
-            return new \Zend\Diactoros\Response('php://memory', 403, []);
+            return new \Laminas\Diactoros\Response('php://memory', 403, []);
         } catch (Tinebase_Exception_NotFound $tenf) {
             if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(
                 __METHOD__ . '::' . __LINE__ . ' ' . $tenf->getMessage());
-            return new \Zend\Diactoros\Response('php://memory', 404, []);
+            return new \Laminas\Diactoros\Response('php://memory', 404, []);
         }
     }
 }

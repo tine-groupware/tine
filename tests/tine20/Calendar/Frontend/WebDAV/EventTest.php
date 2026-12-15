@@ -56,7 +56,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
 
         $_SERVER['REQUEST_URI'] = 'lars';
 
-        $this->_ifMatchHeader = new Zend\Http\Header\IfMatch('shalala');
+        $this->_ifMatchHeader = new Laminas\Http\Header\IfMatch('shalala');
         Tinebase_Core::getRequest()->getHeaders()->addHeader($this->_ifMatchHeader);
     }
 

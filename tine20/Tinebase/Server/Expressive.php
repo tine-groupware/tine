@@ -11,9 +11,9 @@
 
 use \Psr\Http\Message\RequestInterface;
 use \Laminas\Diactoros\Response;
-use \Zend\HttpHandlerRunner\Emitter\EmitterInterface;
-use \Zend\HttpHandlerRunner\Emitter\SapiEmitter;
-use \Zend\Stratigility\MiddlewarePipe;
+use \Laminas\HttpHandlerRunner\Emitter\EmitterInterface;
+use \Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
+use \Laminas\Stratigility\MiddlewarePipe;
 
 /**
  * Expressive Server class with handle() function
@@ -49,7 +49,7 @@ class Tinebase_Server_Expressive extends Tinebase_Server_Abstract implements Tin
      * @param EmitterInterface|null $emitter
      * @param bool $requestFromGlobals
      */
-    public function __construct(?\Zend\HttpHandlerRunner\Emitter\EmitterInterface $emitter = null)
+    public function __construct(?\Laminas\HttpHandlerRunner\Emitter\EmitterInterface $emitter = null)
     {
         $this->_emitter = $emitter;
         parent::__construct();
@@ -175,7 +175,7 @@ class Tinebase_Server_Expressive extends Tinebase_Server_Abstract implements Tin
      * @param EmitterInterface|null $emitter
      * @return null|EmitterInterface
      */
-    public function setEmitter(?\Zend\HttpHandlerRunner\Emitter\EmitterInterface $emitter = null)
+    public function setEmitter(?\Laminas\HttpHandlerRunner\Emitter\EmitterInterface $emitter = null)
     {
         $oldEmitter = $this->_emitter;
         $this->_emitter = $emitter;

@@ -50,7 +50,7 @@ class Tinebase_Frontend_Http_SinglePageApplicationTest extends TestCase
         Tinebase_Config::getInstance()->set(Tinebase_Config::TINE20_URL, $tineUrl);
         Tinebase_Core::getContainer()->set(
             \Psr\Http\Message\RequestInterface::class,
-            new \Zend\Diactoros\ServerRequest([], [], $hostAndProto . $requestPath)
+            new \Laminas\Diactoros\ServerRequest([], [], $hostAndProto . $requestPath)
         );
 
         $reflectionMethod = $this->getProtectedMethod(

@@ -576,7 +576,7 @@ END:VCALENDAR&#13;
         // the tine request is the same as the WebDAV request in Tinebase_Server_WebDAV
         $ifMatchHeader = null;
         if ($request->hasHeader('If-Match')) {
-            $ifMatchHeader = new Zend\Http\Header\IfMatch($request->getHeader('If-Match'));
+            $ifMatchHeader = new Laminas\Http\Header\IfMatch($request->getHeader('If-Match'));
             Tinebase_Core::getRequest()->getHeaders()->addHeader($ifMatchHeader);
         }
         $ifMatchRaii = $this->_addCleanup(function () use ($ifMatchHeader) {
@@ -730,7 +730,7 @@ END:VCALENDAR&#13;
         // decline the second instance with a Thunderbird-like PUT (If-Match triggers a full update)
         $oldUserAgent = $_SERVER['HTTP_USER_AGENT'] ?? '';
         $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (X11; Linux x86_64; rv:115.0) Gecko/20100101 Thunderbird/115.0';
-        $ifMatch = new Zend\Http\Header\IfMatch($initialSync['responses'][$baseHref]['etag']);
+        $ifMatch = new Laminas\Http\Header\IfMatch($initialSync['responses'][$baseHref]['etag']);
         Tinebase_Core::getRequest()->getHeaders()->addHeader($ifMatch);
         try {
             $card = $this->_declineRecurInstance($initialSync['responses'][$baseHref]['calendarData'], $user);
