@@ -1,6 +1,6 @@
 # Contributing
 
-**AI coding agents:** see [AGENTS.md](AGENTS.md) at the repository root for project-specific guidance (development setup, tests, conventions, and workflow).
+**AI coding agents:** see [AGENTS.md](https://github.com/tine-groupware/tine/blob/main/AGENTS.md) at the repository root for project-specific guidance (development setup, tests, conventions, and workflow).
 
 ## Write Code
 
