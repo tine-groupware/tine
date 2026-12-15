@@ -96,6 +96,9 @@ beforeAll(async () => {
 
 describe('Event type colors in the grid', () => {
     test('shows a round color swatch', async () => {
+        // only the event types of the test: with more event types (e.g. demo data of an installation) they are not
+        // all on the first page of the grid
+        await lib.setQuickFilter(global.page, APP, String(suffix));
         await global.page.waitForFunction((app, name) => Array.from(document.querySelectorAll(`${app} .x-grid3-col-name`)).some((el) => el.textContent.trim() === name),
             {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, APP, eventTypes[0].name);
 
@@ -208,5 +211,6 @@ afterAll(async () => {
         const ids = [...(window.__e2eEventTypes || []), ...created].map((type) => type.id);
         await Tine.Calendar.deleteEventTypes(ids);
     }, newEventTypeName);
+    await lib.setQuickFilter(global.page, APP, '');
     await lib.closeBrowser();
 });
