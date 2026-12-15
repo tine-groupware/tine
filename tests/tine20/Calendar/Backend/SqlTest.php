@@ -315,4 +315,69 @@ class Calendar_Backend_SqlTest extends Calendar_TestCase
 
         $this->assertEquals($event->seq + 1, $updatedEvent->seq);
     }
+
+    /**
+     * inherited grants (SQL): the current user has the grant on the display calendar of an attendee, and the
+     * attendee has it on the physical calendar - here only via a group
+     */
+    public function testInheritedGrantViaGroupOfAttendee()
+    {
+        $sclever = $this->_personas['sclever'];
+        $pwulf = $this->_personas['pwulf'];
+        $group = $this->_createGroup();
+        Tinebase_Group::getInstance()->addGroupMember($group->getId(), $pwulf->getId());
+
+        // physical calendar: pwulf may edit only via the group, sclever has no grant
+        $calendar = $this->_getTestCalendar();
+        Tinebase_Container::getInstance()->setGrants($calendar, new Tinebase_Record_RecordSet(
+            $calendar->getGrantClass(),
+            [
+                $this->_getAllCalendarGrants(),
+                [
+                    'account_id' => $group->getId(),
+                    'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                    Tinebase_Model_Grants::GRANT_READ => true,
+                    Tinebase_Model_Grants::GRANT_EDIT => true,
+                ],
+            ]
+        ), true);
+
+        // display calendar of the attendee pwulf: sclever may edit
+        $displayCalendar = $this->_getTestContainer('Calendar', Calendar_Model_Event::class, true);
+        Tinebase_Container::getInstance()->setGrants($displayCalendar, new Tinebase_Record_RecordSet(
+            $displayCalendar->getGrantClass(),
+            [
+                $this->_getAllCalendarGrants(),
+                [
+                    'account_id' => $sclever->getId(),
+                    'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+                    Tinebase_Model_Grants::GRANT_READ => true,
+                    Tinebase_Model_Grants::GRANT_EDIT => true,
+                ],
+            ]
+        ), true);
+
+        $event = $this->_backend->create($this->_getEvent());
+        $attender = $this->_createAttender($pwulf->contact_id);
+        $attender->cal_event_id = $event->getId();
+        $attender->displaycontainer_id = $displayCalendar->getId();
+        $this->_backend->createAttendee($attender);
+
+        // computed in SQL (_appendEffectiveGrantCalculationSql, e.g. getAll()); get() / search() compute the grants
+        // in PHP and don't inherit the edit grant at all
+        $getScleverEditGrant = function () use ($event, $sclever): bool {
+            Tinebase_Core::setUser($sclever);
+            try {
+                return (bool) $this->_backend->getRawDataByProperty($event->getId(), 'id')
+                    [Tinebase_Model_Grants::GRANT_EDIT];
+            } finally {
+                Tinebase_Core::setUser($this->_originalTestUser);
+            }
+        };
+
+        $this->assertTrue($getScleverEditGrant(), 'attendee is member of the group with the edit grant');
+
+        Tinebase_Group::getInstance()->removeGroupMember($group->getId(), $pwulf->getId());
+        $this->assertFalse($getScleverEditGrant(), 'attendee is no member of the group any more');
+    }
 }
