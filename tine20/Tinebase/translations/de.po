@@ -3463,10 +3463,10 @@ msgid "Cleartext/Hidden"
 msgstr "Klartext/Versteckt"
 
 msgid "Reveal Password?"
-msgstr ""
+msgstr "Passwort anzeigen?"
 
 msgid "You are about to reveal the password. This action will be logged. Proceed?"
-msgstr ""
+msgstr "Sie sind im Begriff, das Passwort anzuzeigen. Diese Aktion wird protokolliert. Wollen Sie fortfahren?"
 
 msgid "No record"
 msgstr "Kein Datensatz"
