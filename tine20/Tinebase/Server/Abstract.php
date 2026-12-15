@@ -62,11 +62,11 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
     /**
      * read auth data from all available sources
      * 
-     * @param \Zend\Http\PhpEnvironment\Request $request
+     * @param \Laminas\Http\PhpEnvironment\Request $request
      * @throws Tinebase_Exception_NotFound
      * @return array
      */
-    protected function _getAuthData(\Zend\Http\PhpEnvironment\Request $request)
+    protected function _getAuthData(\Laminas\Http\PhpEnvironment\Request $request)
     {
         if ($authData = $this->_getPHPAuthData($request)) {
             return $authData;
@@ -82,10 +82,10 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
     /**
      * fetch auch from PHP_AUTH*
      * 
-     * @param  \Zend\Http\PhpEnvironment\Request  $request
+     * @param  \Laminas\Http\PhpEnvironment\Request  $request
      * @return array
      */
-    protected function _getPHPAuthData(\Zend\Http\PhpEnvironment\Request $request)
+    protected function _getPHPAuthData(\Laminas\Http\PhpEnvironment\Request $request)
     {
         if ($request->getServer('PHP_AUTH_USER')) {
             return array(
@@ -98,10 +98,10 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
     /**
      * fetch basic auth credentials
      * 
-     * @param  \Zend\Http\PhpEnvironment\Request  $request
+     * @param  \Laminas\Http\PhpEnvironment\Request  $request
      * @return array
      */
-    protected function _getBasicAuthData(\Zend\Http\PhpEnvironment\Request $request)
+    protected function _getBasicAuthData(\Laminas\Http\PhpEnvironment\Request $request)
     {
         if ($header = $request->getHeaders('Authorization')) {
             return explode(

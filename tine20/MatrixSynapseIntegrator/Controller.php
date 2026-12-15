@@ -75,7 +75,7 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
     {
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . '...');
 
-        /** @var \Zend\Diactoros\Request $request **/
+        /** @var \Laminas\Diactoros\Request $request **/
         $request = Tinebase_Core::getContainer()->get(RequestInterface::class);
         $bodyMsg = json_decode((string)$request->getBody(), true);
 
@@ -92,7 +92,7 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' response: ' . print_r($result, true));
 
-        $response = (new \Zend\Diactoros\Response())->withHeader('Content-Type', 'application/json');
+        $response = (new \Laminas\Diactoros\Response())->withHeader('Content-Type', 'application/json');
         $response->getBody()->write(json_encode($result));
 
         return $response;
@@ -102,7 +102,7 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
     {
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . '...');
 
-        /** @var \Zend\Diactoros\Request $request **/
+        /** @var \Laminas\Diactoros\Request $request **/
         $request = Tinebase_Core::getContainer()->get(RequestInterface::class);
         $bodyMsg = json_decode((string)$request->getBody(), true);
 
@@ -148,7 +148,7 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
             Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' response: ' . print_r($result, true));
         }
 
-        $response = (new \Zend\Diactoros\Response())->withHeader('Content-Type', 'application/json');
+        $response = (new \Laminas\Diactoros\Response())->withHeader('Content-Type', 'application/json');
         $response->getBody()->write(json_encode(isset($bodyMsg['lookup']['medium']) ?
             (isset($result['lookup'][0]) ? $result['lookup'][0] : []) : $result));
 
@@ -159,7 +159,7 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
     {
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . '...');
 
-        /** @var \Zend\Diactoros\Request $request **/
+        /** @var \Laminas\Diactoros\Request $request **/
         $request = Tinebase_Core::getContainer()->get(RequestInterface::class);
         $bodyMsg = json_decode((string)$request->getBody(), true);
 
@@ -196,15 +196,15 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' response: ' . print_r($result, true));
 
-        $response = (new \Zend\Diactoros\Response())->withHeader('Content-Type', 'application/json');
+        $response = (new \Laminas\Diactoros\Response())->withHeader('Content-Type', 'application/json');
         $response->getBody()->write(json_encode($result));
 
         return $response;
     }
 
-    public function checkCredentials(): \Zend\Diactoros\Response
+    public function checkCredentials(): \Laminas\Diactoros\Response
     {
-        /** @var \Zend\Diactoros\Request $request **/
+        /** @var \Laminas\Diactoros\Request $request **/
         $request = Tinebase_Core::getContainer()->get(RequestInterface::class);
         $bodyMsg = json_decode((string)$request->getBody(), true);
 
@@ -228,7 +228,7 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
                 . ' Response: ' . print_r($result, true));
         }
 
-        $response = (new \Zend\Diactoros\Response())->withHeader('Content-Type', 'application/json');
+        $response = (new \Laminas\Diactoros\Response())->withHeader('Content-Type', 'application/json');
         $response->getBody()->write(json_encode($result));
 
         return $response;

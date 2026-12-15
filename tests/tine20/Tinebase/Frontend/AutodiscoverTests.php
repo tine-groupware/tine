@@ -33,7 +33,7 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
         $emitter = new Tinebase_Server_UnittestEmitter();
         $server = new Tinebase_Server_Expressive($emitter);
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
             'POST /autodiscover/autodiscover.xml HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Mozilla/5.0 (X11; Linux i686; rv:15.0) Gecko/20120824 Thunderbird/15.0 Lightning/1.7' . "\r\n"
@@ -86,7 +86,7 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
         $emitter = new Tinebase_Server_UnittestEmitter();
         $server = new Tinebase_Server_Expressive($emitter);
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
             'POST /autodiscover/autodiscover.xml HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'User-Agent: Mozilla/5.0 (X11; Linux i686; rv:15.0) Gecko/20120824 Thunderbird/15.0 Lightning/1.7' . "\r\n"
@@ -160,7 +160,7 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
 
         $email = 'poc<b xmlns="http://www.w3.org/1999/xhtml">AUDIT-MARKER</b>@mail.test';
 
-        $request = \Zend\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
+        $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend(Tinebase_Http_Request::fromString(
             'POST /autodiscover/autodiscover.xml HTTP/1.1' . "\r\n"
             . 'Host: localhost' . "\r\n"
             . 'Content-Type: text/plain' . "\r\n"

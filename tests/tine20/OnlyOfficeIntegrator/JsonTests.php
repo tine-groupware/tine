@@ -118,7 +118,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         $historyData = $this->_uit->getHistoryData($history['key'], $history['history'][0]['version']);
 
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
         $ctrl = OnlyOfficeIntegrator_Controller::getInstance();
@@ -126,7 +126,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         static::assertArrayHasKey('changesUrl', $historyData);
         $urlParts = @array_reverse(explode('/', $historyData['changesUrl']));
         $response = $ctrl->getChanges($urlParts[1], $urlParts[0]);
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('changesContent', (string)$response->getBody());
 
         static::assertArrayHasKey('key', $historyData);
@@ -138,7 +138,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         $token = @end(explode('/', $historyData['previous']['url']));
 
         $response = $ctrl->getDocument($token);
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('blub', (string)$response->getBody());
 
         static::assertArrayHasKey('url', $historyData);
@@ -147,7 +147,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         $token = @end(explode('/', $historyData['url']));
 
         $response = $ctrl->getDocument($token);
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('blubblub', (string)$response->getBody());
 
         static::assertArrayHasKey('version', $historyData);
@@ -160,7 +160,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         static::assertArrayHasKey('changesUrl', $historyData);
         $urlParts = @array_reverse(explode('/', $historyData['changesUrl']));
         $response = $ctrl->getChanges($urlParts[1], $urlParts[0]);
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('changes1Content', (string)$response->getBody());
 
         static::assertArrayHasKey('key', $historyData);
@@ -172,7 +172,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         $token = @end(explode('/', $historyData['previous']['url']));
 
         $response = $ctrl->getDocument($token);
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('blubblub', (string)$response->getBody());
 
         static::assertArrayHasKey('url', $historyData);
@@ -181,7 +181,7 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         $token = @end(explode('/', $historyData['url']));
 
         $response = $ctrl->getDocument($token);
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('moreNewDataPls', (string)$response->getBody());
 
         static::assertArrayHasKey('version', $historyData);
@@ -231,10 +231,10 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         OnlyOfficeIntegrator_Controller::getInstance()->updateStatus($token);
 
@@ -243,10 +243,10 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         rewind($fh);
         fwrite($fh, json_encode($reqBody));
         rewind($fh);
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         OnlyOfficeIntegrator_Controller::getInstance()->updateStatus($token);
 

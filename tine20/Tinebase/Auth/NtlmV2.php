@@ -118,7 +118,7 @@ class Tinebase_Auth_NtlmV2
     /**
      * @return int
      */
-    public function authorize(\Zend\Http\PhpEnvironment\Request $request)
+    public function authorize(\Laminas\Http\PhpEnvironment\Request $request)
     {
         $this->_lastAuthStatus = $this->_authorize($request);
         return $this->_lastAuthStatus;
@@ -127,7 +127,7 @@ class Tinebase_Auth_NtlmV2
     /**
      * @return int
      */
-    protected function _authorize(\Zend\Http\PhpEnvironment\Request $request)
+    protected function _authorize(\Laminas\Http\PhpEnvironment\Request $request)
     {
         if (empty($auth = $request->getHeaders('Authorization')) &&
                 empty($auth = $request->getServer('HTTP_AUTHORIZATION'))) {

@@ -51,7 +51,7 @@ class Tinebase_Expressive_Middleware_RoutePipeInject implements MiddlewareInterf
                     . __LINE__ . ' Injecting: ' . print_r($pipeInjectData, true));
             }
 
-            $middleWarePipe = new \Zend\Stratigility\MiddlewarePipe();
+            $middleWarePipe = new \Laminas\Stratigility\MiddlewarePipe();
 
             // add dynamic middleware here
             foreach ($pipeInjectData as $pIData) {

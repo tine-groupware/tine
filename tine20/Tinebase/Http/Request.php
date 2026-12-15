@@ -12,7 +12,7 @@
 /**
  * Class Tinebase_Http_Request
  *
- * NOTE: ^%*&* Zend\Http\PhpEnvironment\Request can't cope with input streams
+ * NOTE: ^%*&* Laminas\Http\PhpEnvironment\Request can't cope with input streams
  *       which leads to waste of mem e.g. on large file upload via PUT (WebDAV)
  */
 class Tinebase_Http_Request extends Laminas\Http\PhpEnvironment\Request
@@ -70,7 +70,7 @@ class Tinebase_Http_Request extends Laminas\Http\PhpEnvironment\Request
     }
 
     /**
-     * @return mixed|\Zend\Stdlib\ParametersInterface
+     * @return mixed|\Laminas\Stdlib\ParametersInterface
      */
     public function getRemoteAddress()
     {

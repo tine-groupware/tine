@@ -29,7 +29,7 @@ class Tinebase_Server_Plugin_WebDAVTests extends TestCase
             "User-Agent: Mozilla/5.0 (X11; Linux i686; rv:15.0) Gecko/20120824 Thunderbird/15.0 Lightning/1.7"
         );
         
-        $request->setQuery(new Zend\Stdlib\Parameters(array('frontend' => 'webdav')));
+        $request->setQuery(new Laminas\Stdlib\Parameters(array('frontend' => 'webdav')));
         
         $server = Tinebase_Core::getDispatchServer($request);
         

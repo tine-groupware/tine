@@ -79,13 +79,13 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         $token = @end(explode('/', $editorCfg['document']['url']));
 
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
         $response = $this->_uit->getDocument($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('blub', (string)$response->getBody());
     }
 
@@ -123,14 +123,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
 
         $updatedAccessToken = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -189,14 +189,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
 
         $updatedAccessToken = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -236,14 +236,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
 
         $accessToken = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -272,14 +272,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
 
         $accessToken = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -307,14 +307,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
 
         $accessToken = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -341,14 +341,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
 
         $accessToken = OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -371,7 +371,7 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
     public function testGetDocumentParameterException2()
     {
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/uoh']],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
@@ -384,7 +384,7 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
     public function testGetDocumentParameterException3()
     {
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                 OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
@@ -402,13 +402,13 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         $token = $parts[count($parts) - 1];
 
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
         $response = $this->_uit->getDocument($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('blub', (string)$response->getBody());
     }
 
@@ -425,13 +425,13 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         file_put_contents('tine20:///Tinebase/folders/shared/ootest/testü.txt', 'bla');
 
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
         $response = $this->_uit->getDocument($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame('blub', (string)$response->getBody());
     }
 
@@ -448,7 +448,7 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
             OnlyOfficeIntegrator_Model_AccessToken::FLDS_TOKEN . ' = "' . $token . '"');
 
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
@@ -466,7 +466,7 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         Tinebase_FileSystem::getInstance()->unlink('/Tinebase/folders/shared/ootest/testü.txt');
 
         Tinebase_Core::getContainer()->set(RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
+            (new \Laminas\Diactoros\ServerRequest([], [], 'http://unittest/shalala?blub=bla'))
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => ['url' => 'http://unittest/shalala']],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256')));
 
@@ -503,14 +503,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
         static::assertFalse(Tinebase_FileSystem::getInstance()->fileExists('/Tinebase/folders/shared/ootest/testü.txt'),
             'expect file to be renamed');
@@ -581,14 +581,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
         static::assertSame('blubblub', file_get_contents('tine20:///Tinebase/folders/shared/ootest/testü.txt'));
         static::assertNull(OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->search(
@@ -622,14 +622,14 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $response = $this->_uit->updateStatus($token);
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['error' => 0], json_decode((string)$response->getBody(), true));
         static::assertTrue(Tinebase_FileSystem::getInstance()->fileExists('/Tinebase/folders/shared/ootest/testü.txt'));
         static::assertSame('blubblub', file_get_contents('tine20:///Tinebase/folders/shared/ootest/testü-' .
@@ -661,10 +661,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         file_put_contents('tine20:///Tinebase/folders/shared/ootest/testUpdated.txt', 'test');
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         $this->flushMailer();
         try {
@@ -710,8 +710,8 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_AccessDenied:: class);
         static::expectExceptionMessage('auth token missing');
@@ -728,9 +728,9 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'shalalalala')
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_AccessDenied:: class);
         static::expectExceptionMessage('auth token missing');
@@ -747,9 +747,9 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer dfgsfdsfasfd')
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_AccessDenied::class);
         static::expectExceptionMessage('auth token not valid');
@@ -767,10 +767,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         rewind($fh);
         $reqBody['a'] = 'b';
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_AccessDenied::class);
         static::expectExceptionMessage('auth token doesn\'t match body');
@@ -786,10 +786,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
         static::expectExceptionMessage('bad message format, status or key not set');
@@ -806,10 +806,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
         static::expectExceptionMessage('bad message format, status or key not set');
@@ -826,10 +826,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
         static::expectExceptionMessage('bad message format, url not set');
@@ -853,10 +853,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
             ]));
             rewind($fh);
 
-            Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+            Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
                 ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                         OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-                ->withBody(new \Zend\Diactoros\Stream($fh)));
+                ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
             static::assertSame($expected, (string)$this->_uit->updateStatus('asdf')->getBody());
         }
@@ -875,10 +875,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
         static::expectExceptionMessage('token not valid');
@@ -899,10 +899,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
         static::expectExceptionMessage('token doesnt match key');
@@ -924,10 +924,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
         ]));
         rewind($fh);
 
-        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Zend\Diactoros\ServerRequest())
+        Tinebase_Core::getContainer()->set(RequestInterface::class, (new \Laminas\Diactoros\ServerRequest())
             ->withHeader('Authorization', 'Bearer ' . JWT::encode(['payload' => $reqBody],
                     OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET}, 'HS256'))
-            ->withBody(new \Zend\Diactoros\Stream($fh)));
+            ->withBody(new \Laminas\Diactoros\Stream($fh)));
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
         static::expectExceptionMessage('node not found');

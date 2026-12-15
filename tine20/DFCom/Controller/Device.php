@@ -69,7 +69,7 @@ class DFCom_Controller_Device extends Tinebase_Controller_Record_Abstract
         $query = $request->getQuery();
 
         if ((int) $query->df_api !== 1) {
-            $response = new \Zend\Diactoros\Response('php://memory', 406);
+            $response = new \Laminas\Diactoros\Response('php://memory', 406);
             $response->getBody()->write('Unsupported API version');
             return $response;
         }
@@ -150,7 +150,7 @@ class DFCom_Controller_Device extends Tinebase_Controller_Record_Abstract
                         sleep(DFCom_Controller_Device::$unAuthSleepTime);
                         if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
                             . " got wrong authKey: " . $deviceRecord->xprops('data')['authKey']);
-                        $response = new \Zend\Diactoros\Response('php://memory', 401);
+                        $response = new \Laminas\Diactoros\Response('php://memory', 401);
                         $response->getBody()->write("Device authentication failed");
                         return $response;
                     }

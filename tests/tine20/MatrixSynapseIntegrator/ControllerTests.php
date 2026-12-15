@@ -54,7 +54,7 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
     {
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            new \Zend\Diactoros\ServerRequest([], [], null, null, 'php://memory')
+            new \Laminas\Diactoros\ServerRequest([], [], null, null, 'php://memory')
         );
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
@@ -75,7 +75,7 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
@@ -96,7 +96,7 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         static::expectException(Tinebase_Exception_Expressive_HttpStatus::class);
@@ -130,12 +130,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->checkCredentials();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['auth' => [
             'success'   => true,
             'mxid'      => $mxid,
@@ -176,12 +176,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->checkCredentials();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['auth' => [
             'success'   => true,
             'mxid'      => $mxid,
@@ -222,12 +222,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->checkCredentials();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['auth' => [
             'success'   => true,
             'mxid'      => $mxid,
@@ -256,12 +256,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->checkCredentials();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame(['auth' => ['success' => false]], json_decode((string)$response->getBody(), true));
     }
 
@@ -276,12 +276,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->directory();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame([
             'limited' => false,
             'results' => [
@@ -304,12 +304,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->directory();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame([
             'limited' => false,
             'results' => [
@@ -334,12 +334,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->identity();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame([
                 'medium' => 'email',
                 'address' => Tinebase_Core::getUser()->accountEmailAddress,
@@ -368,12 +368,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->identity();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame([
             'lookup' => [[
                 'medium' => 'email',
@@ -398,12 +398,12 @@ class MatrixSynapseIntegrator_ControllerTests extends TestCase
 
         Tinebase_Core::getContainer()->set(
             RequestInterface::class,
-            (new \Zend\Diactoros\ServerRequest())->withBody(new \Zend\Diactoros\Stream($fh))
+            (new \Laminas\Diactoros\ServerRequest())->withBody(new \Laminas\Diactoros\Stream($fh))
         );
 
         $response = $this->_uit->profile();
 
-        static::assertInstanceOf(\Zend\Diactoros\Response::class, $response);
+        static::assertInstanceOf(\Laminas\Diactoros\Response::class, $response);
         static::assertSame([
             'profile'   => [
                 'display_name'  => Tinebase_Core::getUser()->accountDisplayName,

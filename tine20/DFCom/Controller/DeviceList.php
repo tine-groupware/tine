@@ -124,7 +124,7 @@ class DFCom_Controller_DeviceList extends Tinebase_Controller_Record_Abstract
             $device = $deviceController->get($deviceId);
             if ($device->authKey !== $authKey) {
                 sleep(DFCom_Controller_Device::$unAuthSleepTime);
-                $response = new \Zend\Diactoros\Response('php://memory', 401);
+                $response = new \Laminas\Diactoros\Response('php://memory', 401);
                 $response->getBody()->write('Device authentication failed');
                 return $response;
             }
@@ -143,7 +143,7 @@ class DFCom_Controller_DeviceList extends Tinebase_Controller_Record_Abstract
             ]))->getFirstRecord();
 
             if (!$deviceList || $deviceList->device_id != $deviceId) {
-                $response = new \Zend\Diactoros\Response('php://memory', 404);
+                $response = new \Laminas\Diactoros\Response('php://memory', 404);
                 $response->getBody()->write('DeviceList not found');
                 return $response;
             }
@@ -157,7 +157,7 @@ class DFCom_Controller_DeviceList extends Tinebase_Controller_Record_Abstract
                         Tinebase_Export_CsvNew::fputcsv($responseStream, array_values($record->toArray()), "\t", '');
                     };
                 } catch (Exception $e) {
-                    $response = new \Zend\Diactoros\Response('php://memory', 404);
+                    $response = new \Laminas\Diactoros\Response('php://memory', 404);
                     $response->getBody()->write('keyField '. $deviceList->name. ' not found!');
                     return $response;
                 }
@@ -182,13 +182,13 @@ class DFCom_Controller_DeviceList extends Tinebase_Controller_Record_Abstract
             $device->lastSeen = Tinebase_DateTime::now();
             $deviceController->update($device);
 
-            return new \Zend\Diactoros\Response($responseStream, 200, [
+            return new \Laminas\Diactoros\Response($responseStream, 200, [
                 'Content-Length' => fstat($responseStream)['size'],
             ]);
         } catch (Exception $e) {
             if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
                 . ' cannot create export ' . $e);
-            $response = new \Zend\Diactoros\Response('php://memory', 500);
+            $response = new \Laminas\Diactoros\Response('php://memory', 500);
             $response->getBody()->write('DeviceList export error');
             return $response;
         } finally {

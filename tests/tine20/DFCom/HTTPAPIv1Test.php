@@ -52,7 +52,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             'df_api' => 0,
         ]));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -76,7 +76,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             'df_col_authKey' => Tinebase_Record_Abstract::generateUID(20),
         ]));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -102,7 +102,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
 
         $request = Tinebase_Http_Request::fromString(self::getTestRecordRequestData('alive'));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -172,7 +172,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             . "\r\n"
         );
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -221,7 +221,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             'df_col_detail1' => "{$list->name}, 12 updates",
         ]));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -257,7 +257,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             'df_col_authKey' => $device->authKey,
         ]));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -302,7 +302,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             'df_col_authKey' => $device->authKey,
         ]));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
@@ -333,7 +333,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
             'df_col_setupStatus' => '0000',
         ]));
 
-        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Zend\Psr7Bridge\Psr7ServerRequest::fromZend($request));
+        $this->container->set(\Psr\Http\Message\RequestInterface::class, \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($request));
         Tinebase_Core::set(Tinebase_Core::REQUEST, $request);
 
         $this->server->handle();
