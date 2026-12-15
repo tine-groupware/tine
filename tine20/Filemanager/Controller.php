@@ -107,11 +107,35 @@ class Filemanager_Controller extends Tinebase_Controller_Event implements Tineba
     {
         $r->addRoute(['GET', 'POST'], '/download/get/{path:.*}', (new Tinebase_Expressive_RouteHandler(
             Filemanager_Frontend_Download::class, 'downloadNode', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_PASSWORD,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Filemanager_Model_DownloadLink::class => 'write',
+                    Tinebase_Model_Tree_Node::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_LINK_CREATOR,
+                // _('Download of a file of a download link')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Download of a file of a download link',
             ]))->toArray());
         $r->addRoute(['GET', 'POST'], '/download/show/{path:.*}', (new Tinebase_Expressive_RouteHandler(
             Filemanager_Frontend_Download::class, 'displayNode', [
-                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_TOKEN,
+                    Tinebase_Expressive_RouteHandler::SECURED_BY_PASSWORD,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Filemanager_Model_DownloadLink::class => 'read',
+                    Tinebase_Model_Tree_Node::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_LINK_CREATOR,
+                // _('Shows the file or folder of a download link')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Shows the file or folder of a download link',
             ]))->toArray());
     }
 }

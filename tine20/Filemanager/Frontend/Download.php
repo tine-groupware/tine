@@ -16,10 +16,21 @@
  * 
  * @todo        allow to download a folder as ZIP file (see \Felamimail_Frontend_Http::_downloadAttachments)
  *
- * ATTENTION all public methods in this class are reachable without tine authentification
+ * ATTENTION all public methods in this class are reachable without tine authentification - list them in
+ * ANONYMOUS_METHODS
  */
 class Filemanager_Frontend_Download extends Tinebase_Frontend_Http_Abstract
 {
+    /**
+     * the public methods: anyone can call them (register of the public interfaces: Tinebase_PublicInterfaces)
+     */
+    public const ANONYMOUS_METHODS = [
+        'displayNode',
+        'downloadNode',
+        // a static helper, reachable as Download.urlEncodeArray (it only encodes its parameter)
+        'urlEncodeArray',
+    ];
+
     /**
      * display download
      * 

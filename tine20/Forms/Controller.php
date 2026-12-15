@@ -43,15 +43,39 @@ class Forms_Controller extends Tinebase_Controller_Event
     public static function addFastRoutes(\FastRoute\RouteCollector $r): void
     {
         $r->addGroup('/' . Forms_Config::APP_NAME, function (\FastRoute\RouteCollector $routeCollector) {
-            $public = [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true];
+            // a form flagged as public: anyone with its link (register of the public interfaces)
+            $public = fn (string $description, array $models = []) => [
+                Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => $models,
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => $description,
+            ];
             $user = [Tinebase_Expressive_RouteHandler::IS_PUBLIC => false];
             $api = Forms_Controller_PublicApi::class;
             $routes = [
-                ['get', '/view/form/{id}', 'publicApiMainScreen', $public],
-                ['get', '/public/form/{id}', 'publicApiGetForm', $public],
-                ['post', '/public/form/{id}/response', 'publicApiPostResponse', $public],
-                ['post', '/public/form/{id}/file/{item_id}', 'publicApiPostFile', $public],
-                ['get', '/public/form/{id}/file/{node_id}', 'publicApiGetFile', $public],
+                // _('Page to fill in a public form')
+                ['get', '/view/form/{id}', 'publicApiMainScreen', $public('Page to fill in a public form')],
+                // _('A public form with its questions')
+                ['get', '/public/form/{id}', 'publicApiGetForm', $public('A public form with its questions', [
+                    Forms_Model_Form::class => 'read',
+                ])],
+                // _('Saves the answers to a public form')
+                ['post', '/public/form/{id}/response', 'publicApiPostResponse', $public(
+                    'Saves the answers to a public form',
+                    [Forms_Model_FormResponse::class => 'write']
+                )],
+                // _('Uploads a file as the answer to a question of a public form')
+                ['post', '/public/form/{id}/file/{item_id}', 'publicApiPostFile', $public(
+                    'Uploads a file as the answer to a question of a public form',
+                    [Tinebase_Model_TempFile::class => 'write']
+                )],
+                // _('File of a question of a public form')
+                ['get', '/public/form/{id}/file/{node_id}', 'publicApiGetFile', $public(
+                    'File of a question of a public form',
+                    [Tinebase_Model_Tree_Node::class => 'read']
+                )],
                 ['get', '/user/form/{id}', 'userApiGetForm', $user],
                 ['post', '/user/form/{id}/response', 'userApiPostResponse', $user],
                 ['post', '/user/form/{id}/file/{item_id}', 'userApiPostFile', $user],

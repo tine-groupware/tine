@@ -2748,3 +2748,24 @@ msgstr "Name des geplanten Imports"
 
 msgid "Optional - shown in Admin / Scheduler"
 msgstr "Optional - wird in Admin / Zeitplaner angezeigt"
+
+msgid "CalDAV service discovery (redirect)"
+msgstr "CalDAV-Service-Discovery (Weiterleitung)"
+
+msgid "Terms and conditions of the polls"
+msgstr "Nutzungsbedingungen der Umfragen"
+
+msgid "Poll page for participants"
+msgstr "Umfrageseite für Teilnehmende"
+
+msgid "Poll data for participants"
+msgstr "Umfragedaten für Teilnehmende"
+
+msgid "Saves the answers of a poll participant"
+msgstr "Speichert die Antworten einer teilnehmenden Person"
+
+msgid "Joins a poll as a new participant"
+msgstr "Nimmt als neue Person an einer Umfrage teil"
+
+msgid "Free/busy times of a user or resource (iCal)"
+msgstr "Frei/Belegt-Zeiten einer Person oder Ressource (iCal)"

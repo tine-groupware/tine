@@ -114,7 +114,14 @@ class ExampleApplication_Controller extends Tinebase_Controller_Event implements
         $routeCollector->addGroup('/ExampleApplication', function (\FastRoute\RouteCollector $routeCollector) {
             $routeCollector->get('/public/testRoute', (new Tinebase_Expressive_RouteHandler(
                 ExampleApplication_Controller::class, 'publicTestRoute', [
-                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Public test route of the example application')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Public test route of the example application',
                 ]))->toArray());
             $routeCollector->get('/testRoute', (new Tinebase_Expressive_RouteHandler(
                 ExampleApplication_Controller::class, 'authTestRoute'))->toArray());

@@ -471,3 +471,23 @@ msgstr "Wir haben Ihnen einen neuen Registrierungslink geschickt. Bitte überpr�
 msgid "Terms of Service"
 msgstr "Nutzungsbedingungen"
 
+msgid "Consent website and legal pages"
+msgstr "Website für Einwilligungen und rechtliche Seiten"
+
+msgid "Consents of a contact (manage link)"
+msgstr "Einwilligungen eines Kontakts (Verwaltungslink)"
+
+msgid "Gives or withdraws consents (manage link)"
+msgstr "Erteilt oder widerruft Einwilligungen (Verwaltungslink)"
+
+msgid "Data intended purposes of the registration form"
+msgstr "Verwendungszwecke des Anmeldeformulars"
+
+msgid "Requests a registration link by email"
+msgstr "Fordert einen Anmeldelink per E-Mail an"
+
+msgid "Registration form of an email link"
+msgstr "Anmeldeformular eines E-Mail-Links"
+
+msgid "Registers a contact and its consent"
+msgstr "Meldet einen Kontakt mit seiner Einwilligung an"

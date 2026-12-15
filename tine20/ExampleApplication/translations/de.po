@@ -124,3 +124,6 @@ msgstr ""
 
 msgid "ExampleApplication"
 msgstr "BeispielAnwendung"
+
+msgid "Public test route of the example application"
+msgstr "Öffentliche Testroute der Beispielanwendung"

@@ -668,3 +668,15 @@ msgstr "Ergebnisse ansehen"
 
 #~ msgid "Refresh all data"
 #~ msgstr "Alle Daten aktualisieren"
+
+msgid "Poll page for participants"
+msgstr "Umfrageseite für Teilnehmende"
+
+msgid "Active polls of a participant"
+msgstr "Aktive Umfragen einer teilnehmenden Person"
+
+msgid "Poll with its events for a participant"
+msgstr "Umfrage mit ihren Terminen für eine teilnehmende Person"
+
+msgid "Saves the replies of a poll participant"
+msgstr "Speichert die Antworten einer teilnehmenden Person"

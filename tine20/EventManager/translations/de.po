@@ -1272,3 +1272,57 @@ msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf
 
 #~ msgid "To create the event there must be a shared calendar. Please create it first or contact your administrator."
 #~ msgstr "Um die Veranstaltung anzulegen, muss ein gemeinsamer Kalender vorhanden sein. Bitte legen Sie diesen zunächst an oder wenden Sie sich an Ihren Administrator."
+
+msgid "RSS feed of the active events"
+msgstr "RSS-Feed der aktiven Veranstaltungen"
+
+msgid "Event website"
+msgstr "Veranstaltungswebsite"
+
+msgid "Download of a file of an event option or registration"
+msgstr "Download einer Datei einer Veranstaltungsoption oder Anmeldung"
+
+msgid "Image of an event"
+msgstr "Bild einer Veranstaltung"
+
+msgid "List of the event images"
+msgstr "Liste der Veranstaltungsbilder"
+
+msgid "List of the active events"
+msgstr "Liste der aktiven Veranstaltungen"
+
+msgid "Placeholder that only answers with success"
+msgstr "Platzhalter, der nur mit Erfolg antwortet"
+
+msgid "Event details for the registration form"
+msgstr "Veranstaltungsdetails für das Anmeldeformular"
+
+msgid "Registrations and contact data of a verified email address"
+msgstr "Anmeldungen und Kontaktdaten einer bestätigten E-Mail-Adresse"
+
+msgid "Creates or updates a registration for an event"
+msgstr "Erstellt oder ändert eine Anmeldung zu einer Veranstaltung"
+
+msgid "Uploads files of a registration"
+msgstr "Lädt Dateien einer Anmeldung hoch"
+
+msgid "Sends a registration link to verify an email address"
+msgstr "Sendet einen Anmeldelink, um eine E-Mail-Adresse zu bestätigen"
+
+msgid "Asks the parents for their consent to a registration"
+msgstr "Bittet die Eltern um ihre Einwilligung zu einer Anmeldung"
+
+msgid "Opens the consent link of the parents"
+msgstr "Öffnet den Einwilligungslink der Eltern"
+
+msgid "Sends the consent link to the parents again"
+msgstr "Sendet den Einwilligungslink erneut an die Eltern"
+
+msgid "Registration waiting for the consent of the parents"
+msgstr "Anmeldung, die auf die Einwilligung der Eltern wartet"
+
+msgid "Confirms the consent of the parents"
+msgstr "Bestätigt die Einwilligung der Eltern"
+
+msgid "Cancels a registration"
+msgstr "Storniert eine Anmeldung"

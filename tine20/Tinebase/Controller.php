@@ -1219,36 +1219,87 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/favicon[/{size}[/{ext}]]', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'getFavicon', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Favicon of the installation')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Favicon of the installation',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
 
             $routeCollector->get('/logo[/{type}[/{size}[/{colorSchema}[/{mime:.*}]]]]', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'getLogo', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Logo of the installation')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Logo of the installation',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
 
             $routeCollector->get('/health', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'healthCheck', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_IP],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => Tinebase_Config::APP_NAME,
+                    'name' => Tinebase_Config::ALLOWEDHEALTHCHECKIPS,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Health check for monitoring and load balancers')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Health check for monitoring and load balancers',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
 
             $routeCollector->post('/authPAM/validate', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicPostAuthPAMvalidate', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Tinebase_Model_FullUser::class => 'read',
+                    Tinebase_Model_AccessLog::class => 'write',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('Password and MFA check for the PAM module')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Password and MFA check for the PAM module',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE_CALLBACK => [Tinebase_Controller::class, 'ignoreSSOpamMaintenanceMode'],
             ]))->toArray());
 
             $routeCollector->get('/metrics[/{apiKey}]', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'getStatusMetrics', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_API_KEY],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => Tinebase_Config::APP_NAME,
+                    'name' => Tinebase_Config::METRICS_API_KEY,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Tinebase_Model_FullUser::class => 'read',
+                    Tinebase_Model_Tree_Node::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Usage metrics (users, storage) for monitoring')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Usage metrics (users, storage) for monitoring',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
 
             $routeCollector->get('/status.php', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'publicStatusPhpApi', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Server status for ownCloud / Nextcloud sync clients')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Server status for ownCloud / Nextcloud sync clients',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
         });
@@ -1257,6 +1308,24 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/_status[/{apiKey}]', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'getStatus', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_API_KEY],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                        'app' => Tinebase_Config::APP_NAME,
+                        'name' => Tinebase_Config::STATUS_INFO,
+                    ],
+                    [
+                        'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                        'app' => Tinebase_Config::APP_NAME,
+                        'name' => Tinebase_Config::STATUS_API_KEY,
+                    ],
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Status of the installation (action queue) for monitoring')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Status of the installation (action queue) for monitoring',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
 
@@ -1266,6 +1335,21 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->post('/sendSupportRequest', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'postSendSupportRequest', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_CONFIG,
+                    'app' => Tinebase_Config::APP_NAME,
+                    'name' => Tinebase_Config::SUPPORT_REQUEST_NOTIFICATION_ROLE,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Tinebase_Model_FullUser::class => 'read',
+                    Tinebase_Model_Role::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Support request to the admins when no SMS code arrives')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Support request to the admins when no SMS code arrives',
             ]))->toArray());
         });
 
@@ -1273,6 +1357,17 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->post('/autodiscover.xml', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicApiMSAutodiscoverXml', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                    'app' => Tinebase_Config::APP_NAME,
+                    'name' => Tinebase_Config::FEATURE_AUTODISCOVER,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Autodiscover of the server settings for Outlook and mobile devices')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Autodiscover of the server settings for Outlook and mobile devices',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
         });
@@ -1281,6 +1376,17 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->post('/Autodiscover.xml', (new Tinebase_Expressive_RouteHandler(
                 self::class, 'publicApiMSAutodiscoverXml', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_SWITCH => [
+                    'type' => Tinebase_Expressive_RouteHandler::SWITCH_FEATURE,
+                    'app' => Tinebase_Config::APP_NAME,
+                    'name' => Tinebase_Config::FEATURE_AUTODISCOVER,
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Autodiscover of the server settings for Outlook and mobile devices')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Autodiscover of the server settings for Outlook and mobile devices',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
         });
@@ -1288,6 +1394,11 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/webfinger', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Webfinger::class, 'handlePublicGet', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('WebFinger discovery (OpenID Connect issuer)')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'WebFinger discovery (OpenID Connect issuer)',
                 Tinebase_Expressive_RouteHandler::IGNORE_MAINTENANCE_MODE => true,
             ]))->toArray());
         });
@@ -1296,11 +1407,27 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/user', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_OwncloudAPI::class, 'getUser', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Tinebase_Model_FullUser::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                    Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+                // _('User info for ownCloud / Nextcloud sync clients')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'User info for ownCloud / Nextcloud sync clients',
             ]))->toArray());
 
             $routeCollector->get('/capabilities', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_OwncloudAPI::class, 'getCapabilities', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Capabilities for ownCloud / Nextcloud sync clients')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                    'Capabilities for ownCloud / Nextcloud sync clients',
             ]))->toArray());
         });
 
@@ -1308,6 +1435,14 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             $routeCollector->get('[/{path:.+}]', (new Tinebase_Expressive_RouteHandler(
                 Tinebase_Controller::class, 'publicPrivacyPolicy', [
                 Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                    [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                    Addressbook_Model_Contact::class => 'read',
+                ],
+                Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                // _('Privacy policy page')
+                Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Privacy policy page',
             ]))->toArray());
         });
     }

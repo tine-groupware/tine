@@ -283,6 +283,23 @@ class Admin_Frontend_JsonTest extends Admin_Frontend_TestCase
     }
 
     /**
+     * the register of the public interfaces needs the right to view the applications
+     */
+    public function testGetPublicInterfaces()
+    {
+        $interfaces = $this->_json->getPublicInterfaces();
+        $this->assertSame(count($interfaces['results']), $interfaces['totalcount']);
+        $ids = array_column($interfaces['results'], 'id');
+        $this->assertContains('route:GET /health', $ids);
+        $this->assertContains('json:Tinebase.login', $ids);
+
+        $this->_removeRoleRight('Admin', Admin_Acl_Rights::VIEW_APPS);
+        $this->_removeRoleRight('Admin', Admin_Acl_Rights::MANAGE_APPS);
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->_json->getPublicInterfaces();
+    }
+
+    /**
      * try to set application state
      */
     public function testSetApplicationState()

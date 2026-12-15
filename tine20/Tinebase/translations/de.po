@@ -5133,3 +5133,42 @@ msgstr "In weitere Zeilen umbrechen"
 
 msgid "Scroll (arrows, mouse wheel, swipe)"
 msgstr "Scrollen (Pfeile, Mausrad, Wischen)"
+
+msgid "Favicon of the installation"
+msgstr "Favicon der Installation"
+
+msgid "Logo of the installation"
+msgstr "Logo der Installation"
+
+msgid "Health check for monitoring and load balancers"
+msgstr "Gesundheitsprüfung für Monitoring und Load Balancer"
+
+msgid "Password and MFA check for the PAM module"
+msgstr "Prüfung von Passwort und MFA für das PAM-Modul"
+
+msgid "Usage metrics (users, storage) for monitoring"
+msgstr "Nutzungsmetriken (Benutzer*innen, Speicher) für das Monitoring"
+
+msgid "Server status for ownCloud / Nextcloud sync clients"
+msgstr "Serverstatus für ownCloud- / Nextcloud-Sync-Clients"
+
+msgid "Status of the installation (action queue) for monitoring"
+msgstr "Status der Installation (Action Queue) für das Monitoring"
+
+msgid "Support request to the admins when no SMS code arrives"
+msgstr "Supportanfrage an die Admins, wenn kein SMS-Code ankommt"
+
+msgid "Autodiscover of the server settings for Outlook and mobile devices"
+msgstr "Autodiscover der Servereinstellungen für Outlook und mobile Geräte"
+
+msgid "WebFinger discovery (OpenID Connect issuer)"
+msgstr "WebFinger-Discovery (OpenID-Connect-Issuer)"
+
+msgid "User info for ownCloud / Nextcloud sync clients"
+msgstr "Benutzerinfo für ownCloud- / Nextcloud-Sync-Clients"
+
+msgid "Capabilities for ownCloud / Nextcloud sync clients"
+msgstr "Fähigkeiten für ownCloud- / Nextcloud-Sync-Clients"
+
+msgid "Privacy policy page"
+msgstr "Seite der Datenschutzerklärung"

@@ -28,6 +28,50 @@ class Tinebase_Expressive_RouteHandler
     public const IGNORE_MAINTENANCE_MODE_CALLBACK = 'ignoreMaintenanceModeCB';
     public const IS_PUBLIC = 'isPublic';
     public const PUBLIC_USER_ROLES = 'publicUserRoles';
+
+    // the register of the public interfaces (Tinebase_PublicInterfaces, Admin): what a public route is, how it is
+    // secured and what it touches
+    /** how the public route is secured: a list of SECURED_BY_* */
+    public const PUBLIC_SECURED_BY = 'publicSecuredBy';
+    /** what turns the public route on: ['type' => SWITCH_*, 'app' => …, 'name' => …] - default: its application */
+    public const PUBLIC_SWITCH = 'publicSwitch';
+    /** the data the public route reads / writes: [model => 'read' | 'write'] */
+    public const PUBLIC_MODELS = 'publicModels';
+    /** as whom the public route acts: ACTS_AS_* or a list of them (e.g. the link creator or the user of a token) */
+    public const PUBLIC_ACTS_AS = 'publicActsAs';
+    /** what the public route is for - English, translated with its application */
+    public const PUBLIC_DESCRIPTION = 'publicDescription';
+
+    public const SECURED_BY_NONE = 'none';
+    /** a secret in the URL / request: link id, poll id, auth key, access token */
+    public const SECURED_BY_TOKEN = 'token';
+    public const SECURED_BY_JWT = 'jwt';
+    public const SECURED_BY_API_KEY = 'apiKey';
+    public const SECURED_BY_IP = 'ip';
+    /** username + password of an account */
+    public const SECURED_BY_CREDENTIALS = 'credentials';
+    /** a password of the object, e.g. of a download link or poll */
+    public const SECURED_BY_PASSWORD = 'password';
+    /** the protocol itself, e.g. OAuth2 / OpenID Connect / SAML */
+    public const SECURED_BY_PROTOCOL = 'protocol';
+
+    public const SWITCH_APP = 'app';
+    public const SWITCH_CONFIG = 'config';
+    public const SWITCH_FEATURE = 'feature';
+
+    /** the anonymous user, with the ACL of the controllers switched off where needed */
+    public const ACTS_AS_ANONYMOUS = 'anonymous';
+    /** the user who created the link / poll (capability link) */
+    public const ACTS_AS_LINK_CREATOR = 'linkCreator';
+    /** the owner of the URL, e.g. of a free/busy URL */
+    public const ACTS_AS_URL_OWNER = 'urlOwner';
+    /** the anonymous user with the roles of PUBLIC_USER_ROLES */
+    public const ACTS_AS_ROUTE_ROLE = 'routeRole';
+    /** the user the credentials / token / protocol identify */
+    public const ACTS_AS_TOKEN_USER = 'tokenUser';
+
+    protected const PUBLIC_INFO_KEYS = [self::PUBLIC_SECURED_BY, self::PUBLIC_SWITCH, self::PUBLIC_MODELS,
+        self::PUBLIC_ACTS_AS, self::PUBLIC_DESCRIPTION];
     public const UNAUTHORIZED_REDIRECT_LOGIN = 'unauthRedirectLogin';
     public const CLASS_NAME = 'class';
     public const METHOD = 'method';
@@ -51,6 +95,7 @@ class Tinebase_Expressive_RouteHandler
     protected $_isPublic = false;
     protected $_publicUserRoles = null;
     protected $_publicUserRolesIds = null;
+    protected array $_publicInfo = [];
     protected bool $_unauthRedirectLogin = false;
 
     protected $_class = null;
@@ -80,6 +125,7 @@ class Tinebase_Expressive_RouteHandler
             if (isset($_options[self::PUBLIC_USER_ROLES])) {
                 $this->_publicUserRoles = $_options[self::PUBLIC_USER_ROLES];
             }
+            $this->_publicInfo = array_intersect_key($_options, array_flip(self::PUBLIC_INFO_KEYS));
         }
         $this->_unauthRedirectLogin = (bool)($_options[self::UNAUTHORIZED_REDIRECT_LOGIN] ?? false);
         if (isset($_options[self::PIPE_INJECT])) {
@@ -126,6 +172,10 @@ class Tinebase_Expressive_RouteHandler
             if (is_array($this->_ignoreMaintenanceModeCallBack)) {
                 $result[self::IGNORE_MAINTENANCE_MODE_CALLBACK] = $this->_ignoreMaintenanceModeCallBack;
             }
+            if (Tinebase_Expressive_RouteRecorder::isRecording()) {
+                // only the register of the public interfaces needs the metadata, not the FastRoute cache
+                $result += $this->_publicInfo;
+            }
         }
         if (!empty($this->_pipeInjectData)) {
             $result[self::PIPE_INJECT] = $this->_pipeInjectData;
@@ -159,6 +209,24 @@ class Tinebase_Expressive_RouteHandler
     public function isPublic()
     {
         return $this->_isPublic;
+    }
+
+    /**
+     * the metadata of a public route for the register of the public interfaces (PUBLIC_SECURED_BY …)
+     *
+     * @return array
+     */
+    public function getPublicInfo(): array
+    {
+        return $this->_publicInfo;
+    }
+
+    /**
+     * @return array|null the names of the roles the anonymous user gets for the request
+     */
+    public function getPublicUserRoleNames(): ?array
+    {
+        return $this->_publicUserRoles;
     }
 
     public function ignoreMaintenanceMode(): bool

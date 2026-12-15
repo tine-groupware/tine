@@ -37,99 +37,311 @@ class EventManager_Controller extends Tinebase_Controller_Event
             $routeCollector->get('/events/rss', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Frontend_RssFeed::class,
                 'publicApiGetRssFeed',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Event::class => 'read',
+                        Addressbook_Model_Contact::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('RSS feed of the active events')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'RSS feed of the active events',
+                ]
             ))->toArray());
             $routeCollector->get('/view[/{path:.+}]', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiMainScreen',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Event website')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Event website',
+                ]
             ))->toArray());
             $routeCollector->get('/getFile/{node_id}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiGetFile',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY => [
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_NONE,
+                        Tinebase_Expressive_RouteHandler::SECURED_BY_JWT,
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'read',
+                        Tinebase_Model_Tree_Node::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Download of a file of an event option or registration')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Download of a file of an event option or registration',
+                ]
             ))->toArray());
             $routeCollector->get(
                 '/get/eventmanager/image/{imageId}[/{width}/{height}/{ratiomode}]',
                 (new Tinebase_Expressive_RouteHandler(
                     EventManager_Controller_Event::class,
                     'publicApiGetImage',
-                    [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                    [
+                        Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                        Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                            [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                        Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                            EventManager_Model_ImageMetadata::class => 'read',
+                            Tinebase_Model_Tree_Node::class => 'read',
+                        ],
+                        Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                            Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                        // _('Image of an event')
+                        Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Image of an event',
+                    ]
                 ))->toArray()
             );
             $routeCollector->get('/get/eventmanager/images', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiGetImages',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_ImageMetadata::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('List of the event images')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'List of the event images',
+                ]
             ))->toArray());
             $routeCollector->get('/events', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiEvents',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Event::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('List of the active events')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'List of the active events',
+                ]
             ))->toArray());
             $routeCollector->get('/contact', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiStatic',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Placeholder that only answers with success')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Placeholder that only answers with success',
+                ]
             ))->toArray());
             $routeCollector->get('/event/{event_id}[/registration[/{token}]]', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiGetEvent',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Event::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Event details for the registration form')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Event details for the registration form',
+                ]
             ))->toArray());
             $routeCollector->get('/account[/{token}[/event/{event_id}]]', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Event::class,
                 'publicApiGetAccountDetails',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        Addressbook_Model_Contact::class => 'read',
+                        EventManager_Model_Registration::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Registrations and contact data of a verified email address')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Registrations and contact data of a verified email address',
+                ]
             ))->toArray());
             $routeCollector->post('/register/{event_id}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiPostRegistration',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'write',
+                        Addressbook_Model_Contact::class => 'write',
+                        EventManager_Model_Event::class => 'write',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Creates or updates a registration for an event')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Creates or updates a registration for an event',
+                ]
             ))->toArray());
             $routeCollector->post('/files/{event_id}/{option_id}/{registration_id}', (
                 new Tinebase_Expressive_RouteHandler(
                     EventManager_Controller_Registration::class,
                     'publicApiPostFileToFileManager',
-                    [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                    [
+                        Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                        Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                            [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                        Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                            Tinebase_Model_Tree_Node::class => 'write',
+                            EventManager_Model_Registration::class => 'write',
+                        ],
+                        Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                            Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                        // _('Uploads files of a registration')
+                        Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Uploads files of a registration',
+                    ]
                 )
             )->toArray());
             $routeCollector->post('/registration/doubleOptIn/{event_id}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiPostDoubleOptIn',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_NONE],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Event::class => 'read',
+                        Addressbook_Model_Contact::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Sends a registration link to verify an email address')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Sends a registration link to verify an email address',
+                ]
             ))->toArray());
             $routeCollector->post('/registration/parentConsent/{event_id}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiPostParentConsentRequest',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'write',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Asks the parents for their consent to a registration')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Asks the parents for their consent to a registration',
+                ]
             ))->toArray());
             $routeCollector->get('/registration/parentConsent/confirm/{token}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiGetParentConsentConfirm',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Opens the consent link of the parents')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Opens the consent link of the parents',
+                ]
             ))->toArray());
             $routeCollector->post('/registration/parentConsent/resend/{token}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiPostParentConsentResend',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Sends the consent link to the parents again')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Sends the consent link to the parents again',
+                ]
             ))->toArray());
             $routeCollector->get('/registration/parentConsent/data/{token}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiGetParentConsentData',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'read',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Registration waiting for the consent of the parents')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION =>
+                        'Registration waiting for the consent of the parents',
+                ]
             ))->toArray());
             $routeCollector->post('/registration/parentConsent/confirm/{token}', (new Tinebase_Expressive_RouteHandler(
                 EventManager_Controller_Registration::class,
                 'publicApiPostParentConsentConfirm',
-                [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                [
+                    Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                    Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                        [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                        EventManager_Model_Registration::class => 'write',
+                        Addressbook_Model_Contact::class => 'write',
+                    ],
+                    Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                        Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                    // _('Confirms the consent of the parents')
+                    Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Confirms the consent of the parents',
+                ]
             ))->toArray());
             $routeCollector->post(
                 '/deregistration/{event_id}/{token}[/{registration_id}]',
                 (new Tinebase_Expressive_RouteHandler(
                     EventManager_Controller_Registration::class,
                     'publicApiPostDeregistration',
-                    [Tinebase_Expressive_RouteHandler::IS_PUBLIC => true]
+                    [
+                        Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+                        Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                            [Tinebase_Expressive_RouteHandler::SECURED_BY_JWT],
+                        Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                            EventManager_Model_Registration::class => 'write',
+                            EventManager_Model_Event::class => 'write',
+                        ],
+                        Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS =>
+                            Tinebase_Expressive_RouteHandler::ACTS_AS_ANONYMOUS,
+                        // _('Cancels a registration')
+                        Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Cancels a registration',
+                    ]
                 ))->toArray()
             );
         });

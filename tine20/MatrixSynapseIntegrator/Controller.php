@@ -49,7 +49,16 @@ class MatrixSynapseIntegrator_Controller extends Tinebase_Controller_Event
     {
         $r->post('/_matrix-internal/identity/v1/check_credentials', (new Tinebase_Expressive_RouteHandler(
             self::class, 'checkCredentials', [
-            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true
+            Tinebase_Expressive_RouteHandler::IS_PUBLIC => true,
+            Tinebase_Expressive_RouteHandler::PUBLIC_SECURED_BY =>
+                [Tinebase_Expressive_RouteHandler::SECURED_BY_CREDENTIALS],
+            Tinebase_Expressive_RouteHandler::PUBLIC_MODELS => [
+                MatrixSynapseIntegrator_Model_MatrixAccount::class => 'read',
+                Tinebase_Model_FullUser::class => 'read',
+            ],
+            Tinebase_Expressive_RouteHandler::PUBLIC_ACTS_AS => Tinebase_Expressive_RouteHandler::ACTS_AS_TOKEN_USER,
+            // _('Password check for the Matrix Synapse REST auth')
+            Tinebase_Expressive_RouteHandler::PUBLIC_DESCRIPTION => 'Password check for the Matrix Synapse REST auth',
         ]))->toArray());
         $r->post('/_matrix-internal/identity/v1/directory', (new Tinebase_Expressive_RouteHandler(
             self::class, 'directory'

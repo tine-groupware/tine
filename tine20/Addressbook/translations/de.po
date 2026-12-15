@@ -1133,3 +1133,5 @@ msgstr "Wähle aus allen Applikationen die Benötigten aus."
 msgid "An image of the chosen contact."
 msgstr "Ein Bild des ausgewählten Kontaktes."
 
+msgid "CardDAV service discovery (redirect)"
+msgstr "CardDAV-Service-Discovery (Weiterleitung)"

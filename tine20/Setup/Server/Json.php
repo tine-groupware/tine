@@ -18,6 +18,24 @@
 class Setup_Server_Json extends Tinebase_Server_Json
 {
     /**
+     * methods of setup.php that may be called without json key (register of the public interfaces:
+     * Tinebase_PublicInterfaces)
+     */
+    public const ANONYMOUS_SETUP_METHODS = [
+        'Setup.getAllRegistryData',
+        'Setup.login',
+        'Tinebase.getAvailableTranslations',
+        'Tinebase.setLocale',
+    ];
+
+    /**
+     * methods of setup.php that may be called without json key as long as there is no config file
+     */
+    public const ANONYMOUS_SETUP_METHODS_WITHOUT_CONFIG = [
+        'Setup.envCheck',
+    ];
+
+    /**
      *
      */
     public function __construct()
@@ -53,18 +71,9 @@ class Setup_Server_Json extends Tinebase_Server_Json
             
             Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ .' is JSON request. method: ' . $method);
             
-            $anonymnousMethods = array(
-                'Setup.getAllRegistryData',
-                'Setup.login',
-                'Tinebase.getAvailableTranslations',
-                'Tinebase.getTranslations',
-                'Tinebase.setLocale',
-            );
-            
+            $anonymnousMethods = self::ANONYMOUS_SETUP_METHODS;
             if (! Setup_Core::configFileExists()) {
-                $anonymnousMethods = array_merge($anonymnousMethods, array(
-                    'Setup.envCheck',
-                ));
+                $anonymnousMethods = array_merge($anonymnousMethods, self::ANONYMOUS_SETUP_METHODS_WITHOUT_CONFIG);
             }
             
             // check json key for all methods but some exceptions

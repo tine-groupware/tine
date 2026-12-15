@@ -13,7 +13,7 @@
  * HTTP interface to Tine
  *
  * ATTENTION all public methods in this class are reachable without tine authentification
- * use $this->checkAuth(); if method requires authentification
+ * use $this->checkAuth(); if method requires authentification - and list the ones that don't in ANONYMOUS_METHODS
  *
  * @package     Tinebase
  * @subpackage  Server
@@ -21,6 +21,22 @@
 class Tinebase_Frontend_Http extends Tinebase_Frontend_Http_Abstract
 {
     public const REQUEST_TYPE = 'HttpPost';
+
+    /**
+     * the public methods that don't call checkAuth(): anyone can call them (register of the public interfaces:
+     * Tinebase_PublicInterfaces)
+     */
+    public const ANONYMOUS_METHODS = [
+        'getServiceMap',
+        'login',
+        'setupRequired',
+        'loginFromPost',
+        'mainScreen',
+        'getJsTranslations',
+        'getCustomJsFiles',
+        'getPostalXWindow',
+        'openIDCLogin',
+    ];
 
     protected $_applicationName = Tinebase_Config::APP_NAME;
     

@@ -195,3 +195,9 @@ msgstr "Gehen: %1$s"
 
 msgid "Transponder Id"
 msgstr ""
+
+msgid "Records of a DataFox device (clock in / out)"
+msgstr "Buchungen eines DataFox-Geräts (Kommen / Gehen)"
+
+msgid "List download for a DataFox device"
+msgstr "Listen-Download für ein DataFox-Gerät"
