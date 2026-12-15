@@ -312,6 +312,73 @@ class Crm_JsonTest extends Crm_AbstractTest
         $myLead = $this->_getUit()->getLead($lead['id']);
         $this->assertEquals(2, count($myLead['relations']), 'Relations missing');
     }
+
+    /**
+     * a task of another lead moves to the new lead (allowParentChange), the user may edit the other lead
+     */
+    public function testMoveTaskToAnotherLead(): void
+    {
+        $leadData = $this->_saveLeadWithTask();
+        $taskIds = array_column($leadData['tasks'], 'id');
+
+        $otherLeadData = $this->_getLead(addTags: false, name: 'PHPUnit other LEAD')->toArray();
+        $otherLeadData['tasks'] = $leadData['tasks'];
+        $otherLeadData = $this->_getUit()->saveLead($otherLeadData);
+        self::assertSame(
+            $taskIds,
+            array_column($otherLeadData['tasks'], 'id'),
+            'the task of the other lead moves here'
+        );
+        self::assertSame(
+            [],
+            array_column($this->_getUit()->getLead($leadData['id'])['tasks'] ?? [], 'id'),
+            'the old lead loses the task'
+        );
+    }
+
+    /**
+     * a task of a lead moves to a project: its parent model changes too
+     */
+    public function testMoveTaskOfLeadToProject(): void
+    {
+        if (!Tinebase_Application::getInstance()->isInstalled(Projects_Config::APP_NAME)) {
+            self::markTestSkipped('Projects is not installed');
+        }
+        $leadData = $this->_saveLeadWithTask();
+        $taskIds = array_column($leadData['tasks'], 'id');
+
+        $projectData = (new Projects_Frontend_Json())->saveProject([
+            'title' => 'PHPUnit project with the task of a lead',
+            'status' => 'IN-PROCESS',
+            Projects_Model_Project::FLD_TASKS => $leadData['tasks'],
+        ]);
+        self::assertSame(
+            $taskIds,
+            array_column($projectData[Projects_Model_Project::FLD_TASKS], 'id'),
+            'the task of the lead moves to the project'
+        );
+        self::assertSame(
+            [],
+            array_column($this->_getUit()->getLead($leadData['id'])['tasks'] ?? [], 'id'),
+            'the lead loses the task'
+        );
+        $task = Tasks_Controller_Task::getInstance()->get($taskIds[0]);
+        self::assertSame($projectData['id'], $task->getIdFromProperty('source'));
+        self::assertSame(Projects_Model_Project::class, $task->source_model);
+    }
+
+    /**
+     * @return array the saved lead with one task
+     */
+    protected function _saveLeadWithTask(): array
+    {
+        $leadData = $this->_getLead(addTags: false)->toArray();
+        $leadData['tasks'] = [$this->_getCreatedTask()->toArray()];
+        $leadData = $this->_getUit()->saveLead($leadData);
+        self::assertCount(1, $leadData['tasks']);
+
+        return $leadData;
+    }
     
     /**
      * get contact

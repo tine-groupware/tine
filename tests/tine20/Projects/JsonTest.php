@@ -582,12 +582,11 @@ class Projects_JsonTest extends TestCase
     }
 
     /**
-     * a task without a parent can be attached to an existing project - a task of another project can't
+     * a task without a parent can be attached to an existing project - a task of another project moves there
+     * (allowParentChange), the user may edit the other project
      */
     public function testAttachExistingTaskToProject(): void
     {
-        // the refused update must not roll back the test transaction (the projects are checked afterwards)
-        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         $projectData = $this->_json->saveProject($this->_getProjectData());
         $task = Tasks_Controller_Task::getInstance()->create(new Tasks_Model_Task([
             'status' => 'NEEDS-ACTION',
@@ -604,14 +603,62 @@ class Projects_JsonTest extends TestCase
 
         $otherProjectData = $this->_json->saveProject($this->_getProjectData());
         $otherProjectData[Projects_Model_Project::FLD_TASKS] = $projectData[Projects_Model_Project::FLD_TASKS];
-        try {
-            $this->_json->saveProject($otherProjectData);
-            self::fail('the task of another project was taken over');
-        } catch (Tinebase_Exception_UnexpectedValue $teuv) {
-            self::assertSame('refId mismatch', $teuv->getMessage());
-        }
+        $otherProjectData = $this->_json->saveProject($otherProjectData);
         self::assertSame(
             [$task->getId()],
+            array_column($otherProjectData[Projects_Model_Project::FLD_TASKS], 'id'),
+            'the task of the other project moves here'
+        );
+        self::assertSame(
+            [],
+            array_column($this->_json->getProject($projectData['id'])[Projects_Model_Project::FLD_TASKS] ?? [], 'id'),
+            'the old project loses the task'
+        );
+        $task = Tasks_Controller_Task::getInstance()->get($task->getId());
+        self::assertSame($otherProjectData['id'], $task->getIdFromProperty('source'));
+        self::assertSame(Projects_Model_Project::class, $task->source_model);
+    }
+
+    /**
+     * a task of another project moves only if the user may edit that project
+     */
+    public function testMoveTaskWithoutEditGrantOnOldProject(): void
+    {
+        // the refused update must not roll back the test transaction (the projects are checked afterwards)
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $container = $this->_getTestContainer(Projects_Config::APP_NAME, Projects_Model_Project::class, true);
+        $projectData = $this->_getProjectData();
+        $projectData['container_id'] = $container->getId();
+        $projectData[Projects_Model_Project::FLD_TASKS] = [Tasks_Controller_Task::getInstance()->create(
+            new Tasks_Model_Task([
+                'status' => 'NEEDS-ACTION',
+                'summary' => 'task of a read only project',
+            ])
+        )->toArray()];
+        $projectData = $this->_json->saveProject($projectData);
+        $taskIds = array_column($projectData[Projects_Model_Project::FLD_TASKS], 'id');
+        self::assertCount(1, $taskIds);
+
+        // the user may only read the old project
+        Tinebase_Container::getInstance()->setGrants($container, new Tinebase_Record_RecordSet(
+            $container->getGrantClass(),
+            [[
+                'account_id' => Tinebase_Core::getUser()->getId(),
+                'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+                Tinebase_Model_Grants::GRANT_READ => true,
+            ]]
+        ), true, false);
+
+        $otherProjectData = $this->_getProjectData();
+        $otherProjectData[Projects_Model_Project::FLD_TASKS] = $projectData[Projects_Model_Project::FLD_TASKS];
+        try {
+            $this->_json->saveProject($otherProjectData);
+            self::fail('the task of a project the user may not edit was taken over');
+        } catch (Tinebase_Exception_AccessDenied) {
+            // expected
+        }
+        self::assertSame(
+            $taskIds,
             array_column($this->_json->getProject($projectData['id'])[Projects_Model_Project::FLD_TASKS], 'id'),
             'the task stays in its project'
         );
