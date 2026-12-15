@@ -29,7 +29,9 @@ class Forms_Setup_Uninitialize extends Setup_Uninitialize
      * nobody can read them any more, and the answers are personal data
      *
      * Plain SQL: the controllers of Forms would ask the owner (its controller, its files), which isn't installed any
-     * more.
+     * more. Also the modlog of the records (it has the old values of the answers) and the record attachments (files of
+     * answers to a form of the app) are deleted. The models of Forms have no notes, relations, tags or custom fields,
+     * and the forms of owners have no container (no content history).
      */
     public static function applicationUninstalled(Tinebase_Model_Application $app): void
     {
@@ -62,6 +64,34 @@ class Forms_Setup_Uninitialize extends Setup_Uninitialize
             . count($formIds) . ' forms and ' . count($responseIds) . ' responses of ' . implode(', ', $ownerModels));
 
         $localizationRecordId = Tinebase_Record_PropertyLocalization::FLD_RECORD_ID;
+        $deletedIds = [
+            Forms_Model_Form::class                 => $formIds,
+            Forms_Model_FormItem::class             => $itemIds,
+            Forms_Model_FormItemLocalization::class => self::_selectIds(
+                Forms_Model_FormItemLocalization::class,
+                $localizationRecordId,
+                $itemIds
+            ),
+            Forms_Model_Choice::class               => $choiceIds,
+            Forms_Model_ChoiceLocalization::class   => self::_selectIds(
+                Forms_Model_ChoiceLocalization::class,
+                $localizationRecordId,
+                $choiceIds
+            ),
+            Forms_Model_FormResponse::class         => $responseIds,
+            Forms_Model_Answer::class               => self::_selectIds(
+                Forms_Model_Answer::class,
+                Forms_Model_Answer::FLD_RESPONSE_ID,
+                $responseIds
+            ),
+        ];
+        foreach ([Forms_Model_Form::class, Forms_Model_FormResponse::class] as $model) {
+            self::_deleteAttachments($model, $deletedIds[$model]);
+        }
+        foreach ($deletedIds as $model => $ids) {
+            self::_deleteModlog($model, $ids);
+        }
+
         self::_deleteIds(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, $responseIds);
         self::_deleteIds(Forms_Model_FormResponse::class, 'id', $responseIds);
         self::_deleteIds(Forms_Model_ChoiceLocalization::class, $localizationRecordId, $choiceIds);
@@ -94,6 +124,49 @@ class Forms_Setup_Uninitialize extends Setup_Uninitialize
             $ids = array_merge($ids, $db->fetchCol($select));
         }
         return $ids;
+    }
+
+    /**
+     * the modlog of the deleted records (it has their old values, e.g. of the answers)
+     *
+     * @param class-string<Tinebase_Record_Interface> $model
+     * @param string[] $ids
+     */
+    protected static function _deleteModlog(string $model, array $ids): void
+    {
+        $db = Tinebase_Core::getDb();
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $db->delete(
+                SQL_TABLE_PREFIX . 'timemachine_modlog',
+                $db->quoteInto($db->quoteIdentifier('record_type') . ' = ?', $model) . ' AND '
+                    . $db->quoteInto($db->quoteIdentifier('record_id') . ' IN (?)', $chunk)
+            );
+        }
+    }
+
+    /**
+     * the record attachments of the deleted records (the files of a form of the app and of the answers to it)
+     *
+     * @param class-string<Tinebase_Record_Interface> $model
+     * @param string[] $ids
+     */
+    protected static function _deleteAttachments(string $model, array $ids): void
+    {
+        if (!Tinebase_Core::isFilesystemAvailable()) {
+            return;
+        }
+        $attachments = Tinebase_FileSystem_RecordAttachments::getInstance();
+        $fs = Tinebase_FileSystem::getInstance();
+        foreach ($ids as $id) {
+            $record = new $model(['id' => $id], true);
+            try {
+                if ($fs->isDir($attachments->getRecordAttachmentPath($record))) {
+                    $attachments->deleteRecordAttachments($record);
+                }
+            } catch (Exception $e) {
+                Tinebase_Exception::log($e);
+            }
+        }
     }
 
     /**

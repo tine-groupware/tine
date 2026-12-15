@@ -679,10 +679,23 @@ class Forms_Controller_FormResponseTest extends TestCase
         $count = fn(string $model, string $column, array $ids) => (int)$db->fetchOne($db->select()
             ->from($table($model), [new Zend_Db_Expr('COUNT(*)')])
             ->where($db->quoteIdentifier($column) . ' IN (?)', $ids ?: ['-']));
+        $countModlog = fn(string $model, array $ids) => (int)$db->fetchOne($db->select()
+            ->from(SQL_TABLE_PREFIX . 'timemachine_modlog', [new Zend_Db_Expr('COUNT(*)')])
+            ->where($db->quoteIdentifier('record_type') . ' = ?', $model)
+            ->where($db->quoteIdentifier('record_id') . ' IN (?)', $ids ?: ['-']));
+        // changes of the form and the response: modlog with the old values
+        $change = function (Forms_Model_Form $form, Forms_Model_FormResponse $response): void {
+            $stored = Forms_Controller_Form::getInstance()->get($form->getId());
+            $stored->{Forms_Model_Form::FLD_NAME} = 'renamed';
+            Forms_Controller_Form::getInstance()->update($stored);
+            $this->_setAnswer($response, 'name', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Berta']);
+            Forms_Controller_FormResponse::getInstance()->update($response);
+        };
 
         // a form and a response of another owner
         $otherForm = $this->_createForm();
         $otherResponse = $this->_createResponse($otherForm, $this->_getValidAnswers());
+        $change($otherForm, $otherResponse);
         $otherRecords = [Forms_Model_Form::class => $otherForm, Forms_Model_FormResponse::class => $otherResponse];
         foreach ($otherRecords as $model => $record) {
             $db->update(
@@ -702,6 +715,17 @@ class Forms_Controller_FormResponseTest extends TestCase
         self::assertGreaterThan(0, $count(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, [
             $response->getId()
         ]));
+        $change($form, $response);
+        self::assertGreaterThan(0, $countModlog(Forms_Model_Form::class, [$form->getId()]));
+        self::assertGreaterThan(0, $countModlog(Forms_Model_FormResponse::class, [$response->getId()]));
+        // a record attachment of the response (e.g. the file of an answer to a form of the app)
+        $fs = Tinebase_FileSystem::getInstance();
+        $attachmentPath = Tinebase_FileSystem_RecordAttachments::getInstance()
+            ->getRecordAttachmentPath($response, true) . '/answer.txt';
+        $handle = $fs->fopen($attachmentPath, 'w');
+        fwrite($handle, 'answer');
+        $fs->fclose($handle);
+        self::assertTrue($fs->fileExists($attachmentPath));
 
         $uninstalledApp = new Tinebase_Model_Application(['name' => 'Forms_Test'], true);
         Forms_Setup_Uninitialize::applicationUninstalled($uninstalledApp);
@@ -715,6 +739,19 @@ class Forms_Controller_FormResponseTest extends TestCase
         self::assertSame(0, $count(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, [
             $response->getId()
         ]));
+        // no modlog and no attachments of the deleted records
+        foreach (
+            [
+                Forms_Model_Form::class         => [$form->getId()],
+                Forms_Model_FormItem::class     => $itemIds,
+                Forms_Model_Choice::class       => $choiceIds,
+                Forms_Model_FormResponse::class => [$response->getId()],
+            ] as $model => $ids
+        ) {
+            self::assertSame(0, $countModlog($model, $ids), $model);
+        }
+        $fs->clearStatCache();
+        self::assertFalse($fs->fileExists($attachmentPath));
 
         // the other owner keeps its form and response
         self::assertSame(1, $count(Forms_Model_Form::class, 'id', [$otherForm->getId()]));
@@ -723,6 +760,8 @@ class Forms_Controller_FormResponseTest extends TestCase
             $count(Forms_Model_FormItem::class, Forms_Model_FormItem::FLD_FORM_ID, [$otherForm->getId()])
         );
         self::assertSame(1, $count(Forms_Model_FormResponse::class, 'id', [$otherResponse->getId()]));
+        self::assertGreaterThan(0, $countModlog(Forms_Model_Form::class, [$otherForm->getId()]));
+        self::assertGreaterThan(0, $countModlog(Forms_Model_FormResponse::class, [$otherResponse->getId()]));
         self::assertSame(
             $otherResponse->{Forms_Model_FormResponse::FLD_ANSWERS}->count(),
             $count(Forms_Model_Answer::class, Forms_Model_Answer::FLD_RESPONSE_ID, [$otherResponse->getId()])
