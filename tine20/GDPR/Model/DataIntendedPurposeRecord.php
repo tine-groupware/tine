@@ -124,6 +124,9 @@ class GDPR_Model_DataIntendedPurposeRecord extends Tinebase_Record_Abstract
             'record'                => [
                 self::TYPE              => self::TYPE_STRING,
                 self::LENGTH            => 40,
+                self::CONFIG            => [
+                    self::IS_PARENT         => true,
+                ],
                 self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => false, 'presence' => 'required'],
                 self::DISABLED          => true,
             ],

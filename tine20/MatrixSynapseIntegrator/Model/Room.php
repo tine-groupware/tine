@@ -129,6 +129,7 @@ class MatrixSynapseIntegrator_Model_Room extends Tinebase_Record_NewAbstract
                 self::CONFIG                        => [
                     self::APP_NAME                      => Addressbook_Config::APP_NAME,
                     self::MODEL_NAME                    => Addressbook_Model_List::MODEL_NAME_PART,
+                    self::IS_PARENT                     => true,
                 ],
                 self::VALIDATORS                    => [
                     Zend_Filter_Input::ALLOW_EMPTY      => false,

@@ -73,6 +73,7 @@ class CrewScheduling_Model_PollEventType extends Tinebase_Record_NewAbstract
                 self::CONFIG                    => [
                     self::APP_NAME                  => CrewScheduling_Config::APP_NAME,
                     self::MODEL_NAME                => CrewScheduling_Model_Poll::MODEL_NAME_PART,
+                    self::IS_PARENT                 => true,
                 ],
                 self::VALIDATORS            => [
                     Zend_Filter_Input::ALLOW_EMPTY  => false,

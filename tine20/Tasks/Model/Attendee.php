@@ -108,6 +108,7 @@ class Tasks_Model_Attendee extends Tinebase_Record_NewAbstract
                 self::CONFIG        => [
                     self::APP_NAME          => Tasks_Config::APP_NAME,
                     self::MODEL_NAME        => Tasks_Model_Task::MODEL_NAME_PART,
+                    self::IS_PARENT         => true,
                     self::FOREIGN_FIELD     => Tasks_Model_Task::FLD_ATTENDEES,
                 ],
                 self::UI_CONFIG                     => [

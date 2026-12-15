@@ -116,6 +116,7 @@ class EventManager_Model_ImageMetadata extends Tinebase_Record_NewAbstract
                     self::APP_NAME              => EventManager_Config::APP_NAME,
                     self::MODEL_NAME            => EventManager_Model_Event::MODEL_NAME_PART,
                     self::FOREIGN_FIELD         => EventManager_Model_Event::FLD_IMAGES,
+                    self::IS_PARENT             => true,
                 ],
                 self::NULLABLE                      => true,
                 self::DISABLED                      => true,

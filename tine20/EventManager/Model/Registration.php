@@ -93,6 +93,7 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
                 self::CONFIG            => [
                     self::APP_NAME          => EventManager_Config::APP_NAME,
                     self::MODEL_NAME        => EventManager_Model_Event::MODEL_NAME_PART,
+                    self::IS_PARENT         => true,
                 ],
                 self::DISABLED          => true,
                 self::ALLOW_CAMEL_CASE  => true,
