@@ -579,7 +579,7 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
         
         $_select->joinLeft(
             /* table  */ array('attendeegroupmemberships' => $this->_tablePrefix . 'group_members'), 
-            /* on     */ $this->_db->quoteIdentifier('attendeegroupmemberships.account_id') . ' = ' . $this->_db->quoteIdentifier('attendeeaccounts.contact_id'),
+            /* on     */ $this->_db->quoteIdentifier('attendeegroupmemberships.account_id') . ' = ' . $this->_db->quoteIdentifier('attendeeaccounts.id'),
             /* select */ array());
 
         $_select->joinLeft(
