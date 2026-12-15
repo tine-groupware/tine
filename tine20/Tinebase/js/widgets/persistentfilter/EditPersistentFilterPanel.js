@@ -287,6 +287,11 @@ Tine.widgets.persistentfilter.EditPersistentFilterPanel = Ext.extend(Ext.FormPan
                 selectType: 'both',
                 selectRole: true,
                 title:  i18n._('Permissions'),
+                // "Who has access, and why"
+                provenanceObjectType: 'favorite',
+                provenanceObject: () => this.window.record && this.window.record.id
+                    ? {type: 'favorite', id: this.window.record.id, name: this.window.record.get('name')}
+                    : null,
                 store: this.getGrantsStore(),
                 hasAccountPrefix: true,
                 configColumns: columns,

@@ -160,4 +160,53 @@ class HumanResources_Controller extends Tinebase_Controller_Event
             $employee->n_fn ?: $employee->getTitle()
         );
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'HumanResources.ownEmployee',
+                'HumanResources',
+                'Own employee', // _('Own employee')
+                'Users read their own employee data with the grant "read own data" of the division.', // _('Users read their own employee data with the grant "read own data" of the division.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                HumanResources_Model_Employee::class,
+                [HumanResources_Model_DivisionGrants::READ_OWN_DATA],
+                'The employee is the user.' // _('The employee is the user.')
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'HumanResources.manageEmployee',
+                'HumanResources',
+                'Manage employee', // _('Manage employee')
+                'All grants of all divisions - the field grants are skipped.', // _('All grants of all divisions - the field grants are skipped.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
+                HumanResources_Model_Division::class,
+                requiredRight: ['HumanResources', HumanResources_Acl_Rights::MANAGE_EMPLOYEE]
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'HumanResources.manageWorkingtime',
+                'HumanResources',
+                'Manage working time', // _('Manage working time')
+                'All grants for the working time of all divisions.', // _('All grants for the working time of all divisions.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
+                HumanResources_Model_Division::class,
+                requiredRight: ['HumanResources', HumanResources_Acl_Rights::MANAGE_WORKINGTIME]
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'HumanResources.openDivisions',
+                'HumanResources',
+                'Divisions', // _('Divisions')
+                'Everybody can get the divisions.', // _('Everybody can get the divisions.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_OPEN,
+                HumanResources_Model_Division::class,
+                [Tinebase_Model_Grants::GRANT_READ]
+            ),
+        ];
+    }
 }

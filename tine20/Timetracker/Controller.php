@@ -82,4 +82,36 @@ class Timetracker_Controller extends Tinebase_Controller_Abstract
         $m = str_replace('-','', $args['month']);
         return $cache->save(array('results' => $results), $args['cacheId'], array($args['cacheId'] . '_' . $m));
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'Timetracker.ownTimesheets',
+                'Timetracker',
+                'Own timesheets', // _('Own timesheets')
+                'Users read, request and book their own timesheets with the "own" grants of the timeaccount.', // _('Users read, request and book their own timesheets with the "own" grants of the timeaccount.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Timetracker_Model_Timesheet::class,
+                [Timetracker_Model_TimeaccountGrants::READ_OWN, Timetracker_Model_TimeaccountGrants::REQUEST_OWN,
+                    Timetracker_Model_TimeaccountGrants::BOOK_OWN],
+                'The timesheet belongs to the user.' // _('The timesheet belongs to the user.')
+            ),
+            new Tinebase_Acl_Provenance_Rule(
+                'Timetracker.manageTimeaccounts',
+                'Timetracker',
+                'Manage timeaccounts', // _('Manage timeaccounts')
+                'All grants on all timeaccounts and timesheets.', // _('All grants on all timeaccounts and timesheets.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
+                Timetracker_Model_Timeaccount::class,
+                requiredRight: ['Timetracker', Timetracker_Acl_Rights::MANAGE_TIMEACCOUNTS]
+            ),
+        ];
+    }
 }

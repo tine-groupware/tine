@@ -5172,3 +5172,126 @@ msgstr "Fähigkeiten für ownCloud- / Nextcloud-Sync-Clients"
 
 msgid "Privacy policy page"
 msgstr "Seite der Datenschutzerklärung"
+
+msgid "Effective permissions"
+msgstr "Effektive Berechtigungen"
+
+msgid "All applications"
+msgstr "Alle Anwendungen"
+
+msgid "All types"
+msgstr "Alle Typen"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "Search"
+msgstr "Suche"
+
+msgid "Show members"
+msgstr "Mitglieder zeigen"
+
+msgid "Reload"
+msgstr "Neu laden"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "Rule"
+msgstr "Regel"
+
+msgid "Applies"
+msgstr "Trifft zu"
+
+msgid "Recipient"
+msgstr "Berechtigte*r"
+
+msgid "Application / object"
+msgstr "Anwendung / Objekt"
+
+msgid "Granted"
+msgstr "Erteilt"
+
+msgid "For the user"
+msgstr "Für die*den Benutzer*in"
+
+msgid "Where from"
+msgstr "Woher"
+
+msgid "Conditions"
+msgstr "Bedingungen"
+
+msgid "already there"
+msgstr "schon vorhanden"
+
+msgid "new"
+msgstr "neu"
+
+msgid "granted"
+msgstr "erteilt"
+
+msgid "not granted"
+msgstr "nicht erteilt"
+
+msgid "blocks the permission"
+msgstr "verhindert die Berechtigung"
+
+msgid "hint"
+msgstr "Hinweis"
+
+msgid "the first {0}"
+msgstr "die ersten {0}"
+
+msgid "counts only for"
+msgstr "zählt nur für"
+
+msgid "click to change it"
+msgstr "zum Ändern anklicken"
+
+msgid "direct"
+msgstr "direkt"
+
+msgid "group \"{0}\""
+msgstr "Gruppe „{0}“"
+
+msgid "role \"{0}\""
+msgstr "Rolle „{0}“"
+
+msgid "role \"{0}\" via group \"{1}\""
+msgstr "Rolle „{0}“ über Gruppe „{1}“"
+
+msgid "anyone"
+msgstr "alle"
+
+msgid "implied by {0}"
+msgstr "enthalten in {0}"
+
+msgid "inherited from {0}"
+msgstr "geerbt von {0}"
+
+msgid "at runtime"
+msgstr "zur Laufzeit"
+
+msgid "General"
+msgstr "Allgemein"
+
+msgid "Custom field"
+msgstr "Zusatzfeld"
+
+msgid "Email account"
+msgstr "E-Mail-Konto"
+
+msgid "Rights of the application"
+msgstr "Rechte der Anwendung"
+
+msgid "Preview for a user..."
+msgstr "Vorschau für eine*n Benutzer*in..."
+
+msgid "Effect of a membership"
+msgstr "Auswirkung einer Mitgliedschaft"
+
+msgid "Who has access, and why"
+msgstr "Wer hat Zugriff, und warum"
+
+msgid "Please save it first."
+msgstr "Bitte zuerst speichern."

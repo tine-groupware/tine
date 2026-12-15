@@ -347,6 +347,11 @@ Tine.Admin.Tags.EditDialog = Ext.extend(Tine.widgets.dialog.EditRecord, {
         
         this.rightsPanel = new Tine.widgets.account.PickerGridPanel({
             title: this.translation.gettext('Account Rights'),
+            // "Who has access, and why"
+            provenanceObjectType: 'tag',
+            provenanceObject: () => this.tag && this.tag.id
+                ? {type: 'tag', id: this.tag.id, name: this.tag.get('name')}
+                : null,
             canonicalName: 'Rights',
             store: this.rightsStore,
             recordClass: Tine.Admin.Model.TagRight,

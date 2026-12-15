@@ -157,4 +157,26 @@ class Tasks_Controller extends Tinebase_Controller_Event implements Tinebase_App
             $mc->setFilterModel($filterModels);
         }
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'Tasks.attendee',
+                'Tasks',
+                'Attendee', // _('Attendee')
+                'Attendees read the task and change their own status.', // _('Attendees read the task and change their own status.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Tasks_Model_Task::class,
+                [Tinebase_Model_Grants::GRANT_READ],
+                'The user is an attendee of the task.' // _('The user is an attendee of the task.')
+            ),
+        ];
+    }
 }

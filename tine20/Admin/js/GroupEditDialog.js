@@ -166,6 +166,15 @@ Tine.Admin.Groups.EditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             tabpanelItems.push(this.mailingListPanel);
         }
 
+        // what a member gets through the group (needs the Admin rights to view accounts, roles and containers)
+        if (Tine.widgets.permissionProvenance.hasViewRights()) {
+            tabpanelItems.push(Tine.widgets.permissionProvenance.createMembershipPanel({
+                type: 'group',
+                title: this.app.i18n._('Effect of a membership'),
+                getId: () => (this.record && !this.record.phantom) ? this.record.id : null
+            }));
+        }
+
         if (this.app.featureEnabled('xpropsEditor')) {
             tabpanelItems.push(new XPropsPanel({}));
         }

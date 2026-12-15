@@ -409,4 +409,25 @@ class Sales_Controller extends Tinebase_Controller_Event
                 break;
         }
     }
+
+    /**
+     * the rules of the origin of rights and grants (Tinebase_Acl_Provenance): permissions that come from the data of
+     * the records, from rights or from special logic - not from grants
+     *
+     * @return Tinebase_Acl_Provenance_Rule[]
+     */
+    public function getAclProvenanceRules(): array
+    {
+        return [
+            new Tinebase_Acl_Provenance_Rule(
+                'Sales.openDivisions',
+                'Sales',
+                'Divisions', // _('Divisions')
+                'Everybody can get the divisions.', // _('Everybody can get the divisions.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_OPEN,
+                Sales_Model_Division::class,
+                [Tinebase_Model_Grants::GRANT_READ]
+            ),
+        ];
+    }
 }

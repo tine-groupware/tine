@@ -64,6 +64,14 @@ Tine.Filemanager.GrantsPanel = Ext.extend(Ext.Panel, {
                 application_id: this.app.id,
                 model: 'Filemanager_Model_Node',
             },
+            // "Who has access, and why" for the node
+            provenanceObjectType: 'node',
+            provenanceObject: () => {
+                const record = this.editDialog ? this.editDialog.record : null;
+                return record && !record.phantom && record.id
+                    ? {type: 'node', id: record.id, name: record.get('name')}
+                    : null;
+            },
         });
 
         this.items = [{

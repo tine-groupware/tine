@@ -324,6 +324,11 @@ Tine.Felamimail.AccountEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             title: this.app.i18n._('Permissions'),
             store: this.getGrantsStore(),
             hasAccountPrefix: true,
+            // "Who has access, and why"
+            provenanceObjectType: 'mailaccount',
+            provenanceObject: () => me.record && me.record.id && !me.record.phantom
+                ? {type: 'mailaccount', id: me.record.id, name: me.record.get('name')}
+                : null,
             configColumns: this.getGrantsColumns(),
             selectTypeDefault: 'group',
             height: 250,
