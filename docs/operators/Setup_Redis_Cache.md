@@ -177,7 +177,7 @@ redis-cli -h cache KEYS '*_CACHE_*'
 ## Related documentation
 
 - [Configuration](Config.md) — `conf.d` overlays
-- [Docker quickstart](docker/DOCKER-QUICKSTART.en.md) — full stack with Redis
+- [Docker quickstart](docker/DOCKER-QUICKSTART.md) — full stack with Redis
 - [Broadcasthub](Setup_broadcasthub.md) — WebSocket notifications via Redis pub/sub
 - [Action queue howto](howto/tine20AdminQueue.md) — queue maintenance on Redis
 - [Logging](Logging.md) — cache operation logging
