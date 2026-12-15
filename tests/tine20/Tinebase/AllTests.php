@@ -104,6 +104,6 @@ class Tinebase_AllTests
 
     public static function estimatedRunTime()
     {
-        return 636;
+        return 550;
     }
 }

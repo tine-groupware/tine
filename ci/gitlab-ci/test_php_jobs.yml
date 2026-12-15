@@ -45,7 +45,7 @@ php-unit-all-tests-source-sequential:
 php-unit-all-tests-source-parallel:
   extends: .php-unit-all-tests-source
   timeout: 45m
-  parallel: 5
+  parallel: 6
   needs: []
   rules:
     - if: $PHP_UNIT_ALL_TESTS_SOURCE_TYPE != "parallel"

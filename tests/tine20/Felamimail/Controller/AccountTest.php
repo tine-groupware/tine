@@ -71,6 +71,9 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
 
         if ($this->_oldConfig) {
             Tinebase_Config::getInstance()->set(Tinebase_Config::IMAP, $this->_oldConfig);
+            // NOTE: the email user backends were created again while the changed config was active - without a reset
+            //  the following tests of the process use them (e.g. endless recursion in getDb() of the account mock)
+            $this->_clearEmailUserConfig();
         }
 
         Tinebase_Config::getInstance()->set(Tinebase_Config::ACCOUNT_DELETION_EVENTCONFIGURATION, new Tinebase_Config_Struct(array(
@@ -284,11 +287,7 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
      */
     public function testUseEmailAsLoginName()
     {
-        $raii = $this->_addCleanup(function () {
-            Tinebase_EmailUser::clearCaches();
-        });
-
-        // change config to standard imap backend
+        // change config to standard imap backend (tearDown restores it)
         $imapConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::IMAP);
         $this->_oldConfig = clone $imapConfig;
         $imapConfig->backend = 'Standard';
@@ -310,9 +309,6 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
         unset($this->_account->user);
         $this->_account->resolveCredentials();
         $this->assertEquals(Tinebase_Core::getUser()->accountEmailAddress, $this->_account->user);
-
-        // for unused variable check only
-        $raii();
     }
 
     /**

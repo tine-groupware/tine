@@ -17,13 +17,17 @@ class Admin_ControllerTest extends TestCase
     public function testAccountUndelete()
     {
         $this->_skipIfLDAPBackend("on ldap backends the user is hard deleted");
+        // NOTE: an own user, not a persona - the test commits, and the undeleted user gets a new contact. With a
+        //  persona all following tests of the process saw it without its contact data (e.g. the Addressbook exports)
+        $user = $this->_createTestUser();
         $this->_testNeedsTransaction();
 
         try {
             Admin_Controller_User::getInstance()->setRequestContext(['clientData' => ['confirm' => true]]);
-            Admin_Controller_User::getInstance()->delete($this->_personas['jmcblack']->getId());
+            Admin_Controller_User::getInstance()->delete($user->getId());
 
-            $account = Tinebase_User::getInstance()->getUserByPropertyFromSqlBackend('accountLoginName', 'jmcblack', Tinebase_Model_FullUser::class, true);
+            $account = Tinebase_User::getInstance()->getUserByPropertyFromSqlBackend('accountLoginName',
+                $user->accountLoginName, Tinebase_Model_FullUser::class, true);
             Admin_Controller_User::getInstance()->undelete($account);
         } finally {
             Admin_Controller_User::getInstance()->setRequestContext([]);
