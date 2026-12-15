@@ -7,7 +7,7 @@
  * @subpackage  Record
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2023-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2023-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  * @property Tinebase_Record_RecordSet $ids;
  */
@@ -39,12 +39,17 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
             $mc = $record::getConfiguration();
             if ($mc->delegateAclField) {
                 if (empty($delegateRecord = $record->{$mc->delegateAclField})) {
-                    throw new Tinebase_Exception_Record_Validation($mc->delegateAclField . ' must not be empty');
+                    // the delegate is gone, e.g. another request deleted the record after this request read it, and
+                    // then its delegate was read: the record gets no grants, and the other records of a search keep
+                    // theirs (the search doesn't fail)
+                    return null;
                 }
                 if ($delegateRecord instanceof Tinebase_Record_RecordSet) {
                     $grants = null;
                     foreach ($delegateRecord as $delegate) {
-                        $newGrants = $func($delegate, $func);
+                        if (null === ($newGrants = $func($delegate, $func))) {
+                            continue;
+                        }
                         if (null === $grants) {
                             $grants = $newGrants;
                         } else {
@@ -67,7 +72,10 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
                     static::$_funcCache[$delegateRecord->getId()] = $delegateRecord;
                 }
                 // see comment below
-                $record->setAccountGrants($func($delegateRecord, $func));
+                if (null === ($grants = $func($delegateRecord, $func))) {
+                    return null;
+                }
+                $record->setAccountGrants($grants);
             } else {
                 // this is important, we allow the record to process the account grants here and then inherit that processed grants down the line
                 // the model down the line do not need to know how to process the grants. HR: Division -> Employee (process grants) -> FreeTime (does not need to know!)
