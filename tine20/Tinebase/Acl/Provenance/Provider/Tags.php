@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 /**
  * the rights of shared tags (tags_acl: view / use) like Tinebase_Model_TagRight::applyAclSql(): rows of the user, its
- * groups, its roles and anyone (also if grants for anyone are disabled) - and the Admin right MANAGE_SHARED_TAGS
+ * groups, its roles and anyone (not if grants for anyone are disabled) - and the Admin right MANAGE_SHARED_TAGS
  * gives all shared tags
  *
  * Not here (rules, R5): personal tags (only the owner).
@@ -50,11 +50,13 @@ class Tinebase_Acl_Provenance_Provider_Tags extends Tinebase_Acl_Provenance_Prov
             case Tinebase_Acl_Provenance_Subject::TYPE_USER:
                 $groupIds = Tinebase_Group::getInstance()->getGroupMemberships($subject->id);
                 $roleOrigins = Tinebase_Acl_Roles::getInstance()->getRoleMembershipOrigins($subject->id);
-                $where = $db->quoteInto(
-                    $db->quoteIdentifier('acl.account_type') . ' = ?',
-                    Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE
-                )
-                    . ' OR (' . $db->quoteInto(
+                // applyAclSql() ignores the rows of anyone if grants for anyone are disabled
+                $where = (Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED) ? '' :
+                    $db->quoteInto(
+                        $db->quoteIdentifier('acl.account_type') . ' = ?',
+                        Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE
+                    ) . ' OR ')
+                    . '(' . $db->quoteInto(
                         $db->quoteIdentifier('acl.account_type') . ' = ?',
                         Tinebase_Acl_Rights::ACCOUNT_TYPE_USER
                     )
@@ -125,6 +127,7 @@ class Tinebase_Acl_Provenance_Provider_Tags extends Tinebase_Acl_Provenance_Prov
     public function forObject(string $objectType, string $objectId): array
     {
         $db = Tinebase_Core::getDb();
+        $anyoneDisabled = (bool)Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED);
         $result = [];
         foreach (
             $db->query($this->_getAclSelect()->where($db->quoteIdentifier('tags.id') . ' = ?', $objectId))
@@ -135,22 +138,27 @@ class Tinebase_Acl_Provenance_Provider_Tags extends Tinebase_Acl_Provenance_Prov
                 (string)$row['account_id'],
                 $this->_getName($row['account_type'], (string)$row['account_id'])
             );
-            $this->_getPermission(
+            $isAnyone = Tinebase_Acl_Provenance_Subject::TYPE_ANYONE === $subject->type;
+            $permission = $this->_getPermission(
                 $result,
                 $subject,
                 $this->_getObject($row),
                 $this->_getRightPermission($row['account_right'])
-            )
-                ->addPath(new Tinebase_Acl_Provenance_Path(
-                    Tinebase_Acl_Provenance_Subject::TYPE_ANYONE === $subject->type
-                        ? Tinebase_Acl_Provenance_Path::SOURCE_ANYONE : Tinebase_Acl_Provenance_Path::SOURCE_DIRECT,
-                    [$this->_getSubjectStep($subject), $this->_getStep(
-                        self::STEP_RIGHT,
-                        $this->_getRowId($row),
-                        $row['account_right']
-                    )],
-                    editAt: ['type' => self::OBJECT_TYPE, 'id' => (string)$row['tag_id']]
-                ));
+            );
+            $permission->addPath(new Tinebase_Acl_Provenance_Path(
+                $isAnyone ? Tinebase_Acl_Provenance_Path::SOURCE_ANYONE : Tinebase_Acl_Provenance_Path::SOURCE_DIRECT,
+                [$this->_getSubjectStep($subject), $this->_getStep(
+                    self::STEP_RIGHT,
+                    $this->_getRowId($row),
+                    $row['account_right']
+                )],
+                editAt: ['type' => self::OBJECT_TYPE, 'id' => (string)$row['tag_id']],
+                // applyAclSql() ignores the rows of anyone if grants for anyone are disabled
+                appliedBy: $isAnyone && $anyoneDisabled ? [] : null
+            ));
+            if ($isAnyone && $anyoneDisabled && empty($permission->conditions)) {
+                $permission->addCondition('anyone_disabled', 'Grants for anyone are disabled', false);
+            }
         }
         return array_values($result);
     }

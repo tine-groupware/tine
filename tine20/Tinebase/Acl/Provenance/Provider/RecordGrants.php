@@ -18,8 +18,8 @@ declare(strict_types=1);
  *
  * Two checks: the search (Tinebase_Container::addGrantsSql() on the grants table, like
  * Tinebase_Model_Filter_GrantsFilterGroup) and Tinebase_Controller_Record_Grants::hasGrant() (the grant rows with
- * Tinebase_Model_Grants::appliesToUser()). They differ: the admin grant implies the others only in the search, grants
- * for anyone count in hasGrant() also if they are disabled, and roles added at runtime count only in the search.
+ * Tinebase_Model_Grants::appliesToUser()). They differ: the admin grant implies the others only in the search, and
+ * roles added at runtime count only in the search. If grants for anyone are disabled, both ignore them.
  *
  * @package     Tinebase
  * @subpackage  Acl
@@ -62,19 +62,10 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
 
         switch ($subject->type) {
             case Tinebase_Acl_Provenance_Subject::TYPE_USER:
+                // leaves out the rows of anyone if grants for anyone are disabled, like hasGrant()
                 Tinebase_Container::addGrantsSql($select, $subject->id, '*', 'acl');
                 $roleOrigins = Tinebase_Acl_Roles::getInstance()->getRoleMembershipOrigins($subject->id);
                 $rows = $db->query($select)->fetchAll(Zend_Db::FETCH_ASSOC);
-                if (Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)) {
-                    // the search leaves them out, hasGrant() not
-                    foreach (
-                        $db->query($this->_getAclSelect()->where($db->quoteIdentifier('acl.account_type')
-                        . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE))->fetchAll(Zend_Db::FETCH_ASSOC) as $row
-                    ) {
-                        $row['_appliedBy'] = [self::CHECK_HAS_GRANT];
-                        $rows[] = $row;
-                    }
-                }
                 break;
             case Tinebase_Acl_Provenance_Subject::TYPE_GROUP:
             case Tinebase_Acl_Provenance_Subject::TYPE_ROLE:
@@ -155,8 +146,12 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
                 )],
                 inheritedFrom: $inheritedFrom,
                 editAt: ['type' => $this->_objectType, 'id' => $recordId],
-                appliedBy: $isAnyone && $anyoneDisabled ? [self::CHECK_HAS_GRANT] : null
+                // the search and hasGrant() ignore the rows of anyone if grants for anyone are disabled
+                appliedBy: $isAnyone && $anyoneDisabled ? [] : null
             ));
+            if ($isAnyone && $anyoneDisabled && empty($permission->conditions)) {
+                $permission->addCondition('anyone_disabled', 'Grants for anyone are disabled', false);
+            }
         }
         $this->_addImpliedByAdminGrant($result);
         return array_values($result);
@@ -183,8 +178,8 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
                 ) as $path
             ) {
                 // appliesToUser() doesn't know the roles added at runtime
-                $appliedBy = $row['_appliedBy'] ?? (Tinebase_Acl_Provenance_Path::SOURCE_RUNTIME === $path->source
-                    ? [self::CHECK_SEARCH] : null);
+                $appliedBy = Tinebase_Acl_Provenance_Path::SOURCE_RUNTIME === $path->source
+                    ? [self::CHECK_SEARCH] : null;
                 $paths[] = new Tinebase_Acl_Provenance_Path(
                     $path->source,
                     $path->chain,
