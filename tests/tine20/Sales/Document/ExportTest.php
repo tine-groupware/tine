@@ -4,7 +4,7 @@
  *
  * @package     Sales
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2021-2022 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
  */
 
@@ -591,5 +591,81 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         } finally {
             $this->_setFeatureForTest($config, Sales_Config::FEATURE_DOCUMENT_POSITION_ACTIVE, false);
         }
+    }
+
+    /**
+     * the export prints the note of the VAT procedure of the document (Sales_Model_EDocument_VATProcedure::
+     * FLD_DOCUMENT_NOTE) in the language of the document, with the VAT ID of the customer for reverse charge
+     */
+    public function testExportVatProcedureNote(): void
+    {
+        $customerData = $this->_createCustomer()->toArray();
+        $export = function (string $vatProcedure, string $lang) use ($customerData): string {
+            $document = (new Sales_Frontend_Json())->saveDocument_Offer([
+                Sales_Model_Document_Offer::FLD_DOCUMENT_LANGUAGE => $lang,
+                Sales_Model_Document_Offer::FLD_CUSTOMER_ID => $customerData,
+                Sales_Model_Document_Offer::FLD_RECIPIENT_ID => $customerData['postal'],
+                Sales_Model_Document_Offer::FLD_OFFER_STATUS => Sales_Model_Document_Offer::STATUS_DRAFT,
+                Sales_Model_Document_Offer::FLD_VAT_PROCEDURE => $vatProcedure,
+                Sales_Model_Document_Offer::FLD_POSITIONS => [[
+                    Sales_Model_DocumentPosition_Offer::FLD_TITLE => 'pos',
+                    Sales_Model_DocumentPosition_Offer::FLD_SORTING => 10000,
+                    Sales_Model_DocumentPosition_Offer::FLD_TYPE =>
+                        Sales_Model_DocumentPosition_Offer::POS_TYPE_PRODUCT,
+                    Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => 1,
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => 10,
+                    Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                    Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE =>
+                        Sales_Config::VAT_PROCEDURE_STANDARD === $vatProcedure ? 19 : 0,
+                ]],
+            ]);
+            $this->assertSame($vatProcedure, $document[Sales_Model_Document_Offer::FLD_VAT_PROCEDURE]);
+
+            $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Offer::class, [
+                ['field' => 'id', 'operator' => 'equals', 'value' => $document['id']]
+            ]);
+            $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('document_offer_docx');
+            $doc = new Sales_Export_Document($filter, null, ['definitionId' => $definition->getId()]);
+            // the shipped template (the installed copy in the file system is updated by setup --update)
+            (new ReflectionProperty($doc, '_templateFileName'))->setValue(
+                $doc,
+                dirname(__DIR__, 4) . '/tine20/Sales/Export/templates/sales_document_offer.docx'
+            );
+            $tempfile = tempnam(Tinebase_Core::getTempDir(), __METHOD__ . '_') . '.docx';
+            try {
+                $doc->generate();
+                $doc->save($tempfile);
+                return html_entity_decode(
+                    strip_tags(file_get_contents('zip://' . $tempfile . '#word/document.xml')),
+                    ENT_QUOTES | ENT_XML1
+                );
+            } finally {
+                @unlink($tempfile);
+            }
+        };
+
+        $this->assertStringContainsString(
+            'Gemäß § 3a UStG handelt es sich um eine im Inland nicht steuerbare Leistung.',
+            $export(Sales_Config::VAT_PROCEDURE_OUTSIDE_TAX_SCOPE, 'de')
+        );
+        $this->assertStringContainsString(
+            'this service is not taxable in Germany.',
+            $export(Sales_Config::VAT_PROCEDURE_OUTSIDE_TAX_SCOPE, 'en')
+        );
+        $this->assertStringContainsString(
+            'Steuerfreie Ausfuhrlieferung gemäß § 4 Nr. 1 Buchst. a i. V. m. § 6 UStG.',
+            $export(Sales_Config::VAT_PROCEDURE_FREE_EXPORT_ITEM, 'de')
+        );
+        $this->assertStringContainsString(
+            'Umsatzsteuer 0 % gemäß § 12 Abs. 3 UStG (Nullsteuersatz).',
+            $export(Sales_Config::VAT_PROCEDURE_ZERO_RATED_GOODS, 'de')
+        );
+
+        $text = $export(Sales_Config::VAT_PROCEDURE_REVERSE_CHARGE, 'de');
+        $this->assertStringContainsString('Steuerschuldnerschaft des Leistungsempfängers gemäß § 13b UStG.', $text);
+        $this->assertStringContainsString('USt-IdNr. des Leistungsempfängers: ' . $customerData['vatid'], $text);
+
+        // the standard procedure has no note
+        $this->assertStringNotContainsString('UStG', $export(Sales_Config::VAT_PROCEDURE_STANDARD, 'de'));
     }
 }

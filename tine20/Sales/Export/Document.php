@@ -4,7 +4,7 @@
  *
  * @license      http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author       Paul Mehrer <p.mehrer@metaways.de>
- * @copyright    Copyright (c) 2021-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright    Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -102,13 +102,39 @@ class Sales_Export_Document extends Tinebase_Export_DocV2
         ];
 
 
-        if ($record->has(Sales_Model_Document_Abstract::FLD_VAT_PROCEDURE) &&
-                $record->{Sales_Model_Document_Abstract::FLD_VAT_PROCEDURE} === Sales_Config::VAT_PROCEDURE_REVERSE_CHARGE) {
-            $templates = $config->{Sales_Config::REVERSE_CHANGE_TEMPLATE};
-            $record->{Sales_Model_Document_Abstract::FLD_VAT_PROCEDURE} = $templates[$lang] ?? $templates[$config->{Sales_Config::LANGUAGES_AVAILABLE}->default];
+        // the note of the VAT procedure of the document (e.g. "Steuerschuldnerschaft des Leistungsempfängers ...")
+        // in its language replaces the procedure - the templates print it (record.vat_procedure)
+        if ($record->has(Sales_Model_Document_Abstract::FLD_VAT_PROCEDURE)) {
+            $note = $this->_getVatProcedureNote(
+                (string) $record->{Sales_Model_Document_Abstract::FLD_VAT_PROCEDURE},
+                $lang
+            );
+            if (null !== $note) {
+                $record->{Sales_Model_Document_Abstract::FLD_VAT_PROCEDURE} = $note;
+            }
         }
 
         parent::_loadTwig();
+    }
+
+    /**
+     * the note of a VAT procedure on the documents (Sales_Model_EDocument_VATProcedure::FLD_DOCUMENT_NOTE), in the
+     * language of the document or else the default language
+     *
+     * @param string $vatProcedure id of the procedure (Sales_Config::VAT_PROCEDURES)
+     * @param string $lang language of the document
+     * @return string|null
+     */
+    protected function _getVatProcedureNote(string $vatProcedure, string $lang): ?string
+    {
+        $config = Sales_Config::getInstance();
+        $defaultLang = $config->{Sales_Config::LANGUAGES_AVAILABLE}->default;
+
+        /** @var Sales_Model_EDocument_VATProcedure|false $procedure */
+        $procedure = $config->{Sales_Config::VAT_PROCEDURES}->records->getById($vatProcedure);
+        return $procedure instanceof Sales_Model_EDocument_VATProcedure
+            ? $procedure->getDocumentNote($lang, $defaultLang)
+            : null;
     }
 
     /**
