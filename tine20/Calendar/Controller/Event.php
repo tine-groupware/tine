@@ -9,6 +9,7 @@
  */
 
 use Tinebase_Model_Filter_Abstract as TMFA;
+use Tinebase_ModelConfiguration_Const as TMCC;
 
 /**
  * Calendar Event Controller
@@ -1644,6 +1645,7 @@ class Calendar_Controller_Event extends Tinebase_Controller_Record_Abstract impl
                         $_event->{$prop}->setId(NULL);
                     }
                 }
+                $this->_copyDependentRecordsForRecurException($_event);
                 
                 $originalDtstart = $_event->getOriginalDtStart();
                 $dtStartHasDiff = $originalDtstart->compare($_event->dtstart) != 0; // php52 compat
@@ -1776,6 +1778,7 @@ class Calendar_Controller_Event extends Tinebase_Controller_Record_Abstract impl
                         $_event->{$prop}->setId(null);
                     }
                 }
+                $this->_copyDependentRecordsForRecurException($_event);
 
                 $attendees = $_event->attendee; unset($_event->attendee);
                 $note = $_event->notes;
@@ -1848,7 +1851,59 @@ class Calendar_Controller_Event extends Tinebase_Controller_Record_Abstract impl
         
         return $_deleteInstance ? $updatedBaseEvent : $persistentExceptionEvent;
     }
-    
+
+    /**
+     * the dependent records of the event (e.g. its event types or the crew scheduling role configs) and of its attendee
+     * (e.g. the crew scheduling roles) belong to the base event: the recur exception (or the new series of "all
+     * following") gets copies of them. With their ids, the create would take them over from the base event.
+     *
+     * @param Calendar_Model_Event $event
+     */
+    protected function _copyDependentRecordsForRecurException(Calendar_Model_Event $event): void
+    {
+        $this->_copyDependentRecords($event);
+        if ($event->attendee instanceof Tinebase_Record_RecordSet) {
+            foreach ($event->attendee as $attendee) {
+                $this->_copyDependentRecords($attendee);
+            }
+        }
+    }
+
+    /**
+     * removes the ids of the dependent records (also of their dependent records), so they are created as new records
+     * - their refId is set to the new parent by the create anyway
+     *
+     * @param Tinebase_Record_Interface $record
+     */
+    protected function _copyDependentRecords(Tinebase_Record_Interface $record): void
+    {
+        if (null === ($mc = $record::getConfiguration())) {
+            return;
+        }
+        foreach ($mc->getFields() as $prop => $def) {
+            if (!($def[TMCC::CONFIG][TMCC::DEPENDENT_RECORDS] ?? false)) {
+                continue;
+            }
+            $value = $record->{$prop};
+            if ($value instanceof Tinebase_Record_Interface) {
+                $value->setId(null);
+                $this->_copyDependentRecords($value);
+            } elseif ($value instanceof Tinebase_Record_RecordSet) {
+                /** @var Tinebase_Record_Interface $dependentRecord */
+                foreach ($value as $dependentRecord) {
+                    $dependentRecord->setId(null);
+                    $this->_copyDependentRecords($dependentRecord);
+                }
+            } elseif (is_array($value)) {
+                // legacy: the data of the client, as array
+                $withoutId = fn($data) => is_array($data) ? array_diff_key($data, ['id' => null]) : $data;
+                $record->{$prop} = TMCC::TYPE_RECORD === ($def[TMCC::TYPE] ?? null)
+                    ? $withoutId($value)
+                    : array_map($withoutId, $value);
+            }
+        }
+    }
+
     /**
      * (non-PHPdoc)
      * @see Tinebase_Controller_Record_Abstract::get()
