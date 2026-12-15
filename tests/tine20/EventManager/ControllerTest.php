@@ -300,6 +300,10 @@ class EventManager_ControllerTest extends TestCase
         Tinebase_Core::setUser($user);
 
         $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
+        // the path build of the registered contact stops (EventManager_Model_Register_Contact has no relations) - the
+        // ACL checks of the lists, switched off for it, must be on again (they stayed off for the rest of the process)
+        self::assertTrue(Addressbook_Controller_List::getInstance()->doContainerACLChecks(),
+            'the container ACL checks of the lists are still switched off');
         $event = EventManager_Controller_Event::getInstance()->get($event->getId());
 
         //check that file node is returned
