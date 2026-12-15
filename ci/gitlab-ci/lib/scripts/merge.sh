@@ -92,27 +92,3 @@ merge_matrix_report () {
     fi
     echo "all merges done"
 }
-
-# the old way to merge into the customer branches (custom merge jobs, triggered via MERGE_MAP): only used until
-# MERGE_MATRIX is set up - remove it together with those jobs
-merge_trigger_next () {
-    MERGE_MAP=${MERGE_MAP:-"{}"}
-    
-    if ! echo $MERGE_MAP | jq --arg ref $CI_COMMIT_REF_NAME -e '.[$ref]' > /dev/null; then
-        echo "nothing to trigger"
-        return
-    fi
-
-    for i in $(echo $MERGE_MAP | jq -c --arg ref $CI_COMMIT_REF_NAME '.[$ref][]'); do
-        ref=$(echo $i | jq -r '.ref')
-        var=$(echo $i | jq -r '.var')
-
-        echo "trigger $ref with $var:"
-
-        curl -X POST -F token=$MERGE_TRIGGER_TOKEN \
-            -F ref=$ref \
-            -F "variables[$var]=true" \
-            -F "variables[SEND_PIPELINE_STATUS]=true" \
-            "$CI_API_V4_URL/projects/$CI_PROJECT_ID/trigger/pipeline" > /dev/null
-    done
-}

@@ -25,18 +25,11 @@
     - git remote add github.com https://github.com/tine20/tine20.git
     - git remote add github https://github.com/tine-groupware/tine.git
     - cd ${CI_BUILDS_DIR}/merge/tine20
-    
-# todo move custom merge to .abstract.merge and then delete this job
-.abstract.merge_on_source_image:
-  extends: .abstract.merge
 
-include:
-  - local: '/ci/gitlab-ci/custom_merge_jobs.yml'
-
-# merges the whole merge matrix, in this order: the major branches, the mirror on github, then the merges of the CI/CD
-# variable MERGE_MATRIX (e.g. into the customer branches, see merge_matrix_merge_variable). The customer merges are a
-# CI/CD variable, not a file: the repo is mirrored to github. A failed merge doesn't stop the others; the job fails at
-# the end if one failed.
+# the only merge job: merges the whole merge matrix, in this order: the major branches, the mirror on github, then the
+# merges of the CI/CD variable MERGE_MATRIX (e.g. into the customer branches, see merge_matrix_merge_variable). The
+# customer merges are a CI/CD variable, not a file: the repo is mirrored to github. A failed merge doesn't stop the
+# others; the job fails at the end if one failed.
 merge:
   stage: merge1
   extends: .abstract.merge
@@ -66,8 +59,7 @@ merge:
       if [ "${MERGE_MATRIX}" != "" ]; then
         merge_matrix_merge_variable
       else
-        # until MERGE_MATRIX is set up: trigger the old custom merge jobs of the customer branches (MERGE_MAP)
-        merge_trigger_next
+        warnings="${warnings}\n- MERGE_MATRIX is not set: no merges into other branches (e.g. the customer branches)."
       fi
     - merge_matrix_report
     - |
