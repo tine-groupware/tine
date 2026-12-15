@@ -1570,30 +1570,35 @@ class Addressbook_Model_Contact extends Tinebase_Record_NewAbstract
         $listController = Addressbook_Controller_List::getInstance();
         $oldAclCheck = $listController->doContainerACLChecks(false);
 
-        $lists = $listController->search(new Addressbook_Model_ListFilter(array(
-            array('field' => 'contact',     'operator' => 'equals', 'value' => $this->getId())
-        )));
+        // NOTE: parent::getPathNeighbours() throws Tinebase_Exception_Record_StopPathBuild for records without relations
+        //       (e.g. EventManager_Model_Register_Contact) - the path build catches it, the ACL checks of the lists have
+        //       to be switched on again anyway
+        try {
+            $lists = $listController->search(new Addressbook_Model_ListFilter(array(
+                array('field' => 'contact',     'operator' => 'equals', 'value' => $this->getId())
+            )));
 
-        $listMemberRoles = $listController->getMemberRolesBackend()->search(new Addressbook_Model_ListMemberRoleFilter(array(
-            array('field' => 'contact_id',  'operator' => 'equals', 'value' => $this->getId())
-        )));
+            $listMemberRoles = $listController->getMemberRolesBackend()->search(new Addressbook_Model_ListMemberRoleFilter(array(
+                array('field' => 'contact_id',  'operator' => 'equals', 'value' => $this->getId())
+            )));
 
-        /** @var Addressbook_Model_ListMemberRole $listMemberRole */
-        foreach ($listMemberRoles as $listMemberRole) {
-            $lists->removeById($listMemberRole->list_id);
-        }
-        $listIds = array_merge($lists->getArrayOfIds(), array_unique($listMemberRoles->list_id));
-
-        $result = parent::getPathNeighbours();
-        foreach ($result['parents'] as $offset => $parent) {
-            if ($parent instanceof Tinebase_Model_Relation && $parent->related_model === Addressbook_Model_List::class
-                    && in_array($parent->related_id, $listIds)) {
-                unset($result['parents'][$offset]);
+            /** @var Addressbook_Model_ListMemberRole $listMemberRole */
+            foreach ($listMemberRoles as $listMemberRole) {
+                $lists->removeById($listMemberRole->list_id);
             }
-        }
-        $result['parents'] = array_merge($result['parents'], $lists->asArray(), $listMemberRoles->asArray());
+            $listIds = array_merge($lists->getArrayOfIds(), array_unique($listMemberRoles->list_id));
 
-        $listController->doContainerACLChecks($oldAclCheck);
+            $result = parent::getPathNeighbours();
+            foreach ($result['parents'] as $offset => $parent) {
+                if ($parent instanceof Tinebase_Model_Relation && $parent->related_model === Addressbook_Model_List::class
+                        && in_array($parent->related_id, $listIds)) {
+                    unset($result['parents'][$offset]);
+                }
+            }
+            $result['parents'] = array_merge($result['parents'], $lists->asArray(), $listMemberRoles->asArray());
+        } finally {
+            $listController->doContainerACLChecks($oldAclCheck);
+        }
 
         return $result;
     }
