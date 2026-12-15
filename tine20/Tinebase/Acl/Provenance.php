@@ -101,8 +101,8 @@ class Tinebase_Acl_Provenance
     /**
      * all permissions of a user (or the ones a member gets through a group / role) with their origins
      *
-     * TODO respect Tinebase_Config::ANYONE_ACCOUNT_DISABLED in all providers: when it is set, the paths via anyone
-     *      must not count for any check (the record grants still count them for hasGrant())
+     * If grants for anyone are disabled (Tinebase_Config::ANYONE_ACCOUNT_DISABLED), the paths via anyone count for no
+     * check: the providers show them (in the object view) with the condition anyone_disabled.
      *
      * @return Tinebase_Acl_Provenance_EffectivePermission[]
      */

@@ -354,7 +354,7 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
         $this->_assertFavoriteGrantsMatch();
     }
 
-    protected function _assertFavoriteGrantsMatch(): void
+    protected function _assertFavoriteGrantsMatch(): Tinebase_Model_PersistentFilter
     {
         $filter = new Tinebase_Model_PersistentFilter(
             Tinebase_Frontend_Json_PersistentFilterTest::getPersistentFilterData()
@@ -375,6 +375,7 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
             fn (Tinebase_Model_FullUser $user, string $grant) =>
             Tinebase_PersistentFilter::getInstance()->hasGrant($filter, $grant, $user)
         );
+        return $filter;
     }
 
     /**
@@ -421,8 +422,8 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
     }
 
     /**
-     * with grants for anyone disabled the checks differ: the searches (addGrantsSql()) ignore the rows of anyone,
-     * hasGrant() of the record grants doesn't - the explanation has to match all of them
+     * with grants for anyone disabled, all checks ignore the rows of anyone: the searches (addGrantsSql()), hasGrant()
+     * of the record grants and the tag rights - the explanation has to match all of them
      */
     public function testChecksWithAnyoneDisabled(): void
     {
@@ -432,20 +433,32 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
         $this->_addCleanup(fn () => $config->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, $old));
 
         $this->_assertContainerGrantsMatch();
-        $this->_assertFavoriteGrantsMatch();
+        $filter = $this->_assertFavoriteGrantsMatch();
+        $tag = $this->_assertTagRightsMatch(true);
 
-        // the recipient anyone is shown, but counts for no check of the container
+        // the recipient anyone is shown, but counts for no check
         foreach (
-            Tinebase_Acl_Provenance::getInstance()->forObject(
-                Tinebase_Acl_Provenance_Provider_Container::OBJECT_TYPE,
-                $this->_container->getId()
-            ) as $permission
+            [
+                [Tinebase_Acl_Provenance_Provider_Container::OBJECT_TYPE, $this->_container->getId(),
+                    [Tinebase_Acl_Provenance_Provider_Container::CHECK_SEARCH]],
+                [Tinebase_Acl_Provenance::OBJECT_TYPE_FAVORITE, $filter->getId(),
+                    [Tinebase_Acl_Provenance_Provider_RecordGrants::CHECK_SEARCH,
+                        Tinebase_Acl_Provenance_Provider_RecordGrants::CHECK_HAS_GRANT]],
+                [Tinebase_Acl_Provenance_Provider_Tags::OBJECT_TYPE, $tag->getId(),
+                    [Tinebase_Acl_Provenance_Provider_Tags::CHECK_ACL_SQL]],
+            ] as [$objectType, $objectId, $checks]
         ) {
-            if (Tinebase_Acl_Provenance_Subject::TYPE_ANYONE === $permission->subject->type) {
-                $this->assertFalse($permission->isGranted(
-                    Tinebase_Acl_Provenance_Provider_Container::CHECK_SEARCH
-                ));
-                $this->assertSame('anyone_disabled', $permission->conditions[0]['type']);
+            $anyone = array_filter(
+                Tinebase_Acl_Provenance::getInstance()->forObject($objectType, $objectId),
+                fn (Tinebase_Acl_Provenance_EffectivePermission $permission) =>
+                    Tinebase_Acl_Provenance_Subject::TYPE_ANYONE === $permission->subject->type
+            );
+            $this->assertNotEmpty($anyone, $objectType);
+            foreach ($anyone as $permission) {
+                foreach ($checks as $check) {
+                    $this->assertFalse($permission->isGranted($check), "$objectType $check");
+                }
+                $this->assertSame('anyone_disabled', $permission->conditions[0]['type'], $objectType);
             }
         }
     }
@@ -455,6 +468,21 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
      * MANAGE_SHARED_TAGS (user 1 is admin of Admin)
      */
     public function testTagRightsMatchTheCheck(): void
+    {
+        $tag = $this->_assertTagRightsMatch();
+
+        $explained = $this->_byKey(Tinebase_Acl_Provenance::getInstance()->forSubject(
+            Tinebase_Acl_Provenance_Subject::user($this->_users[1])
+        ));
+        $use = $explained['tag:' . $tag->getId() . ':grant:' . Tinebase_Model_TagRight::USE_RIGHT];
+        $this->assertSame('Admin.' . Admin_Acl_Rights::MANAGE_SHARED_TAGS, $use->paths[0]->impliedBy['name']);
+    }
+
+    /**
+     * a shared tag with rights for a group, a role, a user and anyone (view, with $anyoneCanUse also use): the
+     * explanation matches applyAclSql() - users 2 and 3 can use it only via anyone
+     */
+    protected function _assertTagRightsMatch(bool $anyoneCanUse = false): Tinebase_Model_Tag
     {
         $tags = Tinebase_Tags::getInstance();
         $tag = $tags->createTag(new Tinebase_Model_Tag([
@@ -469,6 +497,8 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
                 'account_id' => $this->_roles['edit']->getId(), 'view_right' => true, 'use_right' => false],
             ['tag_id' => $tag->getId(), 'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
                 'account_id' => $this->_users[3]->getId(), 'view_right' => true, 'use_right' => false],
+            ['tag_id' => $tag->getId(), 'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE,
+                'account_id' => '0', 'view_right' => true, 'use_right' => $anyoneCanUse],
         ]));
 
         $mismatches = [];
@@ -496,12 +526,7 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
             }
         }
         $this->assertSame([], $mismatches);
-
-        $explained = $this->_byKey(Tinebase_Acl_Provenance::getInstance()->forSubject(
-            Tinebase_Acl_Provenance_Subject::user($this->_users[1])
-        ));
-        $use = $explained['tag:' . $tag->getId() . ':grant:' . Tinebase_Model_TagRight::USE_RIGHT];
-        $this->assertSame('Admin.' . Admin_Acl_Rights::MANAGE_SHARED_TAGS, $use->paths[0]->impliedBy['name']);
+        return $tag;
     }
 
     /**
