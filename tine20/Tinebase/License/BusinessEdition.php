@@ -1,12 +1,11 @@
 <?php
 /**
- * Tine 2.0
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Tinebase
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2015-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2015-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * 
  */
 
 /**
@@ -360,7 +359,7 @@ class Tinebase_License_BusinessEdition extends Tinebase_License_Abstract impleme
             }
             $serialNumber = $data['serialNumber'];
             $policies = $this->_parsePolicies($data['extensions']['certificatePolicies']);
-            $organization = $data['subject']['O'] ?? '';
+            $organization = $this->_repairDoubleEncodedUtf8($data['subject']['O'] ?? '');
             $numberOfMaxUsers = $policies[Tinebase_License_BusinessEdition::POLICY_MAX_USERS][1] ?? 0;
             $features = $policies[Tinebase_License_BusinessEdition::POLICY_LICENSE_FEATURES] ?? [];
             array_shift($features);
@@ -378,6 +377,27 @@ class Tinebase_License_BusinessEdition extends Tinebase_License_Abstract impleme
         } else {
             return null;
         }
+    }
+
+    /**
+     * repairs a value of the certificate subject that was encoded as utf-8 twice
+     *
+     * licenses created from utf-8 input without telling openssl (e.g. "openssl req -subj" without -utf8) contain
+     * each byte of the utf-8 input as a latin-1 char: "MÃ¼ller GmbH" instead of "Müller GmbH"
+     *
+     * @param string $value
+     * @return string
+     */
+    protected function _repairDoubleEncodedUtf8(string $value): string
+    {
+        // only latin-1 chars (u+0000 - u+00ff) with at least one non-ascii char can be double encoded utf-8
+        if (! preg_match('/[\x{80}-\x{ff}]/u', $value) || preg_match('/[^\x{00}-\x{ff}]/u', $value)) {
+            return $value;
+        }
+
+        // a correctly encoded value ("Müller") is no valid utf-8 anymore after this
+        $decoded = mb_convert_encoding($value, 'ISO-8859-1', 'UTF-8');
+        return mb_check_encoding($decoded, 'UTF-8') ? $decoded : $value;
     }
 
     /**
