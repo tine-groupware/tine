@@ -80,9 +80,9 @@ Tine.Timetracker.TimesheetGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
         
         this.pagingToolbar.insert(this.pagingToolbar.items.length -3,
             Ext.create({ id: 'wt-label', xtype: 'tbtext', text: this.app.i18n._('Working Time:'), displayPriority: 40}),
-            new Ext.Component({ id: 'wt-bar', displayPriority: 50, style: { margin: '3px 10px', width: '100px', height: '16px' } }),
+            new Ext.Component({ id: 'wt-bar', displayPriority: 50, style: { margin: '3px 10px', width: '100px', height: '12px' } }),
             Ext.create({ id: 'to-label', xtype: 'tbtext', text: this.app.i18n._('Turnover:'), displayPriority: 40 }),
-            new Ext.Component({ id: 'to-bar', displayPriority: 50, style: { margin: '3px 10px', width: '100px', height: '16px' } })
+            new Ext.Component({ id: 'to-bar', displayPriority: 50, style: { margin: '3px 10px', width: '100px', height: '12px' } })
         );
     },
 
