@@ -386,6 +386,12 @@ msgstr "Open Poll"
 msgid "Open Poll Page"
 msgstr "Open Poll Page"
 
+msgid "Show in Crew Scheduling"
+msgstr "Show in Crew Scheduling"
+
+msgid "Show period, sites and event types of the poll in the crew scheduling"
+msgstr "Show period, sites and event types of the poll in the crew scheduling"
+
 msgid "GENDER_Attendee Role"
 msgstr "GENDER_Attendee Role"
 

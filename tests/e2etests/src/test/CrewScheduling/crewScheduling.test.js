@@ -49,6 +49,9 @@ const deleteDemoData = async (prefix) => {
     const types = ids(await Tine.Calendar.searchEventTypes([{field: 'name', operator: 'startswith', value: prefix}], {}));
     if (types.length) await Tine.Calendar.deleteEventTypes(types);
 
+    const polls = ids(await Tine.CrewScheduling.searchPolls([{field: 'description', operator: 'startswith', value: prefix}], {}));
+    if (polls.length) await Tine.CrewScheduling.deletePolls(polls);
+
     const roles = ids(await Tine.CrewScheduling.searchSchedulingRoles([{field: 'name', operator: 'startswith', value: prefix}], {}));
     if (roles.length) await Tine.CrewScheduling.deleteSchedulingRoles(roles);
 
@@ -393,6 +396,67 @@ const toggleRoleColumn = async (role) => {
     await lib.waitForElement(global.page, '.x-menu', {hidden: true});
 };
 
+const PERIOD_TEXT = `${APP} .ux-pp-period`;
+
+/**
+ * picks a range (e.g. 'Monat', 'Individuell') in the range combo of the period picker
+ * NOTE: the combo list is rendered into the body (not into the app), so only visible items are considered
+ */
+const chooseRange = async (name) => {
+    // NOTE: the combo is not editable, a click into it opens the list (the trigger is hidden)
+    await lib.clickOnElement(global.page, `${APP} .ux-pp-range input`);
+    const item = await global.page.waitForFunction((name) => {
+        return Array.from(document.querySelectorAll('.x-combo-list-item'))
+            .find((el) => el.offsetParent !== null && el.textContent.trim() === name) || null;
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, name);
+    await item.asElement().click();
+};
+
+/**
+ * the date of a day of the current month as the period picker shows it, e.g. "16.12.26"
+ */
+const dateOfDay = (day) => {
+    const date = new Date();
+    date.setDate(day);
+    return [date.getDate(), date.getMonth() + 1, date.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.');
+};
+
+/**
+ * opens the dialog of the polls
+ * NOTE: the toolbar of the narrow left panel may show the button in its overflow menu
+ */
+const openPollsDialog = async () => {
+    const inToolbar = await global.page.evaluate((app) => Array.from(document.querySelectorAll(`${app} .x-btn-text`))
+        .some((el) => el.offsetParent !== null && el.textContent.trim() === 'Umfragen'), APP);
+    if (inToolbar) {
+        return lib.getEditDialog('Umfragen', global.page, {selector: BUTTON});
+    }
+    await lib.clickOnElement(global.page, `${APP} .x-toolbar-more .x-btn-text`);
+    return lib.getEditDialog('Umfragen', global.page, {selector: '.x-menu-item-text'});
+};
+
+const waitForPeriodText = async (text) => {
+    try {
+        await global.page.waitForFunction((sel, text) => document.querySelector(sel)?.textContent === text,
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, PERIOD_TEXT, text);
+    } catch (err) {
+        const shown = await global.page.evaluate((sel) => document.querySelector(sel)?.textContent, PERIOD_TEXT);
+        throw new Error(`period picker shows "${shown}", expected "${text}"`, {cause: err});
+    }
+};
+
+/**
+ * clicks a day of the current month in the first (0) or the second (1) date picker of the custom period menu
+ */
+const clickCustomPeriodDay = async (pickerIndex, day) => {
+    const handle = await global.page.waitForFunction((idx, day) => {
+        const picker = document.querySelectorAll('.ux-pp-custom-menu .x-date-picker')[idx];
+        return Array.from(picker?.querySelectorAll('td.x-date-active a.x-date-date') || [])
+            .find((a) => a.offsetParent !== null && a.textContent.trim() === String(day)) || null;
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, pickerIndex, day);
+    await handle.asElement().click();
+};
+
 const isRoleColumnVisible = async (role) => global.page.evaluate((grid, name) => {
     return Array.from(document.querySelectorAll(`${grid} .x-grid3-hd-inner`))
         .some((hd) => hd.offsetParent !== null && hd.textContent.includes(name));
@@ -604,5 +668,57 @@ describe('Crew scheduling', () => {
 
         await waitForCrewSchedulingLoaded(loadState);
         await waitForGridEvents([data.event1, data.event2]);
+    });
+
+    test('custom period from one day to another, moved by its number of days', async () => {
+        // the events are on the 15th and on the 16th of the current month
+        await chooseRange('Von - Bis');
+        await global.page.waitForSelector('.ux-pp-custom-menu', {visible: true});
+        await clickCustomPeriodDay(0, 16);
+        await clickCustomPeriodDay(1, 20);
+        let loadState = await getLoadState();
+        await lib.clickOnElementWithLabel(global.page, '.ux-pp-custom-menu .x-btn-text', 'Ok');
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForPeriodText(`${dateOfDay(16)} - ${dateOfDay(20)}`);
+        await waitForGridEvents([data.event2]);
+
+        // five days back: the 11th to the 15th
+        loadState = await getLoadState();
+        await lib.clickOnElement(global.page, `${APP} .ux-pp-prev`);
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForPeriodText(`${dateOfDay(11)} - ${dateOfDay(15)}`);
+        await waitForGridEvents([data.event1]);
+
+        loadState = await getLoadState();
+        await chooseRange('Monat');
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForGridEvents([data.event1, data.event2]);
+    });
+
+    test('show a poll in crew scheduling', async () => {
+        // a poll of role A from the 11th to the 15th of the current month: event 1 only
+        await global.page.evaluate(async (sfx, roleId) => {
+            const day = (d) => {
+                const date = new Date();
+                date.setDate(d);
+                return date.format('Y-m-d') + ' 00:00:00';
+            };
+            await Tine.CrewScheduling.savePoll({
+                scheduling_role: roleId, from: day(11), until: day(15), deadline: day(28), description: `${sfx} Umfrage`
+            });
+        }, sfx, data.roleA.id);
+
+        const popup = await openPollsDialog();
+        const row = await popup.waitForFunction((name) => Array.from(document.querySelectorAll('.x-grid3-row'))
+            .find((r) => r.offsetParent !== null && r.textContent.includes(name)) || null,
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, data.roleA.name);
+        await row.asElement().click({button: 'right'});
+        const loadState = await getLoadState();
+        // the dialog closes, the crew scheduling behind it shows the poll
+        await lib.clickOnElementWaitPageClosed(popup, '.x-menu-item-text', 'In Dienstplanung anzeigen');
+
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForPeriodText(`${dateOfDay(11)} - ${dateOfDay(15)}`);
+        await waitForGridEvents([data.event1]);
     });
 });

@@ -3,7 +3,7 @@
  *
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Cornelius Weiss <c.weiss@metaways.de>
- * @copyright   Copyright (c) 2017-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2017-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 import {get} from "lodash";
@@ -179,7 +179,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
         this.membersGrid.getSelectionModel().on('selectionchange', this.onMemberGridSelectionChange, this, {buffer: 50});
         this.membersGrid.getColumnModel().on('configchange', this.onMemberGridSelectionChange, this, {buffer: 200});
 
-        this.showLoadMask()
+        this.initialLoad = this.showLoadMask()
             .then(_.bind(me.loadCSRoles, me))
             // .then(_.bind(me.loadEventTypesByPosition, me))
             .then(_.bind(me.loadRuntimeData, me))
@@ -314,7 +314,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
                 items: [{
                     ref: '../../periodPicker',
                     xtype: 'ux-period-picker',
-                    availableRanges: 'day,week,month,quarter'
+                    availableRanges: 'day,week,month,quarter,halfyear,year,custom'
                 }],
                 fbar: [{
                     text: i18n._('Cancel'),
@@ -469,7 +469,107 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
     },
 
     onButtonPolls: function() {
-        PollGridDialog.openWindow({})
+        PollGridDialog.openWindow({
+            // new polls are for the period, sites and event types shown here
+            recordDefaults: this.getPollDefaults()
+        })
+    },
+
+    /**
+     * @return {Object} default data of a new poll: period, sites and event types of the crew scheduling
+     */
+    getPollDefaults: function() {
+        const period = this.periodPicker.getValue();
+        const filters = this.getAdditionalFilterGroup();
+
+        return {
+            from: period.from.format(Date.patterns.ISO8601Long),
+            // the poll includes its until day
+            until: Ext.ux.form.PeriodPicker.getLastDay(period, false).format(Date.patterns.ISO8601Long),
+            sites: _.map(this.getIdsFilterValue(filters, 'event_site'), (site) => ({ site_id: site })),
+            event_types: _.map(this.getIdsFilterValue(filters, 'event_types', 'event_type'), (eventType) => ({ event_type_id: eventType }))
+        };
+    },
+
+    /**
+     * @return {Array|null} the filters of the event filter if it is one group (no OR of groups)
+     */
+    getAdditionalFilterGroup: function() {
+        const additionalFilters = this.membersGrid.store.additionalFilters || [];
+        const groups = _.get(additionalFilters, '[0].filters', []);
+        return additionalFilters.length === 1 && groups.length === 1 ? _.get(groups, '[0].filters', null) : null;
+    },
+
+    /**
+     * @param {Array} filters
+     * @param {String} field
+     * @param {String} subField (optional) e.g. event_type of event_types
+     * @return {Array} the records of a filter "<field> (<subField>) is one of the records"
+     */
+    getIdsFilterValue: function(filters, field, subField) {
+        let filter = _.find(filters, { field });
+        if (subField) {
+            filter = _.find(_.get(filter, 'value'), { field: subField });
+        }
+        const idFilter = _.get(filter, 'value[0]');
+        return idFilter && idFilter.field === ':id' && idFilter.operator === 'in' ? _.filter(idFilter.value, _.isObject) : [];
+    },
+
+    /**
+     * shows the period, sites and event types of a poll
+     *
+     * @param {Object|String} poll data or id of the poll
+     * @return {Promise}
+     */
+    showPoll: async function(poll) {
+        if (! this.rendered) {
+            await new Promise((resolve) => this.on('afterrender', resolve, this, { single: true }));
+        }
+        await this.initialLoad;
+
+        try {
+            await this.ifDismissChanges();
+        } catch (e) {
+            return;
+        }
+
+        await this.showLoadMask();
+        try {
+            if (_.isString(poll)) {
+                poll = await Tine.CrewScheduling.getPoll(poll);
+            }
+            const from = Date.parseDate(poll.from, Date.patterns.ISO8601Long);
+            const until = Date.parseDate(poll.until, Date.patterns.ISO8601Long);
+
+            // NOTE: no change event - the data is loaded once below
+            this.periodPicker.suspendEvents();
+            this.periodPicker.setValue(Ext.ux.form.PeriodPicker.getCustomPeriod(from, until, false));
+            this.periodPicker.resumeEvents();
+            this.periodPicker.originalValue = this.periodPicker.getValue();
+
+            // NOTE: filters like the event filter dialog creates them ("site is one of", "event type is one of")
+            const oneOf = 'definedBy?condition=and&setOperator=oneOf';
+            const sites = _.map(poll.sites, 'site_id');
+            const eventTypes = _.map(poll.event_types, 'event_type_id');
+            const filters = [];
+            if (sites.length) {
+                filters.push({ field: 'event_site', operator: oneOf, value: [{ field: ':id', operator: 'in', value: sites }] });
+            }
+            if (eventTypes.length) {
+                filters.push({ field: 'event_types', operator: oneOf, value: [
+                    { field: 'event_type', operator: oneOf, value: [{ field: ':id', operator: 'in', value: eventTypes }] }
+                ] });
+            }
+            this.membersGrid.store.additionalFilters = filters.length ? [{ condition: 'OR', filters: [{ condition: 'AND', filters }] }] : [];
+
+            await this.loadRuntimeData();
+            this.membersGrid.setGrouping(sites.length ? 'event_site' : '', _.map(sites, (siteData) => {
+                return Tine.Tinebase.data.Record.setFromJson(siteData, 'Addressbook.Contact');
+            }));
+        } catch (e) {
+            Tine.Tinebase.ExceptionHandler.handleException(e);
+        }
+        await this.hideLoadMask();
     },
 
     onButtonExport: function() {

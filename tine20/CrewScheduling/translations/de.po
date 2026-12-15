@@ -392,6 +392,12 @@ msgstr "Umfrage öffnen"
 msgid "Open Poll Page"
 msgstr "Öffne die Umfrage Seite"
 
+msgid "Show in Crew Scheduling"
+msgstr "In Dienstplanung anzeigen"
+
+msgid "Show period, sites and event types of the poll in the crew scheduling"
+msgstr "Zeitraum, Standorte und Terminarten der Umfrage in der Dienstplanung anzeigen"
+
 msgid "GENDER_Attendee Role"
 msgstr "female"
 
