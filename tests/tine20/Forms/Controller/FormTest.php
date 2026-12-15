@@ -88,6 +88,63 @@ class Forms_Controller_FormTest extends TestCase
         self::assertSame(['max_length' => 100], $textItem->{Forms_Model_FormItem::FLD_CONFIG});
     }
 
+    /**
+     * the type of a saved question never changes (its answers belong to the type), like in the editor - new questions
+     * and copies get any type
+     */
+    public function testTypeOfASavedQuestionCannotBeChanged(): void
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $controller = Forms_Controller_Form::getInstance();
+        $form = $this->_getExpandedForm($this->_createForm()->getId());
+        $itemId = $this->_getItemByType($form, Forms_Model_FormItem::TYPE_SHORT_TEXT)->getId();
+
+        // in the form
+        $form->{Forms_Model_Form::FLD_ITEMS}->getById($itemId)->{Forms_Model_FormItem::FLD_TYPE} =
+            Forms_Model_FormItem::TYPE_NUMBER;
+        try {
+            $controller->update($form);
+            self::fail('type of a saved question changed');
+        } catch (Tinebase_Exception_Record_Validation $e) {
+            self::assertStringContainsString('type of a question', $e->getMessage());
+        }
+        // the question alone
+        $item = Forms_Controller_FormItem::getInstance()->get($itemId);
+        $item->{Forms_Model_FormItem::FLD_TYPE} = Forms_Model_FormItem::TYPE_SINGLE_CHOICE;
+        try {
+            Forms_Controller_FormItem::getInstance()->update($item);
+            self::fail('type of a saved question changed');
+        } catch (Tinebase_Exception_Record_Validation $e) {
+            self::assertStringContainsString('type of a question', $e->getMessage());
+        }
+        self::assertSame(
+            Forms_Model_FormItem::TYPE_SHORT_TEXT,
+            Forms_Controller_FormItem::getInstance()->get($itemId)->{Forms_Model_FormItem::FLD_TYPE}
+        );
+
+        // other changes and new questions of any type
+        $form = $this->_getExpandedForm($form->getId());
+        $form->{Forms_Model_Form::FLD_ITEMS}->getById($itemId)->{Forms_Model_FormItem::FLD_SORTING} = 7;
+        $form->{Forms_Model_Form::FLD_ITEMS}->addRecord(new Forms_Model_FormItem([
+            Forms_Model_FormItem::FLD_TYPE      => Forms_Model_FormItem::TYPE_NUMBER,
+            Forms_Model_FormItem::FLD_SORTING   => 9,
+            Forms_Model_FormItem::FLD_LABEL     => [['language' => 'de', 'text' => 'Anzahl']],
+        ], true));
+        $controller->update($form);
+        $form = $this->_getExpandedForm($form->getId());
+        $item = $form->{Forms_Model_Form::FLD_ITEMS}->getById($itemId);
+        self::assertSame(7, (int)$item->{Forms_Model_FormItem::FLD_SORTING});
+        self::assertNotNull($this->_getItemByType($form, Forms_Model_FormItem::TYPE_NUMBER));
+
+        // a copy: new questions
+        $copy = $this->_getExpandedForm($controller->copy($form->getId(), true)->getId());
+        self::assertSame(
+            $form->{Forms_Model_Form::FLD_ITEMS}->{Forms_Model_FormItem::FLD_TYPE},
+            $copy->{Forms_Model_Form::FLD_ITEMS}->{Forms_Model_FormItem::FLD_TYPE}
+        );
+    }
+
     public function testUpdateFormItemsAndChoices(): void
     {
         $form = $this->_getExpandedForm($this->_createForm()->getId());
