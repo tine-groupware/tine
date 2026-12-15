@@ -180,8 +180,8 @@ import MarkdownRenderer from '../../../Tinebase/js/MarkdownRenderer.vue'
 import { getText as getLocalizedText } from '../localized'
 import { getChosenIds, isYesNo as isYesNoItem } from '../rules'
 import {
-  createAnswerState, createEvaluator, getSortedChoices, getStoredChoiceIds, getVisibleItems, isChoiceFull,
-  toAnswers, validate as validateAnswers
+  createAnswerState, createEvaluator, getMaxLength, getSortedChoices, getStoredChoiceIds, getVisibleItems,
+  isChoiceFull, toAnswers, validate as validateAnswers
 } from './formFill'
 
 const props = defineProps({
@@ -268,7 +268,6 @@ const isRequired = (item) => evaluator.value.isRequired(item)
 const isCheckType = (item) => item.type === 'consent' || item.type === 'file_ack'
 const isYesNo = (item) => isYesNoItem(item, props.itemTypes)
 const getChoices = (item) => getSortedChoices(item)
-const getMaxLength = (item) => Number(item.config?.max_length) || (item.type === 'short_text' ? 255 : 16383)
 const isChosen = (item, choice) => getChosenIds(state[item.id]).includes(choice.id)
 const isFull = (choice) => isChoiceFull(choice, storedChoiceIds.value)
 const hasPlaces = (choice) => choice.total_places !== null && choice.total_places !== undefined && choice.total_places !== ''

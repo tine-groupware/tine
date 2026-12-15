@@ -86,8 +86,28 @@ const getComparableValue = (item, answer, itemTypes) => {
   return answer[valueField]
 }
 
-const isNumeric = (value) => (typeof value === 'number' && isFinite(value)) ||
-  (typeof value === 'string' && value.trim() !== '' && isFinite(Number(value)))
+/**
+ * a number like the server takes it (PHP is_numeric()): decimal with an optional sign, decimal point and exponent,
+ * blanks around it - no hex (0x10), no decimal comma (12,5), no Infinity
+ */
+const NUMBER = /^\s*[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/
+
+/**
+ * @param {*} value
+ * @return {Number|null} the number, null if the value is no number for the server
+ */
+export const parseNumber = (value) => {
+  if (typeof value === 'number') {
+    return isFinite(value) ? value : null
+  }
+  if (typeof value !== 'string' || !NUMBER.test(value)) {
+    return null
+  }
+  const number = Number(value)
+  return isFinite(number) ? number : null
+}
+
+export const isNumeric = (value) => parseNumber(value) !== null
 
 const valueEquals = (value, ruleValue) => {
   if (Array.isArray(value)) {
@@ -97,7 +117,7 @@ const valueEquals = (value, ruleValue) => {
     return value === ['1', 'true', 'on', 'yes'].includes(String(ruleValue).trim().toLowerCase())
   }
   if (isNumeric(value) && isNumeric(ruleValue)) {
-    return Number(value) === Number(ruleValue)
+    return parseNumber(value) === parseNumber(ruleValue)
   }
   return String(value ?? '').trim().toLowerCase() === String(ruleValue ?? '').trim().toLowerCase()
 }
@@ -184,9 +204,9 @@ export class RuleEvaluator {
       case 'not_equals':
         return empty || !valueEquals(value, choiceId || ruleValue)
       case 'greater_or_equal':
-        return isNumeric(value) && isNumeric(ruleValue) && Number(value) >= Number(ruleValue)
+        return isNumeric(value) && isNumeric(ruleValue) && parseNumber(value) >= parseNumber(ruleValue)
       case 'less':
-        return isNumeric(value) && isNumeric(ruleValue) && Number(value) < Number(ruleValue)
+        return isNumeric(value) && isNumeric(ruleValue) && parseNumber(value) < parseNumber(ruleValue)
     }
     return false
   }

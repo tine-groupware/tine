@@ -1,4 +1,4 @@
-import { RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool } from 'Forms/rules'
+import { RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool, parseNumber } from 'Forms/rules'
 
 const itemTypes = {
   section: { expectsAnswer: false, hasChoices: false, valueField: null },
@@ -112,6 +112,19 @@ describe('Forms rules', () => {
     expect(evaluate({ photos: { value_bool: false } }).isVisible(byId('photoNames'))).toBe(false)
     expect(evaluate({ photos: { value_bool: null } }).isVisible(byId('photoNames'))).toBe(false)
     expect([true, '1', false, 0, 'false', null, ''].map(parseBool)).toEqual([true, true, false, false, false, null, null])
+  })
+
+  it('parses numbers like the server (PHP is_numeric)', () => {
+    expect(parseNumber('-3')).toBe(-3)
+    expect(parseNumber(' 12 ')).toBe(12)
+    expect(parseNumber('1e3')).toBe(1000)
+    expect(parseNumber('.5')).toBe(0.5)
+    expect(parseNumber(7)).toBe(7)
+    expect(parseNumber('0x10')).toBeNull()
+    expect(parseNumber('12,5')).toBeNull()
+    expect(parseNumber('Infinity')).toBeNull()
+    expect(parseNumber('')).toBeNull()
+    expect(parseNumber(null)).toBeNull()
   })
 
   it('has helpers for the answers and the rule editor', () => {

@@ -1,5 +1,6 @@
 import {
-  createAnswerState, getVisibleItems, toAnswers, validate, isChoiceFull, getStoredChoiceIds, isValidDate
+  createAnswerState, getVisibleItems, toAnswers, validate, isChoiceFull, getStoredChoiceIds, isValidDate,
+  getMaxLength
 } from 'Forms/vue/formFill'
 
 const itemTypes = {
@@ -156,6 +157,28 @@ describe('Forms public form', () => {
     state.consent.value_bool = true
     expect(validate(form, state, itemTypes, t).room).toBe('There are no places left for this option.')
     expect(validate(form, state, itemTypes, t, getStoredChoiceIds(stored)).room).toBeUndefined()
+  })
+
+  it('checks numbers and the length of texts like the server', () => {
+    const numberForm = { id: 'form', items: [{ id: 'n', type: 'number', sorting: 1, config: {} }] }
+    const errorsOf = (value) => {
+      const state = createAnswerState(numberForm, [], itemTypes)
+      state.n.value_number = value
+      return validate(numberForm, state, itemTypes, (message) => message)
+    }
+    for (const value of ['-3', ' 12 ', '1e3']) {
+      expect(errorsOf(value)).toEqual({})
+    }
+    for (const value of ['0x10', '12,5', 'Infinity']) {
+      expect(errorsOf(value)).toEqual({ n: 'Please enter a number.' })
+    }
+    const state = createAnswerState(numberForm, [], itemTypes)
+    state.n.value_number = ' 1e3 '
+    expect(toAnswers(numberForm, state, itemTypes)).toEqual([{ item_id: 'n', value_number: 1000 }])
+
+    expect(getMaxLength({ type: 'short_text', config: {} })).toBe(255)
+    expect(getMaxLength({ type: 'long_text', config: { max_length: 100000 } })).toBe(16383)
+    expect(getMaxLength({ type: 'long_text', config: { max_length: 500 } })).toBe(500)
   })
 
   it('checks dates like the server', () => {
