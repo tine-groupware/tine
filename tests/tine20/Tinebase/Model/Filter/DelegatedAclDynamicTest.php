@@ -13,6 +13,7 @@
 declare(strict_types=1);
 
 use Tinebase_Model_Filter_DelegatedAclDynamicTestRecord as TestRecord;
+use Tinebase_Model_Filter_DelegatedAclDynamicTestChild as TestChild;
 use Tinebase_Controller_Record_Abstract as RecordController;
 use HumanResources_Model_DivisionGrants as DivisionGrants;
 
@@ -43,7 +44,14 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
         );
         $db->query('CREATE TEMPORARY TABLE ' . $table . ' (`id` varchar(40) NOT NULL, ' .
             '`holder_model` varchar(255) DEFAULT NULL, `holder_id` varchar(40) DEFAULT NULL, ' .
-            '`container_id` varchar(40) DEFAULT NULL, PRIMARY KEY (`id`))' .
+            // is_deleted: the join of a nested delegation (Tinebase_Model_Filter_DelegatedAcl) checks it
+            '`container_id` varchar(40) DEFAULT NULL, `is_deleted` tinyint(1) NOT NULL DEFAULT 0, ' .
+            'PRIMARY KEY (`id`))' .
+            ($collation ? ' COLLATE ' . $collation : ''));
+        $childTable = $db->quoteIdentifier(SQL_TABLE_PREFIX . TestChild::TABLE_NAME);
+        $db->query('DROP TEMPORARY TABLE IF EXISTS ' . $childTable);
+        $db->query('CREATE TEMPORARY TABLE ' . $childTable . ' (`id` varchar(40) NOT NULL, ' .
+            '`record_id` varchar(40) DEFAULT NULL, `name` varchar(255) DEFAULT NULL, PRIMARY KEY (`id`))' .
             ($collation ? ' COLLATE ' . $collation : ''));
 
         $this->_ctrl = Tinebase_Controller_Filter_DelegatedAclDynamicTestRecord::getInstance();
@@ -54,7 +62,10 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
         $db = Tinebase_Core::getDb();
         $db->query('DROP TEMPORARY TABLE IF EXISTS ' .
             $db->quoteIdentifier(SQL_TABLE_PREFIX . TestRecord::TABLE_NAME));
+        $db->query('DROP TEMPORARY TABLE IF EXISTS ' .
+            $db->quoteIdentifier(SQL_TABLE_PREFIX . TestChild::TABLE_NAME));
         Tinebase_Controller_Filter_DelegatedAclDynamicTestRecord::destroyInstance();
+        Tinebase_Controller_Filter_DelegatedAclDynamicTestChild::destroyInstance();
 
         parent::tearDown();
     }
@@ -367,6 +378,52 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
             $grants = $records->getById($this->_records[$name]->getId())->{TestRecord::FLD_ACCOUNT_GRANTS};
             $this->assertTrue((bool)$grants->{Tinebase_Model_Grants::GRANT_READ}, $name);
             $this->assertSame($edit, (bool)$grants->{Tinebase_Model_Grants::GRANT_EDIT}, $name);
+        }
+    }
+
+    /**
+     * a model delegating its acl to a model with a dynamic delegate acl field (nested delegation): a child has the
+     * acl of the holder or of the folder of its record
+     */
+    public function testNestedDelegationToADynamicDelegate()
+    {
+        $this->_createTestRecords();
+        $this->_createFolderRecords();
+        $childCtrl = Tinebase_Controller_Filter_DelegatedAclDynamicTestChild::getInstance();
+        $children = [];
+        foreach ($this->_records as $name => $record) {
+            $children[$name] = $childCtrl->create(new TestChild([
+                TestChild::FLD_RECORD_ID => $record->getId(),
+                TestChild::FLD_NAME => $name,
+            ]));
+        }
+        $childNames = function (array $ids) use ($children): array {
+            $names = array_keys(array_filter($children, fn($child) => in_array($child->getId(), $ids)));
+            sort($names);
+            return $names;
+        };
+
+        $this->assertCount(9, $childCtrl->search(null, null, false, true), 'test user should see all children');
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+
+        $this->assertSame(
+            ['contactEdit', 'contactRead', 'employeeOwn', 'employeeRead', 'folderEdit', 'folderRead'],
+            $childNames($childCtrl->search(null, null, false, true))
+        );
+        $this->assertSame(
+            ['contactEdit', 'folderEdit'],
+            $childNames($childCtrl->search(null, null, false, true, RecordController::ACTION_UPDATE))
+        );
+
+        $id = $children['folderRead']->getId();
+        $this->assertSame($id, $childCtrl->get($id)->getId());
+        foreach (['contactNone', 'folderNone'] as $name) {
+            try {
+                $childCtrl->get($children[$name]->getId());
+                $this->fail('sclever must not get the child of ' . $name);
+            } catch (Tinebase_Exception_AccessDenied) {
+            }
         }
     }
 

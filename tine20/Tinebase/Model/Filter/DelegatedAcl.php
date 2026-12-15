@@ -14,6 +14,7 @@ class Tinebase_Model_Filter_DelegatedAcl extends Tinebase_Model_Filter_Abstract 
     protected $_idColumn = null;
     protected $_refModel = null;
     protected $_isOptional  = false;
+    protected ?string $_aclAction = null;
 
     public function appendFilterSql($_select, $_backend)
     {
@@ -46,6 +47,21 @@ class Tinebase_Model_Filter_DelegatedAcl extends Tinebase_Model_Filter_Abstract 
         $this->_requiredGrants = $_grants;
     }
 
+    /**
+     * the action (get|update|export|sync) of the search - a dynamic delegate at the end of the chain needs it (see
+     * Tinebase_Model_Filter_DelegatedAclDynamic::setAclAction())
+     */
+    public function setAclAction(string $_action): void
+    {
+        $this->_aclAction = $_action;
+        if (
+            $this->_subFilter instanceof Tinebase_Model_Filter_DelegatedAcl
+            || $this->_subFilter instanceof Tinebase_Model_Filter_DelegatedAclDynamic
+        ) {
+            $this->_subFilter->setAclAction($_action);
+        }
+    }
+
     protected function init()
     {
         if (null !== $this->_subFilter) {
@@ -76,9 +92,17 @@ class Tinebase_Model_Filter_DelegatedAcl extends Tinebase_Model_Filter_Abstract 
             'tablename' => $this->_joinAlias,
             'modelName' => $refModel,
         ]);
+        if (null !== $this->_aclAction) {
+            $options['aclAction'] = $this->_aclAction;
+        }
         if ($refMC->isDelegateAclFieldDynamic()) {
-            throw new Tinebase_Exception_NotImplemented('nested acl delegation to the dynamic delegate acl field of ' .
-                $refModel . ' is not supported');
+            // the delegate model differs per record of the joined table (incl. its container fallback)
+            $this->_subFilter = new Tinebase_Model_Filter_DelegatedAclDynamic(
+                $refMC->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD},
+                null,
+                null,
+                $options
+            );
         } elseif ($refMC->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}) {
             $this->_subFilter = new Tinebase_Model_Filter_DelegatedAcl(
                 $refMC->{Tinebase_ModelConfiguration::DELEGATED_ACL_FIELD}, null, null, $options);
@@ -105,5 +129,6 @@ class Tinebase_Model_Filter_DelegatedAcl extends Tinebase_Model_Filter_Abstract 
         }
         $this->_refModel = $this->_options['refModel'] ?? null;
         $this->_isOptional = $this->_options['isOptional'] ?? false;
+        $this->_aclAction = $this->_options['aclAction'] ?? null;
     }
 }

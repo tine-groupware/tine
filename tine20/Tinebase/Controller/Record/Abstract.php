@@ -3088,8 +3088,12 @@ abstract class Tinebase_Controller_Record_Abstract
             default => throw new Tinebase_Exception_UnexpectedValue('Unknown action: ' . $_action),
         };
         foreach ($_filter->getAclFilters() as $aclFilter) {
-            if ($aclFilter instanceof Tinebase_Model_Filter_DelegatedAclDynamic) {
-                // the grants for the action are defined by the controllers of the delegate models
+            if (
+                $aclFilter instanceof Tinebase_Model_Filter_DelegatedAclDynamic
+                || $aclFilter instanceof Tinebase_Model_Filter_DelegatedAcl
+            ) {
+                // the grants for the action are defined by the controllers of the delegate models (also at the end
+                // of a chain of delegations)
                 $aclFilter->setAclAction($_action);
             }
         }
