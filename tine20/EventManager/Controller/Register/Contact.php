@@ -39,4 +39,20 @@ class EventManager_Controller_Register_Contact extends Tinebase_Controller_Recor
         $this->_purgeRecords = false;
         $this->_doContainerACLChecks = false;
     }
+
+    /**
+     * the registrant of an event is one register contact for all its registrations, which expand it - the records
+     * expanded so far in this request (cached by Tinebase_Record_Expander_DataRequest) are outdated now
+     */
+    protected function _inspectAfterUpdate($updatedRecord, $record, $currentRecord)
+    {
+        parent::_inspectAfterUpdate($updatedRecord, $record, $currentRecord);
+        Tinebase_Record_Expander_DataRequest::clearCache();
+    }
+
+    protected function _inspectAfterDelete(Tinebase_Record_Interface $record)
+    {
+        parent::_inspectAfterDelete($record);
+        Tinebase_Record_Expander_DataRequest::clearCache();
+    }
 }

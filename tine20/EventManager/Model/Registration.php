@@ -46,7 +46,7 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION => 2,
+        self::VERSION => 3,
         self::RECORD_NAME               => 'Registration', // gettext('GENDER_Registration')
         self::RECORDS_NAME              => 'Registrations', // ngettext('Registration', 'Registrations', n)
         self::DEFAULT_SORT_INFO         =>  ['field' => 'participant'],
@@ -63,6 +63,11 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
 
         self::TABLE => [
             self::NAME => self::TABLE_NAME,
+            self::INDEXES => [
+                self::FLD_REGISTRANT => [
+                    self::COLUMNS => [self::FLD_REGISTRANT],
+                ],
+            ],
         ],
 
         self::JSON_EXPANDER => [
@@ -120,24 +125,18 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
                 self::DEFAULT_VAL           => false,
                 self::NULLABLE              => true,
             ],
+            // denormalized per event, not per registration: all registrations of an event that a contact registered
+            // (e.g. a mother her three children) share one register contact (with FLD_EVENT_ID) - so no dependent
+            // record, EventManager_Controller_Registration::_resolveRegistrant() finds or creates it
             self::FLD_REGISTRANT          => [
                 self::TYPE              => self::TYPE_RECORD,
                 self::LABEL             => 'Registrant', // _('Registrant')
                 self::CONFIG            => [
                     self::APP_NAME          => EventManager_Config::APP_NAME,
                     self::MODEL_NAME        => EventManager_Model_Register_Contact::MODEL_NAME_PART,
-                    self::DEPENDENT_RECORDS => true,
-                    self::REF_ID_FIELD      => EventManager_Model_Register_Contact::FLD_REGISTRATION_ID,
-                    self::ADD_FILTERS       => [
-                        [
-                            TMFA::FIELD => EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE,
-                            TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => self::FLD_REGISTRANT
-                        ],
-                    ],
-                    self::FORCE_VALUES      => [
-                        EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE => self::FLD_REGISTRANT,
-                    ],
+                    self::DENORMALIZATION_OF => null,
                 ],
+                self::NULLABLE          => true,
                 self::VALIDATORS        => [
                     Zend_Filter_Input::ALLOW_EMPTY  => false,
                     Zend_Filter_Input::PRESENCE     => Zend_Filter_Input::PRESENCE_REQUIRED,
