@@ -3492,38 +3492,6 @@ abstract class Tinebase_Controller_Record_Abstract
     }
 
     /**
-     * the create of a parent with the id of an existing dependent record updates that record with the new parent: it
-     * must not move from another parent (see _assertNoParentChange())
-     *
-     * @throws Tinebase_Exception_UnexpectedValue
-     */
-    protected function _checkRefIdOfExistingDependentRecord(
-        Tinebase_Controller_Record_Abstract $controller,
-        string $id,
-        string $refIdField,
-        string $parentId
-    ): void {
-        $this->_assertNoParentChange($controller->get($id, null, false, true), $refIdField, $parentId);
-    }
-
-    /**
-     * a dependent record never moves to another parent ("refId mismatch") - a record without a parent (e.g. a
-     * standalone task) may be attached
-     *
-     * @throws Tinebase_Exception_UnexpectedValue
-     */
-    protected function _assertNoParentChange(
-        Tinebase_Record_Interface $storedRecord,
-        string $refIdField,
-        string $parentId
-    ): void {
-        $storedParentId = (string)$storedRecord->getIdFromProperty($refIdField);
-        if ('' !== $storedParentId && $storedParentId !== $parentId) {
-            throw new Tinebase_Exception_UnexpectedValue('refId mismatch');
-        }
-    }
-
-    /**
      * creates dependent records after creating the parent record
      *
      * @param Tinebase_Record_Interface $_createdRecord
@@ -3581,12 +3549,6 @@ abstract class Tinebase_Controller_Record_Abstract
                     $rec->setId(Tinebase_Record_Abstract::generateUID());
                     $rs->addRecord($rec);
                 } elseif ([$rec->getId()] === $controller->has([$rec->getId()])) {
-                    $this->_checkRefIdOfExistingDependentRecord(
-                        $controller,
-                        $rec->getId(),
-                        $_fieldConfig['refIdField'],
-                        $_createdRecord->getId()
-                    );
                     $rec->{$_fieldConfig['refIdField']} = $_createdRecord->getId();
                     if (isset($_fieldConfig[TMCC::FORCE_VALUES])) {
                         foreach ($_fieldConfig[TMCC::FORCE_VALUES] as $prop => $val) {
@@ -3606,12 +3568,6 @@ abstract class Tinebase_Controller_Record_Abstract
                 if (strlen((string)$rec->getId()) < 40) {
                     $rec->setId(Tinebase_Record_Abstract::generateUID());
                 } elseif ([$rec->getId()] === $controller->has([$rec->getId()])) {
-                    $this->_checkRefIdOfExistingDependentRecord(
-                        $controller,
-                        $rec->getId(),
-                        $_fieldConfig['refIdField'],
-                        $_createdRecord->getId()
-                    );
                     $_record->{$_property}->removeRecord($rec);
                     $rec->{$_fieldConfig['refIdField']} = $_createdRecord->getId();
                     if (isset($_fieldConfig[TMCC::FORCE_VALUES])) {
@@ -3838,11 +3794,9 @@ abstract class Tinebase_Controller_Record_Abstract
                         $create = true;
                     }
                     if (null !== $prevRecord) {
-                        $this->_assertNoParentChange(
-                            $prevRecord,
-                            $_fieldConfig['refIdField'],
-                            (string)$_record->getId()
-                        );
+                        if ($prevRecord->{$_fieldConfig['refIdField']} !== $prevRecord->{$_fieldConfig['refIdField']}) {
+                            throw new Tinebase_Exception_UnexpectedValue('refId mismatch');
+                        }
 
                         if ($_fieldConfig[TMCC::NO_UPDATE] ?? false) {
                             continue;
