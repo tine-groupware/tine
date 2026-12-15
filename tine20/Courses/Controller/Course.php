@@ -45,13 +45,6 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
     protected $_groupController = NULL;
     
     /**
-    * the groups controller
-    *
-    * @var Admin_Controller_User
-    */
-    protected $_userController = NULL;
-    
-    /**
      * config of courses
      *
      * @var Courses_Config
@@ -83,7 +76,18 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
         $this->_backend = new Courses_Backend_Course();
         $this->_config = Courses_Config::getInstance();
         $this->_groupController = Admin_Controller_Group::getInstance();
-        $this->_userController = Admin_Controller_User::getInstance();
+    }
+
+    /**
+     * the current instance of the user controller - not one kept since the construction of this singleton: the
+     * confirmation of the user deletion and the right checks are set on Admin_Controller_User::getInstance(), and the
+     * tests replace it (TestCase::_clearEmailUserConfig())
+     *
+     * @return Admin_Controller_User
+     */
+    protected function _getUserController(): Admin_Controller_User
+    {
+        return Admin_Controller_User::getInstance();
     }
 
     /****************************** overwritten functions ************************/    
@@ -133,7 +137,7 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
                 $deletedAccounts = array_diff($currentMembers, (array)$group->members);
                 // delete members which got removed from course
                 if (!empty($deletedAccounts)) {
-                    $this->_userController->delete($deletedAccounts);
+                    $this->_getUserController()->delete($deletedAccounts);
                 }
             } else if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
                 Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' No permission to MANAGE_ACCOUNTS');
@@ -379,7 +383,7 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
         
         $password = $this->_config->get(Courses_Config::TEACHER_PASSWORD, $account->accountLoginName);
         Tinebase_Core::getLogger()->addReplacement($password);
-        $account = $this->_userController->create($account, $password, $password);
+        $account = $this->_getUserController()->create($account, $password, $password);
         $this->_groupController->addGroupMember(Tinebase_Group::getInstance()->getDefaultGroup()->getId(), $account->getId());
         
         $this->_createDefaultFilterForTeacher($account, $course);
@@ -470,7 +474,7 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
         Courses_Controller::getInstance()->suspendEvents();
 
         if (!empty($usersToDelete = array_unique($usersToDelete))) {
-            $this->_userController->delete($usersToDelete);
+            $this->_getUserController()->delete($usersToDelete);
         }
         if (!empty($groupsToDelete = array_unique($groupsToDelete))) {
             $this->_groupController->delete($groupsToDelete);
@@ -723,7 +727,7 @@ class Courses_Controller_Course extends Tinebase_Controller_Record_Abstract
         $password = $user->applyOptionsAndGeneratePassword($userCfg);
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
             . ' ' . print_r($user->toArray(), TRUE));
-        $newMember = $this->_userController->create($user, $password, $password);
+        $newMember = $this->_getUserController()->create($user, $password, $password);
 
         $memberIds = [$newMember->getId()];
         $this->_addToCourseGroup($memberIds, $course);
