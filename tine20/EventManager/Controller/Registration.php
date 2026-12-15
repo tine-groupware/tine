@@ -137,6 +137,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         if (!$_record->getId()) {
             $_record->setId(Tinebase_Record_Abstract::generateUID());
         }
+        $this->_resolveRegistrant($_record);
+        $this->_syncSelfRegistrant($_record);
         $this->_handleRegistrationFileUpload($_record);
     }
 
@@ -144,7 +146,37 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     {
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
         $this->_normalizeBookedOptions($_record);
+        $this->_resolveRegistrant($_record);
+        $this->_syncSelfRegistrant($_record);
         $this->_handleRegistrationFileUpload($_record);
+    }
+
+    /**
+     * the participant registered themselves: their registrant record (shared by all registrations of the event they
+     * registered, see _resolveRegistrant()) takes over the data of the participant - empty values don't remove the
+     * data the registrant gave in another registration of the event
+     */
+    protected function _syncSelfRegistrant(EventManager_Model_Registration $registration): void
+    {
+        $participant = $registration->{EventManager_Model_Registration::FLD_PARTICIPANT};
+        $registrant = $registration->{EventManager_Model_Registration::FLD_REGISTRANT};
+        if (
+            $registration->{EventManager_Model_Registration::FLD_HAS_REGISTRANT}
+            || !$participant instanceof EventManager_Model_Register_Contact
+            || !$registrant instanceof EventManager_Model_Register_Contact
+            || !$registrant->getId()
+            || empty($participant->original_id)
+            || $participant->original_id !== $registrant->original_id
+        ) {
+            return;
+        }
+        $stored = clone $registrant;
+        $this->_copyContactData($registrant, $participant->toArray(), true);
+        $this->_applyContactNames($registrant);
+        if (!$this->_denormalizedDiff($registrant, $stored)->isEmpty()) {
+            $registration->{EventManager_Model_Registration::FLD_REGISTRANT} =
+                EventManager_Controller_Register_Contact::getInstance()->update($registrant);
+        }
     }
 
     protected function _inspectAfterCreate($_createdRecord, Tinebase_Record_Interface $_record)
@@ -165,6 +197,11 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     protected function _inspectAfterUpdate($_updatedRecord, $_record, $_oldRecord)
     {
         parent::_inspectAfterUpdate($_updatedRecord, $_record, $_oldRecord);
+
+        $oldRegistrantId = $_oldRecord->getIdFromProperty(EventManager_Model_Registration::FLD_REGISTRANT);
+        if ($oldRegistrantId !== $_updatedRecord->getIdFromProperty(EventManager_Model_Registration::FLD_REGISTRANT)) {
+            $this->_deleteRegistrantIfUnused($oldRegistrantId);
+        }
 
         // booked checkbox options take a place unless the registration awaits the parent consent
         $wasPending = $this->_isAwaitingParentConsent($_oldRecord);
@@ -305,6 +342,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         if ($notificationData !== null) {
             $this->_sendProcessEmail($_record, 'SendDeregistrationEmail', $notificationData);
         }
+        $this->_deleteRegistrantIfUnused($_record->getIdFromProperty(EventManager_Model_Registration::FLD_REGISTRANT));
         $this->_updateParentStatistics($_record, false, false);
     }
 
@@ -490,14 +528,16 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
 
         try {
-            $participantOriginalId = $_record->participant->original_id;
-            $registrantOriginalId = $_record->registrant->original_id;
+            $participant = $_record->{EventManager_Model_Registration::FLD_PARTICIPANT};
+            $registrant = $_record->{EventManager_Model_Registration::FLD_REGISTRANT};
             if (
                 !$_record->{EventManager_Model_Registration::FLD_HAS_REGISTRANT}
-                && !empty($participantOriginalId)
-                && empty($registrantOriginalId)
+                && $participant instanceof EventManager_Model_Register_Contact
+                && $registrant instanceof EventManager_Model_Register_Contact
+                && !empty($participant->original_id)
+                && empty($registrant->original_id)
             ) {
-                $_record->registrant->original_id = $_record->participant->original_id;
+                $registrant->original_id = $participant->original_id;
             }
             return parent::create($_record, $_duplicateCheck);
         } catch (Tinebase_Exception_Duplicate $ted) {
@@ -521,17 +561,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     public function update(Tinebase_Record_Interface $_record, $_duplicateCheck = true, $_updateDeleted = false)
     {
         try {
-            $participant = $_record->{EventManager_Model_Registration::FLD_PARTICIPANT};
-            $registrant = $_record->{EventManager_Model_Registration::FLD_REGISTRANT};
-            if (
-                !$_record->{EventManager_Model_Registration::FLD_HAS_REGISTRANT}
-                && $participant->original_id
-                && $participant->original_id === $registrant->original_id
-            ) {
-                $this->_copyContactData($registrant, $participant);
-                $this->_applyContactNames($registrant);
-            }
-
             return parent::update($_record, $_duplicateCheck, $_updateDeleted);
         } catch (Tinebase_Exception_Duplicate $ted) {
             $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
@@ -1284,11 +1313,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 
                 $registration->{EventManager_Model_Registration::FLD_HAS_REGISTRANT} = !$isSelfRegistration;
 
+                // the registrant (shared by the registrations of the event) comes with get()
                 foreach ($regs as $reg) {
                     if ($reg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE} === 'participant') {
                         $registration->{EventManager_Model_Registration::FLD_PARTICIPANT} = $reg;
-                    } elseif ($reg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE} === 'registrant') {
-                        $registration->{EventManager_Model_Registration::FLD_REGISTRANT} = $reg;
                     }
                 }
                 $registration = $this->updateRegisterContact(
@@ -1322,6 +1350,21 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $this->_setOriginalId($participant, $participantContact);
             $this->_setOriginalId($registrant, $registrantContact);
             $has_registrant = !$isSelfRegistration;
+
+            // the registrant of the event may be known already (e.g. a mother registering her second child): it is
+            // the same record for all registrations of the event, it takes over the data of the form
+            $eventRegistrant = $this->getEventRegistrant(
+                $event->getId(),
+                $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+            );
+            if ($eventRegistrant) {
+                $this->_copyContactData(
+                    $eventRegistrant,
+                    $isSelfRegistration ? $request['contactDetails'] : $request['registrantDetails']
+                );
+                $this->_applyContactNames($eventRegistrant);
+                $registrant = $eventRegistrant;
+            }
 
             $registration = new EventManager_Model_Registration([
                 'event_id' => $event,
@@ -1731,14 +1774,18 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $existing = $rcController->search($filter);
 
         $participantReg = null;
-        $registrantReg  = null;
-
         foreach ($existing as $reg) {
             if ($reg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE} === 'participant') {
                 $participantReg = $reg;
-            } elseif ($reg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE} === 'registrant') {
-                $registrantReg = $reg;
             }
+        }
+        // the registrant of the event, shared with its other registrations of the event (see _resolveRegistrant())
+        $registrantReg = $registration->{EventManager_Model_Registration::FLD_REGISTRANT};
+        if (is_scalar($registrantReg) && $registrantReg) {
+            $registrantReg = $this->_getRegisterContact((string) $registrantReg);
+        }
+        if (!$registrantReg instanceof EventManager_Model_Register_Contact) {
+            $registrantReg = null;
         }
 
         if (!$participantReg) {
@@ -1757,8 +1804,24 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             ? $rcController->update($participantReg)
             : $rcController->create($participantReg);
 
+        $participantOriginalId = $participantReg->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID};
+        if (
+            $registrantReg
+            && $isSelfRegistration
+            && (string) $participantOriginalId
+                !== (string) $registrantReg->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+        ) {
+            // now a self registration: the registrant so far keeps its data (its other registrations of the event)
+            $registrantReg = null;
+        }
         if (!$registrantReg) {
-            $registrantReg = new EventManager_Model_Register_Contact([], true);
+            $registrantReg = ($isSelfRegistration ? $this->getEventRegistrant(
+                (string) $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID),
+                $participantOriginalId
+            ) : null) ?? new EventManager_Model_Register_Contact([
+                EventManager_Model_Register_Contact::FLD_ORIGINAL_ID => $isSelfRegistration
+                    ? $participantOriginalId : null,
+            ], true);
         }
 
         $sourceData = $isSelfRegistration ? $participantData : $registrantData;
@@ -1766,8 +1829,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $this->_copyContactData($registrantReg, $sourceData ?? []);
         $this->_applyContactNames($registrantReg);
 
-        $registrantReg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID}
-            = $registration->getId();
+        $registrantReg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID} = null;
+        $registrantReg->{EventManager_Model_Register_Contact::FLD_EVENT_ID}
+            = $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID);
         $registrantReg->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE}
             = 'registrant';
 
@@ -2041,6 +2105,197 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
     }
 
+    /**
+     * the registrant is denormalized per event, not per registration: all registrations of an event that a contact
+     * registered (e.g. a mother her three children) share one register contact - with FLD_EVENT_ID and without
+     * FLD_REGISTRATION_ID
+     *
+     * takes what the registration brings as registrant and sets the shared register contact of the event instead:
+     * - the shared register contact itself: kept, changes (e.g. "edit copy" in the client) are saved to it - so they
+     *   apply to all registrations of the registrant in the event
+     * - a contact (also as copy picked in the client: new id, original_id), its id, a register contact of another
+     *   event or the participant: the shared register contact of the event for the contact - as it is, or a new one
+     *   with the data of the record if the event has none yet (or the record has no contact)
+     */
+    protected function _resolveRegistrant(EventManager_Model_Registration $registration): void
+    {
+        $registrant = $registration->{EventManager_Model_Registration::FLD_REGISTRANT};
+        if (empty($registrant)) {
+            return;
+        }
+        $eventId = (string) $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID);
+        $rcController = EventManager_Controller_Register_Contact::getInstance();
+
+        if (is_scalar($registrant)) {
+            $registrant = $this->_getRegisterContact((string) $registrant)
+                ?? $this->_getOriginalContact((string) $registrant);
+            if (null === $registrant) {
+                throw new Tinebase_Exception_UnexpectedValue('registrant not found');
+            }
+        }
+        if (!$registrant instanceof EventManager_Model_Register_Contact) {
+            $contact = $registrant;
+            $registrant = new EventManager_Model_Register_Contact($contact->toArray(), true);
+            $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID} = $contact->getId();
+            $registrant->setId(null);
+        }
+
+        $stored = $registrant->getId() ? $this->_getRegisterContact($registrant->getId()) : null;
+        if ($stored && $this->_isRegistrantOfEvent($stored, $eventId)) {
+            $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+                = $stored->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID};
+            // e.g. the contact was set later (parent consent): the event may have a register contact for it already
+            $other = $this->getEventRegistrant(
+                $eventId,
+                $stored->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID},
+                $stored->getId()
+            );
+            if ($other) {
+                $stored = clone $other;
+                $this->_copyContactData($other, $registrant->toArray(), true);
+                $this->_applyContactNames($other);
+                $registrant = $other;
+            }
+            $registrant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE}
+                = EventManager_Model_Registration::FLD_REGISTRANT;
+            $registrant->{EventManager_Model_Register_Contact::FLD_EVENT_ID} = $eventId;
+            $registrant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID} = null;
+            if ((int) $registrant->seq < (int) $stored->seq) {
+                // an older version: e.g. the other registrations of the registrant saved with the event after the
+                // one with the change ("edit copy") - its data is not taken, it would undo the change
+                $registrant = $stored;
+            } elseif (!$this->_denormalizedDiff($registrant, $stored)->isEmpty()) {
+                $registrant = $rcController->update($registrant);
+            }
+            $registration->{EventManager_Model_Registration::FLD_REGISTRANT} = $registrant;
+            return;
+        }
+
+        $originalId = $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+            ?: ($stored ? $stored->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID} : null);
+        if (!$originalId && !$stored && $registrant->getId()) {
+            $originalId = $this->_getOriginalContact($registrant->getId())?->getId();
+        }
+
+        $shared = $originalId ? $this->getEventRegistrant($eventId, $originalId) : null;
+        if (!$shared) {
+            $new = new EventManager_Model_Register_Contact($registrant->toArray(), true);
+            $new->setId(null);
+            $new->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID} = $originalId ?: null;
+            $new->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE}
+                = EventManager_Model_Registration::FLD_REGISTRANT;
+            $new->{EventManager_Model_Register_Contact::FLD_EVENT_ID} = $eventId;
+            $new->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID} = null;
+            $shared = $rcController->create($new);
+        }
+        $registration->{EventManager_Model_Registration::FLD_REGISTRANT} = $shared;
+    }
+
+    /**
+     * the shared register contact of the registrant of an event for a contact (see _resolveRegistrant())
+     */
+    public function getEventRegistrant(
+        string $eventId,
+        ?string $originalId,
+        ?string $exceptId = null
+    ): ?EventManager_Model_Register_Contact {
+        if (!$eventId || !$originalId) {
+            return null;
+        }
+        $filter = [
+            [
+                TMFA::FIELD => EventManager_Model_Register_Contact::FLD_EVENT_ID,
+                TMFA::OPERATOR => TMFA::OP_EQUALS,
+                TMFA::VALUE => $eventId,
+            ],
+            [
+                TMFA::FIELD => EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE,
+                TMFA::OPERATOR => TMFA::OP_EQUALS,
+                TMFA::VALUE => EventManager_Model_Registration::FLD_REGISTRANT,
+            ],
+            [
+                TMFA::FIELD => EventManager_Model_Register_Contact::FLD_ORIGINAL_ID,
+                TMFA::OPERATOR => TMFA::OP_EQUALS,
+                TMFA::VALUE => $originalId,
+            ],
+        ];
+        if ($exceptId) {
+            $filter[] = [
+                TMFA::FIELD => EventManager_Model_Register_Contact::ID,
+                TMFA::OPERATOR => TMFA::OPERATOR_NOT,
+                TMFA::VALUE => $exceptId,
+            ];
+        }
+        $rcController = EventManager_Controller_Register_Contact::getInstance();
+        $restore = $rcController->assertPublicUsage();
+        try {
+            return $rcController->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+                    EventManager_Model_Register_Contact::class,
+                    $filter
+                ),
+                new Tinebase_Model_Pagination(['sort' => 'creation_time', 'dir' => 'ASC', 'limit' => 1])
+            )->getFirstRecord();
+        } finally {
+            $restore();
+        }
+    }
+
+    /**
+     * deletes the shared register contact of a registrant when no registration uses it anymore
+     */
+    protected function _deleteRegistrantIfUnused(?string $registrantId): void
+    {
+        if (!$registrantId) {
+            return;
+        }
+        $inUse = $this->_backend->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            EventManager_Model_Registration::class,
+            [[
+                TMFA::FIELD => EventManager_Model_Registration::FLD_REGISTRANT,
+                TMFA::OPERATOR => TMFA::OP_EQUALS,
+                TMFA::VALUE => $registrantId,
+            ]]
+        ));
+        $registrant = $inUse ? null : $this->_getRegisterContact($registrantId);
+        if (
+            $registrant
+            && $registrant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE}
+                === EventManager_Model_Registration::FLD_REGISTRANT
+        ) {
+            EventManager_Controller_Register_Contact::getInstance()->delete([$registrantId]);
+        }
+    }
+
+    private function _isRegistrantOfEvent(EventManager_Model_Register_Contact $registerContact, string $eventId): bool
+    {
+        return $registerContact->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE}
+                === EventManager_Model_Registration::FLD_REGISTRANT
+            && (string) $registerContact->{EventManager_Model_Register_Contact::FLD_EVENT_ID} === $eventId;
+    }
+
+    private function _getRegisterContact(string $id): ?EventManager_Model_Register_Contact
+    {
+        $rcController = EventManager_Controller_Register_Contact::getInstance();
+        $restore = $rcController->assertPublicUsage();
+        try {
+            return $rcController->get($id);
+        } catch (Tinebase_Exception_NotFound) {
+            return null;
+        } finally {
+            $restore();
+        }
+    }
+
+    private function _getOriginalContact(string $id): ?Addressbook_Model_Contact
+    {
+        try {
+            return Addressbook_Controller_Contact::getInstance()->get($id);
+        } catch (Tinebase_Exception_NotFound | Tinebase_Exception_AccessDenied) {
+            return null;
+        }
+    }
+
     private function _setOriginalId($registerContact, ?Addressbook_Model_Contact $contact): void
     {
         if (
@@ -2056,7 +2311,17 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     {
         $assertAclUsage = $this->assertPublicUsage();
         try {
-            if (!empty($contactInformation['registration_id'])) {
+            if (
+                !empty($contactInformation['registration_id'])
+                && $registrationType === EventManager_Model_Registration::FLD_REGISTRANT
+            ) {
+                // shared by the registrations of the event the registrant registered (see _resolveRegistrant())
+                $existing = $this->get($contactInformation['registration_id'])
+                    ->{EventManager_Model_Registration::FLD_REGISTRANT};
+                if ($existing instanceof EventManager_Model_Register_Contact) {
+                    return $existing;
+                }
+            } elseif (!empty($contactInformation['registration_id'])) {
                 $existing = EventManager_Controller_Register_Contact::getInstance()->search(
                     Tinebase_Model_Filter_FilterGroup::getFilterForModel(
                         EventManager_Model_Register_Contact::class,
@@ -2594,33 +2859,13 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             throw new Tinebase_Exception_AccessDenied('Registration does not belong to this event');
         }
 
-        $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(
-            EventManager_Model_Register_Contact::class,
-            [
-                [
-                    'field' => 'registration_id',
-                    'operator' => 'equals',
-                    'value' => $registration->getId()
-                ],
-                [
-                    'field' => 'registration_type',
-                    'operator' => 'equals',
-                    'value' => 'registrant'
-                ],
-            ],
-        );
-
-        $rcController = EventManager_Controller_Register_Contact::getInstance();
-        $restore = $rcController->assertPublicUsage();
-        try {
-            $registrant = $rcController->search($filter)->getFirstRecord();
-            $registrantEmail = strtolower(trim((string) ($registrant->email ?? '')));
-        } finally {
-            $restore();
+        $registrant = $registration->{EventManager_Model_Registration::FLD_REGISTRANT};
+        if (is_scalar($registrant) && $registrant) {
+            $registrant = $this->_getRegisterContact((string) $registrant);
         }
-        /*$registrant = EventManager_Controller_Register_Contact::getInstance()->search($filter)
-            ->getFirstRecord();
-        $registrantEmail = strtolower(trim((string) ($registrant->email ?? '')));*/
+        $registrantEmail = $registrant instanceof EventManager_Model_Register_Contact
+            ? strtolower(trim((string) $registrant->email))
+            : '';
 
         if ($registrantEmail === '' || !hash_equals($registrantEmail, $email)) {
             throw new Tinebase_Exception_AccessDenied('You are not allowed to access this registration');

@@ -31,6 +31,8 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE015 = __CLASS__ . '::update015';
     protected const RELEASE019_UPDATE016 = __CLASS__ . '::update016';
     protected const RELEASE019_UPDATE017 = __CLASS__ . '::update017';
+    protected const RELEASE019_UPDATE018 = __CLASS__ . '::update018';
+    protected const RELEASE019_UPDATE019 = __CLASS__ . '::update019';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -41,6 +43,10 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE001          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update001',
+            ],
+            self::RELEASE019_UPDATE019          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update019',
             ],
         ],
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -107,6 +113,10 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE017          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update017',
+            ],
+            self::RELEASE019_UPDATE018          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update018',
             ],
         ],
     ];
@@ -344,5 +354,99 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
         EventManager_Scheduler_Task::addDeleteExpiredParentConsentsTask(Tinebase_Core::getScheduler());
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.17', self::RELEASE019_UPDATE017);
+    }
+
+    /**
+     * the registrant is denormalized per event, not per registration: all registrations of an event that a contact
+     * registered share one register contact (EventManager_Model_Registration::FLD_REGISTRANT) - the columns, the data
+     * follows in update019 (a data change after the schema change fails in the same transaction)
+     */
+    public function update018()
+    {
+        Setup_SchemaTool::updateSchema([
+            EventManager_Model_Register_Contact::class,
+            EventManager_Model_Registration::class,
+        ]);
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.18', self::RELEASE019_UPDATE018);
+    }
+
+    /**
+     * registrant per event (see update018): the registrant copies of the registrations are moved to their event, the
+     * newest copy of a contact in an event is kept and used by all its registrations, the other copies are deleted
+     */
+    public function update019()
+    {
+        $db = $this->getDb();
+        $rcTable = SQL_TABLE_PREFIX . EventManager_Model_Register_Contact::TABLE_NAME;
+        $regTable = SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME;
+
+        $rows = $db->select()
+            ->from(['rc' => $rcTable], [
+                'id',
+                'original_id',
+                'is_deleted',
+                'registration_id',
+                'mtime' => new Zend_Db_Expr('COALESCE(rc.last_modified_time, rc.creation_time)'),
+            ])
+            ->join(['r' => $regTable], 'r.id = rc.registration_id', ['event_id', 'reg_deleted' => 'is_deleted'])
+            ->where('rc.registration_type = ?', EventManager_Model_Registration::FLD_REGISTRANT)
+            ->query()->fetchAll(Zend_Db::FETCH_ASSOC);
+
+        // the newest copies first, deleted ones last
+        usort($rows, fn (array $a, array $b) => [(int) $a['is_deleted'], $b['mtime']]
+            <=> [(int) $b['is_deleted'], $a['mtime']]);
+
+        $registrantByRegistration = [];
+        $registrantByEventContact = [];
+        $obsoleteIds = [];
+        foreach ($rows as $row) {
+            if (isset($registrantByRegistration[$row['registration_id']])) {
+                // more than one copy of a registration: the newest one is used
+                if (!$row['is_deleted']) {
+                    $obsoleteIds[] = $row['id'];
+                }
+                continue;
+            }
+            $registrantId = $row['id'];
+            if (!$row['is_deleted'] && !$row['reg_deleted'] && !empty($row['original_id'])) {
+                $key = $row['event_id'] . '|' . $row['original_id'];
+                if (isset($registrantByEventContact[$key])) {
+                    $obsoleteIds[] = $row['id'];
+                    $registrantId = $registrantByEventContact[$key];
+                } else {
+                    $registrantByEventContact[$key] = $registrantId;
+                }
+            }
+            $registrantByRegistration[$row['registration_id']] = $registrantId;
+        }
+
+        $db->query('UPDATE ' . $db->quoteIdentifier($rcTable) . ' AS rc JOIN ' . $db->quoteIdentifier($regTable)
+            . ' AS r ON r.id = rc.registration_id SET rc.event_id = r.event_id, rc.registration_id = NULL'
+            . $db->quoteInto(' WHERE rc.registration_type = ?', EventManager_Model_Registration::FLD_REGISTRANT));
+
+        $registrationsByRegistrant = [];
+        foreach ($registrantByRegistration as $registrationId => $registrantId) {
+            $registrationsByRegistrant[$registrantId][] = $registrationId;
+        }
+        foreach ($registrationsByRegistrant as $registrantId => $registrationIds) {
+            foreach (array_chunk($registrationIds, 500) as $ids) {
+                $db->update($regTable, [EventManager_Model_Registration::FLD_REGISTRANT => $registrantId],
+                    $db->quoteInto('id IN (?)', $ids));
+            }
+        }
+
+        $deleted = [
+            'is_deleted' => 1,
+            'deleted_time' => new Zend_Db_Expr('NOW()'),
+            'deleted_by' => Tinebase_Core::getUser()?->getId(),
+        ];
+        $addressTable = SQL_TABLE_PREFIX . EventManager_Model_Register_ContactPropertiesAddress::TABLE_NAME;
+        foreach (array_chunk($obsoleteIds, 500) as $ids) {
+            $db->update($rcTable, $deleted, $db->quoteInto('id IN (?)', $ids));
+            $db->update($addressTable, $deleted, $db->quoteInto('is_deleted = 0 AND contact_id IN (?)', $ids));
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.19', self::RELEASE019_UPDATE019);
     }
 }

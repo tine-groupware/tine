@@ -138,6 +138,176 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * the registrant is denormalized per event: a contact registering several participants of an event (e.g. a mother
+     * her children, and herself) is one register contact for all these registrations
+     */
+    public function testRegistrantIsSharedByTheRegistrationsOfAnEvent()
+    {
+        $eventCtrl = EventManager_Controller_Event::getInstance();
+        $regCtrl = EventManager_Controller_Registration::getInstance();
+        $event = $eventCtrl->create($this->_getEvent());
+        $otherEvent = $eventCtrl->create($this->_getEvent());
+        $mother = $this->_createContact('mother');
+
+        $registrationIds = [];
+        foreach ([$this->_createContact('kid1'), $this->_createContact('kid2'), $mother] as $participant) {
+            $registrationIds[] = $regCtrl->create(
+                $this->_getRegistrationOf($event->getId(), $participant, $mother)
+            )->getId();
+        }
+        $otherRegistration = $regCtrl->create(
+            $this->_getRegistrationOf($otherEvent->getId(), $this->_createContact('kid1'), $mother)
+        );
+
+        $registrantId = $regCtrl->get($registrationIds[0])->getIdFromProperty(
+            EventManager_Model_Registration::FLD_REGISTRANT
+        );
+        foreach ($registrationIds as $registrationId) {
+            $registration = $regCtrl->get($registrationId);
+            self::assertSame($registrantId, $registration->getIdFromProperty(
+                EventManager_Model_Registration::FLD_REGISTRANT
+            ));
+            self::assertInstanceOf(EventManager_Model_Register_Contact::class,
+                $registration->{EventManager_Model_Registration::FLD_REGISTRANT});
+        }
+        self::assertNotSame($registrantId, $regCtrl->get($otherRegistration->getId())->getIdFromProperty(
+            EventManager_Model_Registration::FLD_REGISTRANT
+        ), 'registrant record is per event');
+
+        $registrant = EventManager_Controller_Register_Contact::getInstance()->get($registrantId);
+        self::assertSame($mother->getId(), $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+        self::assertSame($event->getId(), $registrant->{EventManager_Model_Register_Contact::FLD_EVENT_ID});
+        self::assertEmpty($registrant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID});
+        self::assertSame(EventManager_Model_Registration::FLD_REGISTRANT,
+            $registrant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE});
+
+        // the participant data of the mother's own registration is her registrant data in the event
+        $ownRegistration = $regCtrl->get($registrationIds[2]);
+        $ownRegistration->{EventManager_Model_Registration::FLD_PARTICIPANT}->tel_cell = '0170 1234567';
+        $regCtrl->update($ownRegistration);
+        self::assertSame('0170 1234567', $regCtrl->get($registrationIds[0])
+            ->{EventManager_Model_Registration::FLD_REGISTRANT}->tel_cell);
+
+        // the record is deleted with the last registration using it
+        $rcCtrl = EventManager_Controller_Register_Contact::getInstance();
+        $regCtrl->delete([$registrationIds[0], $registrationIds[1]]);
+        self::assertSame($registrantId, $rcCtrl->get($registrantId)->getId());
+        $regCtrl->delete([$registrationIds[2]]);
+        try {
+            $rcCtrl->get($registrantId);
+            self::fail('registrant record of the event should be deleted with its last registration');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
+    /**
+     * the client saves the registrations with the event: a contact picked as registrant comes as a new copy (new id,
+     * original_id), the registrant of an existing registration as the register contact (maybe edited: "edit copy")
+     */
+    public function testRegistrantPerEventWithJsonFrontend()
+    {
+        $json = new EventManager_Frontend_Json();
+        $event = EventManager_Controller_Event::getInstance()->create($this->_getEvent());
+        $mother = $this->_createContact('mother');
+        $defaults = EventManager_Controller_Registration::getInstance()->getDefaultRegistrationKeyFields();
+
+        $eventData = $json->getEvent($event->getId());
+        foreach ([$this->_createContact('kid1'), $this->_createContact('kid2')] as $kid) {
+            $eventData[EventManager_Model_Event::FLD_REGISTRATIONS][] = [
+                'event_id'       => $event->getId(),
+                'participant'    => $this->_getPickedCopy($kid),
+                'registrant'     => $this->_getPickedCopy($mother),
+                'has_registrant' => true,
+                'function'       => $defaults['function'],
+                'source'         => $defaults['source'],
+                'status'         => $defaults['status'],
+            ];
+        }
+        $eventData = $json->saveEvent($eventData);
+        $registrations = $eventData[EventManager_Model_Event::FLD_REGISTRATIONS];
+        self::assertCount(2, $registrations);
+        $registrantId = $registrations[0]['registrant']['id'];
+        self::assertSame($registrantId, $registrations[1]['registrant']['id']);
+        self::assertSame($mother->getId(), $this->_idOf($registrations[1]['registrant']['original_id']));
+
+        // edit copy: changes the registrant of all registrations of the event
+        $eventData[EventManager_Model_Event::FLD_REGISTRATIONS][0]['registrant']['tel_cell'] = '0170 7654321';
+        $eventData = $json->saveEvent($eventData);
+        $registrations = $eventData[EventManager_Model_Event::FLD_REGISTRATIONS];
+        self::assertSame($registrantId, $registrations[1]['registrant']['id']);
+        self::assertSame('0170 7654321', $registrations[1]['registrant']['tel_cell']);
+
+        // another registrant for one registration: the other registration keeps the mother
+        $father = $this->_createContact('father');
+        $eventData[EventManager_Model_Event::FLD_REGISTRATIONS][1]['registrant'] = $this->_getPickedCopy($father);
+        $eventData = $json->saveEvent($eventData);
+        $registrantOriginals = [];
+        foreach ($eventData[EventManager_Model_Event::FLD_REGISTRATIONS] as $registration) {
+            $registrantOriginals[$registration['registrant']['id']] = $this->_idOf($registration['registrant']['original_id']);
+        }
+        self::assertCount(2, $registrantOriginals, print_r($registrantOriginals, true));
+        self::assertSame($mother->getId(), $registrantOriginals[$registrantId] ?? null);
+        self::assertContains($father->getId(), $registrantOriginals);
+
+        // the mother's registration is removed: her registrant record of the event is deleted
+        $eventData[EventManager_Model_Event::FLD_REGISTRATIONS] = array_values(array_filter(
+            $eventData[EventManager_Model_Event::FLD_REGISTRATIONS],
+            fn ($registration) => $registration['registrant']['id'] !== $registrantId
+        ));
+        $json->saveEvent($eventData);
+        try {
+            EventManager_Controller_Register_Contact::getInstance()->get($registrantId);
+            self::fail('registrant record of the event should be deleted with its last registration');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
+    /**
+     * the json api resolves record fields like original_id
+     */
+    protected function _idOf($value): ?string
+    {
+        return is_array($value) ? ($value['id'] ?? null) : $value;
+    }
+
+    protected function _createContact(string $name): Addressbook_Model_Contact
+    {
+        return Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'  => $name,
+            'n_family' => 'registrant test',
+        ]));
+    }
+
+    /**
+     * a contact as the record picker of the client sends it: a new copy with the original_id
+     */
+    protected function _getPickedCopy(Addressbook_Model_Contact $contact): array
+    {
+        return array_merge((new Addressbook_Frontend_Json())->getContact($contact->getId()), [
+            'id'          => Tinebase_Record_Abstract::generateUID(),
+            'original_id' => $contact->getId(),
+        ]);
+    }
+
+    protected function _getRegistrationOf(
+        string $eventId,
+        Addressbook_Model_Contact $participant,
+        Addressbook_Model_Contact $registrant
+    ): EventManager_Model_Registration {
+        $defaults = EventManager_Controller_Registration::getInstance()->getDefaultRegistrationKeyFields();
+        return new EventManager_Model_Registration([
+            'event_id'       => $eventId,
+            'participant'    => $participant,
+            'registrant'     => $registrant,
+            'has_registrant' => $participant->getId() !== $registrant->getId(),
+            'function'       => $defaults['function'],
+            'source'         => $defaults['source'],
+            'status'         => $defaults['status'],
+            'booked_options' => [],
+        ], true);
+    }
+
+    /**
      * delete an option from event
      */
     public function testDeleteOptionFromEvent()
