@@ -1021,8 +1021,8 @@ msgstr "Other"
 msgid "Prefer"
 msgstr "Prefer"
 
-msgid "Internal Contacts"
-msgstr "Internal Contacts"
+msgid "System Users"
+msgstr "System Users"
 
 msgid "Account"
 msgstr "Account"

@@ -252,36 +252,4 @@
             </declaration>
         </table>
     </tables>
-    <defaultRecords>
-        <record>
-            <table>
-                <name>container</name>
-            </table>
-            <field>
-                <name>id</name>
-                <value special="uid"/>
-            </field>
-            <field>
-                <name>name</name>
-                <value>Internal Contacts</value>
-                <!-- gettext('Internal Contacts') -->
-            </field>
-            <field>
-                <name>type</name>
-                <value>shared</value>
-            </field>
-            <field>
-                <name>backend</name>
-                <value>sql</value>
-            </field>
-            <field>
-                <name>application_id</name>
-                <value special="application_id">Addressbook</value>
-            </field>
-            <field>
-                <name>model</name>
-                <value>Addressbook_Model_Contact</value>
-            </field>
-        </record>
-    </defaultRecords>
 </application>

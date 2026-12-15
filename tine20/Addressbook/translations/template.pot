@@ -1021,7 +1021,7 @@ msgstr ""
 msgid "Prefer"
 msgstr ""
 
-msgid "Internal Contacts"
+msgid "System Users"
 msgstr ""
 
 msgid "Account"

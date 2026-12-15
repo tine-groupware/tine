@@ -1,10 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Admin
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2022 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Frontend
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -327,8 +328,8 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
     protected function _removeGrantsOfInternalContainer($account)
     {
         /** @var Tinebase_Model_Container $internalContainer */
-        $internalContainer = Tinebase_Container::getInstance()->getContainerByName(
-            Addressbook_Model_Contact::class, 'Internal Contacts', Tinebase_Model_Container::TYPE_SHARED);
+        $internalContainer = Tinebase_Container::getInstance()->getContainerById(
+            Addressbook_Controller::getDefaultInternalAddressbook());
         $this->_originalGrants[$internalContainer->getId()] = Tinebase_Container::getInstance()->getGrantsOfContainer(
             $internalContainer, true);
         Tinebase_Container::getInstance()->setGrants($internalContainer, new Tinebase_Record_RecordSet(

@@ -1,12 +1,12 @@
 <?php
 /**
- * Tine 2.0
-  * 
- * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @author      Jonas Fischer <j.fischer@metaways.de>
- * @copyright   Copyright (c) 2008-2018 Metaways Infosystems GmbH (http://www.metaways.de)
+ * tine Groupware - https://www.tine-groupware.de/
  *
+ * @package     Addressbook
+ * @subpackage  Setup
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @author      Jonas Fischer <j.fischer@metaways.de>
  */
 
 /**
@@ -18,6 +18,12 @@
  */
 class Addressbook_Setup_Initialize extends Setup_Initialize
 {
+    /**
+     * name of the internal addressbook of older installations - it is still found by this name if the config (Admin
+     * appdefaults) doesn't point to it
+     */
+    public const LEGACY_INTERNAL_ADDRESSBOOK_NAME = 'Internal Contacts';
+
     /**
      * addressbook for internal contacts/groups
      * 
@@ -36,6 +42,8 @@ class Addressbook_Setup_Initialize extends Setup_Initialize
     protected function _initialize(Tinebase_Model_Application $_application, $_options = null)
     {
         parent::createInitialRights($_application);
+
+        $this->_createInternalAddressbook();
 
         $initialAdminUserOptions = $this->_parseInitialAdminUserOptions($_options);
 
@@ -82,8 +90,26 @@ class Addressbook_Setup_Initialize extends Setup_Initialize
     }
 
     /**
+     * creates the internal addressbook (contacts of the users, lists of the groups) before the first user is created
+     * (the setup user, whose contact goes into it)
+     *
+     * there is no user yet that could be the creator (system note, personal grants), so it doesn't use
+     * {@see Tinebase_Container::addContainer()} - the grants are set by {@see _initializeInternalAddressbook()}
+     */
+    protected function _createInternalAddressbook(): void
+    {
+        Tinebase_Container::getInstance()->create(new Tinebase_Model_Container([
+            'name'              => self::getDefaultInternalAddressbookName(),
+            'type'              => Tinebase_Model_Container::TYPE_SHARED,
+            'backend'           => 'Sql',
+            'application_id'    => Tinebase_Application::getInstance()->getApplicationByName('Addressbook')->getId(),
+            'model'             => Addressbook_Model_Contact::class,
+        ]));
+    }
+
+    /**
      * returns internal addressbook
-     * 
+     *
      * @return Tinebase_Model_Container
      */
     protected function _getInternalAddressbook()
@@ -513,25 +539,61 @@ class Addressbook_Setup_Initialize extends Setup_Initialize
     }
     
     /**
+     * name of the internal addressbook of new installations (in the language of the installation)
+     *
+     * @return string
+     */
+    public static function getDefaultInternalAddressbookName(): string
+    {
+        return Tinebase_Translation::getTranslation('Addressbook')->_('System Users');
+    }
+
+    /**
+     * the names the internal addressbook can have: "System Users" in the current language, untranslated and in all
+     * other languages (the language of the installation), and the name of older installations
+     *
+     * @return string[]
+     */
+    public static function getInternalAddressbookNames(): array
+    {
+        $names = [self::getDefaultInternalAddressbookName(), 'System Users'];
+        foreach (array_keys(Tinebase_Translation::getAvailableTranslations('Addressbook')) as $localeString) {
+            $names[] = Tinebase_Translation::getTranslation('Addressbook', new Zend_Locale($localeString))
+                ->_('System Users');
+        }
+        $names[] = self::LEGACY_INTERNAL_ADDRESSBOOK_NAME;
+
+        return array_values(array_unique($names));
+    }
+
+    /**
      * set default internal addressbook
-     * 
+     *
+     * without $internalAddressbook: the shared addressbook with one of the names of
+     * {@see getInternalAddressbookNames()} - or a new one
+     *
      * @param Tinebase_Model_Container $internalAddressbook
      * @return Tinebase_Model_Container
-     *
-     * @todo translate 'Internal Contacts'
      */
     public static function setDefaultInternalAddressbook($internalAddressbook = NULL)
     {
         if ($internalAddressbook === NULL) {
-            try {
-                $internalAddressbook = Tinebase_Container::getInstance()->getContainerByName(
-                    Addressbook_Model_Contact::class,
-                    'Internal Contacts',
-                    Tinebase_Model_Container::TYPE_SHARED);
-            } catch (Tinebase_Exception_NotFound $tenf) {
+            $name = self::getDefaultInternalAddressbookName();
+            foreach (self::getInternalAddressbookNames() as $containerName) {
+                try {
+                    $internalAddressbook = Tinebase_Container::getInstance()->getContainerByName(
+                        Addressbook_Model_Contact::class,
+                        $containerName,
+                        Tinebase_Model_Container::TYPE_SHARED
+                    );
+                    break;
+                } catch (Tinebase_Exception_NotFound $tenf) {
+                }
+            }
+            if ($internalAddressbook === null) {
                 // create new internal adb
                 $internalAddressbook = Tinebase_Container::getInstance()->addContainer(new Tinebase_Model_Container(array(
-                    'name'              =>'Internal Contacts',
+                    'name'              => $name,
                     'type'              => Tinebase_Model_Container::TYPE_SHARED,
                     'backend'           => 'Sql',
                     'application_id'    => Tinebase_Application::getInstance()->getApplicationByName('Addressbook')->getId(),

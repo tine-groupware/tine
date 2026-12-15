@@ -1,10 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Admin
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2021 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Frontend
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -48,11 +49,8 @@ abstract class Admin_Frontend_TestCase extends TestCase
 
     protected function _getInternalAddressbook()
     {
-        return Tinebase_Container::getInstance()->getContainerByName(
-            Addressbook_Model_Contact::class,
-            'Internal Contacts',
-            Tinebase_Model_Container::TYPE_SHARED
-        );
+        return Tinebase_Container::getInstance()->getContainerById(
+            Addressbook_Controller::getDefaultInternalAddressbook());
     }
 
     /**

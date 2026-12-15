@@ -1,13 +1,13 @@
 <?php
 
 /**
- * Tine 2.0 - http://www.tine20.org
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Frontend
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
- *
  */
 
 /**
@@ -499,8 +499,8 @@ class Addressbook_Frontend_JsonTest extends TestCase
      */
     public function testGetPrivateContactDataOfOwnContact()
     {
-        $internalContainer = Tinebase_Container::getInstance()->getContainerByName(
-            Addressbook_Model_Contact::class, 'Internal Contacts', Tinebase_Model_Container::TYPE_SHARED);
+        $internalContainer = Tinebase_Container::getInstance()->getContainerById(
+            Addressbook_Controller::getDefaultInternalAddressbook());
 
         Tinebase_Core::setUser($this->_personas['sclever']);
         $this->assertFalse(Tinebase_Core::getUser()->hasGrant($internalContainer->getId(), Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA));
