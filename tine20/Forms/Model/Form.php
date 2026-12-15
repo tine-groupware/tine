@@ -47,6 +47,7 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
     public const FLD_VALID_FROM = 'valid_from';
     public const FLD_VALID_UNTIL = 'valid_until';
     public const FLD_ITEMS = 'items';
+    public const FLD_NOTIFICATION_RECIPIENTS = 'notification_recipients';
 
     /**
      * Holds the model configuration (must be assigned in the concrete class)
@@ -54,7 +55,7 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION                   => 1,
+        self::VERSION                   => 2,
         self::RECORD_NAME               => 'Form', // gettext('GENDER_Form')
         self::RECORDS_NAME              => 'Forms', // ngettext('Form', 'Forms', n)
         self::TITLE_PROPERTY            => self::FLD_NAME,
@@ -105,6 +106,8 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
                         ],
                     ],
                 ],
+                // the users of notification_recipients: resolved for the dialog only (Forms_Frontend_Json), the
+                // record and its modlog keep their ids
             ],
         ],
 
@@ -163,6 +166,25 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
             self::FLD_VALID_UNTIL           => [
                 self::LABEL                     => 'Open until', // _('Open until')
                 self::TYPE                      => self::TYPE_DATETIME,
+                self::NULLABLE                  => true,
+                self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
+            ],
+            // forms of the app only: the users who get an email on new responses
+            // (Forms_Controller_ResponseNotification) - none by default
+            self::FLD_NOTIFICATION_RECIPIENTS => [
+                self::LABEL                     => 'Notify by email', // _('Notify by email')
+                self::DESCRIPTION               => 'These users get an email for each new response. Only users who '
+                    . 'may read the form get it.',
+                // _('These users get an email for each new response. Only users who may read the form get it.')
+                self::TYPE                      => self::TYPE_RECORDS,
+                self::CONFIG                    => [
+                    self::APP_NAME                  => Forms_Config::APP_NAME,
+                    self::MODEL_NAME                => Forms_Model_NotificationRecipient::MODEL_NAME_PART,
+                    self::STORAGE                   => self::TYPE_JSON,
+                ],
+                // no filter: the default one of a records field (ForeignRecords) needs a controller of the recipients,
+                // there is none (stored as json in the form)
+                self::FILTER_DEFINITION         => [],
                 self::NULLABLE                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
             ],

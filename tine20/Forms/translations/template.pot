@@ -205,6 +205,29 @@ msgstr ""
 msgid "The response is being sent already, please try again later."
 msgstr ""
 
+#, python-format, php-format
+msgid "New response to the form \"%s\""
+msgstr ""
+
+msgid "Sent on"
+msgstr ""
+
+msgid "Sent by"
+msgstr ""
+
+msgid "anonymous (public link)"
+msgstr ""
+
+msgid "Show the answers"
+msgstr ""
+
+msgid "Many responses at the moment: the next responses are not notified by email."
+msgstr ""
+
+#, python-format, php-format
+msgid "Emails are sent again when there are fewer than %d responses within an hour."
+msgstr ""
+
 msgid "Please check your answers"
 msgstr ""
 
@@ -266,6 +289,12 @@ msgid "Evaluation"
 msgstr ""
 
 msgid "Forms"
+msgstr ""
+
+msgid "Form not found"
+msgstr ""
+
+msgid "The form was deleted in the meantime or you no longer have access rights to it."
 msgstr ""
 
 msgid "Reload"
@@ -666,6 +695,12 @@ msgstr ""
 msgid "Open until"
 msgstr ""
 
+msgid "Notify by email"
+msgstr ""
+
+msgid "These users get an email for each new response. Only users who may read the form get it."
+msgstr ""
+
 msgid "GENDER_Form Response"
 msgstr ""
 
@@ -673,6 +708,17 @@ msgid "Form Response"
 msgid_plural "Form Responses"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "GENDER_Notification recipient"
+msgstr ""
+
+msgid "Notification recipient"
+msgid_plural "Notification recipients"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "User"
+msgstr ""
 
 msgid "GENDER_Condition"
 msgstr ""

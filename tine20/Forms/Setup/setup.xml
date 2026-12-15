@@ -2,7 +2,7 @@
 <application>
     <name>Forms</name>
     <!-- gettext('Forms') -->
-    <version>20.0</version>
+    <version>20.1</version>
     <order>85</order>
     <status>enabled</status>
     <depends>

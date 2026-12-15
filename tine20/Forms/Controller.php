@@ -191,6 +191,28 @@ class Forms_Controller extends Tinebase_Controller_Event
     }
 
     /**
+     * action queue: the emails on a new response to a form of the app (see Forms_Controller_ResponseNotification)
+     *
+     * Never fails: without a worker (action queue backend Direct) it runs after the commit of the response in the
+     * request of the respondent, which must not fail then - the response is saved.
+     *
+     * @param ?string $senderName null: anonymous (public link)
+     * @return int the number of emails sent
+     */
+    public function sendResponseNotification(
+        string $responseId,
+        ?string $senderName = null,
+        bool $limitReached = false
+    ): int {
+        try {
+            return Forms_Controller_ResponseNotification::getInstance()->send($responseId, $senderName, $limitReached);
+        } catch (Throwable $e) {
+            Tinebase_Exception::log($e);
+            return 0;
+        }
+    }
+
+    /**
      * the default language of the texts of forms (config languagesAvailable)
      */
     public static function getDefaultLanguage(): string

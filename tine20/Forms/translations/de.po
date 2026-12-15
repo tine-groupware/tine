@@ -206,6 +206,29 @@ msgstr "Dieses Formular ist geschlossen."
 msgid "The response is being sent already, please try again later."
 msgstr "Die Antwort wird bereits gesendet, bitte versuchen Sie es später noch einmal."
 
+#, python-format, php-format
+msgid "New response to the form \"%s\""
+msgstr "Neue Antwort auf das Formular \"%s\""
+
+msgid "Sent on"
+msgstr "Gesendet am"
+
+msgid "Sent by"
+msgstr "Gesendet von"
+
+msgid "anonymous (public link)"
+msgstr "anonym (öffentlicher Link)"
+
+msgid "Show the answers"
+msgstr "Antworten anzeigen"
+
+msgid "Many responses at the moment: the next responses are not notified by email."
+msgstr "Im Moment gibt es viele Antworten: Die nächsten Antworten werden nicht per E-Mail gemeldet."
+
+#, python-format, php-format
+msgid "Emails are sent again when there are fewer than %d responses within an hour."
+msgstr "E-Mails gibt es wieder, wenn es weniger als %d Antworten innerhalb einer Stunde sind."
+
 msgid "Please check your answers"
 msgstr "Bitte prüfen Sie Ihre Antworten"
 
@@ -268,6 +291,12 @@ msgstr "Auswertung"
 
 msgid "Forms"
 msgstr "Formulare"
+
+msgid "Form not found"
+msgstr "Formular nicht gefunden"
+
+msgid "The form was deleted in the meantime or you no longer have access rights to it."
+msgstr "Das Formular wurde inzwischen gelöscht oder Sie haben keine Zugriffsrechte mehr darauf."
 
 msgid "Reload"
 msgstr "Neu laden"
@@ -667,6 +696,12 @@ msgstr "Geöffnet ab"
 msgid "Open until"
 msgstr "Geöffnet bis"
 
+msgid "Notify by email"
+msgstr "Per E-Mail benachrichtigen"
+
+msgid "These users get an email for each new response. Only users who may read the form get it."
+msgstr "Diese Benutzer erhalten bei jeder neuen Antwort eine E-Mail. Nur Benutzer, die das Formular lesen dürfen, erhalten sie."
+
 msgid "GENDER_Form Response"
 msgstr "female"
 
@@ -674,6 +709,17 @@ msgid "Form Response"
 msgid_plural "Form Responses"
 msgstr[0] "Rückmeldung"
 msgstr[1] "Rückmeldungen"
+
+msgid "GENDER_Notification recipient"
+msgstr "male"
+
+msgid "Notification recipient"
+msgid_plural "Notification recipients"
+msgstr[0] "Empfänger der Benachrichtigung"
+msgstr[1] "Empfänger der Benachrichtigung"
+
+msgid "User"
+msgstr "Benutzer"
 
 msgid "GENDER_Condition"
 msgstr "female"

@@ -450,6 +450,10 @@ class Forms_Controller_PublicApi
         } else {
             $response = $controller->create($response);
         }
+        if (!$existing) {
+            // the emails of the setting "Notify by email" of the form (new responses only) - sent after the commit
+            Forms_Controller_ResponseNotification::getInstance()->queue($form, $response);
+        }
         $transaction->release();
 
         return ['id' => $response->getId(), 'success' => true];

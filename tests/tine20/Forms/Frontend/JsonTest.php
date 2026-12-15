@@ -21,6 +21,7 @@ declare(strict_types=1);
 class Forms_Frontend_JsonTest extends TestCase
 {
     use Forms_AppFormTestTrait;
+    use GetProtectedMethodTrait;
 
     protected Forms_Frontend_Json $_json;
 
@@ -68,6 +69,115 @@ class Forms_Frontend_JsonTest extends TestCase
         self::assertSame('changed', $updated[Forms_Model_Form::FLD_NAME]);
         self::assertEmpty($updated[Forms_Model_Form::FLD_OWNER_MODEL] ?? null);
         self::assertSame($container->getId(), $this->_getContainerId($updated));
+    }
+
+    /**
+     * the users who get the emails on responses: the client sends them as it shows them (the users), stored are their
+     * ids (each once), the dialog gets the users again
+     */
+    public function testNotificationRecipients(): void
+    {
+        $data = $this->_getAppFormData($this->_getPersonalContainer(Forms_Model_Form::class)->getId());
+        $sclever = $this->_personas['sclever'];
+        $pwulf = $this->_personas['pwulf'];
+        $userId = Tinebase_Core::getUser()->getId();
+        $field = Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID;
+        // the user picker of the dialog picks the contact of the user: pwulf only so
+        $pwulfContact = Addressbook_Controller_Contact::getInstance()->getContactByUserId($pwulf->getId(), true);
+        $data[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS] = [
+            [$field => $pwulfContact->toArray()],
+            [$field => $sclever->getId()],
+            [$field => Tinebase_Core::getUser()->toArray()],
+            // twice: once
+            [$field => $sclever->getId()],
+            [$field => ''],
+        ];
+
+        $saved = $this->_json->saveForm($data);
+        $recipients = $saved[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS];
+        self::assertSame(
+            [$pwulf->getId(), $sclever->getId(), $userId],
+            array_map(fn(array $recipient) => $recipient[$field]['accountId'], $recipients)
+        );
+        self::assertSame($pwulf->accountDisplayName, $recipients[0][$field]['accountDisplayName']);
+
+        // saved again as the dialog has it, without the test user (the questions are not sent: not changed)
+        array_pop($saved[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS]);
+        $saved[Forms_Model_Form::FLD_ITEMS] = null;
+        $this->_json->saveForm($saved);
+        $stored = Forms_Controller_Form::getInstance()->get($saved['id']);
+        self::assertSame(
+            [$pwulf->getId(), $sclever->getId()],
+            $stored->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS}->{$field}
+        );
+        // the history names the removed user
+        $notes = Tinebase_Notes::getInstance()->getNotesOfRecord(Forms_Model_Form::class, $saved['id'], 'Sql', false);
+        self::assertStringContainsString(
+            Tinebase_Core::getUser()->accountDisplayName,
+            implode("\n", $notes->note),
+            'notes: ' . print_r($notes->note, true)
+        );
+
+        // forms of owners have none: the owner notifies itself
+        $ownerForm = new Forms_Model_Form([
+            Forms_Model_Form::FLD_OWNER_MODEL               => 'Forms_Test_Owner',
+            Forms_Model_Form::FLD_OWNER_ID                  => 'test-owner',
+            Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS   => [
+                [Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID => $sclever->getId()],
+            ],
+        ]);
+        $controller = Forms_Controller_Form::getInstance();
+        $this->getProtectedMethod($controller, '_prepareNotificationRecipients')->invoke($controller, $ownerForm);
+        self::assertNull($ownerForm->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS});
+    }
+
+    /**
+     * a recipient removed in the dialog stays removed when another save changed the form in the meantime: the
+     * recipients have ids (the ids of the users), so the other save didn't change them and the merge of the saves keeps
+     * the list of the dialog
+     */
+    public function testNotificationRecipientsOfConcurrentSaves(): void
+    {
+        $data = $this->_getAppFormData($this->_getPersonalContainer(Forms_Model_Form::class)->getId());
+        $scleverId = $this->_personas['sclever']->getId();
+        $userId = Tinebase_Core::getUser()->getId();
+        $data[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS] = [
+            [Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID => $scleverId],
+            [Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID => $userId],
+        ];
+        // the dialog of the form
+        $dialog = $this->_json->saveForm($data);
+        self::assertSame(
+            [$scleverId, $userId],
+            array_column($dialog[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS], 'id')
+        );
+
+        // another save in the meantime: a new name
+        $controller = Forms_Controller_Form::getInstance();
+        $form = $controller->get($dialog['id']);
+        $form->{Forms_Model_Form::FLD_NAME} = 'renamed in the meantime';
+        $controller->update($form);
+
+        // the dialog removes sclever
+        array_shift($dialog[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS]);
+        $dialog[Forms_Model_Form::FLD_ITEMS] = null;
+        $this->_json->saveForm($dialog);
+
+        $stored = $controller->get($dialog['id']);
+        self::assertSame('renamed in the meantime', $stored->{Forms_Model_Form::FLD_NAME});
+        $recipients = $stored->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS};
+        self::assertSame([$userId], $recipients->{Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID});
+    }
+
+    /**
+     * the recipients have no filter: the default one of a records field needs a controller of the recipients (the
+     * grid would offer it, and the search would fail)
+     */
+    public function testNoFilterOfNotificationRecipients(): void
+    {
+        $filterModel = Forms_Model_Form::getConfiguration()->getFilterModel()['_filterModel'];
+        self::assertArrayNotHasKey(Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS, $filterModel);
+        self::assertArrayHasKey(Forms_Model_Form::FLD_NAME, $filterModel);
     }
 
     public function testSearchFindsAppFormsOnly(): void

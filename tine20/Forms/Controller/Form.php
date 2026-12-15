@@ -198,7 +198,47 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         }
         // the attachments are the files to acknowledge (_storeFiles()), never the ones a client sends
         $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
+        $this->_prepareNotificationRecipients($_record);
         $this->_storeFiles($_record);
+    }
+
+    /**
+     * the recipients of the notifications on responses are stored as the ids of the users, each user once (the client
+     * sends the users as it shows them, or the contacts of the users it just picked) - forms of owners have none: their
+     * owner notifies itself (e.g. the registrations of an event)
+     *
+     * The id of a recipient is the id of its user: the diff of the list (modlog, history, merge of concurrent updates)
+     * compares the ids - without ids, every save would remove and add all recipients, and the merge with a concurrent
+     * save would add a removed recipient again. The client sends a random id for a user just picked.
+     */
+    protected function _prepareNotificationRecipients(Forms_Model_Form $form): void
+    {
+        $recipients = $form->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS};
+        if ($form->{Forms_Model_Form::FLD_OWNER_MODEL} || null === $recipients) {
+            $form->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS} = null;
+            return;
+        }
+
+        $prepared = new Tinebase_Record_RecordSet(Forms_Model_NotificationRecipient::class);
+        foreach ($recipients as $recipient) {
+            $account = $recipient instanceof Forms_Model_NotificationRecipient
+                ? $recipient->{Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID}
+                : ($recipient[Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID] ?? null);
+            $accountId = match (true) {
+                $account instanceof Tinebase_Model_User => $account->getId(),
+                // a user, or the contact of a user (the user picker of the dialog picks contacts)
+                is_array($account) => $account['accountId'] ?? $account['account_id'] ?? null,
+                default => $account,
+            };
+            if (!is_string($accountId) || '' === $accountId || $prepared->getById($accountId)) {
+                continue;
+            }
+            $prepared->addRecord(new Forms_Model_NotificationRecipient([
+                'id'                                                => $accountId,
+                Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID   => $accountId,
+            ]));
+        }
+        $form->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS} = $prepared;
     }
 
     /**
@@ -247,6 +287,7 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         $this->_assertOwnerOrContainer($_record);
         // the attachments are the files to acknowledge (_storeFiles()), never the ones a client sends
         $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
+        $this->_prepareNotificationRecipients($_record);
 
         if (null === $_record->{Forms_Model_Form::FLD_ITEMS}) {
             // items not set: they are not changed

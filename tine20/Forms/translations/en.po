@@ -206,6 +206,29 @@ msgstr "This form is closed."
 msgid "The response is being sent already, please try again later."
 msgstr "The response is being sent already, please try again later."
 
+#, python-format, php-format
+msgid "New response to the form \"%s\""
+msgstr "New response to the form \"%s\""
+
+msgid "Sent on"
+msgstr "Sent on"
+
+msgid "Sent by"
+msgstr "Sent by"
+
+msgid "anonymous (public link)"
+msgstr "anonymous (public link)"
+
+msgid "Show the answers"
+msgstr "Show the answers"
+
+msgid "Many responses at the moment: the next responses are not notified by email."
+msgstr "Many responses at the moment: the next responses are not notified by email."
+
+#, python-format, php-format
+msgid "Emails are sent again when there are fewer than %d responses within an hour."
+msgstr "Emails are sent again when there are fewer than %d responses within an hour."
+
 msgid "Please check your answers"
 msgstr "Please check your answers"
 
@@ -268,6 +291,12 @@ msgstr "Evaluation"
 
 msgid "Forms"
 msgstr "Forms"
+
+msgid "Form not found"
+msgstr "Form not found"
+
+msgid "The form was deleted in the meantime or you no longer have access rights to it."
+msgstr "The form was deleted in the meantime or you no longer have access rights to it."
 
 msgid "Reload"
 msgstr "Reload"
@@ -667,6 +696,12 @@ msgstr "Open from"
 msgid "Open until"
 msgstr "Open until"
 
+msgid "Notify by email"
+msgstr "Notify by email"
+
+msgid "These users get an email for each new response. Only users who may read the form get it."
+msgstr "These users get an email for each new response. Only users who may read the form get it."
+
 msgid "GENDER_Form Response"
 msgstr "GENDER_Form Response"
 
@@ -674,6 +709,17 @@ msgid "Form Response"
 msgid_plural "Form Responses"
 msgstr[0] "Form Response"
 msgstr[1] "Form Responses"
+
+msgid "GENDER_Notification recipient"
+msgstr "GENDER_Notification recipient"
+
+msgid "Notification recipient"
+msgid_plural "Notification recipients"
+msgstr[0] "Notification recipient"
+msgstr[1] "Notification recipients"
+
+msgid "User"
+msgstr "User"
 
 msgid "GENDER_Condition"
 msgstr "GENDER_Condition"
