@@ -143,8 +143,11 @@ describe('container', () => {
         await expectPuppeteer(page).toClick('.t-app-admin .tine-mainscreen-centerpanel-west span', {text: 'Container'});
         await new Promise(r => setTimeout(r, 2000));
         await lib.makeScreenshot(page, {path: 'screenshots/Administration/24_admin_container.png'});
+        // the name of the internal addressbook depends on the language of the installation
+        const internalAddressbookName = await page.evaluate(
+            () => Tine.Admin.registry.get('defaultInternalAddressbook').name);
         let containerDialog = lib.getNewWindow();
-        await expectPuppeteer(page).toClick('.x-grid3-cell-inner.x-grid3-col-name', {text: 'Internal Contacts', count: 2});
+        await expectPuppeteer(page).toClick('.x-grid3-cell-inner.x-grid3-col-name', {text: internalAddressbookName, count: 2});
         containerDialog = await containerDialog;
         await new Promise(r => setTimeout(r, 3000));
         await lib.makeScreenshot(containerDialog,{path: 'screenshots/Administration/25_admin_container_editieren.png'});

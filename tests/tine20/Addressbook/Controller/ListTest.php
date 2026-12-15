@@ -1,11 +1,12 @@
 <?php
 
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2010-2022 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Controller
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2010-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  */
 
@@ -465,6 +466,7 @@ class Addressbook_Controller_ListTest extends TestCase
      */
     public function testInternalAddressbookConfig()
     {
+        $internalAddressbookId = Addressbook_Controller::getDefaultInternalAddressbook();
         $list = $this->testAddList();
         $list->container_id = NULL;
         $listBackend = new Addressbook_Backend_List();
@@ -475,6 +477,72 @@ class Addressbook_Controller_ListTest extends TestCase
         $appConfigDefaults = Admin_Controller::getInstance()->getConfigSettings();
 
         $this->assertTrue(! empty($appConfigDefaults[Admin_Model_Config::DEFAULTINTERNALADDRESSBOOK]), print_r($appConfigDefaults, TRUE));
+        // found again by its name - no new internal addressbook
+        $this->assertSame($internalAddressbookId, $appConfigDefaults[Admin_Model_Config::DEFAULTINTERNALADDRESSBOOK]);
+    }
+
+    /**
+     * the internal addressbook of older installations is still found by its name if the config is lost
+     */
+    public function testInternalAddressbookConfigLegacyName()
+    {
+        $this->_assertInternalAddressbookFoundByName(Addressbook_Setup_Initialize::LEGACY_INTERNAL_ADDRESSBOOK_NAME);
+    }
+
+    /**
+     * the internal addressbook of a german installation is found by its name in other languages, too
+     */
+    public function testInternalAddressbookConfigOtherLanguage()
+    {
+        $germanName = Tinebase_Translation::getTranslation('Addressbook', new Zend_Locale('de'))->_('System Users');
+        $this->assertNotSame('System Users', $germanName, 'german translation missing');
+
+        $locale = Tinebase_Core::getLocale();
+        Tinebase_Core::setLocale('en');
+        try {
+            $this->_assertInternalAddressbookFoundByName($germanName);
+        } finally {
+            Tinebase_Core::set(Tinebase_Core::LOCALE, $locale);
+        }
+    }
+
+    protected function _assertInternalAddressbookFoundByName(string $containerName): void
+    {
+        $internalAddressbook = Tinebase_Container::getInstance()->getContainerById(
+            Addressbook_Controller::getDefaultInternalAddressbook());
+        $name = $internalAddressbook->name;
+        Tinebase_Container::getInstance()->setContainerName($internalAddressbook, $containerName);
+        try {
+            Admin_Config::getInstance()->delete(Tinebase_Config::APPDEFAULTS);
+
+            $this->assertSame($internalAddressbook->getId(), Addressbook_Controller::getDefaultInternalAddressbook());
+        } finally {
+            Tinebase_Container::getInstance()->setContainerName($internalAddressbook, $name);
+        }
+    }
+
+    /**
+     * the internal addressbook a new installation creates: name and grants
+     */
+    public function testInternalAddressbookOfInstallation()
+    {
+        $internalAddressbook = Tinebase_Container::getInstance()->getContainerById(
+            Addressbook_Controller::getDefaultInternalAddressbook());
+        // "System Users" in the language of the installation
+        $this->assertContains($internalAddressbook->name, Addressbook_Setup_Initialize::getInternalAddressbookNames());
+        $this->assertNotSame(Addressbook_Setup_Initialize::LEGACY_INTERNAL_ADDRESSBOOK_NAME, $internalAddressbook->name);
+        $this->assertSame(Tinebase_Model_Container::TYPE_SHARED, $internalAddressbook->type);
+
+        $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($internalAddressbook, true);
+        $anyoneGrant = $grants->find('account_type', Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE);
+        $this->assertNotNull($anyoneGrant, print_r($grants->toArray(), true));
+        $this->assertTrue((bool)$anyoneGrant->{Tinebase_Model_Grants::GRANT_READ});
+        $this->assertFalse((bool)$anyoneGrant->{Tinebase_Model_Grants::GRANT_EDIT});
+
+        $adminRoleGrant = $grants->find('account_id',
+            Tinebase_Acl_Roles::getInstance()->getDefaultAdminRole()->getId());
+        $this->assertNotNull($adminRoleGrant, print_r($grants->toArray(), true));
+        $this->assertTrue((bool)$adminRoleGrant->{Tinebase_Model_Grants::GRANT_ADMIN});
     }
 
     /**

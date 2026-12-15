@@ -1,10 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Addressbook
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2023 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @subpackage  Import
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -68,7 +69,8 @@ class Addressbook_Import_CsvTest extends ImportTestCase
      */
     public function testImportDuplicates()
     {
-        $internalContainer = Tinebase_Container::getInstance()->getContainerByName(Addressbook_Model_Contact::class, 'Internal Contacts', Tinebase_Model_Container::TYPE_SHARED);
+        $internalContainer = Tinebase_Container::getInstance()->getContainerById(
+            Addressbook_Controller::getDefaultInternalAddressbook());
         $options = array(
             'container_id'  => $internalContainer->getId(),
         );

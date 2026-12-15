@@ -1038,8 +1038,8 @@ msgstr "Andere"
 msgid "Prefer"
 msgstr "Bevorzugt"
 
-msgid "Internal Contacts"
-msgstr "Interne Kontakte"
+msgid "System Users"
+msgstr "Benutzer*innen"
 
 msgid "Account"
 msgstr "Benutzer*innenkonto"
@@ -1096,6 +1096,9 @@ msgstr "Anzeigename - Firma/Organisation"
 
 msgid "Salutation Title Last Name (Company / Organisation)"
 msgstr ""
+
+#~ msgid "Internal Contacts"
+#~ msgstr "Interne Kontakte"
 
 #~ msgid "manage shared addressbook favorites"
 #~ msgstr "Gemeinsame Adressbuch-Favoriten verwalten"
