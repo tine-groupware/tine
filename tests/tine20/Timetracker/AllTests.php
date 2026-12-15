@@ -38,6 +38,6 @@ class Timetracker_AllTests
 
     public static function estimatedRunTime()
     {
-        return 13;
+        return 35;
     }
 }

@@ -129,6 +129,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     protected function setUp(): void
     {
         Tinebase_Record_Expander_DataRequest::clearCache();
+        $this->_resetDivergedEmailUserBackends();
 
         foreach ($this->_customfieldIdsToDelete as $cfd) {
             Tinebase_CustomField::getInstance()->deleteCustomField($cfd);
@@ -1566,9 +1567,42 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     protected function _clearEmailUserConfig(): void
     {
+        // NOTE: Admin_Controller_User keeps the user backend (with its email user plugins) it got first
+        Admin_Controller_User::destroyInstance();
         Tinebase_User::destroyInstance();
         Tinebase_EmailUser::clearCaches();
         Tinebase_EmailUser::destroyInstance();
+    }
+
+    /**
+     * the user backend and Admin_Controller_User keep the email user plugins (and their db connections) they got
+     * first. A test that clears only the caches of Tinebase_EmailUser (e.g. after changing the IMAP config) leaves
+     * them with other plugins than Tinebase_EmailUser::getInstance(): the account mock then commits the wrong db
+     * connection, dovecot doesn't see the users created by the following tests, and each of their IMAP logins fails
+     * after 2 - 10 s (Courses_ImportTest::testDivisImport took ~480 s instead of ~50 s after the Felamimail tests)
+     */
+    protected function _resetDivergedEmailUserBackends(): void
+    {
+        $userBackend = Tinebase_User::getInstance();
+        $diverged = (new ReflectionProperty(Admin_Controller_User::class, '_userBackend'))
+                ->getValue(Admin_Controller_User::getInstance()) !== $userBackend;
+        if (! $diverged && $userBackend instanceof Tinebase_User_Sql) {
+            foreach ([Tinebase_Config::IMAP, Tinebase_Config::SMTP] as $configType) {
+                try {
+                    $emailUserBackend = Tinebase_EmailUser::getInstance($configType);
+                } catch (Exception) {
+                    continue;
+                }
+                if (in_array($emailUserBackend::class, $userBackend->getSqlPluginNames())
+                    && $userBackend->getSqlPlugin($emailUserBackend::class) !== $emailUserBackend
+                ) {
+                    $diverged = true;
+                }
+            }
+        }
+        if ($diverged) {
+            $this->_clearEmailUserConfig();
+        }
     }
 
     /**

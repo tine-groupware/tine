@@ -74,23 +74,29 @@ class AllTests
         if ($node_total > 1) {
             // sort by runtime, highest to lowest
             $sortedSuites = [];
+            $estimatedRunTimes = [];
             foreach ($suites as $className) {
-                if (method_exists($className, 'estimatedRunTime')) {
-                    $time = $className::estimatedRunTime();
-                } else {
-                    $time = 0;
-                }
+                // NOTE: a suite without estimate counts a little - with 0 all of them would go to the same node
+                $time = method_exists($className, 'estimatedRunTime') ? $className::estimatedRunTime() : 5;
+                $estimatedRunTimes[$className] = $time;
                 $sortedSuites[$time][] = $className;
             }
             krsort($sortedSuites, SORT_NUMERIC);
 
-            $suites = array_merge(...$sortedSuites);
+            // each suite (the longest first) goes to the node with the lowest estimated runtime so far
+            // NOTE: round robin put several long suites on the same node, which then took twice as long as the others
+            $nodeRunTimes = array_fill(1, $node_total, 0);
+            $nodeSuites = [];
+            foreach (array_merge(...$sortedSuites) as $className) {
+                $node = array_search(min($nodeRunTimes), $nodeRunTimes);
+                $nodeRunTimes[$node] += $estimatedRunTimes[$className];
+                $nodeSuites[$node][] = $className;
+            }
+            $suites = $nodeSuites[$node_index] ?? [];
         }
 
-        foreach ($suites as $i => $className) {
-            if ($i % $node_total === $node_index - 1) {;
-                $suite->addTest($className::suite());
-            }
+        foreach ($suites as $className) {
+            $suite->addTest($className::suite());
         }
 
         return $suite;

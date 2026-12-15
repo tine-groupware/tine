@@ -37,6 +37,6 @@ class Admin_AllTests
 
     public static function estimatedRunTime()
     {
-        return 566;
+        return 330;
     }
 }
