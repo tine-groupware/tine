@@ -1128,7 +1128,8 @@ const helpers = {
 
     /**
      * Searches the grid of the shown module with its quick filter (search field of the filter toolbar) and waits until
-     * the grid is loaded with it. An empty value clears the quick filter.
+     * the grid is loaded with it and no other load of the grid runs anymore (e.g. the reload of the grid after an edit
+     * dialog loaded its record). An empty value clears the quick filter.
      *
      * Use it before looking for the row of a record of the test: the grid may have many records of other tests and runs,
      * and the rows shown may still be the ones of a load before (e.g. after a dialog saved the record). The load with
@@ -1180,6 +1181,12 @@ const helpers = {
         };
 
         // wait for the load of the grid on the screen with this search (not for a load started before)
+        // NOTE: a load started before has the same filter if the search text doesn't change, e.g. the reload of the
+        //       grid after an edit dialog loaded its record. When it ended while the text was typed, setQuickFilter
+        //       returned right after enter - while the load of the search was still running: it disabled the edit
+        //       action when it started (the selection stays) and cleared the selection when it ended. A double click
+        //       on the selected row meanwhile opened no dialog. So only the loads started by the search (enter) count,
+        //       and every load started while this helper watches the store has to be done.
         const loadId = await page.evaluate((sel, v) => {
             const appEl = document.querySelector(sel);
             const onScreen = (el) => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.right > 0 && rect.bottom > 0; };
@@ -1187,19 +1194,35 @@ const helpers = {
                 c.rendered && c.store && appEl?.contains(c.getEl().dom) && c.getEl().isVisible(true) && onScreen(c.getEl().dom));
             if (!grid) return null;
             const id = `e2eQuickFilterLoad${Date.now()}`;
+            // searching: set before enter is pressed - loads started from then on are loads of the search
+            // running: the options of the loads started since (the store passes the same object to beforeload and load)
+            const state = window[id] = {searching: false, searchLoaded: false, done: false, running: new Set()};
+            const searchLoads = new WeakSet();
             // for the state on a timeout
             window[`${id}Grid`] = grid;
-            const done = (store, records, options) => {
-                if (v && !JSON.stringify(options?.params?.filter ?? store.lastOptions?.params?.filter ?? '').includes(JSON.stringify(v).slice(1, -1))) return;
-                window[id] = true;
-                grid.store.un('load', done);
+            const onBeforeload = (store, options) => {
+                state.running.add(options);
+                if (state.searching) searchLoads.add(options);
             };
-            grid.store.on('load', done);
-            grid.store.on('exception', () => { window[id] = true; }, null, {single: true});
+            const onLoad = (store, records, options) => {
+                state.running.delete(options);
+                if (searchLoads.has(options) && (!v
+                    || JSON.stringify(options?.params?.filter ?? store.lastOptions?.params?.filter ?? '').includes(JSON.stringify(v).slice(1, -1)))) {
+                    state.searchLoaded = true;
+                }
+                if (state.searchLoaded && !state.running.size) {
+                    state.done = true;
+                    grid.store.un('beforeload', onBeforeload);
+                    grid.store.un('load', onLoad);
+                }
+            };
+            grid.store.on('beforeload', onBeforeload);
+            grid.store.on('load', onLoad);
+            grid.store.on('exception', () => { state.done = true; }, null, {single: true});
             // a failed search (loadexception of the record proxy, the grid shows an error dialog)
             grid.store.on('loadexception', (proxy, type, error) => {
                 window[`${id}Error`] = String(error?.message || error?.data?.message || JSON.stringify(error)).slice(0, 500);
-                window[id] = true;
+                state.done = true;
             }, null, {single: true});
             return id;
         }, appSelector, value);
@@ -1210,9 +1233,10 @@ const helpers = {
         const deadline = Date.now() + timeout;
         for (;;) {
             await typeValue();
+            await page.evaluate((id) => { window[id].searching = true; }, loadId);
             await page.keyboard.press('Enter');
             // the load with the search - or a load started before replaced the text again: type it again
-            const state = await page.waitForFunction((id, el, v) => (window[id] === true && 'loaded') || (el.value !== v && 'replaced'),
+            const state = await page.waitForFunction((id, el, v) => (window[id].done && 'loaded') || (el.value !== v && 'replaced'),
                 {timeout: Math.max(deadline - Date.now(), 1)}, loadId, input, value)
                 .then((handle) => handle.jsonValue(), () => 'timeout');
             if (state === 'loaded') {
@@ -1231,6 +1255,8 @@ const helpers = {
                         lastLoadFilter: JSON.stringify(grid?.store?.lastOptions?.params?.filter ?? null).slice(0, 300),
                         records: grid?.store?.getCount(),
                         loading: !!grid?.grid?.loadMask?.el?.isMasked?.(),
+                        searchLoaded: window[id]?.searchLoaded,
+                        loadsRunning: window[id]?.running.size,
                     };
                 }, loadId, input).catch((e) => e.message);
                 throw new Error(`setQuickFilter: timed out after ${timeout}ms waiting for the grid store of "${appSelector}" to load with "${value}": ${JSON.stringify(gridState)}`);
