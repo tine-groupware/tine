@@ -20,6 +20,7 @@ class EventManager_Model_Register_Contact extends Addressbook_Model_Contact
 
     public const FLD_REGISTRATION_ID = 'registration_id';
     public const FLD_REGISTRATION_TYPE = 'registration_type';
+    public const FLD_EVENT_ID = 'event_id';
 
     /**
      * @param array $_definition
@@ -28,7 +29,7 @@ class EventManager_Model_Register_Contact extends Addressbook_Model_Contact
     {
         parent::inheritModelConfigHook($_definition);
 
-        $_definition[self::VERSION] = 1;
+        $_definition[self::VERSION] = 2;
         $_definition[self::APP_NAME] = EventManager_Config::APP_NAME;
         $_definition[self::MODEL_NAME] = self::MODEL_NAME_PART;
         $_definition[self::IS_DEPENDENT] = true;
@@ -48,6 +49,12 @@ class EventManager_Model_Register_Contact extends Addressbook_Model_Contact
                 self::FLD_ORIGINAL_ID => [
                     self::COLUMNS   => [self::FLD_ORIGINAL_ID],
                 ],
+                self::FLD_REGISTRATION_ID => [
+                    self::COLUMNS   => [self::FLD_REGISTRATION_ID],
+                ],
+                self::FLD_EVENT_ID => [
+                    self::COLUMNS   => [self::FLD_EVENT_ID, self::FLD_ORIGINAL_ID],
+                ],
             ],
         ];
         $_definition[self::CREATE_MODULE]   = false;
@@ -55,17 +62,32 @@ class EventManager_Model_Register_Contact extends Addressbook_Model_Contact
         $_definition[self::EXPOSE_HTTP_API] = false;
 
         $_definition[self::DENORMALIZATION_OF] = Addressbook_Model_Contact::class;
+        // the participant: a dependent record of its registration
         $_definition[self::FIELDS][self::FLD_REGISTRATION_ID] = [
             self::TYPE                  => self::TYPE_RECORD,
             self::NORESOLVE             => true,
+            self::NULLABLE              => true,
             self::VALIDATORS            => [
-                Zend_Filter_Input::ALLOW_EMPTY  => false,
-                Zend_Filter_Input::PRESENCE     => Zend_Filter_Input::PRESENCE_REQUIRED,
+                Zend_Filter_Input::ALLOW_EMPTY  => true,
             ],
             self::CONFIG                => [
                 self::APP_NAME              => EventManager_Config::APP_NAME,
                 self::MODEL_NAME            => EventManager_Model_Registration::MODEL_NAME_PART,
                 self::IS_PARENT             => true,
+            ],
+        ];
+        // the registrant: one per event and contact, shared by all registrations of the event it registered
+        // (EventManager_Model_Registration::FLD_REGISTRANT)
+        $_definition[self::FIELDS][self::FLD_EVENT_ID] = [
+            self::TYPE                  => self::TYPE_RECORD,
+            self::NORESOLVE             => true,
+            self::NULLABLE              => true,
+            self::VALIDATORS            => [
+                Zend_Filter_Input::ALLOW_EMPTY  => true,
+            ],
+            self::CONFIG                => [
+                self::APP_NAME              => EventManager_Config::APP_NAME,
+                self::MODEL_NAME            => EventManager_Model_Event::MODEL_NAME_PART,
             ],
         ];
         $_definition[self::FIELDS][self::FLD_REGISTRATION_TYPE] = [

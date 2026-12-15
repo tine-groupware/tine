@@ -350,6 +350,75 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
+     * a mother registering her children: one registrant record per event for all her registrations of the event
+     * (not one per registration) - with the data of her latest registration
+     */
+    public function testPublicApiPostRegistrationOnBehalfSharesRegistrantPerEvent()
+    {
+        [$event] = $this->_createEventWithOptions();
+        [$otherEvent] = $this->_createEventWithOptions();
+        $guardianEmail = $this->_getUniqueEmail('guardian');
+
+        $registrationIds = [];
+        foreach (['Kid1' => 'Hamburg', 'Kid2' => 'Berlin'] as $kid => $locality) {
+            $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
+            $body['contactDetails']['n_given'] = $kid;
+            $body['registrantDetails']['adr_one_locality'] = $locality;
+            [$status, $data] = $this->_postRegistration($event->getId(), $body);
+            self::assertSame(200, $status, print_r($data, true));
+            $registrationIds[] = $data['id'];
+        }
+        [$status, $data] = $this->_postRegistration(
+            $otherEvent->getId(),
+            $this->_getOnBehalfBody($otherEvent->getId(), $guardianEmail, [])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        $otherEventRegistrationId = $data['id'];
+
+        $registrant = $this->_getRegisterContact($registrationIds[0], 'registrant');
+        self::assertSame($registrant->getId(), $this->_getRegisterContact($registrationIds[1], 'registrant')->getId(),
+            'the registrations of the event have their own registrant record each');
+        self::assertSame('Berlin', $registrant->adr_one_locality, 'data of the latest registration expected');
+        self::assertSame($event->getId(), $registrant->{EventManager_Model_Register_Contact::FLD_EVENT_ID});
+        self::assertEmpty($registrant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID});
+        self::assertCount(1, EventManager_Controller_Register_Contact::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Register_Contact::class, [
+                ['field' => 'email', 'operator' => 'equals', 'value' => $guardianEmail],
+                ['field' => EventManager_Model_Register_Contact::FLD_EVENT_ID, 'operator' => 'equals',
+                    'value' => $event->getId()],
+            ])
+        ));
+
+        $otherRegistrant = $this->_getRegisterContact($otherEventRegistrationId, 'registrant');
+        self::assertNotSame($registrant->getId(), $otherRegistrant->getId(), 'registrant record is per event');
+        self::assertSame('Hamburg', $otherRegistrant->adr_one_locality);
+
+        // the account page lists all registrations of the registrant, the form is prefilled with the registrant data
+        // of the event
+        [$owner, $registrations] = $this->_getAccountDetails($guardianEmail, $event->getId());
+        self::assertSame($registrant->getId(), $owner['id'] ?? null);
+        self::assertSame('Berlin', $owner['adr_one_locality']);
+        $listed = array_column($registrations, 'id');
+        sort($listed);
+        $expected = [$registrationIds[0], $registrationIds[1], $otherEventRegistrationId];
+        sort($expected);
+        self::assertSame($expected, $listed);
+
+        // an update of one registration updates the registrant of all registrations of the event
+        $body = $this->_getOnBehalfBody($event->getId(), $guardianEmail, []);
+        $body['contactDetails']['n_given'] = 'Kid1';
+        $body['contactDetails']['registration_id'] = $registrationIds[0];
+        $body['registrantDetails']['registration_id'] = $registrationIds[0];
+        $body['registrantDetails']['adr_one_locality'] = 'Kiel';
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+        $registrant = $this->_getRegisterContact($registrationIds[1], 'registrant');
+        self::assertSame('Kiel', $registrant->adr_one_locality);
+        self::assertSame('Hamburg', $this->_getRegisterContact($otherEventRegistrationId, 'registrant')
+            ->adr_one_locality);
+    }
+
+    /**
      * now that dependants have an original_id, the duplicate check also applies to them
      */
     public function testPublicApiPostRegistrationOnBehalfSameDependantTwiceFails()
@@ -1177,6 +1246,57 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame($this->_translate('This confirmation link is invalid or has expired.'), $data['error']);
     }
 
+    /**
+     * the guardian is the registrant of another registration of the event already: the registration awaiting the
+     * consent (registrant without contact so far) gets the registrant record of the event on confirmation
+     */
+    public function testPublicApiPostParentConsentConfirmTakesRegistrantOfTheEvent()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+
+        $body = $this->_getOnBehalfBody($event->getId(), $parentEmail, []);
+        $body['contactDetails']['n_given'] = 'Elder';
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+        $registrant = $this->_getRegisterContact($data['id'], 'registrant');
+
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $this->_getMinorContactDetails()
+        );
+        $pendingRegistrant = $this->_getRegisterContact($pendingRegistrationId, 'registrant');
+        self::assertNotSame($registrant->getId(), $pendingRegistrant->getId());
+
+        [$status, $data] = $this->_postParentConsentConfirm($token, [
+            'token'          => $this->_getAccountToken($parentEmail),
+            'eventId'        => $event->getId(),
+            'contactDetails' => $this->_getMinorContactDetails() + ['registration_id' => ''],
+            'registrantDetails' => [
+                'n_given'          => 'Parent',
+                'n_family'         => 'Phpunit',
+                'adr_one_locality' => 'Bremen',
+            ],
+            'replies'                 => [],
+            'isAlreadyRegistered'     => false,
+            'isOnBehalf'              => true,
+            'isLegalGuardian'         => true,
+            'communicationPreference' => '2',
+        ]);
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame($pendingRegistrationId, $data['id']);
+
+        $confirmedRegistrant = $this->_getRegisterContact($pendingRegistrationId, 'registrant');
+        self::assertSame($registrant->getId(), $confirmedRegistrant->getId());
+        self::assertSame('Bremen', $confirmedRegistrant->adr_one_locality, 'data of the confirmation expected');
+        try {
+            EventManager_Controller_Register_Contact::getInstance()->get($pendingRegistrant->getId());
+            self::fail('the registrant record of the pending registration should be deleted');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
     public function testPublicApiGetParentConsentData()
     {
         [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
@@ -1850,10 +1970,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             $times,
             $db->quoteInto('id = ?', $registrationId)
         );
+        $registrantId = $db->fetchOne($db->select()
+            ->from(SQL_TABLE_PREFIX . EventManager_Model_Registration::TABLE_NAME, [EventManager_Model_Registration::FLD_REGISTRANT])
+            ->where('id = ?', $registrationId));
         $db->update(
             SQL_TABLE_PREFIX . EventManager_Model_Register_Contact::TABLE_NAME,
             $times,
             $db->quoteInto(EventManager_Model_Register_Contact::FLD_REGISTRATION_ID . ' = ?', $registrationId)
+            . $db->quoteInto(' OR id = ?', (string) $registrantId)
         );
     }
 
@@ -2092,6 +2216,14 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     protected function _getRegisterContact(string $registrationId, string $type): EventManager_Model_Register_Contact
     {
+        if (EventManager_Model_Registration::FLD_REGISTRANT === $type) {
+            // shared by the registrations of the event the registrant registered
+            $contact = EventManager_Controller_Registration::getInstance()->get($registrationId)
+                ->{EventManager_Model_Registration::FLD_REGISTRANT};
+            self::assertInstanceOf(EventManager_Model_Register_Contact::class, $contact,
+                "no $type found for registration $registrationId");
+            return $contact;
+        }
         $contact = EventManager_Controller_Register_Contact::getInstance()->search(
             Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Register_Contact::class, [
                 ['field' => EventManager_Model_Register_Contact::FLD_REGISTRATION_ID, 'operator' => 'equals', 'value' => $registrationId],

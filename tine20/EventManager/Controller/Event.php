@@ -995,9 +995,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
                     );
                     $registrantContacts = EventManager_Controller_Register_Contact::getInstance()
                         ->search($filter);
-                    $registrationIds = array_values(array_unique(array_filter(
-                        $registrantContacts->registration_id
-                    )));
+                    $registrationIds = $this->_getRegistrationIdsOfRegistrants($registrantContacts->getArrayOfIds());
 
                     $prefillContact = $this->_getPrefillContact($email_registrant, $event_id ?: null);
                     if ($prefillContact) {
@@ -1096,10 +1094,20 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
             return null;
         }
 
+        // the registrations of each register contact: the own one of a participant, those of a registrant (one
+        // register contact per event for all registrations it registered)
+        $registrationIdsByContact = $this->_getRegistrationIdsOfRegistrants($registerContacts->filter(
+            EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE,
+            EventManager_Model_Registration::FLD_REGISTRANT
+        )->getArrayOfIds(), true);
+        foreach ($registerContacts as $registerContact) {
+            if ($registrationId = $registerContact->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID}) {
+                $registrationIdsByContact[$registerContact->getId()] = [$registrationId];
+            }
+        }
+
         // event of each registration (deleted registrations don't count)
-        $registrationIds = array_values(array_unique(array_filter(
-            $registerContacts->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID}
-        )));
+        $registrationIds = array_values(array_unique(array_merge([], ...array_values($registrationIdsByContact))));
         $eventIdByRegistration = [];
         if ($registrationIds) {
             $registrations = EventManager_Controller_Registration::getInstance()->getMultiple($registrationIds);
@@ -1119,11 +1127,16 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
 
         $candidates = [];
         foreach ($registerContacts as $registerContact) {
-            $registrationId = $registerContact->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID};
-            if (!isset($eventIdByRegistration[$registrationId])) {
+            $contactEventIds = [];
+            foreach ($registrationIdsByContact[$registerContact->getId()] ?? [] as $registrationId) {
+                if (isset($eventIdByRegistration[$registrationId])) {
+                    $contactEventIds[] = $eventIdByRegistration[$registrationId];
+                }
+            }
+            if (!$contactEventIds) {
                 continue;
             }
-            $inEvent = $eventId !== null && $eventIdByRegistration[$registrationId] === $eventId;
+            $inEvent = $eventId !== null && in_array($eventId, $contactEventIds, true);
             $candidates[] = [
                 'contact' => $registerContact,
                 'inEvent' => $inEvent,
@@ -1138,6 +1151,38 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
             <=> [$a['inEvent'], $a['ownInEvent'], $a['time']]);
 
         return $candidates[0]['contact'] ?? null;
+    }
+
+    /**
+     * the registrations registered by registrants - a registrant is one register contact per event for all
+     * registrations it registered (EventManager_Model_Registration::FLD_REGISTRANT)
+     *
+     * runs with public usage asserted by the callers
+     *
+     * @param array<string> $registrantIds ids of register contacts
+     * @return array<string>|array<string, array<string>> the registration ids, or by registrant id ($byRegistrant)
+     */
+    protected function _getRegistrationIdsOfRegistrants(array $registrantIds, bool $byRegistrant = false): array
+    {
+        if (!$registrantIds) {
+            return [];
+        }
+        $registrations = EventManager_Controller_Registration::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [[
+                'field' => EventManager_Model_Registration::FLD_REGISTRANT,
+                'operator' => 'in',
+                'value' => array_values($registrantIds),
+            ]])
+        );
+        if (!$byRegistrant) {
+            return $registrations->getArrayOfIds();
+        }
+        $result = [];
+        foreach ($registrations as $registration) {
+            $result[$registration->getIdFromProperty(EventManager_Model_Registration::FLD_REGISTRANT)][] =
+                $registration->getId();
+        }
+        return $result;
     }
 
     /**
