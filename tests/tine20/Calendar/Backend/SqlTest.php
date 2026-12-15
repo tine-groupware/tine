@@ -15,6 +15,8 @@
  */
 class Calendar_Backend_SqlTest extends Calendar_TestCase
 {
+    use GetProtectedMethodTrait;
+
     public function testCreateEvent()
     {
         $event = $this->_getEvent();
@@ -379,5 +381,21 @@ class Calendar_Backend_SqlTest extends Calendar_TestCase
 
         Tinebase_Group::getInstance()->removeGroupMember($group->getId(), $pwulf->getId());
         $this->assertFalse($getScleverEditGrant(), 'attendee is no member of the group any more');
+    }
+
+    public function testContainGrantConditionWithAnyoneDisabled()
+    {
+        $method = $this->getProtectedMethod(Calendar_Backend_Sql::class, '_getContainGrantCondition');
+        $args = ['physgrants', 'groupmemberships', 'rolememberships'];
+        $anyone = $this->_backend->getAdapter()->quote(Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE);
+        $this->assertStringContainsString($anyone, $method->invokeArgs($this->_backend, $args));
+
+        Tinebase_Config::getInstance()->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, true);
+        $this->_addCleanup(function (): void {
+            Tinebase_Config::getInstance()->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, false);
+        });
+
+        $message = 'the grants of anyone should not apply if the anyone account is disabled';
+        $this->assertStringNotContainsString($anyone, $method->invokeArgs($this->_backend, $args), $message);
     }
 }

@@ -289,6 +289,15 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
                 if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
                     . ' Current user not member of role ' . $this->account_id);
                 return false;
+            case Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE:
+                if (Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)) {
+                    if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
+                        Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
+                            . ' Grants for anyone are disabled');
+                    }
+                    return false;
+                }
+                break;
         }
 
         return true;
