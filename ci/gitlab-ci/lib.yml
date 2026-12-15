@@ -577,6 +577,9 @@
           ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh UpdateCustomApp "$1" "$2" || true
       }
       
+      # merges a branch of one remote into a branch of another one (e.g. the mirror on github). It merges in the local branch
+      # merge_mirror, not in the local branch of the destination: merge_merge_upwards merges from the local branches, and a
+      # local main with the commits of github main would bring them into the next merges from main.
       merge_merge_mirror () {
           source_remote="$1"
           source_branch="$2"
@@ -586,33 +589,46 @@
           git fetch "$source_remote" "$source_branch" || return 1
           git fetch "$destination_remote" "$destination_branch" || return 1
       
-          if git rev-parse --quiet --verify $destination_branch > /dev/null; then
-              git checkout "$destination_branch"
-              git reset --hard "$destination_remote/$destination_branch"
-          else
-              git checkout --track "$destination_remote/$destination_branch" || return 1
-          fi
-          
-          echo "git mergeing $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+          git checkout --no-track -B merge_mirror "$destination_remote/$destination_branch" || return 1
       
-          if ! git merge "$source_remote/$source_branch"; then
+          echo "git merging $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+      
+          if ! git merge --no-edit "$source_remote/$source_branch"; then
       
               if ! php ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/repairMerge.php "$source_remote/$source_branch" "$destination_branch"; then
                   echo "merging $source_remote/$source_branch into $destination_remote/$destination_branch failed"
                   return 1
               fi
           fi
-          
-          git push "$destination_remote" "$destination_branch"
+      
+          git push "$destination_remote" "merge_mirror:$destination_branch"
       }
       
       # merges $1 into $2 like merge_merge_upwards, but a failed merge doesn't stop the job: it is collected in
-      # $merge_failed (see merge_matrix_report) and the next merge starts clean
+      # $merge_failed (see merge_matrix_report) and the next merge starts clean. "github" is the branch main of the mirror on
+      # github (remote github), e.g. "main -> github" or "github -> main".
       merge_matrix_merge () {
+          if [ "$1" = "github" ] || [ "$2" = "github" ]; then
+              merge_matrix_merge_github "$1" "$2"
+              return 0
+          fi
           if merge_merge_upwards "$1" "$2"; then
               return 0
           fi
           merge_matrix_failed "$1 -> $2" "$2"
+      }
+      
+      # a merge into or from the mirror on github: not if MERGE_MIRROR_GITHUB is "false" (a warning)
+      merge_matrix_merge_github () {
+          if [ "$1" = "$2" ]; then
+              merge_matrix_failed "$1 -> $2: a merge of github into itself" merge_mirror
+          elif [ "${MERGE_MIRROR_GITHUB}" = "false" ]; then
+              warnings="${warnings}\n- Merge to and from github is disabled: $1 -> $2 skipped."
+          elif [ "$2" = "github" ]; then
+              merge_merge_mirror customers "$1" github main || merge_matrix_failed "$1 -> github" merge_mirror
+          else
+              merge_merge_mirror github main customers "$2" || merge_matrix_failed "github -> $2" merge_mirror
+          fi
       }
       
       # collects a failed merge ($1: label) and resets the merge clone: no merge in progress, and the local destination
@@ -628,7 +644,8 @@
           fi
       }
       
-      # the merges of the CI/CD variable MERGE_MATRIX (e.g. into the customer branches), in its order. One merge per line:
+      # the merges of the CI/CD variable MERGE_MATRIX (the major branches, the mirror on github, the customer branches), in
+      # its order. One merge per line:
       #   <source branch> -> <destination branch>
       # "#" starts a comment. A merge after the merges into its source branch gets their changes, too.
       # POSIX sh only: the lib scripts are part of the jobs of all images, not every image has bash.
@@ -2179,6 +2196,9 @@
             ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh UpdateCustomApp "$1" "$2" || true
         }
         
+        # merges a branch of one remote into a branch of another one (e.g. the mirror on github). It merges in the local branch
+        # merge_mirror, not in the local branch of the destination: merge_merge_upwards merges from the local branches, and a
+        # local main with the commits of github main would bring them into the next merges from main.
         merge_merge_mirror () {
             source_remote="$1"
             source_branch="$2"
@@ -2188,33 +2208,46 @@
             git fetch "$source_remote" "$source_branch" || return 1
             git fetch "$destination_remote" "$destination_branch" || return 1
         
-            if git rev-parse --quiet --verify $destination_branch > /dev/null; then
-                git checkout "$destination_branch"
-                git reset --hard "$destination_remote/$destination_branch"
-            else
-                git checkout --track "$destination_remote/$destination_branch" || return 1
-            fi
-            
-            echo "git mergeing $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+            git checkout --no-track -B merge_mirror "$destination_remote/$destination_branch" || return 1
         
-            if ! git merge "$source_remote/$source_branch"; then
+            echo "git merging $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+        
+            if ! git merge --no-edit "$source_remote/$source_branch"; then
         
                 if ! php ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/repairMerge.php "$source_remote/$source_branch" "$destination_branch"; then
                     echo "merging $source_remote/$source_branch into $destination_remote/$destination_branch failed"
                     return 1
                 fi
             fi
-            
-            git push "$destination_remote" "$destination_branch"
+        
+            git push "$destination_remote" "merge_mirror:$destination_branch"
         }
         
         # merges $1 into $2 like merge_merge_upwards, but a failed merge doesn't stop the job: it is collected in
-        # $merge_failed (see merge_matrix_report) and the next merge starts clean
+        # $merge_failed (see merge_matrix_report) and the next merge starts clean. "github" is the branch main of the mirror on
+        # github (remote github), e.g. "main -> github" or "github -> main".
         merge_matrix_merge () {
+            if [ "$1" = "github" ] || [ "$2" = "github" ]; then
+                merge_matrix_merge_github "$1" "$2"
+                return 0
+            fi
             if merge_merge_upwards "$1" "$2"; then
                 return 0
             fi
             merge_matrix_failed "$1 -> $2" "$2"
+        }
+        
+        # a merge into or from the mirror on github: not if MERGE_MIRROR_GITHUB is "false" (a warning)
+        merge_matrix_merge_github () {
+            if [ "$1" = "$2" ]; then
+                merge_matrix_failed "$1 -> $2: a merge of github into itself" merge_mirror
+            elif [ "${MERGE_MIRROR_GITHUB}" = "false" ]; then
+                warnings="${warnings}\n- Merge to and from github is disabled: $1 -> $2 skipped."
+            elif [ "$2" = "github" ]; then
+                merge_merge_mirror customers "$1" github main || merge_matrix_failed "$1 -> github" merge_mirror
+            else
+                merge_merge_mirror github main customers "$2" || merge_matrix_failed "github -> $2" merge_mirror
+            fi
         }
         
         # collects a failed merge ($1: label) and resets the merge clone: no merge in progress, and the local destination
@@ -2230,7 +2263,8 @@
             fi
         }
         
-        # the merges of the CI/CD variable MERGE_MATRIX (e.g. into the customer branches), in its order. One merge per line:
+        # the merges of the CI/CD variable MERGE_MATRIX (the major branches, the mirror on github, the customer branches), in
+        # its order. One merge per line:
         #   <source branch> -> <destination branch>
         # "#" starts a comment. A merge after the merges into its source branch gets their changes, too.
         # POSIX sh only: the lib scripts are part of the jobs of all images, not every image has bash.
@@ -3779,6 +3813,9 @@
             ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh UpdateCustomApp "$1" "$2" || true
         }
         
+        # merges a branch of one remote into a branch of another one (e.g. the mirror on github). It merges in the local branch
+        # merge_mirror, not in the local branch of the destination: merge_merge_upwards merges from the local branches, and a
+        # local main with the commits of github main would bring them into the next merges from main.
         merge_merge_mirror () {
             source_remote="$1"
             source_branch="$2"
@@ -3788,33 +3825,46 @@
             git fetch "$source_remote" "$source_branch" || return 1
             git fetch "$destination_remote" "$destination_branch" || return 1
         
-            if git rev-parse --quiet --verify $destination_branch > /dev/null; then
-                git checkout "$destination_branch"
-                git reset --hard "$destination_remote/$destination_branch"
-            else
-                git checkout --track "$destination_remote/$destination_branch" || return 1
-            fi
-            
-            echo "git mergeing $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+            git checkout --no-track -B merge_mirror "$destination_remote/$destination_branch" || return 1
         
-            if ! git merge "$source_remote/$source_branch"; then
+            echo "git merging $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+        
+            if ! git merge --no-edit "$source_remote/$source_branch"; then
         
                 if ! php ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/repairMerge.php "$source_remote/$source_branch" "$destination_branch"; then
                     echo "merging $source_remote/$source_branch into $destination_remote/$destination_branch failed"
                     return 1
                 fi
             fi
-            
-            git push "$destination_remote" "$destination_branch"
+        
+            git push "$destination_remote" "merge_mirror:$destination_branch"
         }
         
         # merges $1 into $2 like merge_merge_upwards, but a failed merge doesn't stop the job: it is collected in
-        # $merge_failed (see merge_matrix_report) and the next merge starts clean
+        # $merge_failed (see merge_matrix_report) and the next merge starts clean. "github" is the branch main of the mirror on
+        # github (remote github), e.g. "main -> github" or "github -> main".
         merge_matrix_merge () {
+            if [ "$1" = "github" ] || [ "$2" = "github" ]; then
+                merge_matrix_merge_github "$1" "$2"
+                return 0
+            fi
             if merge_merge_upwards "$1" "$2"; then
                 return 0
             fi
             merge_matrix_failed "$1 -> $2" "$2"
+        }
+        
+        # a merge into or from the mirror on github: not if MERGE_MIRROR_GITHUB is "false" (a warning)
+        merge_matrix_merge_github () {
+            if [ "$1" = "$2" ]; then
+                merge_matrix_failed "$1 -> $2: a merge of github into itself" merge_mirror
+            elif [ "${MERGE_MIRROR_GITHUB}" = "false" ]; then
+                warnings="${warnings}\n- Merge to and from github is disabled: $1 -> $2 skipped."
+            elif [ "$2" = "github" ]; then
+                merge_merge_mirror customers "$1" github main || merge_matrix_failed "$1 -> github" merge_mirror
+            else
+                merge_merge_mirror github main customers "$2" || merge_matrix_failed "github -> $2" merge_mirror
+            fi
         }
         
         # collects a failed merge ($1: label) and resets the merge clone: no merge in progress, and the local destination
@@ -3830,7 +3880,8 @@
             fi
         }
         
-        # the merges of the CI/CD variable MERGE_MATRIX (e.g. into the customer branches), in its order. One merge per line:
+        # the merges of the CI/CD variable MERGE_MATRIX (the major branches, the mirror on github, the customer branches), in
+        # its order. One merge per line:
         #   <source branch> -> <destination branch>
         # "#" starts a comment. A merge after the merges into its source branch gets their changes, too.
         # POSIX sh only: the lib scripts are part of the jobs of all images, not every image has bash.
@@ -5415,6 +5466,9 @@
             ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh UpdateCustomApp "$1" "$2" || true
         }
         
+        # merges a branch of one remote into a branch of another one (e.g. the mirror on github). It merges in the local branch
+        # merge_mirror, not in the local branch of the destination: merge_merge_upwards merges from the local branches, and a
+        # local main with the commits of github main would bring them into the next merges from main.
         merge_merge_mirror () {
             source_remote="$1"
             source_branch="$2"
@@ -5424,33 +5478,46 @@
             git fetch "$source_remote" "$source_branch" || return 1
             git fetch "$destination_remote" "$destination_branch" || return 1
         
-            if git rev-parse --quiet --verify $destination_branch > /dev/null; then
-                git checkout "$destination_branch"
-                git reset --hard "$destination_remote/$destination_branch"
-            else
-                git checkout --track "$destination_remote/$destination_branch" || return 1
-            fi
-            
-            echo "git mergeing $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+            git checkout --no-track -B merge_mirror "$destination_remote/$destination_branch" || return 1
         
-            if ! git merge "$source_remote/$source_branch"; then
+            echo "git merging $source_remote/$source_branch into $destination_remote/$destination_branch ..."
+        
+            if ! git merge --no-edit "$source_remote/$source_branch"; then
         
                 if ! php ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/repairMerge.php "$source_remote/$source_branch" "$destination_branch"; then
                     echo "merging $source_remote/$source_branch into $destination_remote/$destination_branch failed"
                     return 1
                 fi
             fi
-            
-            git push "$destination_remote" "$destination_branch"
+        
+            git push "$destination_remote" "merge_mirror:$destination_branch"
         }
         
         # merges $1 into $2 like merge_merge_upwards, but a failed merge doesn't stop the job: it is collected in
-        # $merge_failed (see merge_matrix_report) and the next merge starts clean
+        # $merge_failed (see merge_matrix_report) and the next merge starts clean. "github" is the branch main of the mirror on
+        # github (remote github), e.g. "main -> github" or "github -> main".
         merge_matrix_merge () {
+            if [ "$1" = "github" ] || [ "$2" = "github" ]; then
+                merge_matrix_merge_github "$1" "$2"
+                return 0
+            fi
             if merge_merge_upwards "$1" "$2"; then
                 return 0
             fi
             merge_matrix_failed "$1 -> $2" "$2"
+        }
+        
+        # a merge into or from the mirror on github: not if MERGE_MIRROR_GITHUB is "false" (a warning)
+        merge_matrix_merge_github () {
+            if [ "$1" = "$2" ]; then
+                merge_matrix_failed "$1 -> $2: a merge of github into itself" merge_mirror
+            elif [ "${MERGE_MIRROR_GITHUB}" = "false" ]; then
+                warnings="${warnings}\n- Merge to and from github is disabled: $1 -> $2 skipped."
+            elif [ "$2" = "github" ]; then
+                merge_merge_mirror customers "$1" github main || merge_matrix_failed "$1 -> github" merge_mirror
+            else
+                merge_merge_mirror github main customers "$2" || merge_matrix_failed "github -> $2" merge_mirror
+            fi
         }
         
         # collects a failed merge ($1: label) and resets the merge clone: no merge in progress, and the local destination
@@ -5466,7 +5533,8 @@
             fi
         }
         
-        # the merges of the CI/CD variable MERGE_MATRIX (e.g. into the customer branches), in its order. One merge per line:
+        # the merges of the CI/CD variable MERGE_MATRIX (the major branches, the mirror on github, the customer branches), in
+        # its order. One merge per line:
         #   <source branch> -> <destination branch>
         # "#" starts a comment. A merge after the merges into its source branch gets their changes, too.
         # POSIX sh only: the lib scripts are part of the jobs of all images, not every image has bash.
