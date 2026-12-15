@@ -546,19 +546,9 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
             __METHOD__ . '::' . __LINE__ .' fetch role memberships from db');
-        
-        $select = $this->_getDb()->select()
-            ->distinct()
-            ->from(array('role_accounts' => SQL_TABLE_PREFIX . 'role_accounts'), array('role_id'))
-            ->join(['r' => $this->_backend->getTablePrefix() . $this->_backend->getTableName()], 'role_accounts.role_id = r.id AND r.is_deleted = 0', [])
-            ->where($this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_id') . ' = ?', $accountId) . ' AND ' 
-                . $this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_type') . ' = ?', $type));
-        
-        if ($type === Tinebase_Acl_Rights::ACCOUNT_TYPE_USER && !empty($groupMemberships)) {
-            $select->orWhere($this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_id') . ' IN (?)', $groupMemberships) . ' AND '
-                .  $this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP));
-        }
-        
+
+        $select = $this->_getRoleMembershipsSelect($accountId, $type, $groupMemberships, ['role_id']);
+
         $stmt = $this->_getDb()->query($select);
         
         $memberships = $stmt->fetchAll(Zend_Db::FETCH_COLUMN);
@@ -570,6 +560,58 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
         $this->_classCache[__FUNCTION__][$classCacheId] = $memberships;
         
         return $memberships;
+    }
+
+    /**
+     * the role memberships of a user with their origin - the same query as getRoleMemberships()
+     *
+     * @param string|Tinebase_Model_User $accountId
+     * @return array<string, array<array{type: string, id?: string}>> role id => origins: the user itself
+     *   (type user), a group of the user (type group, id) or added at runtime (type runtime, e.g. by a public route)
+     */
+    public function getRoleMembershipOrigins($accountId): array
+    {
+        $accountId = Tinebase_Model_User::convertUserIdToInt($accountId);
+        $groupMemberships = Tinebase_Group::getInstance()->getGroupMemberships($accountId);
+        $columns = ['role_id', 'account_type', 'account_id'];
+        $type = Tinebase_Acl_Rights::ACCOUNT_TYPE_USER;
+        $select = $this->_getRoleMembershipsSelect($accountId, $type, $groupMemberships, $columns);
+
+        $origins = [];
+        foreach ($this->_getDb()->query($select)->fetchAll(Zend_Db::FETCH_ASSOC) as $row) {
+            $origins[$row['role_id']][] = Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $row['account_type']
+                ? ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP, 'id' => (string)$row['account_id']]
+                : ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER];
+        }
+        foreach (static::$injectRoleMembers[Tinebase_Acl_Rights::ACCOUNT_TYPE_USER][$accountId] ?? [] as $roleId) {
+            $origins[$roleId][] = ['type' => 'runtime'];
+        }
+
+        return $origins;
+    }
+
+    /**
+     * the select of the role memberships of an account - for a user also the ones of its groups
+     */
+    protected function _getRoleMembershipsSelect(
+        $accountId,
+        string $type,
+        ?array $groupMemberships,
+        array $columns
+    ): Zend_Db_Select {
+        $select = $this->_getDb()->select()
+            ->distinct()
+            ->from(array('role_accounts' => SQL_TABLE_PREFIX . 'role_accounts'), $columns)
+            ->join(['r' => $this->_backend->getTablePrefix() . $this->_backend->getTableName()], 'role_accounts.role_id = r.id AND r.is_deleted = 0', [])
+            ->where($this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_id') . ' = ?', $accountId) . ' AND '
+                . $this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_type') . ' = ?', $type));
+
+        if ($type === Tinebase_Acl_Rights::ACCOUNT_TYPE_USER && !empty($groupMemberships)) {
+            $select->orWhere($this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_id') . ' IN (?)', $groupMemberships) . ' AND '
+                .  $this->_getDb()->quoteInto($this->_getDb()->quoteIdentifier('account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP));
+        }
+
+        return $select;
     }
 
     /**
