@@ -339,4 +339,35 @@ class Tinebase_TagsTest extends TestCase
         ));
         $this->_instance->setRights($right);
     }
+
+    public function testSharedTagWithAnyoneRightsAndAnyoneDisabled()
+    {
+        $sharedTag = $this->_instance->createTag(new Tinebase_Model_Tag([
+            'type'  => Tinebase_Model_Tag::TYPE_SHARED,
+            'name'  => 'tagAnyone::shared',
+            'description' => 'this is a shared tag for anyone',
+            'color' => '#009B31',
+        ]));
+        $this->_instance->setRights(new Tinebase_Model_TagRight([
+            'tag_id'        => $sharedTag->getId(),
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE,
+            'account_id'    => 0,
+            'view_right'    => true,
+            'use_right'     => true,
+        ]));
+        $this->_instance->setContexts(['any'], $sharedTag);
+
+        // sclever has no MANAGE_SHARED_TAGS right, she sees the tag only via the anyone right
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        $filter = new Tinebase_Model_TagFilter(['name' => 'tagAnyone::%']);
+        $this->assertCount(1, $this->_instance->searchTags($filter), 'the anyone right should apply');
+
+        Tinebase_Config::getInstance()->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, true);
+        $this->_addCleanup(function (): void {
+            Tinebase_Config::getInstance()->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, false);
+        });
+
+        $message = 'the anyone right should not apply if the anyone account is disabled';
+        $this->assertCount(0, $this->_instance->searchTags($filter), $message);
+    }
 }

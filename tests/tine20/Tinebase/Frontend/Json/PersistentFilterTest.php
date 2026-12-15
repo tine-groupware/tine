@@ -215,6 +215,31 @@ class Tinebase_Frontend_Json_PersistentFilterTest extends TestCase
     }
     
     /**
+     * the read grant of anyone (default of shared favorites) doesn't count if the anyone account is disabled
+     */
+    public function testSharedFilterWithAnyoneDisabled()
+    {
+        $savedFilterData = $this->testSaveSharedFilter();
+        $controller = Tinebase_PersistentFilter::getInstance();
+        $filter = $controller->get($savedFilterData['id']);
+        $sclever = $this->_personas['sclever'];
+        $read = Tinebase_Model_Grants::GRANT_READ;
+        $this->assertTrue($controller->hasGrant($filter, $read, $sclever), 'the anyone grant should apply');
+        $grants = $controller->getGrantsOfAccount($sclever, $filter);
+        $this->assertTrue((bool) $grants->{$read}, 'the anyone grant should apply');
+
+        Tinebase_Config::getInstance()->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, true);
+        $this->_addCleanup(function (): void {
+            Tinebase_Config::getInstance()->set(Tinebase_Config::ANYONE_ACCOUNT_DISABLED, false);
+        });
+
+        $message = 'the anyone grant should not apply if the anyone account is disabled';
+        $this->assertFalse($controller->hasGrant($filter, $read, $sclever), $message);
+        $grants = $controller->getGrantsOfAccount($sclever, $filter);
+        $this->assertFalse((bool) $grants->{$read}, $message);
+    }
+
+    /**
      * testGetSimpleFilter
      */
     public function testGetSimpleFilter()
