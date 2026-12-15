@@ -10,6 +10,7 @@
  */
 
 use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
 
 /**
  * Tests for the public registration endpoints
@@ -533,6 +534,177 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         self::assertSame('Adult', $contact->n_given);
         self::assertEmpty($contact->adr_one_locality);
         self::assertEmpty($contact->tel_cell);
+    }
+
+    /**
+     * a user registers himself with the email address of his account (e.g. logged in to tine): the data of the form
+     * goes into his contact, but not the email address and the names - they belong to the account
+     */
+    public function testPublicApiPostRegistrationSelfRegistrationKeepsAccountData()
+    {
+        [$event] = $this->_createEventWithOptions();
+        [$user, $contact] = $this->_getAccountAndContact();
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), strtolower($user->accountEmailAddress), [
+                'n_given'          => 'Renamed',
+                'n_family'         => 'By Registration',
+                'adr_one_locality' => 'Lübeck',
+            ])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+
+        $updated = $this->_assertAccountDataUnchanged($user, $contact);
+        self::assertSame('Lübeck', $updated->adr_one_locality, 'the other fields are taken over');
+
+        // the registration keeps what was entered
+        $participant = $this->_getRegisterContact($data['id'], 'participant');
+        self::assertSame('Renamed', $participant->n_given);
+        self::assertSame($contact->getId(), $participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+    }
+
+    /**
+     * a user registers someone else with the email address of his account: the account data stays
+     */
+    public function testPublicApiPostRegistrationOnBehalfKeepsAccountDataOfRegistrant()
+    {
+        [$event] = $this->_createEventWithOptions();
+        [$user, $contact] = $this->_getAccountAndContact();
+
+        $body = $this->_getOnBehalfBody($event->getId(), strtolower($user->accountEmailAddress), []);
+        $body['registrantDetails']['adr_one_locality'] = 'Lübeck';
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+
+        $updated = $this->_assertAccountDataUnchanged($user, $contact);
+        self::assertSame('Lübeck', $updated->adr_one_locality);
+
+        $registrant = $this->_getRegisterContact($data['id'], 'registrant');
+        self::assertSame('Parent', $registrant->n_given);
+        self::assertSame($contact->getId(), $registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+    }
+
+    /**
+     * the verified email address is the private one (email_home) of a user: the registration must not try to make it
+     * the email address of the account (failed with "Email address ... not in allowed domains")
+     */
+    public function testPublicApiPostRegistrationWithPrivateEmailOfAccount()
+    {
+        [$event] = $this->_createEventWithOptions();
+        [$user, $contact] = $this->_getAccountAndContact();
+        $privateEmail = $this->_getUniqueEmail('private');
+        $contact->email_home = $privateEmail;
+        $contact = Addressbook_Controller_Contact::getInstance()->update($contact);
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $privateEmail)
+        );
+        self::assertSame(200, $status, print_r($data, true));
+
+        $updated = $this->_assertAccountDataUnchanged($user, $contact);
+        self::assertSame($privateEmail, $updated->email_home);
+
+        $participant = $this->_getRegisterContact($data['id'], 'participant');
+        self::assertSame($privateEmail, $participant->email, 'the registration uses the verified email address');
+        self::assertSame($contact->getId(), $participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+    }
+
+    /**
+     * a contact found by its private email address (email_home) keeps its (business) email address
+     */
+    public function testPublicApiPostRegistrationKeepsEmailOfContactFoundByEmailHome()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $businessEmail = $this->_getUniqueEmail('business');
+        $privateEmail = $this->_getUniqueEmail('private');
+        $existing = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'    => 'Adult',
+            'n_family'   => 'Phpunit',
+            'email'      => $businessEmail,
+            'email_home' => $privateEmail,
+        ]));
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $privateEmail)
+        );
+        self::assertSame(200, $status, print_r($data, true));
+
+        $updated = Addressbook_Controller_Contact::getInstance()->get($existing->getId());
+        self::assertSame($businessEmail, $updated->email);
+        self::assertSame($privateEmail, $updated->email_home);
+        self::assertSame('Hamburg', $updated->adr_one_locality, 'the other fields are taken over');
+
+        $participant = $this->_getRegisterContact($data['id'], 'participant');
+        self::assertSame($privateEmail, $participant->email);
+        self::assertSame($existing->getId(), $participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+    }
+
+    /**
+     * logged in: no double opt-in mail, the link has the token of the email address of the account - marked as such
+     * for the hint in the form
+     */
+    public function testPublicApiPostDoubleOptInOfLoggedInUser()
+    {
+        [$event] = $this->_createEventWithOptions();
+        [$user] = $this->_getAccountAndContact();
+
+        [$status, $data] = $this->_callPublicApi(
+            '/EventManager/registration/doubleOptIn/' . $event->getId(),
+            ['email' => 'someone.else@example.org'],
+            fn() => EventManager_Controller_Registration::getInstance()->publicApiPostDoubleOptIn($event->getId())
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertMatchesRegularExpression(
+            '#^/EventManager/view/event/' . $event->getId() . '/registration/[^/]+$#',
+            (string) ($data[0] ?? ''),
+            print_r($data, true)
+        );
+
+        $claims = JWT::decode(
+            basename($data[0]),
+            new Key(EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256')
+        );
+        self::assertSame(strtolower($user->accountEmailAddress), $claims->email);
+        self::assertTrue($claims->userAccount);
+    }
+
+    /**
+     * @return array [the full user of the test user, his contact]
+     */
+    protected function _getAccountAndContact(): array
+    {
+        $user = Tinebase_User::getInstance()->getFullUserById(Tinebase_Core::getUser()->getId());
+        if (empty($user->accountEmailAddress)) {
+            self::markTestSkipped('the test user has no email address');
+        }
+        return [$user, Addressbook_Controller_Contact::getInstance()->getContactByUserId($user->getId(), true)];
+    }
+
+    protected function _assertAccountDataUnchanged(
+        Tinebase_Model_FullUser $user,
+        Addressbook_Model_Contact $contact
+    ): Addressbook_Model_Contact {
+        $updated = Addressbook_Controller_Contact::getInstance()->get($contact->getId());
+        foreach (Addressbook_Model_Contact::getManageAccountFields() as $field) {
+            // (string): the matrix id (custom field) is null or '' depending on how the contact was fetched
+            self::assertSame(
+                (string) $contact->{$field},
+                (string) $updated->{$field},
+                $field . ' of the contact changed'
+            );
+        }
+
+        $updatedUser = Tinebase_User::getInstance()->getFullUserById($user->getId());
+        $accountFields = [
+            'accountEmailAddress', 'accountFirstName', 'accountLastName', 'accountFullName', 'accountDisplayName',
+        ];
+        foreach ($accountFields as $field) {
+            self::assertSame($user->{$field}, $updatedUser->{$field}, $field . ' of the account changed');
+        }
+        return $updated;
     }
 
     public function testEventSaveKeepsAllowedContactFieldsOnly()

@@ -656,6 +656,16 @@ msgstr ""
 msgid "Person"
 msgstr ""
 
+msgid "This is the email address of your user account. To register with another email address, please log out and request a registration link for it."
+msgstr ""
+
+msgid "This is the email address you confirmed. To register with another email address, please request a new registration link for it."
+msgstr ""
+
+#, python-brace-format
+msgid "You register with the email address {email}."
+msgstr ""
+
 msgid "I (Participant)"
 msgstr ""
 

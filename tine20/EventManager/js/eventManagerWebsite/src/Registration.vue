@@ -56,6 +56,9 @@
             <span class="chevron" :class="{ rotated: !isOpenParticipant }">▼</span>
           </h4>
           <b-collapse id="collapse-1" v-model="isOpenParticipant">
+            <div v-if="showParticipantEmailNotice" class="alert alert-info verified-email-notice">
+              {{ verifiedEmailNotice }}
+            </div>
             <template v-for="fieldName in visibleParticipantContactFields" :key="fieldName">
               <b-form-group
                 label-cols-sm="4"
@@ -69,11 +72,15 @@
                   :is="contactFieldConfig[fieldName]?.component || BFormInput"
                   v-model="contactDetails[fieldName]"
                   v-bind="contactFieldConfig[fieldName]?.props?.()"
+                  :readonly="fieldName === 'email' && isParticipantEmailVerified"
                   @change="fieldName === 'email' && checkSameEmailAsRegistrant()"
                   :class="{
                     'required-field-error': effectiveRequiredParticipantFields.includes(fieldName) && validationErrors.includes(fieldName)
                   }"
                 />
+                <small v-if="fieldName === 'email' && isParticipantEmailVerified" class="text-muted">
+                  {{ verifiedEmailHint }}
+                </small>
               </b-form-group>
             </template>
             <b-form-group
@@ -110,6 +117,9 @@
                 <span class="chevron" :class="{ rotated: !isOpenRegistrant }">▼</span>
               </h4>
               <b-collapse id="collapse-3" v-model="isOpenRegistrant">
+                <div v-if="showRegistrantEmailNotice" class="alert alert-info verified-email-notice">
+                  {{ verifiedEmailNotice }}
+                </div>
                 <div
                   v-if="mustBeGuardian"
                   class="mb-4"
@@ -137,13 +147,16 @@
                       :is="contactFieldConfig[fieldName]?.component || BFormInput"
                       v-model="registrantDetails[fieldName]"
                       v-bind="contactFieldConfig[fieldName]?.props?.()"
-                      :readonly="fieldName === 'email' && isGuardianConsentFlow"
+                      :readonly="fieldName === 'email' && (isGuardianConsentFlow || isRegistrantEmailVerified)"
                       @change="fieldName === 'email' && checkSameEmailAsRegistrant()"
                       :class="{
                         'required-field-error': effectiveRequiredRegistrantFields.includes(fieldName)
                         && validationErrors.includes('registrant.' + fieldName)
                       }"
                     />
+                    <small v-if="fieldName === 'email' && isRegistrantEmailVerified" class="text-muted">
+                      {{ verifiedEmailHint }}
+                    </small>
                   </b-form-group>
                 </template>
               </b-collapse>
@@ -339,7 +352,7 @@
 import {computed, ref, reactive, watch, onMounted} from 'vue';
 import {useFormatMessage} from './index.es6';
 import { handleExpiredLink } from './expiredLink';
-import { getToken, getConsentToken, clearConsentToken } from './publicToken';
+import { getToken, getTokenClaims, getConsentToken, clearConsentToken } from './publicToken';
 import EventNotFound from './EventNotFound.vue';
 const { formatMessage } = useFormatMessage();
 
@@ -408,6 +421,43 @@ const requiredRegistrantContactFields = ref([]);
 
 const toBool = (v) => v === true || v === 1 || v === '1' || v === 'true';
 const isGuardianConsentFlow = computed(() => !!consentToken.value);
+
+// the email address of the token (confirmed with the double opt-in, or the one of the account of the logged in user):
+// the server takes no other for the person registering, so it is read only (the guardian link has its own)
+const tokenClaims = computed(() => getTokenClaims(getToken(route)));
+const verifiedEmail = computed(() => String(tokenClaims.value.email || '').trim().toLowerCase());
+const isParticipantEmailVerified = computed(
+  () => !!verifiedEmail.value && !isRegistrant.value && !isGuardianConsentFlow.value
+);
+const isRegistrantEmailVerified = computed(() => !!verifiedEmail.value && !isGuardianConsentFlow.value);
+const verifiedEmailHint = computed(() => (tokenClaims.value.userAccount
+  ? formatMessage('This is the email address of your user account. To register with another email address, please log out and request a registration link for it.')
+  : formatMessage('This is the email address you confirmed. To register with another email address, please request a new registration link for it.')
+));
+// the event doesn't ask for the email address (contact fields of the event): the registration uses the verified one
+// anyway, so tell which
+const verifiedEmailNotice = computed(() => `${formatMessage('You register with the email address {email}.', { email: verifiedEmail.value })} ${verifiedEmailHint.value}`);
+const showParticipantEmailNotice = computed(
+  () => isParticipantEmailVerified.value && !visibleParticipantContactFields.value.includes('email')
+);
+const showRegistrantEmailNotice = computed(
+  () => isRegistrantEmailVerified.value && !visibleRegistrantContactFields.value.includes('email')
+);
+
+const applyVerifiedEmail = () => {
+  if (!verifiedEmail.value || isGuardianConsentFlow.value) {
+    return;
+  }
+  if (isRegistrant.value) {
+    // the participant is someone else - never with the address of the person registering
+    if ((contactDetails.value.email || '').trim().toLowerCase() === verifiedEmail.value) {
+      contactDetails.value.email = '';
+    }
+    registrantDetails.value.email = verifiedEmail.value;
+  } else {
+    contactDetails.value.email = verifiedEmail.value;
+  }
+};
 
 const showWelcomeBack = computed(() =>
   isAlreadyRegistered.value && !isPreview.value && !isGuardianConsentFlow.value
@@ -823,6 +873,7 @@ const initializeFormForScenario = async (scenario, participantId) => {
       await handleEditExistingRegistration(participantId);
       break;
   }
+  applyVerifiedEmail();
 };
 
 const resetFormState = () => {
@@ -1394,6 +1445,9 @@ watch(isRegistrant, (onBehalf, wasOnBehalf) => {
     : prefillParticipant(accountOwner.value);
   validationErrors.value = [];
 });
+
+// after the watcher above: the address of the token moves with the person registering
+watch(isRegistrant, () => applyVerifiedEmail());
 
 watch([() => parentEmail.value, () => contactDetails.value.email], () => {
   if (!showParentEmailField.value) return;
@@ -1982,7 +2036,8 @@ onMounted(async () => {
   let initialParticipantId;
 
    if (!newProfileFromUrl) {
-     initialParticipantId = participantIdFromUrl ?? accountOwner.value.id;
+     // no account owner for an email address without registrations yet
+     initialParticipantId = participantIdFromUrl ?? accountOwner.value?.id;
    }
 
    if (participantIdFromUrl) {

@@ -5,6 +5,7 @@ msgstr ""
 "PO-Revision-Date: 2008-07-29 21:14+0100\n"
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
+"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -659,6 +660,16 @@ msgstr "Ms"
 
 msgid "Person"
 msgstr "Person"
+
+msgid "This is the email address of your user account. To register with another email address, please log out and request a registration link for it."
+msgstr "This is the email address of your user account. To register with another email address, please log out and request a registration link for it."
+
+msgid "This is the email address you confirmed. To register with another email address, please request a new registration link for it."
+msgstr "This is the email address you confirmed. To register with another email address, please request a new registration link for it."
+
+#, python-brace-format
+msgid "You register with the email address {email}."
+msgstr "You register with the email address {email}."
 
 msgid "I (Participant)"
 msgstr "I (Participant)"
