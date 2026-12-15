@@ -21,16 +21,16 @@
     - git config merge.pofile.driver "${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge-po-files %A %O %B"
     - git config merge.pofile.recursive "binary"
     - git remote add customers https://gitlab.metaways.net/tine20/tine20.git
+    # customers is the same repo as origin: after a fetch of customers/<branch> (e.g. by merge_merge_mirror),
+    # "git checkout <branch>" would match two remote branches and fail
+    - git config checkout.defaultRemote origin
     - git remote add github https://github.com/tine-groupware/tine.git
     - cd ${CI_BUILDS_DIR}/merge/tine20
-    
-# todo move custom merge to .abstract.merge and then delete this job
-.abstract.merge_on_source_image:
-  extends: .abstract.merge
 
-include:
-  - local: '/ci/gitlab-ci/custom_merge_jobs.yml'
-
+# the only merge job: merges the merge matrix, the CI/CD variable MERGE_MATRIX - nothing else. It has all merges: the
+# major branches, the mirror on github ("main -> github", "github -> main") and the customer branches, see
+# merge_matrix_merge_variable. It is a CI/CD variable, not a file: the repo is mirrored to github (customer branch
+# names). A failed merge doesn't stop the others; the job fails at the end if one failed.
 merge:
   stage: merge1
   extends: .abstract.merge
@@ -38,22 +38,14 @@ merge:
   # and 2025.11) ran in parallel and raced on their pushes - the slower one failed with "cannot lock ref"
   resource_group: merge
   script:
-    - merge_merge_upwards $TINE_VERSION_LTS $TINE_VERSION_BE
+    - merge_failed=""
     - |
-      if [ "${TINE_VERSION_BETA}" != "" ];then
-        merge_merge_upwards $TINE_VERSION_BE $TINE_VERSION_BETA
-        merge_merge_upwards $TINE_VERSION_BETA $TINE_VERSION_NEXT
+      if [ "${MERGE_MATRIX}" != "" ]; then
+        merge_matrix_merge_variable
       else
-        merge_merge_upwards $TINE_VERSION_BE $TINE_VERSION_NEXT
+        warnings="${warnings}\n- MERGE_MATRIX is not set: nothing to merge."
       fi
-    - |
-      if [ "${MERGE_MIRROR_GITHUB}" == "false" ];then
-        warnings="${warnings}\n- Merge to and from github is disabled."
-      else
-        merge_merge_mirror customers $TINE_VERSION_NEXT github main
-        merge_merge_mirror github main customers $TINE_VERSION_NEXT
-      fi
-    - merge_trigger_next
+    - merge_matrix_report
     - |
       if [ "${warnings}" != "" ]; then
         printf "warnings: ${warnings}"
