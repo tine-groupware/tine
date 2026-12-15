@@ -9,7 +9,7 @@
  */
 
 use \Psr\Http\Message\ResponseInterface;
-use \Zend\HttpHandlerRunner\Emitter\EmitterInterface;
+use \Laminas\HttpHandlerRunner\Emitter\EmitterInterface;
 
 /**
  * Test helper Emitter
