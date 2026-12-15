@@ -887,6 +887,10 @@ abstract class Tinebase_Controller_Record_Abstract
     {
         if ($_record->has('container_id') && empty($_record->container_id)) {
             $configuration = $_record->getConfiguration();
+            if ($configuration?->hasDelegateAclContainerFallback() && $configuration->isAclDelegated($_record)) {
+                // a record with delegate has no container (see Tinebase_ModelConfiguration::isAclDelegated())
+                return;
+            }
             if ($configuration && ! $configuration->hasPersonalContainer) {
                 // as model has no personal containers, we can't use that as default container
                 throw new Tinebase_Exception_SystemGeneric('Container must be given');
@@ -1385,6 +1389,13 @@ abstract class Tinebase_Controller_Record_Abstract
     protected function _increaseContainerContentSequence(Tinebase_Record_Interface $record, $action = null)
     {
         if ($record->has('container_id')) {
+            if (
+                $record::getConfiguration()?->hasDelegateAclContainerFallback()
+                && empty($record->container_id)
+            ) {
+                // a record with delegate has no container (see Tinebase_ModelConfiguration::isAclDelegated())
+                return;
+            }
             Tinebase_Container::getInstance()->increaseContentSequence($record->container_id, $action, $record->getId());
         }
     }
@@ -2822,10 +2833,11 @@ abstract class Tinebase_Controller_Record_Abstract
             return true;
         }
 
-        if (($mc = $_record->getConfiguration()) && $mc->delegateAclField) {
+        // a record without delegate of a model with container fallback has the grants of its container
+        if (($mc = $_record->getConfiguration()) && $mc->isAclDelegated($_record)) {
             return $this->_checkDelegatedGrant($_record, $_action, $_throw, $_errorMessage, $_oldRecord);
         }
-        
+
         if (! is_object(Tinebase_Core::getUser())) {
             throw new Tinebase_Exception_AccessDenied('User object required to check grants');
         }

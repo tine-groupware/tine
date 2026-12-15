@@ -23,6 +23,14 @@ use Tinebase_ModelConfiguration_Const as TMCC;
  *
  * (<refModelField> = 'A' AND <field> IN (<ids of A the controller of A returns>)) OR (<refModelField> = 'B' AND ...)
  *
+ * A model with container fallback (Tinebase_ModelConfiguration::hasDelegateAclContainerFallback()) also gets its
+ * records without delegate in a container with the required grants:
+ *
+ * ... OR (<container> IN (<containers with the required grants>) AND <field> is empty)
+ *
+ * The filter works on the table of the model (option tablename, e.g. the joined table of a nested delegation, see
+ * Tinebase_Model_Filter_DelegatedAcl).
+ *
  * @package     Tinebase
  * @subpackage  Filter
  */
@@ -66,9 +74,8 @@ class Tinebase_Model_Filter_DelegatedAclDynamic extends Tinebase_Model_Filter_Ab
         $mc = $model::getConfiguration();
         $refModelField = $mc->getFields()[$this->_field][TMCC::CONFIG][TMCC::REF_MODEL_FIELD];
         $db = $_backend->getAdapter();
-        $quotedRefModelField = $db->quoteIdentifier(
-            ($this->_options['tablename'] ?? $_backend->getTableName()) . '.' . $refModelField
-        );
+        $tableName = $this->_options['tablename'] ?? $_backend->getTableName();
+        $quotedRefModelField = $db->quoteIdentifier($tableName . '.' . $refModelField);
         $quotedField = $this->_getQuotedFieldName($_backend);
 
         $conditions = [];
@@ -83,8 +90,45 @@ class Tinebase_Model_Filter_DelegatedAclDynamic extends Tinebase_Model_Filter_Ab
             $conditions[] = '(' . $db->quoteInto($quotedRefModelField . ' = ?', $refModel) . ' AND ' .
                 $db->quoteInto($quotedField . ' IN (?)', $ids) . ')';
         }
+        if ($mc->hasDelegateAclContainerFallback()) {
+            $condition = $this->_getContainerCondition(
+                $db,
+                $model,
+                $tableName . '.' . $mc->getContainerProperty(),
+                $quotedField
+            );
+            if (null !== $condition) {
+                $conditions[] = $condition;
+            }
+        }
 
-        $_select->where(empty($conditions) ? '1 = 0' : implode(' OR ', $conditions));
+        $_select->where(empty($conditions) ? '1 = 0' : '(' . implode(' OR ', $conditions) . ')');
+    }
+
+    /**
+     * records without delegate in a container with the required grants (container fallback), null: no container
+     */
+    protected function _getContainerCondition(
+        Zend_Db_Adapter_Abstract $db,
+        string $model,
+        string $containerField,
+        string $quotedField
+    ): ?string {
+        $user = Tinebase_Core::getUser();
+        if (!$user instanceof Tinebase_Model_User) {
+            return null;
+        }
+        $containerIds = Tinebase_Container::getInstance()->getContainerByACL(
+            $user,
+            $model,
+            $this->_requiredGrants,
+            true
+        );
+        if (empty($containerIds)) {
+            return null;
+        }
+        return '(' . $db->quoteInto($db->quoteIdentifier($containerField) . ' IN (?)', $containerIds) . ' AND (' .
+            $quotedField . ' IS NULL OR ' . $quotedField . " = ''))";
     }
 
     protected function _setOptions(array $_options)

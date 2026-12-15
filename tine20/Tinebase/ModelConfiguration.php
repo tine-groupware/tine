@@ -2080,6 +2080,28 @@ class Tinebase_ModelConfiguration extends Tinebase_ModelConfiguration_Const
     }
 
     /**
+     * a model with a container and a dynamic delegate acl field: a record with a delegate has the acl of its
+     * delegate, a record without one the acl of its container (e.g. forms of an app in a folder and forms of an
+     * event)
+     */
+    public function hasDelegateAclContainerFallback(): bool
+    {
+        return $this->isDelegateAclFieldDynamic() && (bool)$this->getContainerProperty();
+    }
+
+    /**
+     * whether the acl of $record is delegated - always for a delegate acl field, except for a record without
+     * delegate of a model with container fallback (see hasDelegateAclContainerFallback())
+     */
+    public function isAclDelegated(Tinebase_Record_Interface $record): bool
+    {
+        if (!$this->_delegateAclField) {
+            return false;
+        }
+        return !$this->hasDelegateAclContainerFallback() || !empty($record->{$this->_delegateAclField});
+    }
+
+    /**
      * returns the models the acl can be delegated to by a dynamic delegate acl field
      *
      * @return string[]
