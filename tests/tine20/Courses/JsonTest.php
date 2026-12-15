@@ -184,6 +184,29 @@ class Courses_JsonTest extends TestCase
     }
     
     /**
+     * TestCase::setUp() resets Admin_Controller_User when the email user plugins changed (_clearEmailUserConfig()).
+     * The course controller uses the current instance, which has the confirmation of the user deletion - not the
+     * one it got when it was created.
+     */
+    public function testDeleteCourseAfterResetOfTheUserController()
+    {
+        Courses_Controller_Course::destroyInstance();
+        $courseData = $this->_saveCourse(['members' => [
+            ['id' => $this->_personas['sclever']->getId()],
+        ]]);
+
+        // the instance the course controller got is replaced by a new one, e.g. by TestCase::setUp() of a next test
+        Admin_Controller_User::getInstance()->setRequestContext([]);
+        Admin_Controller_User::destroyInstance();
+
+        // sets the confirmation on the new instance
+        $this->_json->deleteCourses($courseData['id']);
+
+        $this->expectException(Tinebase_Exception_NotFound::class);
+        Courses_Controller_Course::getInstance()->get($courseData['id']);
+    }
+
+    /**
      * try to get a Course
      */
     public function testGetCourse()
