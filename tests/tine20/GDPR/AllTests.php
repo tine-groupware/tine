@@ -24,6 +24,7 @@ class GDPR_AllTests
         $suite->addTestSuite(GDPR_Controller_DataProvenanceTest::class);
         $suite->addTestSuite(GDPR_Frontend_JsonTest::class);
         $suite->addTestSuite(GDPR_Model_DataProvenanceTest::class);
+        $suite->addTestSuite(GDPR_PublicRouteRoleTest::class);
 
         return $suite;
     }

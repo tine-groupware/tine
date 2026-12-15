@@ -50,6 +50,12 @@ class GDPR_Config extends Tinebase_Config_Abstract
     const COMMERCIAL_REGISTRY = 'commercialRegistry';
     const VAT_ID = 'vatId';
 
+    /**
+     * the role of the anonymous user on the public GDPR routes (registration and consent management): its grants on
+     * the subscription container are what these pages may do there
+     */
+    public const PUBLIC_ROLE_NAME = 'Public: GDPR registration';
+
 
     /**
      * (non-PHPdoc)

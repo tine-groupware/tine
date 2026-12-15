@@ -328,11 +328,14 @@ class Tinebase_Expressive_RouteHandler
         }
 
         Tinebase_Acl_Roles::getInstance()->injectRoleMemberships($this->_publicUserRolesIds, $currentUser->getId());
+        // the grants of the user cached in this request don't include the roles of the route
+        Tinebase_Container::getInstance()->resetClassCache();
     }
 
     public function unsetPublicRoles()
     {
         if (null === $this->_publicUserRoles) return;
         Tinebase_Acl_Roles::getInstance()->unInjectRoleMemberships(Tinebase_Core::getUser()->getId());
+        Tinebase_Container::getInstance()->resetClassCache();
     }
 }

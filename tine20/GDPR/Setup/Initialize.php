@@ -6,7 +6,7 @@
  * @subpackage  Setup
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2018-2021 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2018-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -176,6 +176,20 @@ class GDPR_Setup_Initialize extends Setup_Initialize
         ]));
 
         GDPR_Config::getInstance()->set(GDPR_Config::DEFAULT_ADB_CONTACT_DATA_PROVENANCE, $dP->getId());
+    }
+
+    /**
+     * the role of the anonymous user on the public GDPR routes: it must exist before the first public request, the
+     * route resolves its roles before the request is handled (the subscription container gets its grants when it is
+     * created)
+     */
+    protected function _initializePublicRole()
+    {
+        if (Tinebase_Core::isReplica()) {
+            return;
+        }
+
+        GDPR_Controller::getInstance()->getPublicRole();
     }
 
     /**
