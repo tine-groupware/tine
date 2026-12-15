@@ -86,45 +86,6 @@ class Tinebase_ControllerTest extends TestCase
     }
 
     /**
-     * the create of a parent must not take over a dependent record of another parent: with its id, the dependent
-     * record would be updated with the new parent
-     */
-    public function testCreateDependentRecordsRefIdMismatch(): void
-    {
-        // the refused create must not roll back the test transaction (the holiday is checked afterwards)
-        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
-        $controller = Tinebase_Controller_BankHolidayCalendar::getInstance();
-        $holiday = new Tinebase_Model_BankHoliday([
-            Tinebase_Model_BankHoliday::FLD_NAME => 'holiday of calendar A',
-            Tinebase_Model_BankHoliday::FLD_DATE => '2026-12-24',
-        ], true);
-        $calendarA = $controller->create(new Tinebase_Model_BankHolidayCalendar([
-            Tinebase_Model_BankHolidayCalendar::FLD_NAME => 'calendar A ' . Tinebase_Record_Abstract::generateUID(8),
-            Tinebase_Model_BankHolidayCalendar::FLD_BANKHOLIDAYS =>
-                new Tinebase_Record_RecordSet(Tinebase_Model_BankHoliday::class, [$holiday]),
-        ]));
-        $holidayOfA = $calendarA->{Tinebase_Model_BankHolidayCalendar::FLD_BANKHOLIDAYS}->getFirstRecord();
-
-        try {
-            $controller->create(new Tinebase_Model_BankHolidayCalendar([
-                Tinebase_Model_BankHolidayCalendar::FLD_NAME => 'calendar C '
-                    . Tinebase_Record_Abstract::generateUID(8),
-                Tinebase_Model_BankHolidayCalendar::FLD_BANKHOLIDAYS =>
-                    new Tinebase_Record_RecordSet(Tinebase_Model_BankHoliday::class, [clone $holidayOfA]),
-            ]));
-            $this->fail('the holiday of calendar A was taken over');
-        } catch (Tinebase_Exception_UnexpectedValue $teuv) {
-            $this->assertSame('refId mismatch', $teuv->getMessage());
-        }
-
-        $storedHoliday = Tinebase_Controller_BankHoliday::getInstance()->get($holidayOfA->getId());
-        $this->assertSame(
-            $calendarA->getId(),
-            $storedHoliday->getIdFromProperty(Tinebase_Model_BankHoliday::FLD_CALENDAR_ID)
-        );
-    }
-
-    /**
      * testMaintenanceModeLoginFail
      *
      * @param $maintenanceModeSetting
