@@ -4,7 +4,7 @@
  *
  * @package     Sales
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2021 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
  */
 
@@ -951,5 +951,30 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->assertEquals(5, $taxRate5['tax_rate']);
         $this->assertEquals(626.32, $taxRate5['net_amount']);
         $this->assertEquals(657.63, $taxRate5['gross_amount']);
+    }
+
+    /**
+     * a search finds an invoice whose debitor is gone when it converts the invoice to JSON: another request deleted the
+     * invoice meanwhile (the search read the invoice before that delete was committed). The search doesn't fail, the
+     * invoice gets no grants
+     */
+    public function testSearchInvoiceWhoseDebitorIsGone(): void
+    {
+        $invoice = $this->_createInvoice();
+        $invoices = Sales_Controller_Document_Invoice::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Sales_Model_Document_Invoice::class, [
+                ['field' => 'id', 'operator' => 'equals', 'value' => $invoice->getId()],
+            ])
+        );
+        $this->assertCount(1, $invoices);
+        Sales_Controller_Document_Debitor::getInstance()->getBackend()->delete(
+            $invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_DEBITOR_ID)
+        );
+        Tinebase_Record_Expander_DataRequest::clearCache();
+
+        $result = Tinebase_Convert_Factory::factory($invoices->getFirstRecord())->fromTine20RecordSet($invoices);
+        $this->assertCount(1, $result);
+        $this->assertEmpty($result[0][Sales_Model_Document_Invoice::FLD_DEBITOR_ID]);
+        $this->assertEmpty($result[0][Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS] ?? null);
     }
 }
