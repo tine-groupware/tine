@@ -28,6 +28,6 @@ class Courses_AllTests
 
     public static function estimatedRunTime()
     {
-        return 60;
+        return 70;
     }
 }

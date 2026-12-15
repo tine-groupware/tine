@@ -21,4 +21,9 @@ class EventManager_AllTests
         }
         return $suite;
     }
+
+    public static function estimatedRunTime()
+    {
+        return 320;
+    }
 }
