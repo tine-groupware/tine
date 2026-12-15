@@ -33,6 +33,10 @@
 include:
   - local: '/ci/gitlab-ci/custom_merge_jobs.yml'
 
+# merges the whole merge matrix, in this order: the major branches, the mirror on github, then the merges of the CI/CD
+# variable MERGE_MATRIX (e.g. into the customer branches, see merge_matrix_merge_variable). The customer merges are a
+# CI/CD variable, not a file: the repo is mirrored to github. A failed merge doesn't stop the others; the job fails at
+# the end if one failed.
 merge:
   stage: merge1
   extends: .abstract.merge
@@ -40,22 +44,32 @@ merge:
   # and 2025.11) ran in parallel and raced on their pushes - the slower one failed with "cannot lock ref"
   resource_group: merge
   script:
-    - merge_merge_upwards $TINE_VERSION_LTS $TINE_VERSION_BE
+    - merge_failed=""
+    - merge_matrix_merge $TINE_VERSION_LTS $TINE_VERSION_BE
     - |
       if [ "${TINE_VERSION_BETA}" != "" ];then
-        merge_merge_upwards $TINE_VERSION_BE $TINE_VERSION_BETA
-        merge_merge_upwards $TINE_VERSION_BETA $TINE_VERSION_NEXT
+        merge_matrix_merge $TINE_VERSION_BE $TINE_VERSION_BETA
+        merge_matrix_merge $TINE_VERSION_BETA $TINE_VERSION_NEXT
       else
-        merge_merge_upwards $TINE_VERSION_BE $TINE_VERSION_NEXT
+        merge_matrix_merge $TINE_VERSION_BE $TINE_VERSION_NEXT
       fi
     - |
       if [ "${MERGE_MIRROR_GITHUB}" == "false" ];then
         warnings="${warnings}\n- Merge to and from github is disabled."
       else
-        merge_merge_mirror customers $TINE_VERSION_NEXT github main
-        merge_merge_mirror github main customers $TINE_VERSION_NEXT
+        merge_merge_mirror customers $TINE_VERSION_NEXT github main \
+          || merge_matrix_failed "$TINE_VERSION_NEXT -> github main" main
+        merge_merge_mirror github main customers $TINE_VERSION_NEXT \
+          || merge_matrix_failed "github main -> $TINE_VERSION_NEXT" $TINE_VERSION_NEXT
       fi
-    - merge_trigger_next
+    - |
+      if [ "${MERGE_MATRIX}" != "" ]; then
+        merge_matrix_merge_variable
+      else
+        # until MERGE_MATRIX is set up: trigger the old custom merge jobs of the customer branches (MERGE_MAP)
+        merge_trigger_next
+      fi
+    - merge_matrix_report
     - |
       if [ "${warnings}" != "" ]; then
         printf "warnings: ${warnings}"
