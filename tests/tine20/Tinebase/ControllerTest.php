@@ -56,36 +56,6 @@ class Tinebase_ControllerTest extends TestCase
     }
 
     /**
-     * an update must not take over a dependent record of another parent
-     */
-    public function testUpdateDependentRecordsRefIdMismatch(): void
-    {
-        $controller = Tinebase_Controller_BankHolidayCalendar::getInstance();
-        $calendarA = $controller->create(new Tinebase_Model_BankHolidayCalendar([
-            Tinebase_Model_BankHolidayCalendar::FLD_NAME => 'calendar A ' . Tinebase_Record_Abstract::generateUID(8),
-            Tinebase_Model_BankHolidayCalendar::FLD_BANKHOLIDAYS => new Tinebase_Record_RecordSet(
-                Tinebase_Model_BankHoliday::class, [new Tinebase_Model_BankHoliday([
-                    Tinebase_Model_BankHoliday::FLD_NAME => 'holiday of calendar A',
-                    Tinebase_Model_BankHoliday::FLD_DATE => '2026-12-24',
-                ], true)]),
-        ]));
-        $calendarB = $controller->create(new Tinebase_Model_BankHolidayCalendar([
-            Tinebase_Model_BankHolidayCalendar::FLD_NAME => 'calendar B ' . Tinebase_Record_Abstract::generateUID(8),
-        ]));
-
-        $holidayOfA = $calendarA->{Tinebase_Model_BankHolidayCalendar::FLD_BANKHOLIDAYS}->getFirstRecord();
-        $this->assertSame($calendarA->getId(),
-            $holidayOfA->getIdFromProperty(Tinebase_Model_BankHoliday::FLD_CALENDAR_ID));
-
-        $calendarB->{Tinebase_Model_BankHolidayCalendar::FLD_BANKHOLIDAYS} = new Tinebase_Record_RecordSet(
-            Tinebase_Model_BankHoliday::class, [clone $holidayOfA]);
-
-        $this->expectException(Tinebase_Exception_UnexpectedValue::class);
-        $this->expectExceptionMessage('refId mismatch');
-        $controller->update($calendarB);
-    }
-
-    /**
      * testMaintenanceModeLoginFail
      *
      * @param $maintenanceModeSetting

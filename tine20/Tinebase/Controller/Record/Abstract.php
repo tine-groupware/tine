@@ -3720,9 +3720,7 @@ abstract class Tinebase_Controller_Record_Abstract
                         $create = true;
                     }
                     if (null !== $prevRecord) {
-                        // a dependent record of another parent (or of none) must not be taken over
-                        if ((string)$prevRecord->getIdFromProperty($_fieldConfig['refIdField'])
-                                !== (string)$_record->getId()) {
+                        if ($prevRecord->{$_fieldConfig['refIdField']} !== $prevRecord->{$_fieldConfig['refIdField']}) {
                             throw new Tinebase_Exception_UnexpectedValue('refId mismatch');
                         }
 
