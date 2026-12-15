@@ -13,9 +13,9 @@ declare(strict_types=1);
  */
 
 /**
- * the rows of the exports of a form of the app: the answers (one row per response, one column per question) and the
- * evaluation of the answers (Forms_Controller_Evaluation) - the rows are built here instead of iterating the forms of
- * the filter
+ * the rows of the exports of a form of the app: the answers (one row per response, one column per question, written
+ * chunk by chunk of the responses) and the evaluation of the answers (Forms_Controller_Evaluation) - the rows are built
+ * here instead of iterating the forms of the filter
  *
  * @package     Forms
  * @subpackage  Export
@@ -55,23 +55,15 @@ trait Forms_Export_AnswersTrait
     }
 
     /**
-     * the responses of the form (oldest first) with their answers - Forms checks no access for responses, the grant of
-     * the form is checked (_getExportForm())
+     * writes the header of the answers (received, from, language, one column per question) and returns the writer of
+     * the rows of a chunk of responses (one row per response) for Forms_Controller_Evaluation::walkResponses() /
+     * evaluate(): the rows are written chunk by chunk - Forms checks no access for responses, the grant of the form
+     * is checked (_getExportForm())
+     *
+     * @return callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void
      */
-    protected function _getExportResponses(Forms_Model_Form $form): Tinebase_Record_RecordSet
+    protected function _startAnswerRows(Forms_Model_Form $form, string $language): callable
     {
-        return Forms_Controller_Evaluation::getInstance()->getResponses($form);
-    }
-
-    /**
-     * @return array<int, array<int, string|int|float>> the header first (received, from, language, one column per
-     *  question), then one row per response
-     */
-    protected function _getAnswerRows(
-        Forms_Model_Form $form,
-        Tinebase_Record_RecordSet $responses,
-        string $language
-    ): array {
         $items = array_values(array_filter(
             $form->{Forms_Model_Form::FLD_ITEMS}->asArray(),
             fn(Forms_Model_FormItem $item) => $item->expectsAnswer()
@@ -87,43 +79,46 @@ trait Forms_Export_AnswersTrait
         foreach ($items as $item) {
             $header[] = Forms_Controller::getLocalizedText($item->{Forms_Model_FormItem::FLD_LABEL}, $language);
         }
+        $this->_writeRows([$header], true);
 
-        $rows = [$header];
         $responseController = Forms_Controller_FormResponse::getInstance();
-        foreach ($responses as $response) {
-            // in the language of the response the texts at the time of answering
-            $values = [];
-            foreach ($responseController->getAnswerList($response, $language, true, $form) as $answer) {
-                $values[$answer['item_id']] = Forms_Model_FormItem::TYPE_NUMBER === $answer['type']
-                    && is_numeric($answer['value'])
-                        ? $answer['value'] + 0
-                        : $answer['value'];
-            }
+        return function (Tinebase_Record_RecordSet $responses) use ($form, $items, $language, $responseController) {
+            $rows = [];
+            foreach ($responses as $response) {
+                // in the language of the response the texts at the time of answering
+                $values = [];
+                foreach ($responseController->getAnswerList($response, $language, true, $form) as $answer) {
+                    $values[$answer['item_id']] = Forms_Model_FormItem::TYPE_NUMBER === $answer['type']
+                        && is_numeric($answer['value'])
+                            ? $answer['value'] + 0
+                            : $answer['value'];
+                }
 
-            $row = [
-                $this->_dateTimeToString($response->creation_time),
-                $this->_senderToString($response->created_by),
-                $this->_languageToString($response->{Forms_Model_FormResponse::FLD_LANGUAGE}),
-            ];
-            foreach ($items as $item) {
-                $row[] = $values[$item->getId()] ?? '';
+                $row = [
+                    $this->_dateTimeToString($response->creation_time),
+                    $this->_senderToString($response->created_by),
+                    $this->_languageToString($response->{Forms_Model_FormResponse::FLD_LANGUAGE}),
+                ];
+                foreach ($items as $item) {
+                    $row[] = $values[$item->getId()] ?? '';
+                }
+                $rows[] = $row;
             }
-            $rows[] = $row;
-        }
-        return $rows;
+            $this->_writeRows($rows);
+        };
     }
 
     /**
+     * @param array $evaluation of Forms_Controller_Evaluation::evaluate()
      * @return array<int, array<int, string|int|float>> the header first (question, answer, count, percent, value),
-     *  the number of responses, then per question the number of its answers and the rows of its evaluation
+     *  the number of responses, then per question the number of its answers and the rows of its evaluation - an
+     *  empty row before each question and each section (a section stays with its first question), easier to read
      */
-    protected function _getEvaluationRows(
-        Forms_Model_Form $form,
-        Tinebase_Record_RecordSet $responses,
-        string $language
-    ): array {
-        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, $language, $responses);
+    protected function _getEvaluationRows(array $evaluation): array
+    {
         $responseCount = $evaluation['responses'];
+        $emptyRow = ['', '', '', '', ''];
+        $afterSection = false;
 
         $rows = [[
             // the msgids have a plural (names of the models)
@@ -136,7 +131,12 @@ trait Forms_Export_AnswersTrait
             $this->_translate->_('Responses'), '', $responseCount, '', '',
         ]];
         foreach ($evaluation['items'] as $item) {
-            if (Forms_Controller_Evaluation::KIND_SECTION === $item['kind']) {
+            $isSection = Forms_Controller_Evaluation::KIND_SECTION === $item['kind'];
+            if ($isSection || !$afterSection) {
+                $rows[] = $emptyRow;
+            }
+            $afterSection = $isSection;
+            if ($isSection) {
                 $rows[] = [$item['label'], '', '', '', ''];
                 continue;
             }
@@ -158,12 +158,15 @@ trait Forms_Export_AnswersTrait
     }
 
     /**
-     * @param array<int, array<int, string|int|float>> $rows the header first
+     * @param array<int, array<int, string|int|float>> $rows
+     * @param bool $withHeader the first row is the header
      */
-    protected function _writeRows(array $rows): void
+    protected function _writeRows(array $rows, bool $withHeader = false): void
     {
-        foreach ($rows as $index => $row) {
-            $this->_currentRowType = 0 === $index ? self::ROW_TYPE_GENERIC_HEADER : self::ROW_TYPE_RECORD;
+        foreach (array_values($rows) as $index => $row) {
+            $this->_currentRowType = $withHeader && 0 === $index
+                ? self::ROW_TYPE_GENERIC_HEADER
+                : self::ROW_TYPE_RECORD;
             $this->_startRow();
             foreach ($row as $value) {
                 $this->_writeValue($value);

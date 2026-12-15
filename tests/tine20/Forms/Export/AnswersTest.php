@@ -21,6 +21,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 class Forms_Export_AnswersTest extends TestCase
 {
     use Forms_AppFormTestTrait;
+    use GetProtectedMethodTrait;
 
     protected ?Forms_Model_Form $_form = null;
 
@@ -31,6 +32,13 @@ class Forms_Export_AnswersTest extends TestCase
         }
         parent::setUp();
         $this->_ids = [];
+    }
+
+    protected function tearDown(): void
+    {
+        // the chunk size of the tests
+        Forms_Controller_Evaluation::destroyInstance();
+        parent::tearDown();
     }
 
     public function testAnswersCsv(): void
@@ -101,6 +109,35 @@ class Forms_Export_AnswersTest extends TestCase
         self::assertSame('newOds', $export->getFormat());
     }
 
+    /**
+     * the rows of the answers are written chunk by chunk of the responses (3 responses in chunks of 2), the evaluation
+     * of the spreadsheet is counted in the same pass
+     */
+    public function testExportInChunks(): void
+    {
+        $this->_createFormWithResponses();
+        $controller = Forms_Controller_Evaluation::getInstance();
+        (new ReflectionProperty($controller, '_chunkSize'))->setValue($controller, 2);
+
+        $this->_assertAnswerRows($this->_generateCsv($this->_getExport('forms_answers_csv', [$this->_form->getId()])));
+        $this->_assertEvaluationRows(
+            $this->_generateCsv($this->_getExport('forms_evaluation_csv', [$this->_form->getId()]))
+        );
+
+        $spreadsheet = $this->_generateSpreadsheet(
+            $this->_getExport('forms_answers_xlsx', [$this->_form->getId()]),
+            'xlsx'
+        );
+        $answers = $spreadsheet->getSheet(0);
+        $this->_assertAnswerRows($answers->toArray('', false, false));
+        $this->_assertEvaluationRows($spreadsheet->getSheet(1)->toArray('', false, false));
+        // only the first row is the header, the widths of the columns of all chunks
+        self::assertTrue($answers->getStyle('A1')->getFont()->getBold());
+        self::assertFalse($answers->getStyle('A2')->getFont()->getBold());
+        self::assertSame('A2', $answers->getFreezePane());
+        self::assertSame(mb_strlen('Licence plate') + 2, (int)$answers->getColumnDimension('F')->getWidth());
+    }
+
     public function testTextsOfTheFormInTheLanguageOfTheExport(): void
     {
         $this->_createFormWithResponses();
@@ -157,12 +194,47 @@ class Forms_Export_AnswersTest extends TestCase
     }
 
     /**
-     * header, the number of responses, then per question the number of its answers and its rows
+     * an empty row before each section and each question, a section stays with its first question
+     */
+    public function testEmptyRowsOfTheEvaluation(): void
+    {
+        $this->_createFormWithResponses();
+        $export = $this->_getExport('forms_evaluation_csv', [$this->_form->getId()]);
+        $item = fn(string $kind, string $label) => ['kind' => $kind, 'label' => $label, 'answered' => 1, 'rows' => []];
+
+        $rows = $this->getProtectedMethod($export, '_getEvaluationRows')->invoke($export, [
+            'responses' => 1,
+            'items'     => [
+                $item(Forms_Controller_Evaluation::KIND_SECTION, 'Empty section'),
+                $item(Forms_Controller_Evaluation::KIND_SECTION, 'Personal'),
+                $item(Forms_Controller_Evaluation::KIND_TEXTS, 'Name'),
+                $item(Forms_Controller_Evaluation::KIND_TEXTS, 'City'),
+            ],
+        ]);
+
+        self::assertSame(
+            ['', 'Empty section', '', 'Personal', 'Name', '', 'City'],
+            array_column(array_slice($rows, 2), 0)
+        );
+    }
+
+    /**
+     * header, the number of responses, then per question an empty row, the number of its answers and its rows
      */
     protected function _assertEvaluationRows(array $rows): void
     {
         self::assertSame(['Question', 'Answer', 'Count', 'Percent', 'Value'], $rows[0]);
         self::assertEquals(['Responses', '', 3, '', ''], $rows[1]);
+
+        // an empty row before each question - and nowhere else
+        $emptyRow = ['', '', '', '', ''];
+        $answered = array_keys(array_filter($rows, fn(array $row) => 'Answered' === $row[1]));
+        self::assertCount(3, $answered);
+        foreach ($answered as $index) {
+            self::assertSame($emptyRow, $rows[$index - 1], 'no empty row before row ' . $index);
+        }
+        self::assertCount(count($answered), array_filter($rows, fn(array $row) => $emptyRow === $row));
+
         $byLabel = [];
         foreach (array_slice($rows, 2) as $row) {
             $byLabel[$row[0] . ': ' . $row[1]] = array_slice($row, 2);

@@ -28,6 +28,13 @@ class Forms_Controller_EvaluationTest extends TestCase
         $this->_ids = [];
     }
 
+    protected function tearDown(): void
+    {
+        // the chunk size of the tests
+        Forms_Controller_Evaluation::destroyInstance();
+        parent::tearDown();
+    }
+
     public function testEvaluationOfAllItemTypes(): void
     {
         $form = $this->_createEvaluationForm();
@@ -200,16 +207,53 @@ class Forms_Controller_EvaluationTest extends TestCase
         $deleted = $this->_createResponse($form, [$this->_answer('name', 'Deleted')]);
         $this->_asOwner(fn() => Forms_Controller_FormResponse::getInstance()->delete([$deleted->getId()]));
 
-        $responses = Forms_Controller_Evaluation::getInstance()->getResponses($form);
-        self::assertCount(3, $responses);
+        // in chunks of 2: the answers of each response with it
+        $this->_setChunkSize(2);
+        $chunks = [];
         $names = [];
-        foreach ($responses as $response) {
-            $answers = $response->{Forms_Model_FormResponse::FLD_ANSWERS};
-            self::assertInstanceOf(Tinebase_Record_RecordSet::class, $answers);
-            $name = $answers->find(Forms_Model_Answer::FLD_ITEM_ID, $this->_ids['name']);
-            $names[] = trim(mb_strtolower((string)$name->{Forms_Model_Answer::FLD_VALUE_TEXT}));
-        }
+        $count = Forms_Controller_Evaluation::getInstance()->walkResponses(
+            $form,
+            function (Tinebase_Record_RecordSet $responses) use (&$chunks, &$names): void {
+                $chunks[] = $responses->count();
+                foreach ($responses as $response) {
+                    $answers = $response->{Forms_Model_FormResponse::FLD_ANSWERS};
+                    self::assertInstanceOf(Tinebase_Record_RecordSet::class, $answers);
+                    $name = $answers->find(Forms_Model_Answer::FLD_ITEM_ID, $this->_ids['name']);
+                    $names[] = trim(mb_strtolower((string)$name->{Forms_Model_Answer::FLD_VALUE_TEXT}));
+                }
+            }
+        );
+        self::assertSame(3, $count);
+        self::assertSame([2, 1], $chunks);
         self::assertEqualsCanonicalizing(['anna', 'ben', 'anna'], $names);
+    }
+
+    public function testEvaluationInChunks(): void
+    {
+        $form = $this->_createEvaluationForm();
+        $this->_createEvaluationResponses($form);
+        $controller = Forms_Controller_Evaluation::getInstance();
+        $inOneChunk = $controller->evaluate($form, 'en');
+
+        // the same evaluation when the responses are added up chunk by chunk, each chunk also for the caller
+        $this->_setChunkSize(2);
+        $chunks = [];
+        $inChunks = $controller->evaluate(
+            $form,
+            'en',
+            function (Tinebase_Record_RecordSet $responses) use (&$chunks): void {
+                $chunks[] = $responses->count();
+            }
+        );
+        self::assertSame([2, 1], $chunks);
+        self::assertSame($inOneChunk, $inChunks);
+        self::assertSame(3, $inChunks['responses']);
+    }
+
+    protected function _setChunkSize(int $size): void
+    {
+        $controller = Forms_Controller_Evaluation::getInstance();
+        (new ReflectionProperty($controller, '_chunkSize'))->setValue($controller, $size);
     }
 
     /**
