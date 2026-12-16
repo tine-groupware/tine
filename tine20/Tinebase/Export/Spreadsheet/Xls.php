@@ -117,7 +117,7 @@ class Tinebase_Export_Spreadsheet_Xls extends Tinebase_Export_Spreadsheet_Abstra
                 // replace data
                 $value = preg_replace($patterns, $replacements, $headerCell);
                 
-                $this->_excelObject->getActiveSheet()->setCellValueByColumnAndRow(0, $this->_currentRowIndex, $value);
+                $this->_setCellValue(0, $this->_currentRowIndex, $value);
                 
                 $this->_currentRowIndex++;
             }
@@ -287,7 +287,7 @@ class Tinebase_Export_Spreadsheet_Xls extends Tinebase_Export_Spreadsheet_Abstra
                 continue;
             }
             $headerValue = ($field->header) ? $this->_translate->translate($field->header) : $field->identifier;
-            $this->_excelObject->getActiveSheet()->setCellValueByColumnAndRow($columnId++, $this->_currentRowIndex, $headerValue);
+            $this->_setCellValue($columnId++, $this->_currentRowIndex, $headerValue);
         }
         
         $this->_currentRowIndex++;
@@ -328,7 +328,7 @@ class Tinebase_Export_Spreadsheet_Xls extends Tinebase_Export_Spreadsheet_Abstra
             $fontSize        = $gh->fontsize ? (int) $gh->fontsize : $fontSize;
         }
         
-        $cell = $this->_excelObject->getActiveSheet()->setCellValueByColumnAndRow(0, $this->_currentRowIndex, $group, TRUE);
+        $cell = $this->_setCellValue(0, $this->_currentRowIndex, $group, true);
         
         $styleArray = array(
             'font'  => array(
@@ -418,7 +418,13 @@ class Tinebase_Export_Spreadsheet_Xls extends Tinebase_Export_Spreadsheet_Abstra
                 if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ 
                     . ' Setting col/row' . $columnId . ' / ' . $this->_currentRowIndex . ' = ' . $cellValue);
                 
-                $this->_excelObject->getActiveSheet()->setCellValueByColumnAndRow($columnId++, $this->_currentRowIndex, $cellValue);
+                if ($field->formula) {
+                    // a formula of the definition
+                    $this->_excelObject->getActiveSheet()
+                        ->setCellValueByColumnAndRow($columnId++, $this->_currentRowIndex, $cellValue);
+                } else {
+                    $this->_setCellValue($columnId++, $this->_currentRowIndex, $cellValue);
+                }
             }
             
             $i++;
@@ -439,5 +445,27 @@ class Tinebase_Export_Spreadsheet_Xls extends Tinebase_Export_Spreadsheet_Abstra
         for ($i = 0; $i < $this->_columnCount; $i++) {
             $sheet->getColumnDimensionByColumn($i)->setAutoSize(TRUE);
         }
+    }
+
+    /**
+     * sets a value of the data (records, header) into a cell: a text that starts with "=" stays a text - the value
+     * binder would make it a formula. Numbers, dates and the other texts as before.
+     *
+     * @param mixed $value
+     * @return PHPExcel_Cell|PHPExcel_Worksheet the cell if $returnCell
+     */
+    protected function _setCellValue(int $column, int $row, $value, bool $returnCell = false)
+    {
+        $sheet = $this->_excelObject->getActiveSheet();
+        if (is_string($value) && strlen($value) > 1 && '=' === $value[0]) {
+            return $sheet->setCellValueExplicitByColumnAndRow(
+                $column,
+                $row,
+                $value,
+                PHPExcel_Cell_DataType::TYPE_STRING,
+                $returnCell
+            );
+        }
+        return $sheet->setCellValueByColumnAndRow($column, $row, $value, $returnCell);
     }
 }

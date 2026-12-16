@@ -84,4 +84,43 @@ class Crm_Export_XlsTest extends Crm_Export_AbstractTest
         
         unlink($csvFilename);
     }
+
+    /**
+     * a text of a lead that starts with "=" is written as text, never as formula - the formulas of the definition
+     * stay formulas
+     */
+    public function testTextIsNeverAFormula(): void
+    {
+        $lead = $this->_getLead(false, false, false, '=1+1');
+        $lead->description = '=HYPERLINK("https://example.org","click")';
+        $lead = Crm_Controller_Lead::getInstance()->create($lead);
+
+        $export = Tinebase_Export::factory(new Crm_Model_LeadFilter([
+            ['field' => 'id', 'operator' => 'equals', 'value' => $lead->getId()],
+        ]), 'xls');
+        $excelObj = $export->generate();
+
+        $found = [];
+        // (the row iterator of PHPExcel doesn't load with PHP 8)
+        foreach ($excelObj->getAllSheets() as $sheet) {
+            $lastColumn = PHPExcel_Cell::columnIndexFromString($sheet->getHighestColumn());
+            for ($row = 1; $row <= $sheet->getHighestRow(); $row++) {
+                for ($column = 0; $column < $lastColumn; $column++) {
+                    $cell = $sheet->getCellByColumnAndRow($column, $row);
+                    $value = (string)$cell->getValue();
+                    if (str_starts_with($value, '=INDIRECT(ADDRESS(')) {
+                        // "Expected Sales" of lead_default_xls
+                        $this->assertSame(PHPExcel_Cell_DataType::TYPE_FORMULA, $cell->getDataType(), $value);
+                        $found[] = 'formula';
+                    }
+                    if (in_array($value, [$lead->lead_name, $lead->description], true)) {
+                        $this->assertSame(PHPExcel_Cell_DataType::TYPE_STRING, $cell->getDataType(), $value);
+                        $found[] = $value;
+                    }
+                }
+            }
+        }
+        $this->assertContains('=1+1', $found, 'the name of the lead is exported');
+        $this->assertContains('formula', $found, 'the formulas of the definition stay formulas');
+    }
 }
