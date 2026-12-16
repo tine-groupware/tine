@@ -9,7 +9,7 @@ declare(strict_types=1);
  * @subpackage  Controller
  * @license     https://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Tonia Wulff <t.leuschel@metaways.de>
- * @copyright   Copyright (c) 2025 Metaways Infosystems GmbH (https://www.metaways.de)
+ * @copyright   Copyright (c) 2025-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  *
  */
 
@@ -968,6 +968,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 
             $file_system = Tinebase_FileSystem::getInstance();
             $file = $file_system->get($node_id);
+            $this->_assertNotBlockedByAvScan($file);
 
             $file_name = $file_system->getPathOfNode($file, true);
             $handle = $file_system->fopen($file_name, 'r', $file->revision);
@@ -996,6 +997,11 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         } catch (Tinebase_Exception_Record_NotAllowed $terna) {
             $response = new \Laminas\Diactoros\Response('php://memory', 401, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($terna->getMessage()));
+        } catch (EventManager_Exception_AvScan $e) {
+            // with the reason: the registration page tells the visitor why (e.g. a registrant whose upload was
+            // quarantined)
+            $response = new \Laminas\Diactoros\Response('php://memory', 403, ['Content-Type' => 'application/json']);
+            $response->getBody()->write(json_encode(['message' => $e->getMessage(), 'reason' => $e->getReason()]));
         } catch (Tinebase_Exception_AccessDenied $e) {
             $response = new \Laminas\Diactoros\Response('php://memory', 403, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($e->getMessage()));
@@ -2916,5 +2922,30 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             }
         }
         return false;
+    }
+
+    /**
+     * the checks of the virus scan before a download, like the Filemanager (Filemanager_Controller_Node::getFileNode())
+     * and WebDAV: a new file the scan hides (only its uploader sees it) is not found, a file whose scan is pending or a
+     * quarantined file is refused - with the reason, the registration page tells the visitor why
+     *
+     * Without a login the public routes run as the anonymous system user - one account for all visitors: for the files
+     * registrants uploaded without a login every visitor counts as the uploader, only the quarantine applies to them
+     * (the token check of the route limits them to the registrant).
+     *
+     * @throws Tinebase_Exception_NotFound
+     * @throws EventManager_Exception_AvScan
+     */
+    private function _assertNotBlockedByAvScan(Tinebase_Model_Tree_Node $node): void
+    {
+        if ($node->isHiddenByAvScan()) {
+            throw new Tinebase_Exception_NotFound('File not found');
+        }
+        if ($node->isContentBlockedByAvScan()) {
+            throw new EventManager_Exception_AvScan(EventManager_Exception_AvScan::PENDING);
+        }
+        if ($node->is_quarantined) {
+            throw new EventManager_Exception_AvScan(EventManager_Exception_AvScan::QUARANTINED);
+        }
     }
 }
