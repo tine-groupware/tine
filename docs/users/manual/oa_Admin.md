@@ -590,11 +590,9 @@ Sales – Hier erhalten Sie mehrere Pulldown-Schalter.
 [^4]:
 In der zum Zeitpunkt der Handbucherstellung vorliegende Software-Version ist nur Euro verfügbar. Es sollen aber weitere Währungen hinzugefügt werden.
 
-* Vertragsnummer-Erstellung: bietet folgende Einstellungen: automatically -- hier wird bei Neuanlage eines Vertrages die Vertragsnummer, beginnend bei "1", automatisch vergeben. Wenn Sie manually wählen, müssen Sie die Vertragsnummer per Hand eingeben.
+* Die Vertragsnummern werden nicht hier eingestellt, sondern unter Stammdaten -> Nummernkreise im Nummernkreis mit dem Datentyp "Vertrag" (Recht "Nummernkreise verwalten"): Präfix (Standard "V-"), Anzahl der führenden Nullen, Start und ob die Nummer editierbar ist. Ist die Nummer nicht editierbar, vergibt {{ branding.title }} die nächste Nummer automatisch. Ist sie editierbar, kann im Vertrag eine eigene Nummer eingegeben werden, die mit dem Präfix beginnen muss; ein leeres Feld bekommt die nächste Nummer. Eine Änderung des Nummernkreises wirkt im Vertragsdialog nach dem nächsten Anmelden.
 
-* Vertragsnummer-Validierung: stellt ein, wie die Vertragsnummer auf Plausibilität geprüft wird und ist nur wirksam, wenn der o.g. Schalter Vertragsnummer-Erstellung auf manually steht. Number erlaubt nur Ziffern, Text sowohl Ziffern als auch Buchstaben.
-
-* menu[Produktnummern Erstellung und Produktnummern-Validierung: funktionieren in gleicherweise wie Vertragsnummer..., mit dem Unterschied dass hier die Produktnummern vergeben werden.
+* menu[Produktnummern Erstellung und Produktnummern-Validierung: bieten folgende Einstellungen: automatically -- hier wird bei Neuanlage eines Produktes die Produktnummer automatisch vergeben. Wenn Sie manually wählen, müssen Sie die Produktnummer per Hand eingeben. Die Validierung ist nur bei manually wirksam: Number erlaubt nur Ziffern, Text sowohl Ziffern als auch Buchstaben.
 
 * Produktnummern Präfix: gibt an, mit welchen Zeichen eine Produktnummer starten soll.
 

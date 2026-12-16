@@ -39,9 +39,6 @@ class Tinebase_CustomFieldTest extends TestCase
 {
         parent::setUp();
         $this->_instance = Tinebase_CustomField::getInstance();
-        
-        Sales_Controller_Contract::getInstance()->setNumberPrefix();
-        Sales_Controller_Contract::getInstance()->setNumberZerofill();
     }
 
     /**
