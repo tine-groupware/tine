@@ -3533,6 +3533,12 @@ msgstr ""
 msgid "Image"
 msgstr ""
 
+msgid "Set as default"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
 msgid "Could not upload file. File size could be too big. Please notify your Administrator. Max upload size:"
 msgstr ""
 
@@ -3891,9 +3897,6 @@ msgid "Transition from {current} to {target} is not allowed."
 msgstr ""
 
 msgid "Key Field Records"
-msgstr ""
-
-msgid "Default"
 msgstr ""
 
 msgid "ID"

@@ -8,6 +8,7 @@
 import {getLocalizedLangPicker} from "../form/LocalizedLangPicker";
 import {getDefaultLayoutClasses} from "../../util/responsiveLayout";
 import "./OneIsTruePlugin";
+import "./DefaultRecordPlugin";
 
 Ext.ns('Tine.widgets.grid');
 
