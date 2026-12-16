@@ -409,7 +409,7 @@ Adding a helper to `browser.helpers.js`:
 | `waitForActionableButton(page, text, timeout, labelSelector)` | Wait until a button with the given text is enabled and laid out. |
 | `waitForPageHeader(page, timeout)` | Wait until the main app (dock + bar) is present. |
 | `waitForAppReady(page, timeout)` | Wait until all loading masks are gone and the network is idle. |
-| `waitForNetworkIdle(page, {timeout, idleTime})` | Wait until the page had no request for `idleTime` ms (in Firefox only non-static requests count). |
+| `waitForNetworkIdle(page, {timeout, idleTime})` | Wait until the page had no request for `idleTime` ms. Requests that a new document of the page (e.g. a reload) cut off don't count - Chrome reports no end for some of them, so `page.waitForNetworkIdle()` would never resolve. In Firefox only non-static requests count. |
 | `refreshGridAndWaitForReady(page, appSelector, timeout)` | Click the grid refresh button and wait until the grid is ready again (`formRefreshGrid` is an alias). |
 | `setQuickFilter(page, appSelector, value, timeout)` | Search the grid of the shown module with its quick filter and wait until it is loaded and no other load of it runs (`''` clears it). Filter it before looking for the row of a record of the test (many records of other tests, rows of a load before). |
 | `ensureFilterToolbarVisible(page, appSelector, {visible, timeout})` | Ensure the app's filter toolbar is shown or hidden. |
