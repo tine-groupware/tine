@@ -125,6 +125,82 @@ class Tinebase_ControllerTest extends TestCase
     }
 
     /**
+     * a dependent record must not move to another parent in its own update either: its parent property (config
+     * isParent) keeps its value
+     */
+    public function testDependentRecordKeepsItsParent(): void
+    {
+        // the refused update must not roll back the test transaction (the item is checked afterwards)
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $dimensionA = $this->_createEvaluationDimension('dimension A');
+        $dimensionB = $this->_createEvaluationDimension('dimension B', false);
+        $itemController = Tinebase_Controller_EvaluationDimensionItem::getInstance();
+        $item = $itemController->get(
+            $dimensionA->{Tinebase_Model_EvaluationDimension::FLD_ITEMS}->getFirstRecord()->getId()
+        );
+
+        $item->{Tinebase_Model_EvaluationDimensionItem::FLD_EVALUATION_DIMENSION_ID} = $dimensionB->getId();
+        try {
+            $itemController->update($item);
+            $this->fail('the item of dimension A moved to dimension B');
+        } catch (Tinebase_Exception_UnexpectedValue $teuv) {
+            $this->assertSame('refId mismatch', $teuv->getMessage());
+        }
+
+        $this->assertSame($dimensionA->getId(), $itemController->get($item->getId())
+            ->getIdFromProperty(Tinebase_Model_EvaluationDimensionItem::FLD_EVALUATION_DIMENSION_ID));
+    }
+
+    /**
+     * with allowParentChange in the config of the dependent records field, the parent takes over a dependent record
+     * of another parent
+     */
+    public function testDependentRecordMovesWithAllowParentChange(): void
+    {
+        $mc = Tinebase_Model_EvaluationDimension::getConfiguration();
+        $recordsFields = new ReflectionProperty(Tinebase_ModelConfiguration::class, '_recordsFields');
+        $fields = $recordsFields->getValue($mc);
+        $fields[Tinebase_Model_EvaluationDimension::FLD_ITEMS][Tinebase_ModelConfiguration_Const::CONFIG]
+            [Tinebase_ModelConfiguration_Const::ALLOW_PARENT_CHANGE] = true;
+        $recordsFields->setValue($mc, $fields);
+        $this->_addCleanup(fn () => Tinebase_Model_EvaluationDimension::resetConfiguration());
+
+        $controller = Tinebase_Controller_EvaluationDimension::getInstance();
+        $dimensionA = $this->_createEvaluationDimension('dimension A');
+        $dimensionB = $this->_createEvaluationDimension('dimension B', false);
+        $itemOfA = $dimensionA->{Tinebase_Model_EvaluationDimension::FLD_ITEMS}->getFirstRecord();
+
+        $dimensionB->{Tinebase_Model_EvaluationDimension::FLD_ITEMS} = new Tinebase_Record_RecordSet(
+            Tinebase_Model_EvaluationDimensionItem::class,
+            [clone $itemOfA]
+        );
+        $controller->update($dimensionB);
+
+        $itemController = Tinebase_Controller_EvaluationDimensionItem::getInstance();
+        $this->assertSame($dimensionB->getId(), $itemController->get($itemOfA->getId())
+            ->getIdFromProperty(Tinebase_Model_EvaluationDimensionItem::FLD_EVALUATION_DIMENSION_ID));
+        $this->assertCount(0, $controller->get($dimensionA->getId())
+            ->{Tinebase_Model_EvaluationDimension::FLD_ITEMS});
+        $this->assertFalse($itemController->allowParentChange(), 'the parent property guard is off');
+    }
+
+    protected function _createEvaluationDimension(
+        string $name,
+        bool $withItem = true
+    ): Tinebase_Model_EvaluationDimension {
+        return Tinebase_Controller_EvaluationDimension::getInstance()->create(new Tinebase_Model_EvaluationDimension([
+            Tinebase_Model_EvaluationDimension::FLD_NAME => $name . ' ' . Tinebase_Record_Abstract::generateUID(8),
+            Tinebase_Model_EvaluationDimension::FLD_ITEMS => new Tinebase_Record_RecordSet(
+                Tinebase_Model_EvaluationDimensionItem::class,
+                $withItem ? [new Tinebase_Model_EvaluationDimensionItem([
+                    Tinebase_Model_EvaluationDimensionItem::FLD_NUMBER => '1',
+                    Tinebase_Model_EvaluationDimensionItem::FLD_NAME => 'item of ' . $name,
+                ], true)] : []
+            ),
+        ]));
+    }
+
+    /**
      * testMaintenanceModeLoginFail
      *
      * @param $maintenanceModeSetting
