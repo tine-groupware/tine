@@ -186,7 +186,7 @@
               :errors="answerErrors"
               :upload-file="uploadFormFile"
               :download-file="downloadFormFile"
-              :accepted-file-types="acceptedTypes"
+              :accepted-file-types="acceptedFileTypes"
             />
           </b-collapse>
         </b-col>
@@ -271,7 +271,8 @@ import { BFormInput, BFormSelect } from 'bootstrap-vue-next'; //quick fix todo: 
 const router = useRouter();
 const route = useRoute();
 
-const acceptedTypes = '.pdf, .doc, .docx, .png, .jpeg, .txt, .html, .htm, .jpg, .csv, .xlsx, .xls';
+// the file types the server accepts (config allowedFileType of EventManager, EventManager_Controller::checkFileType())
+const acceptedFileTypes = computed(() => (eventDetails.value.allowed_file_types || []).join(','));
 
 const salutations = ref([
   { value: 'MR', text: formatMessage('Mr') },

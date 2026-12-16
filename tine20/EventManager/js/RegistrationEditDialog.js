@@ -237,7 +237,9 @@ Ext.ux.ItemRegistry.registerItem('EventManager-Registration-EditDialog-TabPanel'
         }, {
             xtype: 'forms.responsepanel',
             name: 'form_response',
-            autoHeight: true
+            autoHeight: true,
+            // the file types EventManager accepts (EventManager_Controller::checkFileType())
+            allowedFileTypes: Tine.Tinebase.configManager.get('allowedFileType', 'EventManager') || []
         }] : [{
             xtype: 'box',
             html: Ext.util.Format.htmlEncode(

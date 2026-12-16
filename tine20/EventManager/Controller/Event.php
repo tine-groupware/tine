@@ -983,6 +983,9 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
                 Forms_ItemType_Abstract::getAll()
             );
             $eventArray['form_default_language'] = Forms_Controller::getDefaultLanguage();
+            // the file types of the uploads (EventManager_Controller::checkFileType()) for the file dialog of the page
+            $eventArray['allowed_file_types'] = array_values((array)EventManager_Config::getInstance()
+                ->get(EventManager_Config::ALLOWED_FILE_TYPE));
 
             $eventArray['registration_communication_preference'] = EventManager_Config::getInstance()
                 ->get(EventManager_Config::REGISTRATION_COMMUNICATION_PREFERENCE)->toArray()['records'];
