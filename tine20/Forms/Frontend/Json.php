@@ -15,13 +15,15 @@ declare(strict_types=1);
 /**
  * json frontend of Forms
  *
- * The json api only knows the forms of the app: forms in a container, with the container grants (read: see the form
- * and its responses, edit: change the questions and the answers, delete, admin). Forms of owners (e.g. the form of
- * an event, no container) are read / written through their owner only - they are never found / returned here.
+ * The json api only knows the forms of the app: forms in a container, with the grants of the container (read: see
+ * the form and its responses, edit: change the questions and the answers, delete, admin). Forms of owners (e.g. the
+ * form of an event, no container) have the grants of their owner record (delegated acl, see Forms_Model_Form), but
+ * they are read and written through their owner only: every method refuses them (_getAppForm()), also for a user
+ * with the grants of the owner - the owner keeps its records consistent (e.g. an event and its form, a registration
+ * and its response).
  *
- * All api methods of the model Form are defined here (no generic __call for them): each one switches the container
- * acl of the controller on. The responses have no grants of their own: they are read / written with the grants of
- * their form.
+ * All api methods of the model Form are defined here (no generic __call for them). The responses have no grants of
+ * their own: they are read / written with the grants of their form.
  *
  * @package     Forms
  * @subpackage  Frontend
@@ -98,8 +100,7 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      */
     public function getForm($id)
     {
-        // the container acl of the controller: forms of owners are denied
-        return $this->_get($id, Forms_Controller_Form::getInstance());
+        return $this->_recordToJson($this->_getAppForm((string)$id));
     }
 
     /**
@@ -109,8 +110,13 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      */
     public function saveForm($recordData, $duplicateCheck = true)
     {
-        // a form of the app has no owner (the container acl of the controller denies changing the forms of owners)
+        // a form of the app has no owner - an update of the form of an owner is refused
+        // (the controller keeps its owner)
         unset($recordData[Forms_Model_Form::FLD_OWNER_MODEL], $recordData[Forms_Model_Form::FLD_OWNER_ID]);
+        $id = (string)($recordData['id'] ?? '');
+        if ('' !== $id && Forms_Controller_Form::getInstance()->exists($id)) {
+            $this->_getAppForm($id);
+        }
         return $this->_save($recordData, Forms_Controller_Form::getInstance(), Forms_Model_Form::MODEL_NAME_PART);
     }
 
@@ -146,6 +152,9 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      */
     public function deleteForms($ids)
     {
+        foreach ((array)$ids as $id) {
+            $this->_getAppForm((string)$id);
+        }
         return $this->_delete($ids, Forms_Controller_Form::getInstance());
     }
 
@@ -232,6 +241,10 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         if ($responses->count() !== count($ids)) {
             throw new Tinebase_Exception_AccessDenied('No permission for these responses');
         }
+        // the responses of forms of the app only
+        foreach (array_unique($responses->{Forms_Model_FormResponse::FLD_FORM_ID}) as $formId) {
+            $this->_getAppForm((string)$formId);
+        }
         $controller->delete($responses->getArrayOfIds());
         return ['success' => true];
     }
@@ -270,14 +283,22 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * a form the user may read (read grant of its container or its owner)
+     * a form of the app (in a container) the user may read - the form of an owner is not found here, also with the
+     * grants of its owner record
      *
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_AccessDenied
      */
     protected function _getAppForm(string $id): Forms_Model_Form
     {
-        return Forms_Controller_Form::getInstance()->get($id);
+        $form = Forms_Controller_Form::getInstance()->get($id);
+        if (
+            $form->{Forms_Model_Form::FLD_OWNER_MODEL}
+            || !$form->getIdFromProperty(Forms_Model_Form::FLD_CONTAINER_ID)
+        ) {
+            throw new Tinebase_Exception_NotFound('Form not found');
+        }
+        return $form;
     }
 
     /**

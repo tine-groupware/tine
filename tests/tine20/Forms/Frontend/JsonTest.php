@@ -22,6 +22,7 @@ class Forms_Frontend_JsonTest extends TestCase
 {
     use Forms_AppFormTestTrait;
     use GetProtectedMethodTrait;
+    use Forms_OwnerModelTestTrait;
 
     protected Forms_Frontend_Json $_json;
 
@@ -35,6 +36,12 @@ class Forms_Frontend_JsonTest extends TestCase
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         $this->_json = new Forms_Frontend_Json();
         $this->_ids = [];
+    }
+
+    protected function tearDown(): void
+    {
+        $this->_resetOwnerModels();
+        parent::tearDown();
     }
 
     public function testSaveAndGetFormInPersonalContainer(): void
@@ -205,9 +212,15 @@ class Forms_Frontend_JsonTest extends TestCase
         self::assertNotContains($ownerForm->getId(), $ids);
     }
 
+    /**
+     * the forms of owners are read and written through their owner only: the json api refuses them - also for a user
+     * with all grants of the owner record, whose grants the form has
+     */
     public function testFormsOfOwnersAreDenied(): void
     {
-        $ownerForm = $this->_createOwnerForm();
+        $ownerForm = $this->_createFormOfOwnerContact();
+        // the delegated acl gives the form to the user (the grants of the owner record)
+        self::assertSame($ownerForm->getId(), Forms_Controller_Form::getInstance()->get($ownerForm->getId())->getId());
 
         $calls = [
             'getForm'       => fn() => $this->_json->getForm($ownerForm->getId()),
@@ -218,19 +231,20 @@ class Forms_Frontend_JsonTest extends TestCase
             'deleteForms'   => fn() => $this->_json->deleteForms([$ownerForm->getId()]),
             'copyForm'      => fn() => $this->_json->copyForm($ownerForm->getId()),
             'searchFormResponses' => fn() => $this->_json->searchFormResponses($ownerForm->getId()),
+            'getFormEvaluation'   => fn() => $this->_json->getFormEvaluation($ownerForm->getId()),
         ];
         foreach ($calls as $label => $call) {
             try {
                 $call();
                 self::fail($label . ': form of an owner accepted');
-            } catch (Tinebase_Exception_AccessDenied $e) {
+            } catch (Tinebase_Exception_NotFound $e) {
                 // expected
             }
         }
 
         $stored = $this->_asOwner(fn() => Forms_Controller_Form::getInstance()->get($ownerForm->getId()));
         self::assertSame($ownerForm->{Forms_Model_Form::FLD_NAME}, $stored->{Forms_Model_Form::FLD_NAME});
-        self::assertSame('Forms_Test_Owner', $stored->{Forms_Model_Form::FLD_OWNER_MODEL});
+        self::assertSame(Addressbook_Model_Contact::class, $stored->{Forms_Model_Form::FLD_OWNER_MODEL});
         self::assertEmpty($stored->getIdFromProperty(Forms_Model_Form::FLD_CONTAINER_ID));
     }
 
@@ -608,9 +622,13 @@ class Forms_Frontend_JsonTest extends TestCase
         ));
     }
 
+    /**
+     * the responses of the forms of owners are read and written through their owner only - also for a user with all
+     * grants of the owner record
+     */
     public function testResponsesOfOwnerFormsAreDenied(): void
     {
-        $ownerForm = $this->_createOwnerForm();
+        $ownerForm = $this->_createFormOfOwnerContact();
         $response = $this->_asOwner(fn() => Forms_Controller_FormResponse::getInstance()->create(
             new Forms_Model_FormResponse([
                 Forms_Model_FormResponse::FLD_FORM_ID       => $ownerForm->getId(),
@@ -620,11 +638,22 @@ class Forms_Frontend_JsonTest extends TestCase
                 Forms_Model_FormResponse::FLD_ANSWERS       => $this->_getAnswersData(),
             ])
         ));
-        $this->_assertDenied([
-            'saveFormResponse'      => fn() => $this->_json->saveFormResponse(['id' => $response->getId(),
-                Forms_Model_FormResponse::FLD_ANSWERS => []]),
-            'deleteFormResponses'   => fn() => $this->_json->deleteFormResponses([$response->getId()]),
-        ]);
+        // the delegated acl gives the response to the user (the grants of the owner record)
+        self::assertSame(1, Forms_Controller_FormResponse::getInstance()->getMultiple([$response->getId()])->count());
+        foreach (
+            [
+                'saveFormResponse'      => fn() => $this->_json->saveFormResponse(['id' => $response->getId(),
+                    Forms_Model_FormResponse::FLD_ANSWERS => []]),
+                'deleteFormResponses'   => fn() => $this->_json->deleteFormResponses([$response->getId()]),
+            ] as $label => $call
+        ) {
+            try {
+                $call();
+                self::fail($label . ': response of a form of an owner accepted');
+            } catch (Tinebase_Exception_NotFound $e) {
+                // expected
+            }
+        }
         self::assertNotNull($this->_asOwner(fn() => Forms_Controller_FormResponse::getInstance()->get($response->getId())));
     }
 
