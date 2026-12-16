@@ -6,7 +6,7 @@
  * @subpackage  Controller
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Ching-En, Cheng <c.cheng@metaways.de>
- * @copyright   Copyright (c) 2021 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -18,7 +18,7 @@ class SaasInstance_AllTests
 {
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('All SSO tests');
+        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 SaasInstance All Tests');
         $suite->addTestSuite(SaasInstance_ControllerTest::class);
         return $suite;
     }
