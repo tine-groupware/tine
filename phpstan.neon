@@ -42,6 +42,10 @@ parameters:
         - 'tine20/Tinebase/User/Typo3.php'
         - 'tine20/Setup/Backend/Oracle.php'
         - 'tine20/Setup/Backend/Pgsql.php'
+        # differs between CI pipelines even with the same composer.lock (version / commit of the root package, taken
+        # from git). As a scanned file it invalidates the result cache of every run - phpstan doesn't need it.
+        # (?) = optional, no error if it doesn't exist
+        - tine20/vendor/composer/installed.php (?)
     parallel:
       maximumNumberOfProcesses: 32
     tmpDir:
