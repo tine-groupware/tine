@@ -970,11 +970,17 @@ const helpers = {
                 return !!el && [].concat(exp).includes(el.value.trim());
             }, {timeout: helpers.getEnvInt('TEST_TIMEOUT_FORM_VALUE_CHANGED')}, selector, expected);
         } catch (error) {
-            // Debug output to help identify the issue.
             const actualValue = await page.evaluate((sel) => {
                 const el = document.querySelector(sel);
                 return !!el ? el.value.trim() : null;
             }, selector);
+            // The timeout runs in Node, the check in the page: a page that is busy for longer than the timeout (e.g.
+            // a slow layout after the Tab on a loaded CI runner) can't run the check in time, although the field
+            // already shows the expected value. This read runs only once the page is free again, so it decides.
+            if ([].concat(expected).includes(actualValue)) {
+                return;
+            }
+            // Debug output to help identify the issue.
             // JSON shows a list of accepted values as a list and makes empty strings visible.
             const expectedText = JSON.stringify(expected);
             const actualText = JSON.stringify(actualValue);
