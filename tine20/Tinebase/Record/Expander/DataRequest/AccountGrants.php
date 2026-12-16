@@ -87,9 +87,12 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
         foreach ($this->ids as $record) {
             if (!$record->{Tinebase_Record_Abstract::FLD_ACCOUNT_GRANTS}) {
                 if (($delAclFld = $this->parentMC->delegateAclField) && $record->{$delAclFld} instanceof Tinebase_Record_RecordSet) {
-                    $containerId = $record->getId();
+                    $containerId = (string)$record->getId();
                 } else {
-                    $containerId = $record->getIdFromProperty($delAclFld ?: $this->parentMC->getContainerProperty());
+                    // empty for a record whose delegate is gone (null as array offset is deprecated since PHP 8.5)
+                    $containerId = (string)$record->getIdFromProperty(
+                        $delAclFld ?: $this->parentMC->getContainerProperty()
+                    );
                 }
                 if (!isset(static::$_containerCache[$containerId])) {
                     static::$_containerCache[$containerId] = $func($record, $func);
