@@ -3,7 +3,7 @@
  * @package     Tinebase
  * @subpackage  Config
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2007-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  */
 
@@ -622,8 +622,7 @@ abstract class Tinebase_Config_Abstract implements Tinebase_Config_Interface
 
     /**
      * returns conf.d file data
-     * - lint file
-     * - check PHP opening tag
+     * - skip file with syntax error (the other checks of the files: Tinebase_Controller::checkConfig())
      *
      * @param $filename
      * @return array|boolean
@@ -633,8 +632,15 @@ abstract class Tinebase_Config_Abstract implements Tinebase_Config_Interface
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
             . ' Including config file ' . $filename);
 
-        /** @noinspection PhpIncludeInspection */
-        return include($filename);
+        // a syntax error throws a ParseError (since PHP 7): the file is skipped instead of failing every request
+        try {
+            /** @noinspection PhpIncludeInspection */
+            return include($filename);
+        } catch (ParseError $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
+                . ' PHP syntax check failed for ' . $filename . ': ' . $e->getMessage() . ' (line ' . $e->getLine() . ')');
+            return false;
+        }
     }
 
     /**
