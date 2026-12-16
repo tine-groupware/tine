@@ -40,6 +40,12 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   getForm: null,
 
   /**
+   * @cfg {Function} onPlacesChanged () => called when the booked places of the options may have changed: answers were
+   * saved or a response was deleted
+   */
+  onPlacesChanged: null,
+
+  /**
    * @cfg {Function} getGrants () => grants of the user on the form (account_grants of its folder)
    */
   getGrants: null,
@@ -368,11 +374,21 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
   },
 
   /**
-   * saves the changed answers of all responses (without asking), one response after the other
+   * saves the changed answers of all responses (without asking), one response after the other - one save at a time: a
+   * second call while it runs gets the running one (it would save the same answers again)
    *
    * @return {Promise<Boolean>} all saved - else saving stopped at the response that was not saved (onSaveFailed())
    */
-  async saveChanges () {
+  saveChanges () {
+    if (!this.savePromise) {
+      this.savePromise = this.doSaveChanges().finally(() => {
+        this.savePromise = null
+      })
+    }
+    return this.savePromise
+  },
+
+  async doSaveChanges () {
     if (!this.isDirty()) {
       return true
     }
@@ -381,6 +397,7 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     }
     const mask = new Ext.LoadMask(this.getEl(), { msg: translate('Saving ...') })
     mask.show()
+    let savedAny = false
     try {
       for (const [responseId, change] of [...this.changes]) {
         let saved
@@ -391,6 +408,7 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
           return false
         }
         this.changes.delete(responseId)
+        savedAny = true
         const record = this.store.getById(responseId)
         if (record) {
           record.data = { ...record.data, ...saved }
@@ -405,6 +423,9 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
     } finally {
       mask.hide()
       this.updateActions()
+      if (savedAny) {
+        this.onPlacesChanged?.()
+      }
     }
   },
 
@@ -515,6 +536,8 @@ Tine.Forms.ResponsesPanel = Ext.extend(Ext.Panel, {
         this.changes.delete(record.id)
         this.store.remove(record)
         this.showResponse(null)
+        // the places of its choices are free again
+        this.onPlacesChanged?.()
       } catch (e) {
         Tine.Tinebase.ExceptionHandler.handleRequestException(e)
       }
