@@ -4,7 +4,7 @@
  * 
  * @package     Tinebase
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2010-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2010-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  */
 
@@ -1663,6 +1663,30 @@ class Tinebase_FileSystemTest extends TestCase
         static::assertTrue($this->_controller->indexFileObject($file1->object_id));
         $ids1 = $this->_controller->getFileObjectBackend()->getNotIndexedObjectIds();
         static::assertEquals(count($ids) - 1, count($ids1));
+    }
+
+    public function testSuspendIndexing()
+    {
+        // the indexing is only active with tika
+        if ('' == Tinebase_Core::getConfig()->get(Tinebase_Config::FULLTEXT)->{Tinebase_Config::FULLTEXT_TIKAJAR}) {
+            self::markTestSkipped('no tika.jar found');
+        }
+        $indexingActive = new ReflectionProperty(Tinebase_FileSystem::class, '_indexingActive');
+        $fileSystem = Tinebase_FileSystem::getInstance();
+
+        Tinebase_Core::getConfig()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_INDEX_CONTENT} = true;
+        $fileSystem->resetBackends();
+        static::assertTrue($indexingActive->getValue($fileSystem));
+
+        $suspendRaii = Tinebase_FileSystem::suspendIndexing();
+        static::assertFalse($indexingActive->getValue($fileSystem));
+        // a reset reads the config again (e.g. record controllers reset the file system when they purge attachments)
+        $fileSystem->resetBackends();
+        static::assertFalse($indexingActive->getValue($fileSystem), 'reset ends the suspension');
+        static::assertFalse($indexingActive->getValue(new Tinebase_FileSystem()), 'new instance indexes');
+
+        unset($suspendRaii);
+        static::assertTrue($indexingActive->getValue($fileSystem), 'indexing still suspended');
     }
 
     public function testQuotaNotifications()
