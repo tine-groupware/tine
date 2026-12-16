@@ -191,7 +191,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             return;
         }
         $template = $this->_getTemplate($_record);
-        $this->_sendProcessEmail($_record, $template);
+        $this->_sendProcessEmailAfterCommit($_record, $template);
     }
 
     protected function _inspectAfterUpdate($_updatedRecord, $_record, $_oldRecord)
@@ -223,7 +223,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 $this->_deleteBookedOptions($_record);
             }
             if (!$wasPending) {
-                $this->_sendProcessEmail($_record, 'SendDeregistrationEmail');
+                $this->_sendProcessEmailAfterCommit($_record, 'SendDeregistrationEmail');
             }
         }
 
@@ -234,7 +234,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             && ($_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === "3" || $wasPending)
         ) {
             $template = $this->_getTemplate($_record);
-            $this->_sendProcessEmail($_record, $template);
+            $this->_sendProcessEmailAfterCommit($_record, $template);
         }
 
         if (
@@ -242,7 +242,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             && $_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === "2"
         ) {
             $template = $this->_getTemplate($_record, true);
-            $this->_sendProcessEmail($_record, $template);
+            $this->_sendProcessEmailAfterCommit($_record, $template);
         }
 
         $isReactivation = ($_oldRecord->{EventManager_Model_Registration::FLD_STATUS} === '3' || $wasPending)
@@ -524,7 +524,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $this->moveFilesToDeregistered($_record);
 
         if ($notificationData !== null) {
-            $this->_sendProcessEmail($_record, 'SendDeregistrationEmail', $notificationData);
+            $this->_sendProcessEmailAfterCommit($_record, 'SendDeregistrationEmail', $notificationData);
         }
         $this->_deleteRegistrantIfUnused($_record->getIdFromProperty(EventManager_Model_Registration::FLD_REGISTRANT));
         $this->_updateParentStatistics($_record, false, false);
@@ -565,6 +565,18 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS} = $class;
             $bo->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG} = new $class((array) $cfg, true);
         }
+    }
+
+    /**
+     * the mail goes out after the commit: a rolled back transaction (e.g. a database conflict, the request runs again)
+     * must not have sent a mail
+     */
+    protected function _sendProcessEmailAfterCommit($_record, $template, ?array $preloaded = null): void
+    {
+        $record = clone $_record;
+        Tinebase_TransactionManager::getInstance()->registerAfterCommitCallback(
+            fn() => $this->_sendProcessEmail($record, $template, $preloaded)
+        );
     }
 
     public function _sendProcessEmail($_record, $template, ?array $preloaded = null)
@@ -1122,6 +1134,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             // a new "<Registrations>/<participant>" folder would overwrite the moved file instead
             $fs->clearStatCache();
         } catch (Exception $e) {
+            if (Tinebase_Exception::isDbTransactionRetryable($e)) {
+                // the database rolled back the whole transaction: the deregistration has to run again
+                throw $e;
+            }
             // never block a deregistration because of the files
             Tinebase_Exception::log($e);
         }
@@ -1269,29 +1285,40 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         bool $awaitingParentConsent = false
     ) {
         $tm = Tinebase_TransactionManager::getInstance();
-        $transactionId = $tm->startTransaction(Tinebase_Core::getDb());
-        try {
-            $registration = $this->_doProcessRegistration(
-                $request,
-                $event_id,
-                $parentConsentGiven,
-                $verifiedEmail,
-                $awaitingParentConsent
-            );
-            $tm->commitTransaction($transactionId);
-            return $registration;
-        } catch (Tinebase_Exception_Duplicate $ted) {
-            $tm->rollBack();
-            // the same participant twice: no error of tine, not for Sentry
-            Tinebase_Exception::logExceptionToLogger($ted);
-            $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-            throw EventManager_Controller::userError(
-                $translate->_('It is not possible to add the same participant multiple times')
-            );
-        } catch (Throwable $t) {
-            $tm->rollBack();
-            throw $t;
-        }
+        // concurrent registrations (e.g. booking the same places) can end in a deadlock / snapshot conflict: the
+        // registration is processed again from the request
+        return $tm->retryOnDbConflict(function () use (
+            $tm,
+            $request,
+            $event_id,
+            $parentConsentGiven,
+            $verifiedEmail,
+            $awaitingParentConsent
+        ) {
+            $transactionId = $tm->startTransaction(Tinebase_Core::getDb());
+            try {
+                $registration = $this->_doProcessRegistration(
+                    $request,
+                    $event_id,
+                    $parentConsentGiven,
+                    $verifiedEmail,
+                    $awaitingParentConsent
+                );
+                $tm->commitTransaction($transactionId);
+                return $registration;
+            } catch (Tinebase_Exception_Duplicate $ted) {
+                $tm->rollBack();
+                // the same participant twice: no error of tine, not for Sentry
+                Tinebase_Exception::logExceptionToLogger($ted);
+                $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+                throw EventManager_Controller::userError(
+                    $translate->_('It is not possible to add the same participant multiple times')
+                );
+            } catch (Throwable $t) {
+                $tm->rollBack();
+                throw $t;
+            }
+        });
     }
 
     private function _doProcessRegistration(
@@ -2918,13 +2945,20 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             if (empty($registration_id)) {
                 throw new Tinebase_Exception_Record_Validation('Missing registration id');
             }
-            $registration = $this->get($registration_id);
-            $this->_assertRegistrationAccess($registration, $email, (string) $event_id);
+            // a deadlock / snapshot conflict with a concurrent request: read and update the registration again
+            Tinebase_TransactionManager::getInstance()->retryOnDbConflict(function () use (
+                $registration_id,
+                $email,
+                $event_id
+            ) {
+                $registration = $this->get($registration_id);
+                $this->_assertRegistrationAccess($registration, $email, (string) $event_id);
 
-            if ($registration->{EventManager_Model_Registration::FLD_STATUS} !== '3') {
-                $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
-                $this->update($registration);
-            }
+                if ($registration->{EventManager_Model_Registration::FLD_STATUS} !== '3') {
+                    $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
+                    $this->update($registration);
+                }
+            });
 
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode(['success' => true]));
@@ -2937,8 +2971,13 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         } catch (Tinebase_Exception_Record_NotAllowed | Tinebase_Exception_AccessDenied $e) {
             $response = new \Laminas\Diactoros\Response('php://memory', 403, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode(['error' => $e->getMessage()]));
-        } catch (Tinebase_Exception_SystemGeneric $tesg) {
-            Tinebase_Exception::log($tesg);
+        } catch (Tinebase_Exception_ConcurrencyConflict $tecc) {
+            Tinebase_Exception::log($tecc);
+            $response = new \Laminas\Diactoros\Response('php://memory', 409, ['Content-Type' => 'application/json']);
+            $response->getBody()->write(json_encode(['error' => $tecc->getMessage()]));
+        } catch (Throwable $t) {
+            // e.g. still a database conflict after the last try
+            Tinebase_Exception::log($t);
             $response = new \Laminas\Diactoros\Response('php://memory', 500, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode(['error' => 'Deregistration failed']));
         } finally {

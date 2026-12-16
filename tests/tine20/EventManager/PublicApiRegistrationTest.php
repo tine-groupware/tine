@@ -33,6 +33,9 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     protected array $_cleanupEventIds = [];
     protected array $_cleanupContactIds = [];
     protected array $_cleanupEmails = [];
+    protected ?Zend_Db_Profiler $_originalProfiler = null;
+    protected ?Zend_Db_Adapter_Abstract $_conflictDb = null;
+    protected ?array $_dbConflict = null;
 
     protected function setUp(): void
     {
@@ -57,6 +60,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         Tinebase_Core::setUser($this->_originalUser);
         Tinebase_Core::set(Tinebase_Core::REQUEST, $this->_originalRequest);
+        $this->_removeDbConflict();
 
         if ($this->_committed) {
             $this->_cleanupCommittedData();
@@ -1987,6 +1991,143 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         $this->_assertCheckboxBookedPlaces($checkbox, 0);
     }
 
+    /************ retry on database conflicts *************/
+
+    /**
+     * a registration of another event committed meanwhile: the update of the event statistics on commit fails, the
+     * registration is processed again - the second try counts it and the confirmation mail is sent once
+     */
+    public function testPublicApiPostRegistrationRetryOnDbConflict()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $this->_commitTestTransaction();
+        $email = $this->_getUniqueEmail('participant');
+        self::flushMailer();
+
+        $this->_injectDbConflictOnEventStatistics($event);
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $email)
+        );
+
+        self::assertSame(200, $status, print_r($data, true));
+        $this->_assertDbConflictInjected();
+        $this->_assertEventBookedPlaces($event->getId(), 1);
+        self::assertCount(1, $this->_getMessagesTo($email), 'the confirmation mail is sent once');
+    }
+
+    /**
+     * a registration of another event committed meanwhile: the deregistration is processed again - the second try
+     * updates the event statistics (not skipped by their cache of the failed try) and the deregistration mail is sent
+     * once
+     */
+    public function testPublicApiPostDeregistrationRetryOnDbConflict()
+    {
+        [$event, $checkbox] = $this->_createEventWithOptions();
+        $this->_commitTestTransaction();
+        $email = $this->_getUniqueEmail('participant');
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            ['replies' => [$checkbox->getId() => 'true']] + $this->_getSelfRegistrationBody($event->getId(), $email)
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+        $this->_assertEventBookedPlaces($event->getId(), 1);
+        self::flushMailer();
+
+        $this->_injectDbConflictOnEventStatistics($event);
+        [$status, $result] = $this->_postDeregistration(
+            $event->getId(),
+            $this->_getAccountToken($email),
+            $data['id']
+        );
+
+        self::assertSame(200, $status, print_r($result, true));
+        $this->_assertDbConflictInjected();
+        $registration = EventManager_Controller_Registration::getInstance()->get($data['id']);
+        self::assertSame('3', $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS}));
+        self::assertCount(1, $this->_getMessagesTo($email), 'the deregistration mail is sent once');
+        $this->_assertCheckboxBookedPlaces($checkbox, 0);
+        $this->_assertEventBookedPlaces($event->getId(), 0);
+    }
+
+    /**
+     * still a conflict after the last try: the client gets an error it can show, nothing is changed, no mail is sent
+     */
+    public function testPublicApiPostDeregistrationGivesUpOnDbConflicts()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $this->_commitTestTransaction();
+        $email = $this->_getUniqueEmail('participant');
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getSelfRegistrationBody($event->getId(), $email)
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        self::flushMailer();
+
+        $this->_injectDbConflictOnEventStatistics($event, 3);
+        [$status, $result] = $this->_postDeregistration(
+            $event->getId(),
+            $this->_getAccountToken($email),
+            $data['id']
+        );
+
+        self::assertSame(500, $status, print_r($result, true));
+        self::assertSame(['error' => 'Deregistration failed'], $result);
+        $this->_assertDbConflictInjected();
+        $registration = EventManager_Controller_Registration::getInstance()->get($data['id']);
+        self::assertNotSame('3', $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS}));
+        $this->_assertEventBookedPlaces($event->getId(), 1);
+        self::assertCount(0, $this->_getMessagesTo($email));
+    }
+
+    /**
+     * a concurrent request changed the folder of the participant while the deregistration moves it: the conflict
+     * must reach the retry - not be swallowed by the file move, which "never blocks a deregistration"
+     */
+    public function testPublicApiPostDeregistrationRetryOnDbConflictWhileMovingFiles()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $fileOption = $this->_createFileOption($event->getId());
+        $this->_commitTestTransaction();
+        $guardianEmail = $this->_getUniqueEmail('guardian');
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $guardianEmail, [])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        $nodeId = $this->_attachUploadedFile($data['id'], $fileOption);
+        $pathBefore = $this->_getNodePath($nodeId);
+        $participantDir = dirname($pathBefore);
+        $folderId = Tinebase_FileSystem::getInstance()->get($nodeId)->parent_id;
+
+        // the folder "Deregistered" is created first, then the folder of the participant is moved into it
+        $this->_injectDbConflict(
+            '/^INSERT INTO `' . SQL_TABLE_PREFIX . 'tree_nodes`/',
+            fn(Zend_Db_Adapter_Abstract $db) => $db->update(
+                SQL_TABLE_PREFIX . 'tree_nodes',
+                ['deleted_time' => '1970-01-01 00:00:01'],
+                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $folderId)
+            )
+        );
+        [$status, $result] = $this->_postDeregistration(
+            $event->getId(),
+            $this->_getAccountToken($guardianEmail),
+            $data['id']
+        );
+
+        self::assertSame(200, $status, print_r($result, true));
+        $this->_assertDbConflictInjected();
+        $registration = EventManager_Controller_Registration::getInstance()->get($data['id']);
+        self::assertSame('3', $this->_getId($registration->{EventManager_Model_Registration::FLD_STATUS}));
+        self::assertSame(
+            dirname($participantDir) . '/' . $this->_getDeregisteredName() . '/'
+            . basename($participantDir) . '/' . basename($pathBefore),
+            $this->_getNodePath($nodeId)
+        );
+    }
+
     /************ publicApiGetEvent *************/
 
     public function testPublicApiGetEventActive()
@@ -2172,6 +2313,103 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     {
         $this->_testNeedsTransaction();
         $this->_committed = true;
+    }
+
+    /**
+     * makes the next statement of this db connection that matches $sqlPattern conflict with a concurrent request:
+     * right before it, $change changes a row on a second connection (autocommit) - after the read view of the running
+     * transaction was created. Its next locking read / update of that row fails with 1020 "Record has changed since
+     * last read" (MariaDB innodb_snapshot_isolation) and the database rolls the transaction back, like on a deadlock.
+     *
+     * Without $snapshotIsolation (MySQL 8, MariaDB < 11.6) the database raises no conflict.
+     *
+     * @param callable(Zend_Db_Adapter_Abstract): mixed $change
+     * @param int $times for the first $times matching statements (e.g. each try of a retry)
+     */
+    protected function _injectDbConflict(
+        string $sqlPattern,
+        callable $change,
+        bool $snapshotIsolation = true,
+        int $times = 1
+    ): void {
+        $db = Tinebase_Core::getDb();
+        try {
+            $db->query('SET SESSION innodb_snapshot_isolation = ' . ($snapshotIsolation ? 'ON' : 'OFF'));
+        } catch (Zend_Db_Exception $zde) {
+            if ($snapshotIsolation) {
+                self::markTestSkipped('needs MariaDB >= 10.6.18 (innodb_snapshot_isolation): ' . $zde->getMessage());
+            }
+        }
+        $this->_conflictDb = Tinebase_Core::createAndConfigureDbAdapter(
+            Tinebase_Core::getConfig()->database->toArray()
+        );
+        // the change must not wait long for a lock of the running transaction
+        $this->_conflictDb->query('SET SESSION innodb_lock_wait_timeout = 1');
+
+        $this->_dbConflict = ['pattern' => $sqlPattern, 'injected' => 0, 'times' => $times];
+        $conflict = &$this->_dbConflict;
+        $conflictDb = $this->_conflictDb;
+        $this->_originalProfiler = $db->getProfiler();
+        $db->setProfiler(new class (function (string $sql) use (&$conflict, $conflictDb, $change) {
+            if ($conflict['injected'] >= $conflict['times'] || !preg_match($conflict['pattern'], $sql)) {
+                return;
+            }
+            $conflict['injected']++;
+            $change($conflictDb);
+        }) extends Zend_Db_Profiler {
+            public function __construct(protected Closure $_beforeQuery)
+            {
+                parent::__construct(false);
+            }
+
+            public function queryStart($queryText, $queryType = null)
+            {
+                ($this->_beforeQuery)((string) $queryText);
+                return parent::queryStart($queryText, $queryType);
+            }
+        });
+    }
+
+    /**
+     * a registration of another event committed meanwhile: it increased the content seq of the container of the
+     * events, the update of the statistics of this event on commit (update of the event) fails
+     */
+    protected function _injectDbConflictOnEventStatistics(EventManager_Model_Event $event, int $times = 1): void
+    {
+        $containerId = $event->getIdFromProperty('container_id');
+        $this->_injectDbConflict(
+            '/^SELECT `eventmanager_event`\.\* FROM `' . SQL_TABLE_PREFIX . 'eventmanager_event` .* FOR UPDATE/s',
+            fn(Zend_Db_Adapter_Abstract $db) => $db->update(
+                SQL_TABLE_PREFIX . 'container',
+                ['content_seq' => new Zend_Db_Expr($db->quoteIdentifier('content_seq') . ' + 1')],
+                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $containerId)
+            ),
+            true,
+            $times
+        );
+    }
+
+    protected function _assertDbConflictInjected(): void
+    {
+        self::assertSame($this->_dbConflict['times'] ?? 1, $this->_dbConflict['injected'] ?? 0, 'statements matching '
+            . ($this->_dbConflict['pattern'] ?? '-'));
+    }
+
+    protected function _removeDbConflict(): void
+    {
+        if (null === $this->_dbConflict) {
+            return;
+        }
+        $db = Tinebase_Core::getDb();
+        $db->setProfiler($this->_originalProfiler ?? false);
+        try {
+            $db->query('SET SESSION innodb_snapshot_isolation = DEFAULT');
+        } catch (Zend_Db_Exception) {
+            // MySQL
+        }
+        $this->_conflictDb?->closeConnection();
+        $this->_conflictDb = null;
+        $this->_dbConflict = null;
     }
 
     protected function _setConfig(string $name, $value): void
@@ -2646,6 +2884,24 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             ->{EventManager_Model_Option::FLD_OPTION_CONFIG};
         self::assertEquals($expectedBooked, (int) $config->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES});
         self::assertEquals(10 - $expectedBooked, (int) $config->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES});
+    }
+
+    protected function _assertEventBookedPlaces(string $eventId, int $expectedBooked): void
+    {
+        $event = EventManager_Controller_Event::getInstance()->get($eventId);
+        self::assertEquals($expectedBooked, (int) $event->{EventManager_Model_Event::FLD_BOOKED_PLACES});
+        self::assertEquals(50 - $expectedBooked, (int) $event->{EventManager_Model_Event::FLD_AVAILABLE_PLACES});
+    }
+
+    /**
+     * @return Zend_Mail[]
+     */
+    protected function _getMessagesTo(string $email): array
+    {
+        return array_values(array_filter(
+            self::getMessages(),
+            fn(Zend_Mail $mail) => in_array($email, array_map('strtolower', $mail->getRecipients()), true)
+        ));
     }
 
     protected function _assertNoRegistrations(EventManager_Model_Event $event): void
