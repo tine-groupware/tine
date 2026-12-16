@@ -71,6 +71,21 @@ abstract class Tinebase_Controller_Record_Abstract
     protected $_doAreaLockCheck = true;
 
     /**
+     * the parent properties (config isParent) of the records may change - only set while the parent of a dependent
+     * records field with allowParentChange takes a record over (see allowParentChange())
+     *
+     * @var boolean
+     */
+    protected $_allowParentChange = false;
+
+    /**
+     * parent properties (config isParent) per model, see _getParentProperties()
+     *
+     * @var array<string, array<string>>
+     */
+    protected static $_parentPropertiesCache = [];
+
+    /**
      * use notes - can be enabled/disabled by useNotes
      *
      * @var boolean
@@ -517,6 +532,18 @@ abstract class Tinebase_Controller_Record_Abstract
     public function doAreaLockCheck($setTo = null)
     {
         return $this->_setBooleanMemberVar('_doAreaLockCheck', $setTo);
+    }
+
+    /**
+     * set/get whether the parent properties (config isParent) of the records may change, see
+     * _assertParentPropertiesUnchanged()
+     *
+     * @param  ?bool $setTo
+     * @return bool the previous value
+     */
+    public function allowParentChange(?bool $setTo = null): bool
+    {
+        return $this->_setBooleanMemberVar('_allowParentChange', $setTo);
     }
 
     /**
@@ -2033,8 +2060,70 @@ abstract class Tinebase_Controller_Record_Abstract
             }
         }
 
+        $this->_assertParentPropertiesUnchanged($_record, $_oldRecord);
         $this->_inspectDenormalization($_record, $_oldRecord);
         $this->_handleCreateRecords($_record);
+    }
+
+    /**
+     * a dependent record never changes its parent, also not in its own update: a parent property (config isParent)
+     * keeps its stored value ("refId mismatch") - neither another parent nor none. A record without a parent may be
+     * attached.
+     * Exceptions:
+     * - the parent of a dependent records field with allowParentChange takes the record over (allowParentChange())
+     * - denormalized copies: their isParent property points to the original, not to an owner
+     *
+     * @throws Tinebase_Exception_UnexpectedValue
+     */
+    protected function _assertParentPropertiesUnchanged(
+        Tinebase_Record_Interface $_record,
+        Tinebase_Record_Interface $_oldRecord
+    ): void {
+        if ($this->_allowParentChange || null === ($mc = $_record::getConfiguration()) || $mc->denormalizationOf) {
+            return;
+        }
+        foreach ($this->_getParentProperties($mc) as $property) {
+            $storedParentId = static::_getParentId($_oldRecord, $property);
+            if ('' !== $storedParentId && $storedParentId !== static::_getParentId($_record, $property)) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                    Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' ' . $_record::class . ' '
+                        . $_record->getId() . ': the parent property ' . $property . ' must not change');
+                }
+                throw new Tinebase_Exception_UnexpectedValue('refId mismatch');
+            }
+        }
+    }
+
+    /**
+     * @return array<string> the properties with config isParent
+     */
+    protected function _getParentProperties(Tinebase_ModelConfiguration $mc): array
+    {
+        $key = $mc->getAppName() . '_Model_' . $mc->getModelName();
+        if (!isset(static::$_parentPropertiesCache[$key])) {
+            static::$_parentPropertiesCache[$key] = [];
+            foreach ($mc->getFields() as $property => $fieldDef) {
+                if ($fieldDef[TMCC::CONFIG][TMCC::IS_PARENT] ?? false) {
+                    static::$_parentPropertiesCache[$key][] = $property;
+                }
+            }
+        }
+        return static::$_parentPropertiesCache[$key];
+    }
+
+    /**
+     * the id in a parent property: an id, a record or a record as array (e.g. from the client)
+     */
+    protected static function _getParentId(Tinebase_Record_Interface $record, string $property): string
+    {
+        $value = $record->{$property};
+        if ($value instanceof Tinebase_Record_Interface) {
+            return (string)$value->getId();
+        }
+        if (is_array($value)) {
+            return (string)($value['id'] ?? '');
+        }
+        return is_scalar($value) ? (string)$value : '';
     }
 
     /**
@@ -3314,10 +3403,15 @@ abstract class Tinebase_Controller_Record_Abstract
         $this->_delayedDepRecFuncs = [];
     }
 
-    protected function _getDelayedCrUpFunc(Tinebase_Record_Interface $record, Tinebase_Controller_Record_Abstract $controller, bool $ignoreAcl, bool $create): Closure
-    {
+    protected function _getDelayedCrUpFunc(
+        Tinebase_Record_Interface $record,
+        Tinebase_Controller_Record_Abstract $controller,
+        bool $ignoreAcl,
+        bool $create,
+        bool $movesParent = false
+    ): Closure {
         $tmpRecord = clone $record;
-        return function() use($tmpRecord, $controller, $ignoreAcl, $create) {
+        return function () use ($tmpRecord, $controller, $ignoreAcl, $create, $movesParent) {
             $ctrlAclRaiii = null;
             if ($ignoreAcl) {
                 if (true === $controller->doContainerACLChecks(false)) {
@@ -3329,7 +3423,7 @@ abstract class Tinebase_Controller_Record_Abstract
             if ($create) {
                 $controller->create($tmpRecord);
             } else {
-                $controller->update($tmpRecord);
+                $this->_updateExistingDependentRecord($controller, $tmpRecord, $movesParent);
             }
             unset($ctrlAclRaiii);
         };
@@ -3599,31 +3693,78 @@ abstract class Tinebase_Controller_Record_Abstract
      * the create of a parent with the id of an existing dependent record updates that record with the new parent: it
      * must not move from another parent (see _assertNoParentChange())
      *
+     * @return bool true if the record moves from another parent (allowParentChange)
      * @throws Tinebase_Exception_UnexpectedValue
      */
     protected function _checkRefIdOfExistingDependentRecord(
         Tinebase_Controller_Record_Abstract $controller,
         string $id,
-        string $refIdField,
+        array $_fieldConfig,
         string $parentId
-    ): void {
-        $this->_assertNoParentChange($controller->get($id, null, false, true), $refIdField, $parentId);
+    ): bool {
+        return $this->_assertNoParentChange($controller->get($id, null, false, true), $_fieldConfig, $parentId);
     }
 
     /**
      * a dependent record never moves to another parent ("refId mismatch") - a record without a parent (e.g. a
-     * standalone task) may be attached
+     * standalone task) may be attached. With allowParentChange in the config of the dependent records field, a record
+     * of another parent moves here if the user may edit its old parent.
      *
+     * @return bool true if the record moves from another parent
      * @throws Tinebase_Exception_UnexpectedValue
+     * @throws Tinebase_Exception_AccessDenied
      */
     protected function _assertNoParentChange(
         Tinebase_Record_Interface $storedRecord,
-        string $refIdField,
+        array $_fieldConfig,
         string $parentId
-    ): void {
+    ): bool {
+        $refIdField = $_fieldConfig[TMCC::REF_ID_FIELD];
         $storedParentId = (string)$storedRecord->getIdFromProperty($refIdField);
-        if ('' !== $storedParentId && $storedParentId !== $parentId) {
+        if ('' === $storedParentId || $storedParentId === $parentId) {
+            return false;
+        }
+        if (!($_fieldConfig[TMCC::ALLOW_PARENT_CHANGE] ?? false)) {
             throw new Tinebase_Exception_UnexpectedValue('refId mismatch');
+        }
+
+        // the old parent loses the record: the user needs the edit grant there
+        $oldParentController = $this;
+        $refModelField = $storedRecord::getConfiguration()
+            ?->getFields()[$refIdField][TMCC::CONFIG][TMCC::REF_MODEL_FIELD] ?? null;
+        if ($refModelField) {
+            // dynamic parent, e.g. the source of a task: a lead or a project
+            $oldParentController = Tinebase_Core::getApplicationInstance((string)$storedRecord->{$refModelField});
+        }
+        if (!$oldParentController instanceof Tinebase_Controller_Record_Abstract) {
+            throw new Tinebase_Exception_UnexpectedValue('refId mismatch');
+        }
+        $oldParentController->checkGrant(
+            $oldParentController->get($storedParentId, null, false, true),
+            self::ACTION_UPDATE
+        );
+
+        return true;
+    }
+
+    /**
+     * updates a dependent record - one that moves from another parent passes the parent property guard of its
+     * controller (see _assertParentPropertiesUnchanged())
+     */
+    protected function _updateExistingDependentRecord(
+        Tinebase_Controller_Record_Abstract $controller,
+        Tinebase_Record_Interface $record,
+        bool $movesParent
+    ): Tinebase_Record_Interface {
+        if (!$movesParent) {
+            return $controller->update($record);
+        }
+        // no RAII: a local RAII may be destroyed late after an exception (e.g. with Xdebug)
+        $oldValue = $controller->allowParentChange(true);
+        try {
+            return $controller->update($record);
+        } finally {
+            $controller->allowParentChange($oldValue);
         }
     }
 
@@ -3685,10 +3826,10 @@ abstract class Tinebase_Controller_Record_Abstract
                     $rec->setId(Tinebase_Record_Abstract::generateUID());
                     $rs->addRecord($rec);
                 } elseif ([$rec->getId()] === $controller->has([$rec->getId()])) {
-                    $this->_checkRefIdOfExistingDependentRecord(
+                    $movesParent = $this->_checkRefIdOfExistingDependentRecord(
                         $controller,
                         $rec->getId(),
-                        $_fieldConfig['refIdField'],
+                        $_fieldConfig,
                         $_createdRecord->getId()
                     );
                     $rec->{$_fieldConfig['refIdField']} = $_createdRecord->getId();
@@ -3698,9 +3839,15 @@ abstract class Tinebase_Controller_Record_Abstract
                         }
                     }
                     if ($this->_delayDependentRecords) {
-                        $this->_delayedDepRecFuncs[] = $this->_getDelayedCrUpFunc($rec, $controller, $_fieldConfig[TMCC::IGNORE_ACL] ?? false, false);
+                        $this->_delayedDepRecFuncs[] = $this->_getDelayedCrUpFunc(
+                            $rec,
+                            $controller,
+                            $_fieldConfig[TMCC::IGNORE_ACL] ?? false,
+                            false,
+                            $movesParent
+                        );
                     } else {
-                        $new->addRecord($controller->update($rec));
+                        $new->addRecord($this->_updateExistingDependentRecord($controller, $rec, $movesParent));
                     }
                 }
             }
@@ -3710,10 +3857,10 @@ abstract class Tinebase_Controller_Record_Abstract
                 if (strlen((string)$rec->getId()) < 40) {
                     $rec->setId(Tinebase_Record_Abstract::generateUID());
                 } elseif ([$rec->getId()] === $controller->has([$rec->getId()])) {
-                    $this->_checkRefIdOfExistingDependentRecord(
+                    $movesParent = $this->_checkRefIdOfExistingDependentRecord(
                         $controller,
                         $rec->getId(),
-                        $_fieldConfig['refIdField'],
+                        $_fieldConfig,
                         $_createdRecord->getId()
                     );
                     $_record->{$_property}->removeRecord($rec);
@@ -3724,9 +3871,15 @@ abstract class Tinebase_Controller_Record_Abstract
                         }
                     }
                     if ($this->_delayDependentRecords) {
-                        $this->_delayedDepRecFuncs[] = $this->_getDelayedCrUpFunc($rec, $controller, $_fieldConfig[TMCC::IGNORE_ACL] ?? false, false);
+                        $this->_delayedDepRecFuncs[] = $this->_getDelayedCrUpFunc(
+                            $rec,
+                            $controller,
+                            $_fieldConfig[TMCC::IGNORE_ACL] ?? false,
+                            false,
+                            $movesParent
+                        );
                     } else {
-                        $new->addRecord($controller->update($rec));
+                        $new->addRecord($this->_updateExistingDependentRecord($controller, $rec, $movesParent));
                     }
                 }
             }
@@ -3942,9 +4095,9 @@ abstract class Tinebase_Controller_Record_Abstract
                         $create = true;
                     }
                     if (null !== $prevRecord) {
-                        $this->_assertNoParentChange(
+                        $movesParent = $this->_assertNoParentChange(
                             $prevRecord,
-                            $_fieldConfig['refIdField'],
+                            $_fieldConfig,
                             (string)$_record->getId()
                         );
 
@@ -3971,10 +4124,14 @@ abstract class Tinebase_Controller_Record_Abstract
                                     $record,
                                     $controller,
                                     $_fieldConfig[TMCC::IGNORE_ACL] ?? false,
-                                    false);
+                                    false,
+                                    $movesParent
+                                );
                                 $newRecords->addRecord($record);
                             } else {
-                                $newRecords->addRecord($controller->update($record));
+                                $newRecords->addRecord(
+                                    $this->_updateExistingDependentRecord($controller, $record, $movesParent)
+                                );
                             }
                         } else {
                             $newRecords->addRecord($prevRecord);

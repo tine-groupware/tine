@@ -194,6 +194,8 @@ class Crm_Model_Lead extends Tinebase_Record_NewAbstract
                     self::MODEL_NAME    => Tasks_Model_Task::MODEL_NAME_PART,
                     self::REF_ID_FIELD  => 'source',
                     self::DEPENDENT_RECORDS => true,
+                    // a task of another lead or project moves here, if the user may edit its old parent
+                    self::ALLOW_PARENT_CHANGE => true,
                     self::ADD_FILTERS   => [
                         [TMFA::FIELD => 'source_model', TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => self::class],
                     ],

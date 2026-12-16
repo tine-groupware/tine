@@ -30,6 +30,11 @@ class Tinebase_ModelConfiguration_Const {
 
     public const ADD_FILTERS = 'addFilters';
     public const ALLOW_CAMEL_CASE = 'allowCamelCase';
+    /**
+     * dependent records field config: a dependent record of another parent may move to this one, if the user may edit
+     * the old parent (otherwise "refId mismatch")
+     */
+    public const ALLOW_PARENT_CHANGE = 'allowParentChange';
     public const APPLICATION = 'application';
     public const APP_NAME = 'appName';
     public const ASCII_GENERAL_CI = 'ascii_general_ci';
