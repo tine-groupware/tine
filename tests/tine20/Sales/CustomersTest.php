@@ -323,6 +323,38 @@ class Sales_CustomersTest extends TestCase
     }
     
     /**
+     * a debitor has one default billing and one default delivery address
+     */
+    public function testDefaultAddresses(): void
+    {
+        $customer = $this->_createCustomer();
+        // the only one is the default one
+        $this->assertTrue((bool) $customer['debitors'][0]['billing'][0][Sales_Model_Address::FLD_IS_DEFAULT]);
+        $this->assertTrue((bool) $customer['debitors'][0]['delivery'][0][Sales_Model_Address::FLD_IS_DEFAULT]);
+
+        // two marked (e.g. a client that didn't unset the first one): the first one marked stays the default one
+        $second = $customer['debitors'][0]['billing'][0];
+        unset($second['id']);
+        $second['street'] = 'Mao st. 3';
+        $second[Sales_Model_Address::FLD_IS_DEFAULT] = true;
+        $customer['debitors'][0]['billing'][] = $second;
+        $customer = $this->_json->saveCustomer($customer);
+        $defaults = array_column(array_filter($customer['debitors'][0]['billing'],
+            fn($address) => (bool) $address[Sales_Model_Address::FLD_IS_DEFAULT]), 'street');
+        $this->assertSame(['Mao st. 1'], $defaults, 'the first one marked stays the default one');
+
+        // none marked: the first one is the default one
+        foreach ($customer['debitors'][0]['billing'] as &$address) {
+            $address[Sales_Model_Address::FLD_IS_DEFAULT] = false;
+        }
+        unset($address);
+        $customer['debitors'][0]['billing'] = array_reverse($customer['debitors'][0]['billing']);
+        $customer = $this->_json->saveCustomer($customer);
+        $this->assertCount(1, array_filter($customer['debitors'][0]['billing'],
+            fn($address) => (bool) $address[Sales_Model_Address::FLD_IS_DEFAULT]));
+    }
+
+    /**
      * tests if the last billing address gets deleted
      */
     public function testDeleteLastBillingAddress()

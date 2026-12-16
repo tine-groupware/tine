@@ -62,6 +62,57 @@ class Sales_Controller_Debitor extends Tinebase_Controller_Record_Abstract
         ];
     }
 
+    /**
+     * @param Sales_Model_Debitor $_record
+     */
+    protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
+    {
+        parent::_inspectBeforeCreate($_record);
+        $this->_inspectDefaultAddresses($_record);
+    }
+
+    /**
+     * @param Sales_Model_Debitor $_record
+     * @param Sales_Model_Debitor $_oldRecord
+     */
+    protected function _inspectBeforeUpdate($_record, $_oldRecord)
+    {
+        parent::_inspectBeforeUpdate($_record, $_oldRecord);
+        $this->_inspectDefaultAddresses($_record);
+    }
+
+    /**
+     * a debitor has one default billing and one default delivery address: the one marked, the first one if none (or
+     * if several) are marked
+     */
+    protected function _inspectDefaultAddresses(Sales_Model_Debitor $debitor): void
+    {
+        foreach ([Sales_Model_Debitor::FLD_BILLING, Sales_Model_Debitor::FLD_DELIVERY] as $field) {
+            $addresses = $debitor->{$field};
+            if (is_array($addresses)) {
+                $default = null;
+                foreach ($addresses as $key => $address) {
+                    if (is_array($address) && null === $default && !empty($address[Sales_Model_Address::FLD_IS_DEFAULT])) {
+                        $default = $key;
+                    }
+                }
+                $default ??= array_key_first($addresses);
+                foreach ($addresses as $key => $address) {
+                    if (is_array($address)) {
+                        $addresses[$key][Sales_Model_Address::FLD_IS_DEFAULT] = $key === $default;
+                    }
+                }
+                $debitor->{$field} = $addresses;
+            } elseif ($addresses instanceof Tinebase_Record_RecordSet && $addresses->count() > 0) {
+                $default = $addresses->find(fn($address) => (bool) $address->{Sales_Model_Address::FLD_IS_DEFAULT}, null)
+                    ?: $addresses->getFirstRecord();
+                foreach ($addresses as $address) {
+                    $address->{Sales_Model_Address::FLD_IS_DEFAULT} = $address === $default;
+                }
+            }
+        }
+    }
+
     protected function _inspectAfterUpdate($updatedRecord, $record, $currentRecord)
     {
         parent::_inspectAfterUpdate($updatedRecord, $record, $currentRecord);
