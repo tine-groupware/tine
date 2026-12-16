@@ -516,17 +516,28 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
     }
 
     /**
-     * the Tinebase copy of a form for its owner: new ids, rules point to the copies, no booked places (see
-     * Forms_Model_Form::prepareForCopy()). The files to acknowledge of the source may be copied by _storeFiles() when
+     * the Tinebase copy of a form: new ids, rules point to the copies, no booked places (see
+     * Forms_Model_Form::prepareForCopy()). With the grants of the user: the read grant of the form (of its folder or
+     * its owner record), for $persist the add grant of the folder of the copy - the owners of forms copy with
+     * copyForm() (they checked the access). The files to acknowledge of the source may be copied by _storeFiles() when
      * the copy is saved (in this request).
+     *
+     * The copy of the form of an owner keeps its owner, so it is never saved here: it would be a second form of the
+     * same owner, of which Tinebase keeps only one when the owner is saved (dependent record) - copyForm() sets the new
+     * owner.
+     *
+     * @throws Tinebase_Exception_AccessDenied
      */
     public function copy(string $id, bool $persist): Tinebase_Record_Interface
     {
         /** @var Forms_Model_Form $copy */
-        $copy = $this->_asOwner(fn() => parent::copy($id, false));
+        $copy = parent::copy($id, false);
         $this->trustFilesOfCopy($copy);
         if ($persist) {
-            $copy = $this->_asOwner(fn() => $this->create($copy));
+            if ($copy->{Forms_Model_Form::FLD_OWNER_MODEL}) {
+                throw new Tinebase_Exception_AccessDenied('The form of an owner is copied with copyForm()');
+            }
+            $copy = $this->create($copy);
         }
         return $copy;
     }
@@ -561,7 +572,7 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         ?string $ownerId
     ): Forms_Model_Form {
         /** @var Forms_Model_Form $copy */
-        $copy = $this->copy(is_string($form) ? $form : $form->getId(), false);
+        $copy = $this->_asOwner(fn() => $this->copy(is_string($form) ? $form : $form->getId(), false));
         $copy->{Forms_Model_Form::FLD_OWNER_MODEL} = $ownerModel;
         $copy->{Forms_Model_Form::FLD_OWNER_ID} = $ownerId;
         return $this->_asOwner(fn() => $this->create($copy));

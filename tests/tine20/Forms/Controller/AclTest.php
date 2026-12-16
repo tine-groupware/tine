@@ -181,6 +181,67 @@ class Forms_Controller_AclTest extends TestCase
     }
 
     /**
+     * copy() has the grants of the user: the read grant of the form (folder or owner record), the add grant of the
+     * folder to save the copy - the owners copy their forms with copyForm() (they checked the access), copy() never
+     * saves a copy of the form of an owner
+     */
+    public function testCopyHasTheGrantsOfTheUser(): void
+    {
+        $nobody = $this->_createTestUser();
+        $reader = $this->_createTestUser();
+        $readGrants = [Tinebase_Model_Grants::GRANT_READ => true];
+        $container = $this->_getSharedFormContainer($reader, $readGrants);
+        $name = 'copy-' . Tinebase_Record_Abstract::generateUID(8);
+        $form = $this->_createAppForm($container->getId(), [Forms_Model_Form::FLD_NAME => $name]);
+        $controller = Forms_Controller_Form::getInstance();
+
+        Tinebase_Core::setUser($nobody);
+        $this->_assertDenied([
+            'copy without the read grant' => fn() => $controller->copy($form->getId(), false),
+        ]);
+
+        Tinebase_Core::setUser($reader);
+        /** @var Forms_Model_Form $copy */
+        $copy = $controller->copy($form->getId(), false);
+        self::assertSame($name, $copy->{Forms_Model_Form::FLD_NAME});
+        self::assertCount(
+            $form->{Forms_Model_Form::FLD_ITEMS}->count(),
+            $copy->{Forms_Model_Form::FLD_ITEMS},
+            'the copy has the questions'
+        );
+        $this->_assertDenied([
+            'save the copy without the add grant' => fn() => $controller->copy($form->getId(), true),
+        ]);
+
+        // the form of an owner: the read grant of the owner record - the owner copies it without the grants of the user
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $owner = $this->_createOwnerContact([[$reader, $readGrants]]);
+        $ownerForm = $this->_createOwnerForm(Addressbook_Model_Contact::class, $owner->getId());
+        $this->_addOwnerModel(Addressbook_Model_Contact::class);
+
+        Tinebase_Core::setUser($nobody);
+        $this->_assertDenied([
+            'copy of the form of an owner without its grant' => fn() => $controller->copy($ownerForm->getId(), false),
+        ]);
+        $ownerCopy = $controller->copyForm($ownerForm->getId(), Addressbook_Model_Contact::class, $owner->getId());
+        self::assertNotSame($ownerForm->getId(), $ownerCopy->getId());
+        self::assertSame($owner->getId(), $ownerCopy->getIdFromProperty(Forms_Model_Form::FLD_OWNER_ID));
+
+        Tinebase_Core::setUser($reader);
+        self::assertCount(
+            $form->{Forms_Model_Form::FLD_ITEMS}->count(),
+            $controller->copy($ownerForm->getId(), false)->{Forms_Model_Form::FLD_ITEMS},
+            'read grant of the owner record'
+        );
+
+        // a saved copy would be a second form of the same owner - also with all grants of the owner record
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $this->_assertDenied([
+            'save a copy of the form of an owner' => fn() => $controller->copy($ownerForm->getId(), true),
+        ]);
+    }
+
+    /**
      * the filter option ignoreAcl and the access checks switched off find everything (trusted code)
      */
     public function testTrustedCodeFindsEverything(): void
