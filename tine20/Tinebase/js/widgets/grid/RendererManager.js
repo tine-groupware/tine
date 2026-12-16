@@ -46,27 +46,39 @@ Tine.widgets.grid.RendererManager = function() {
         },
 
         /**
-         * the icon of a record that jumps to it: a click opens its edit dialog, the context menu also offers to show
-         * it in its list (see tineInit). Empty if the record can't be opened on its own (no edit dialog or api,
-         * dependent record, no id).
+         * the icon of a record (of its model) that jumps to it: a click opens its edit dialog or shows it in its list,
+         * the context menu offers both (see recordLink.js). A copy (denormalization) jumps to its original. Empty if
+         * the record can't be opened on its own (no edit dialog or api, dependent record, no id).
          *
          * @param {Tine.Tinebase.data.Record} record
+         * @param {String} [action] action of a click: 'edit' or 'list' - default: uiconfig recordLinkAction of the
+         *                          model of the record, else 'edit'
          * @return {String} html
          */
-        getRecordLink: function(record) {
-            const recordClass = record?.constructor;
+        getRecordLink: function(record, action) {
+            let recordClass = record?.constructor;
+            let recordId = record?.getId();
+            // a copy of a record (e.g. the customer of a sales document): its original - icon, dialog and list
+            const original = recordClass?.getModelConfiguration?.()?.denormalizationOf;
+            if (original) {
+                recordClass = Tine.Tinebase.data.RecordMgr.get(original);
+                recordId = record.get('original_id') || record.json?.original_id;
+            }
             const appName = recordClass?.getMeta?.('appName');
             const modelName = recordClass?.getMeta?.('modelName');
-            if (!record?.getId() || !appName || recordClass.getModelConfiguration?.()?.isDependent
+            if (!recordId || !appName || recordClass.getModelConfiguration?.()?.isDependent
                 || !_.isFunction(_.get(Tine, `${appName}.get${modelName}`))
                 || !Tine.widgets.dialog.EditDialog.getConstructor(recordClass)) {
                 return '';
             }
-            const qtip = Tine.Tinebase.common.doubleEncode(formatMessage('Open {recordName}', {
-                recordName: recordClass.getRecordName()
-            }));
+            // the default action of a click: the edit dialog, or the list (uiconfig of the field or of the model)
+            action = ['edit', 'list'].indexOf(action) >= 0 ? action
+                : (_.get(recordClass.getModelConfiguration(), 'uiconfig.recordLinkAction') === 'list' ? 'list' : 'edit');
+            const qtip = Tine.Tinebase.common.doubleEncode('list' === action
+                ? formatMessage('Show in list of {recordsName}', { recordsName: recordClass.getRecordsName() })
+                : formatMessage('Open {recordName}', { recordName: recordClass.getRecordName() }));
             return `<a href="#" class="tine-record-link" data-record-class="${recordClass.getPhpClassName()}" `
-                + `data-record-id="${Ext.util.Format.htmlEncode(record.getId())}" ext:qtip="${qtip}">`
+                + `data-record-id="${Ext.util.Format.htmlEncode(recordId)}" data-record-action="${action}" ext:qtip="${qtip}">`
                 + `<span class="tine-recordclass-gridicon ${recordClass.getIconCls()}">&nbsp;</span></a>`;
         },
 
@@ -137,8 +149,8 @@ Tine.widgets.grid.RendererManager = function() {
                                     if (!!+_.get(record, 'data.is_deleted')) {
                                         value = '<span style="text-decoration: line-through;">' + value + '</span>';
                                     } else if (fieldDefinition.recordLink !== false) {
-                                        // the icon opens the record (click) or offers to show it in its list (context menu), see tineInit
-                                        value = Tine.widgets.grid.RendererManager.getRecordLink(record) + value;
+                                        // the icon opens the record or shows it in its list (click: recordLinkAction), the context menu offers both (see recordLink.js)
+                                        value = Tine.widgets.grid.RendererManager.getRecordLink(record, fieldDefinition.recordLinkAction) + value;
                                     }
                                 }
                             }

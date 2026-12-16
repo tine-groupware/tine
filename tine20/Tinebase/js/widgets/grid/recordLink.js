@@ -10,7 +10,8 @@ import waitFor from 'util/waitFor.es6'
 
 /**
  * the icon of a record field (Tine.widgets.grid.RendererManager.getRecordLink) jumps to the record:
- * - click: opens its edit dialog (the generic record link handler of tineInit)
+ * - click: opens its edit dialog (the generic record link handler of tineInit), or shows it in its list - uiconfig
+ *   recordLinkAction ('edit' / 'list') of the field or of the model of the record
  * - context menu: open it, or show it in the list of its main screen (filter "<record name> is <record>")
  */
 
@@ -76,21 +77,23 @@ const onContextMenu = (e) => {
     if (menu) {
         menu.destroy();
     }
+    const items = [{
+        text: formatMessage('Open {recordName}', { recordName }),
+        iconCls: 'action_edit',
+        handler: () => {
+            const EditDialog = Tine.widgets.dialog.EditDialog.getConstructor(recordClass);
+            EditDialog.openWindow({recordId, record: {id: recordId}, mode: 'remote'});
+        }
+    }, {
+        text: formatMessage('Show in list of {recordsName}', { recordsName: recordClass.getRecordsName() }),
+        iconCls: recordClass.getIconCls(),
+        handler: () => showInList(phpClassName, recordId).catch((error) => {
+            Tine.log.error('showInList failed', error);
+        })
+    }];
+    // the default action of a click first
     menu = new Ext.menu.Menu({
-        items: [{
-            text: formatMessage('Open {recordName}', { recordName }),
-            iconCls: 'action_edit',
-            handler: () => {
-                const EditDialog = Tine.widgets.dialog.EditDialog.getConstructor(recordClass);
-                EditDialog.openWindow({recordId, record: {id: recordId}, mode: 'remote'});
-            }
-        }, {
-            text: formatMessage('Show in list of {recordsName}', { recordsName: recordClass.getRecordsName() }),
-            iconCls: recordClass.getIconCls(),
-            handler: () => showInList(phpClassName, recordId).catch((error) => {
-                Tine.log.error('showInList failed', error);
-            })
-        }]
+        items: link.dataset.recordAction === 'list' ? items.reverse() : items
     });
     menu.showAt([e.pageX, e.pageY]);
 };
