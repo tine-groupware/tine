@@ -3,7 +3,7 @@
  * @package     Tinebase
  * @subpackage  Config
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2007-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  */
 
@@ -622,23 +622,14 @@ abstract class Tinebase_Config_Abstract implements Tinebase_Config_Interface
 
     /**
      * returns conf.d file data
-     * - lint file
      * - check PHP opening tag
+     * - skip file with syntax error
      *
      * @param $filename
      * @return array|boolean
      */
     protected function _getConfdFileData($filename)
     {
-        if (Tinebase_Helper::hasShellExec()) {
-            $result = @shell_exec("php -l $filename");
-            if (preg_match('/parse error/i', $result)) {
-                if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
-                    . ' PHP syntax check failed for ' . $filename . ': ' . $result);
-                return false;
-            }
-        }
-
         if (file_exists($filename) && is_readable($filename)) {
             // check first chars to prevent leading spaces
             $content = file_get_contents($filename, false, null, 0, 200);
@@ -656,8 +647,16 @@ abstract class Tinebase_Config_Abstract implements Tinebase_Config_Interface
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
             . ' Including config file ' . $filename);
 
-        /** @noinspection PhpIncludeInspection */
-        return include($filename);
+        // a syntax error throws a ParseError (since PHP 7) - no "php -l" process per file needed to find it. The conf.d
+        // files are composed after each clearCache() (and on every request with buildtype DEVELOPMENT)
+        try {
+            /** @noinspection PhpIncludeInspection */
+            return include($filename);
+        } catch (ParseError $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
+                . ' PHP syntax check failed for ' . $filename . ': ' . $e->getMessage() . ' (line ' . $e->getLine() . ')');
+            return false;
+        }
     }
 
     /**
