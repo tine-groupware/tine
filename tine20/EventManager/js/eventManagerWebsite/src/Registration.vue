@@ -186,6 +186,7 @@
               :errors="answerErrors"
               :upload-file="uploadFormFile"
               :download-file="downloadFormFile"
+              @uploading="formUploading = $event"
               :accepted-file-types="acceptedFileTypes"
             />
           </b-collapse>
@@ -223,13 +224,13 @@
         <div v-if="!isPreview">
           <div v-if="isAlreadyRegistered">
             <div class="button-group">
-              <b-button class="action-button" :disabled="isSubmitting" @click="() => handlePostRegistration(true)">{{formatMessage('Update Registration')}}</b-button>
+              <b-button class="action-button" :disabled="isSubmitting || formUploading" @click="() => handlePostRegistration(true)">{{formatMessage('Update Registration')}}</b-button>
               <b-button class="action-button" :disabled="isSubmitting" @click="openCancelConfirmation">{{formatMessage('Cancel Registration')}}</b-button>
             </div>
           </div>
 
           <div v-else class="button-group">
-            <b-button class="action-button" :disabled="isSubmitting || isSendingParentConsent" @click="checkWaitingList">{{formatMessage('Register')}}</b-button>
+            <b-button class="action-button" :disabled="isSubmitting || isSendingParentConsent || formUploading" @click="checkWaitingList">{{formatMessage('Register')}}</b-button>
           </div>
         </div>
 
@@ -1089,39 +1090,32 @@ watch([() => parentEmail.value, () => contactDetails.value.email], () => {
   }
 });
 
-// without leaving the page: the message of a refused file in a modal, the registration form stays as it is
-const downloadFile = async (nodeId, name) => {
-  const params = new URLSearchParams({ eventId: route.params.id });
-  try {
-    await downloadUrl(
-      `/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`,
-      formatMessage('Could not download the file.'),
-      {
-        fallbackName: name,
-        // the reasons of the virus scan (EventManager_Exception_AvScan), the other refusals with the fallback message
-        getMessage: (data) => {
-          switch (data?.reason) {
-            case 'quarantined':
-              return formatMessage('The virus scan has blocked this file.');
-            case 'avscan_pending':
-              return formatMessage('The file is being scanned for viruses, please try again later.');
-            default:
-              return null;
-          }
-        },
-      }
-    );
-  } catch (e) {
-    showModal({ title: formatMessage('Error'), message: e.message, type: 'error' });
-  }
-};
-
-// the file to acknowledge of a question
-const downloadFormFile = (item) => {
+// the file to acknowledge of a question, without leaving the page (Tinebase/js/util/download.js) - FormFill shows the
+// loading state and the message of a refused file below its button
+const downloadFormFile = async (item) => {
   const config = item.config || {};
-  if (config.node_id) {
-    downloadFile(config.node_id, config.file_name || 'file');
+  if (!config.node_id) {
+    return;
   }
+  const params = new URLSearchParams({ eventId: route.params.id });
+  await downloadUrl(
+    `/EventManager/getFile/${encodeURIComponent(config.node_id)}?${params}`,
+    formatMessage('Could not download the file.'),
+    {
+      fallbackName: config.file_name || 'file',
+      // the reasons of the virus scan (EventManager_Exception_AvScan)
+      getMessage: (data) => {
+        switch (data?.reason) {
+          case 'quarantined':
+            return formatMessage('The virus scan has blocked this file.');
+          case 'avscan_pending':
+            return formatMessage('The file is being scanned for viruses, please try again later.');
+          default:
+            return null;
+        }
+      },
+    }
+  );
 };
 
 // a file for a question is uploaded right away: its temp file is the answer, the server stores it on registration
@@ -1189,8 +1183,10 @@ const handlePostRegistration = async (update = false) => {
 };
 
 const isSubmitting = ref(false);
+// a file of the form is being uploaded (FormFill): its answer is the temp file, not there yet - no sending meanwhile
+const formUploading = ref(false);
 const postRegistration = async () => {
-  if (isSubmitting.value) return;
+  if (isSubmitting.value || formUploading.value) return;
   isSubmitting.value = true;
 
   const eventId = route.params.id;
@@ -1300,7 +1296,7 @@ const goToAccountPage = () => {
 };
 
 const requestParentConsent = async () => {
-  if (isSendingParentConsent.value) return;
+  if (isSendingParentConsent.value || formUploading.value) return;
   isSendingParentConsent.value = true;
 
   const eventId = route.params.id;
