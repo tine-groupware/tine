@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Frontend
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2013-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2013-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  */
 
@@ -55,10 +55,20 @@ class Tinebase_WebDav_Plugin_OwnCloudTest extends Tinebase_WebDav_Plugin_Abstrac
     }
 
     /**
+     * @var Tinebase_Config_Struct|null quota config before _setFileSystemQuota(), restored in tearDown()
+     */
+    protected $_oldQuotaConfig = null;
+
+    /**
      * tear down tests
      */
     protected function tearDown(): void
-{
+    {
+        if (null !== $this->_oldQuotaConfig) {
+            Tinebase_Config::getInstance()->set(Tinebase_Config::QUOTA, $this->_oldQuotaConfig);
+            Tinebase_FileSystem_Quota::clearConfigCache();
+            $this->_oldQuotaConfig = null;
+        }
         parent::tearDown();
         Tinebase_Config::getInstance()->set(Tinebase_Config::USE_LOGINNAME_AS_FOLDERNAME, false);
     }
@@ -161,7 +171,8 @@ class Tinebase_WebDav_Plugin_OwnCloudTest extends Tinebase_WebDav_Plugin_Abstrac
 
         $this->server->httpRequest = $request;
         $this->server->exec();
-        $this->assertSame($expectedStatus, $this->response->status);
+        // the body of an error response tells the exception of the server
+        $this->assertSame($expectedStatus, $this->response->status, (string)$this->response->body);
 
         $responseDoc = new DOMDocument();
         $responseDoc->loadXML($this->response->body);
@@ -214,6 +225,33 @@ class Tinebase_WebDav_Plugin_OwnCloudTest extends Tinebase_WebDav_Plugin_Abstrac
 
     public function testGetQuotaPropertyV3()
     {
+        $this->_setFileSystemQuota(1000);
+
+        $responseDoc = $this->_execQuotaPropfindRequest();
+        $query = '//d:multistatus/d:response/d:propstat[contains(d:status, "200")]/d:prop/d:quota-available-bytes';
+        $this->_assertQueryResponse($responseDoc, $query );
+
+        $query = '//d:multistatus/d:response/d:propstat[contains(d:status, "200")]/d:prop/d:quota-used-bytes';
+        $this->_assertQueryResponse($responseDoc, $query);
+    }
+
+    /**
+     * without quota (unlimited) both quota properties are not found - regression: the request failed with 500
+     * ("Undefined array key {DAV:}quota-available-bytes")
+     */
+    public function testGetQuotaPropertyV3WithoutQuota()
+    {
+        $this->_setFileSystemQuota(0);
+
+        $responseDoc = $this->_execQuotaPropfindRequest();
+        $xpath = new DomXPath($responseDoc);
+        $query = '//d:multistatus/d:response/d:propstat[contains(d:status, "200")]/d:prop/*[self::d:quota-available-bytes'
+            . ' or self::d:quota-used-bytes]';
+        $this->assertSame(0, $xpath->query($query)->length, $responseDoc->saveXML());
+    }
+
+    protected function _execQuotaPropfindRequest(): DOMDocument
+    {
         $body = '<?xml version="1.0" encoding="utf-8"?>
 <propfind xmlns="DAV:">
     <prop>
@@ -227,12 +265,24 @@ class Tinebase_WebDav_Plugin_OwnCloudTest extends Tinebase_WebDav_Plugin_Abstrac
             'DEPTH' => '0',
         ]);
 
-        $responseDoc = $this->_execPropfindRequest($body, $request);
-        $query = '//d:multistatus/d:response/d:propstat/d:prop/d:quota-available-bytes';
-        $this->_assertQueryResponse($responseDoc, $query );
+        return $this->_execPropfindRequest($body, $request);
+    }
 
-        $query = '//d:multistatus/d:response/d:propstat/d:prop/d:quota-used-bytes';
-        $this->_assertQueryResponse($responseDoc, $query);
+    /**
+     * sets the file system quota of the instance, 0: no quota (the result of the quota properties must not depend on
+     * the quota other tests left behind)
+     */
+    protected function _setFileSystemQuota(int $totalInMb): void
+    {
+        $quotaConfig = Tinebase_Config::getInstance()->{Tinebase_Config::QUOTA};
+        if (null === $this->_oldQuotaConfig) {
+            $this->_oldQuotaConfig = clone $quotaConfig;
+        }
+        $quotaConfig->{Tinebase_Config::QUOTA_FILESYSTEM_TOTALINMB} = $totalInMb;
+        $quotaConfig->{Tinebase_Config::QUOTA_TOTALINMB} = 0;
+        $quotaConfig->{Tinebase_Config::QUOTA_TOTALBYUSERINMB} = 0;
+        Tinebase_Config::getInstance()->set(Tinebase_Config::QUOTA, $quotaConfig);
+        Tinebase_FileSystem_Quota::clearConfigCache();
     }
 
     /**

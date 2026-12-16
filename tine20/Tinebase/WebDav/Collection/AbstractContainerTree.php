@@ -6,7 +6,7 @@
  * @subpackage  WebDAV
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Lars Kneschke <l.kneschke@metaways.de>
- * @copyright   Copyright (c) 2014-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2014-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -884,7 +884,8 @@ abstract class Tinebase_WebDav_Collection_AbstractContainerTree
 
                             // owncloud displays garbage if we dont have a quota-available-bytes value
                             // so better not return something here
-                            if ($response['{DAV:}quota-available-bytes'] > 0) {
+                            // NOTE: without quota (unlimited) quota-available-bytes is not in the response
+                            if (($response['{DAV:}quota-available-bytes'] ?? 0) > 0) {
                                 $response[$property] = $fileSystemStorage['effectiveUsage'];
                             }
                             break;
