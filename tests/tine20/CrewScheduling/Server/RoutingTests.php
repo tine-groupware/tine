@@ -14,6 +14,11 @@
  */
 class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
 {
+    /**
+     * the cleanup of the session is registered (once per test, see _restoreSessionAfterTest())
+     */
+    protected bool $_sessionRestoreAdded = false;
+
     public function setUp(): void
     {
         if (! Tinebase_Application::getInstance()->isInstalled('CrewScheduling')) {
@@ -224,11 +229,39 @@ class CrewScheduling_Server_RoutingTests extends CrewScheduling_TestCase
         return [$poll, $participantId, $event, $body];
     }
 
+    /**
+     * the user that sendRequest() puts into the session must not stay there after the test: every request takes its
+     * user from the session (Tinebase_Core::startCoreSession()), so all later requests of the test run would run as
+     * that persona - e.g. DFCom_HTTPAPIv1Test then misses the rights of the test user ("add_divisions right required")
+     */
+    protected function _restoreSessionAfterTest(Zend_Session_Namespace $session): void
+    {
+        if ($this->_sessionRestoreAdded) {
+            return;
+        }
+        $this->_sessionRestoreAdded = true;
+
+        $oldValues = [];
+        foreach (['currentAccount', 'timezone'] as $key) {
+            $oldValues[$key] = isset($session->{$key}) ? $session->{$key} : null;
+        }
+        $this->_addCleanup(function () use ($session, $oldValues) {
+            foreach ($oldValues as $key => $value) {
+                if (null === $value) {
+                    unset($session->{$key});
+                } else {
+                    $session->{$key} = $value;
+                }
+            }
+        });
+    }
+
     protected function sendRequest($url, $method = 'GET', $body = null)
     {
         // sync registry user to session so Tinebase_Server_Expressive::handle -> startCoreSession doesn't overwrite it
         try {
             $session = \Tinebase_Session::getSessionNamespace();
+            $this->_restoreSessionAfterTest($session);
             $user = Tinebase_Core::getUser();
             if ($user instanceof \Tinebase_Model_FullUser) {
                 $session->currentAccount = $user;
