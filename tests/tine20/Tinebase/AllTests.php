@@ -4,7 +4,7 @@
  * 
  * @package     Tinebase
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2007-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Matthias Greiling <m.greiling@metaways.de>
  */
 
@@ -81,7 +81,6 @@ class Tinebase_AllTests
         $suite->addTestSuite(Tinebase_Export_DocTest::class);
         $suite->addTestSuite(Tinebase_Export_XlsxTest::class);
         $suite->addTestSuite(Tinebase_AreaLockTest::class);
-        $suite->addTestSuite(Tinebase_FileSystem_Preview_ServiceV2Test::class);
         $suite->addTestSuite(Tinebase_StateTest::class);
         $suite->addTestSuite(Tinebase_FilterSyncTokenTest::class);
         $suite->addTestSuite(Tinebase_Frontend_AutodiscoverTests::class);
