@@ -39,4 +39,11 @@ class Sales_Controller_DocumentPosition_PurchaseInvoice extends Sales_Controller
         $this->_purgeRecords = false;
         $this->_doContainerACLChecks = false;
     }
+
+    /**
+     * a purchase invoice keeps the prices of its supplier, also negative ones
+     */
+    protected function _checkUnitPrice(Tinebase_Record_Interface $_record): void
+    {
+    }
 }

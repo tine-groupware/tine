@@ -2896,3 +2896,7 @@ msgstr "Preise umrechnen?"
 
 msgid "The positions of the documents of the debitor show net or gross prices (e.g. business or private customers)."
 msgstr "Die Positionen der Belege des Debitors zeigen Netto- oder Bruttopreise (z. B. Geschäfts- oder Privatkunden)."
+
+#, php-format
+msgid "The unit price of \"%1$s\" is negative, e-invoices forbid that (BR-27): please enter a negative quantity."
+msgstr "Der Einzelpreis von „%1$s“ ist negativ, E-Rechnungen verbieten das (BR-27): bitte eine negative Menge eingeben."
