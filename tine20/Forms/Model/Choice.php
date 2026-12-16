@@ -42,6 +42,11 @@ class Forms_Model_Choice extends Tinebase_Record_NewAbstract
         self::TITLE_PROPERTY            => self::FLD_LABEL,
         self::DEFAULT_SORT_INFO         => [self::FIELD => self::FLD_SORTING],
         self::IS_DEPENDENT              => true,
+        // the grants of the form (see Forms_Controller_AclTrait)
+        self::DELEGATED_ACL_FIELD       => self::FLD_ITEM_ID,
+        // no account grants of the record: the client uses the grants of the form (the expansion would read the
+        // form and its folder or owner for the records)
+        self::JSON_EXPANDER             => null,
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,
@@ -93,6 +98,9 @@ class Forms_Model_Choice extends Tinebase_Record_NewAbstract
                 self::TYPE                      => self::TYPE_LOCALIZED_STRING,
                 self::CONFIG                    => [
                     self::TYPE                      => self::TYPE_FULLTEXT,
+                    // the grants of the form (delegated acl) are checked for the question / option
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                 ],
                 self::QUERY_FILTER              => true,
                 self::NULLABLE                  => true,

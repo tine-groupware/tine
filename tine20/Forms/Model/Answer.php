@@ -56,6 +56,11 @@ class Forms_Model_Answer extends Tinebase_Record_NewAbstract
         self::RECORDS_NAME              => 'Answers', // ngettext('Answer', 'Answers', n)
         self::TITLE_PROPERTY            => self::FLD_VALUE_LABEL,
         self::IS_DEPENDENT              => true,
+        // the grants of the form (see Forms_Controller_AclTrait)
+        self::DELEGATED_ACL_FIELD       => self::FLD_RESPONSE_ID,
+        // no account grants of the record: the client uses the grants of the form (the expansion would read the
+        // form and its folder or owner for the records)
+        self::JSON_EXPANDER             => null,
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,

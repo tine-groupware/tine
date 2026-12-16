@@ -60,8 +60,9 @@ class Forms_Controller_Evaluation
     protected int $_chunkSize = 100;
 
     /**
-     * walks the responses of the form, oldest first, chunk by chunk, each response with its answers - only the
-     * answers of one chunk are in memory at a time
+     * walks the responses of the form the user may read (the read grant of the form, see Forms_Controller_AclTrait),
+     * oldest first, chunk by chunk, each response with its answers - only the answers of one chunk are in memory at a
+     * time
      *
      * @param callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void $callback gets each chunk
      * @return int the number of responses
@@ -70,9 +71,15 @@ class Forms_Controller_Evaluation
     {
         $responseController = Forms_Controller_FormResponse::getInstance();
         $pagination = new Tinebase_Model_Pagination(['sort' => ['creation_time', 'id'], 'dir' => 'ASC']);
-        $responseIds = $this->_searchWithoutAcl($responseController, [
-            ['field' => Forms_Model_FormResponse::FLD_FORM_ID, 'operator' => 'equals', 'value' => $form->getId()],
-        ], $pagination, true);
+        // the acl check of the responses: only the ids the user may read - the chunks below load just these ids
+        $responseIds = $responseController->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_FormResponse::class, [
+                ['field' => Forms_Model_FormResponse::FLD_FORM_ID, 'operator' => 'equals', 'value' => $form->getId()],
+            ]),
+            $pagination,
+            false,
+            true
+        );
 
         $count = 0;
         foreach (array_chunk($responseIds, $this->_chunkSize) as $chunkIds) {

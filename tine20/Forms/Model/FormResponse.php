@@ -38,6 +38,8 @@ class Forms_Model_FormResponse extends Tinebase_Record_NewAbstract
         self::RECORD_NAME               => 'Form Response', // gettext('GENDER_Form Response')
         self::RECORDS_NAME              => 'Form Responses', // ngettext('Form Response', 'Form Responses', n)
         self::IS_DEPENDENT              => true,
+        // the grants of the form (see Forms_Controller_AclTrait)
+        self::DELEGATED_ACL_FIELD       => self::FLD_FORM_ID,
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_NOTES                 => false,
@@ -67,6 +69,9 @@ class Forms_Model_FormResponse extends Tinebase_Record_NewAbstract
         ],
 
         self::JSON_EXPANDER             => [
+            // no account grants of the record: the client uses the grants of the form (the expansion would read the
+            // form and its folder or owner for the records)
+            Tinebase_Record_Expander::EXPANDER_PROPERTY_CLASSES => null,
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 self::FLD_ANSWERS               => [],
             ],

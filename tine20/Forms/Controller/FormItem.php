@@ -15,9 +15,8 @@ declare(strict_types=1);
 /**
  * controller for the items of a form
  *
- * the records are read / written through their owner (e.g. an event or a registration), which checks its access
- * rights - any other access gets nothing (see Forms_Controller_OwnedRecordTrait). The models expose no generic json
- * api.
+ * the records get the grants of their form (delegated acl, see Forms_Controller_AclTrait). The models expose no
+ * generic json api.
  *
  * @package     Forms
  * @subpackage  Controller
@@ -26,7 +25,7 @@ class Forms_Controller_FormItem extends Tinebase_Controller_Record_Abstract
 {
     /** @use Tinebase_Controller_SingletonTrait<Forms_Controller_FormItem> */
     use Tinebase_Controller_SingletonTrait;
-    use Forms_Controller_OwnedRecordTrait;
+    use Forms_Controller_AclTrait;
 
     /**
      * the constructor

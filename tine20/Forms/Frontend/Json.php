@@ -71,7 +71,7 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function searchForms($filter, $paging)
     {
         return $this->_search(
-            $filter,
+            $this->_onlyAppForms($filter),
             $paging,
             Forms_Controller_Form::getInstance(),
             Forms_Model_Form::class
@@ -85,7 +85,7 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function countForms($filter)
     {
         return $this->_count(
-            $filter,
+            $this->_onlyAppForms($filter),
             Forms_Controller_Form::getInstance(),
             Forms_Model_Form::class
         );
@@ -165,17 +165,15 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function searchFormResponses($formId, $paging = null)
     {
         $form = $this->_getAppForm((string)$formId);
-        // the responses of this form only (the filter of the client isn't used): Forms checks no access for responses
-        return $this->_asOwnerOfResponses(fn() => $this->_search(
+        // the responses of this form only (the filter of the client isn't used) - they have the grants of the form
+        return $this->_search(
             [
-                ['field' => Forms_Model_FormResponse::FLD_OWNER_MODEL, 'operator' => 'equals',
-                    'value' => Forms_Model_Form::class],
-                ['field' => Forms_Model_FormResponse::FLD_OWNER_ID, 'operator' => 'equals', 'value' => $form->getId()],
+                ['field' => Forms_Model_FormResponse::FLD_FORM_ID, 'operator' => 'equals', 'value' => $form->getId()],
             ],
             $paging ?: ['sort' => 'creation_time', 'dir' => 'DESC'],
             Forms_Controller_FormResponse::getInstance(),
             Forms_Model_FormResponse::class
-        ));
+        );
     }
 
     /**
@@ -190,14 +188,11 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $form = $this->_getAppForm((string)$formId);
         $language = $language ?: Tinebase_Core::getLocale()->getLanguage();
-        // Forms checks no access for responses
-        return $this->_asOwnerOfResponses(
-            fn() => Forms_Controller_Evaluation::getInstance()->evaluate($form, (string)$language)
-        );
+        return Forms_Controller_Evaluation::getInstance()->evaluate($form, (string)$language);
     }
 
     /**
-     * changes the answers of a response (edit grant of the form) - not checked, like admins in the owners' dialogs
+     * changes the answers of a response (edit grant of the form) - not validated, like admins in the owners' dialogs
      *
      * @param array $recordData
      * @return array
@@ -205,7 +200,8 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function saveFormResponse($recordData)
     {
         $controller = Forms_Controller_FormResponse::getInstance();
-        $form = $this->_getFormOfResponse((string)($recordData['id'] ?? ''));
+        $stored = $controller->get((string)($recordData['id'] ?? ''));
+        $form = $this->_getAppForm((string)$stored->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID));
         Forms_Controller_Form::getInstance()->checkFormGrant($form, Tinebase_Controller_Record_Abstract::ACTION_UPDATE);
 
         // form and owner of the response stay the stored ones (the controller keeps the owner, refuses another form)
@@ -214,7 +210,7 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
 
         $old = $controller->doValidation(false);
         try {
-            $response = $this->_asOwnerOfResponses(fn() => $controller->update($response));
+            $response = $controller->update($response);
         } finally {
             $controller->doValidation($old);
         }
@@ -229,22 +225,20 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     public function deleteFormResponses($ids)
     {
         $controller = Forms_Controller_FormResponse::getInstance();
-        $responses = $this->_asOwnerOfResponses(fn() => $controller->getMultiple((array)$ids));
-        // the delete grant of each form once
-        foreach (array_unique($responses->{Forms_Model_FormResponse::FLD_FORM_ID}) as $formId) {
-            Forms_Controller_Form::getInstance()->checkFormGrant(
-                $this->_getAppForm((string)$formId),
-                Tinebase_Controller_Record_Abstract::ACTION_DELETE
-            );
+        $ids = array_values(array_unique(array_map('strval', (array)$ids)));
+        // the responses the user may read - the controller checks the delete grant of their forms
+        $responses = $controller->getMultiple($ids);
+        if ($responses->count() !== count($ids)) {
+            throw new Tinebase_Exception_AccessDenied('No permission for these responses');
         }
-        $this->_asOwnerOfResponses(fn() => $controller->delete($responses->getArrayOfIds()));
+        $controller->delete($responses->getArrayOfIds());
         return ['success' => true];
     }
 
     // --- helpers ---
 
     /**
-     * a form of the app the user may read (the container acl of the controller: forms of owners are denied)
+     * a form the user may read (read grant of its container or its owner)
      *
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_AccessDenied
@@ -255,25 +249,15 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     /**
-     * the form of the app of a response (read grant) - the responses belong to their form, they have no own grants
+     * the list of the forms of the app shows only forms of the app: the forms of owners (e.g. of events) are shown
+     * and edited with their owner
      */
-    protected function _getFormOfResponse(string $responseId): Forms_Model_Form
+    protected function _onlyAppForms($filter): array
     {
-        $response = $this->_asOwnerOfResponses(fn() => Forms_Controller_FormResponse::getInstance()->get($responseId));
-        return $this->_getAppForm((string)$response->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID));
-    }
-
-    /**
-     * runs $fn as the owner of the responses of the forms of the app (Forms checks no access for them) - only after
-     * the check of the grant of the form
-     */
-    protected function _asOwnerOfResponses(callable $fn): mixed
-    {
-        $restoreAcl = Forms_Controller::setAclChecks(false);
-        try {
-            return $fn();
-        } finally {
-            $restoreAcl();
-        }
+        $filter = is_array($filter) ? $filter : [];
+        return [
+            ['condition' => 'AND', 'filters' => $filter],
+            ['field' => Forms_Model_Form::FLD_OWNER_MODEL, 'operator' => 'isnull', 'value' => true],
+        ];
     }
 }
