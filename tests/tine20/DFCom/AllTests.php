@@ -4,7 +4,7 @@
  * 
  * @package     DFCom
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2018-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2018-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  * 
  */
@@ -29,6 +29,6 @@ class DFCom_AllTests
 
     public static function estimatedRunTime()
     {
-        return 8;
+        return 13;
     }
 }

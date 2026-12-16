@@ -4,7 +4,7 @@
  *
  * @package     GDPR
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2018-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2018-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
  */
 
@@ -32,6 +32,6 @@ class GDPR_AllTests
 
     public static function estimatedRunTime()
     {
-        return 7;
+        return 13;
     }
 }

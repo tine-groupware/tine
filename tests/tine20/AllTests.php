@@ -4,7 +4,7 @@
  * 
  * @package     Tinebase
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2007-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Matthias Greiling <m.greiling@metaways.de>
  */
 
@@ -71,32 +71,43 @@ class AllTests
             $name = $name . '_AllTests';
         }
 
-        if ($node_total > 1) {
-            // sort by runtime, highest to lowest
-            $sortedSuites = [];
-            $estimatedRunTimes = [];
-            foreach ($suites as $className) {
+        // a unit is a whole suite (part 0) or a part of a suite: a suite with estimatedRunTimeOfParts() (Tinebase,
+        // longer than all tests of any other node) is split, its parts can go to different nodes
+        $units = [];
+        foreach ($suites as $className) {
+            if ($node_total > 1 && method_exists($className, 'estimatedRunTimeOfParts')) {
+                foreach ($className::estimatedRunTimeOfParts() as $part => $time) {
+                    $units[] = ['class' => $className, 'part' => $part, 'time' => $time];
+                }
+            } else {
                 // NOTE: a suite without estimate counts a little - with 0 all of them would go to the same node
                 $time = method_exists($className, 'estimatedRunTime') ? $className::estimatedRunTime() : 5;
-                $estimatedRunTimes[$className] = $time;
-                $sortedSuites[$time][] = $className;
+                $units[] = ['class' => $className, 'part' => 0, 'time' => $time];
             }
-            krsort($sortedSuites, SORT_NUMERIC);
-
-            // each suite (the longest first) goes to the node with the lowest estimated runtime so far
-            // NOTE: round robin put several long suites on the same node, which then took twice as long as the others
-            $nodeRunTimes = array_fill(1, $node_total, 0);
-            $nodeSuites = [];
-            foreach (array_merge(...$sortedSuites) as $className) {
-                $node = array_search(min($nodeRunTimes), $nodeRunTimes);
-                $nodeRunTimes[$node] += $estimatedRunTimes[$className];
-                $nodeSuites[$node][] = $className;
-            }
-            $suites = $nodeSuites[$node_index] ?? [];
         }
 
-        foreach ($suites as $className) {
-            $suite->addTest($className::suite());
+        if ($node_total > 1) {
+            // sort by runtime, highest to lowest
+            $sortedUnits = [];
+            foreach ($units as $unit) {
+                $sortedUnits[$unit['time']][] = $unit;
+            }
+            krsort($sortedUnits, SORT_NUMERIC);
+
+            // each unit (the longest first) goes to the node with the lowest estimated runtime so far
+            // NOTE: round robin put several long suites on the same node, which then took twice as long as the others
+            $nodeRunTimes = array_fill(1, $node_total, 0);
+            $nodeUnits = [];
+            foreach (array_merge(...$sortedUnits) as $unit) {
+                $node = array_search(min($nodeRunTimes), $nodeRunTimes);
+                $nodeRunTimes[$node] += $unit['time'];
+                $nodeUnits[$node][] = $unit;
+            }
+            $units = $nodeUnits[$node_index] ?? [];
+        }
+
+        foreach ($units as $unit) {
+            $suite->addTest($unit['part'] ? $unit['class']::suite($unit['part']) : $unit['class']::suite());
         }
 
         return $suite;

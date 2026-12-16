@@ -4,7 +4,7 @@
  *
  * @package     Crm
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2015 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  */
 
@@ -26,6 +26,6 @@ class Crm_AllTests
 
     public static function estimatedRunTime()
     {
-        return 18;
+        return 25;
     }
 }
