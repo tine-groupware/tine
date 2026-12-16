@@ -446,6 +446,82 @@ class Forms_Controller_PublicApiTest extends TestCase
     }
 
     /**
+     * the checks of the virus scan before a download, like the Filemanager: a quarantined file and a file whose scan is
+     * pending are refused, a new file hidden by the scan is not found (with the message of a file) - on the routes of
+     * the files to acknowledge and of the files of answers (the users are not the uploaders of the files). A clean file
+     * is downloaded with its name in filename* (UTF-8) and as ASCII in filename.
+     */
+    public function testFilesBlockedByTheVirusScanAreRefused(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true], true);
+        $ackNodeId = $this->_getAckNodeId($form);
+        $this->_setGrants($form, 'sclever', [Tinebase_Model_Grants::GRANT_READ => true]);
+        // a name with umlauts: the download sends it in filename* (fetch() of the answers panel reads a raw UTF-8
+        // name in filename as ISO-8859-1)
+        $tempFileId = $this->_createTempFileId('Pass Jürgen Groß.pdf');
+        $this->_setAnonymous();
+        [$status, $data] = $this->_postResponse($form, $this->_getAnswersData('Anna', 'single', [[
+            Forms_Model_Answer::FLD_ITEM_ID         => $this->_ids['upload'],
+            Forms_Model_Answer::FLD_VALUE_NODE_ID   => $tempFileId,
+        ]]), false);
+        self::assertSame(200, $status, print_r($data, true));
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $response = $this->_asOwner(fn() => Forms_Controller_FormResponse::getInstance()->get($data['id']));
+        Tinebase_Record_Expander::expandRecord($response);
+        $uploadNodeId = $response->{Forms_Model_FormResponse::FLD_ANSWERS}->find(
+            fn($answer) => $answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID) === $this->_ids['upload'],
+            null
+        )->{Forms_Model_Answer::FLD_VALUE_NODE_ID};
+
+        $ackDisposition = 'attachment; filename="terms.pdf"; filename*=UTF-8\'\'terms.pdf';
+        $routes = [
+            'public file to acknowledge'    => [$ackNodeId, null, $ackDisposition,
+                fn($api) => $api->publicApiGetFile($form->getId(), $ackNodeId)],
+            'user file to acknowledge'      => [$ackNodeId, $this->_personas['sclever'], $ackDisposition,
+                fn($api) => $api->userApiGetFile($form->getId(), $ackNodeId)],
+            'file of an answer'             => [$uploadNodeId, $this->_originalTestUser,
+                'attachment; filename="Pass J_rgen Gro_.pdf"; filename*=UTF-8\'\'Pass%20J%C3%BCrgen%20Gro%C3%9F.pdf',
+                fn($api) => $api->userApiGetResponseFile($response->getId(), $uploadNodeId)],
+        ];
+        $cases = [
+            'clean'         => [[], 200],
+            'quarantined'   => [['is_quarantined' => 1], 403],
+            'scan pending'  => [['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION], 403],
+            'new file hidden by the scan' => [
+                ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE],
+                404,
+            ],
+        ];
+        foreach ($routes as $label => [$nodeId, $user, $disposition, $call]) {
+            foreach ($cases as $case => [$flags, $expectedStatus]) {
+                Tinebase_Core::setUser($this->_originalTestUser);
+                $this->_setAvScanFlags($nodeId, $flags + ['is_quarantined' => 0, 'avscan_pending' => 0]);
+                $user ? Tinebase_Core::setUser($user) : $this->_setAnonymous();
+                $httpResponse = $call(Forms_Controller_PublicApi::getInstance());
+                $httpResponse->getBody()->rewind();
+                $body = $httpResponse->getBody()->getContents();
+                self::assertSame($expectedStatus, $httpResponse->getStatusCode(), $label . ', ' . $case . ': ' . $body);
+                if (200 === $expectedStatus) {
+                    self::assertStringStartsWith('content of ', $body);
+                    self::assertSame($disposition, $httpResponse->getHeaderLine('Content-Disposition'), $label);
+                } else {
+                    self::assertStringNotContainsString('content of ', $body);
+                }
+                if (404 === $expectedStatus) {
+                    // the message of a file, not "Form not found" - the answers panel shows it
+                    $translate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
+                    self::assertSame(
+                        $translate->_('The file could not be opened.'),
+                        json_decode($body, true)['error'] ?? null,
+                        $label . ', ' . $case
+                    );
+                }
+            }
+        }
+        Tinebase_Core::setUser($this->_originalTestUser);
+    }
+
+    /**
      * the uploaded files are attachments of the response: a replaced file answer deletes the old file, deleting the
      * response deletes its files
      */
@@ -561,6 +637,25 @@ class Forms_Controller_PublicApiTest extends TestCase
     }
 
     // --- helpers ---
+
+    /**
+     * sets the flags of the virus scan of the current revision of the node (as the scan does)
+     *
+     * @param array<string, int> $flags
+     */
+    protected function _setAvScanFlags(string $nodeId, array $flags): void
+    {
+        $fs = Tinebase_FileSystem::getInstance();
+        $node = $fs->get($nodeId);
+        $db = Tinebase_Core::getDb();
+        $db->update(
+            SQL_TABLE_PREFIX . 'tree_filerevisions',
+            $flags,
+            $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $node->object_id) . ' AND '
+                . $db->quoteInto($db->quoteIdentifier('revision') . ' = ?', (int)$node->revision)
+        );
+        $fs->clearStatCache();
+    }
 
     protected function _setAnonymous(): void
     {

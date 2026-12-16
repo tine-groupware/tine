@@ -14,6 +14,7 @@ import {
   getApp, translate, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes
 } from './common'
 import { createAnswerState, toAnswers } from './vue/formFill'
+import { downloadUrl } from './download'
 
 Ext.ns('Tine.Forms')
 
@@ -242,10 +243,28 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
     } catch (e) {
       const url = fileAnswer ? this.getFileUrl?.(this.response, fileAnswer) : null
       if (url) {
-        window.open(url, '_blank')
+        await this.downloadFromUrl(url)
       } else {
         Ext.Msg.alert(translate('Open file'), translate('The file could not be opened.'))
       }
+    }
+  },
+
+  /**
+   * downloads the file of the url - a file the server refuses (e.g. quarantined by the virus scan, scan pending): its
+   * message instead of the file. Masked meanwhile: the whole file is fetched before the browser saves it.
+   *
+   * @param {String} url
+   */
+  async downloadFromUrl (url) {
+    const mask = this.rendered ? new Ext.LoadMask(this.getEl(), { msg: translate('Loading ...') }) : null
+    mask?.show()
+    try {
+      await downloadUrl(url, translate('The file could not be opened.'))
+    } catch (e) {
+      Ext.Msg.alert(translate('Open file'), Ext.util.Format.htmlEncode(e.message))
+    } finally {
+      mask?.hide()
     }
   },
 

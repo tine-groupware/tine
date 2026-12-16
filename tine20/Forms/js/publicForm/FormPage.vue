@@ -71,6 +71,7 @@ import { BAlert, BButton } from 'bootstrap-vue-next'
 import { useFormatMessage } from '../../../Tinebase/js/SinglePageApplication'
 import MarkdownRenderer from '../../../Tinebase/js/MarkdownRenderer.vue'
 import { FormFill } from '../vue'
+import { downloadUrl } from '../download'
 
 /**
  * the page to fill in a form (route /form/:id of the single page application, see index.es6.js)
@@ -184,9 +185,14 @@ const uploadFile = async (file, item) => {
   return data
 }
 
-const downloadFile = (item) => {
+// without leaving the page: a refused file (e.g. quarantined by the virus scan) would replace it with the error, and the
+// answers not sent yet would be lost - FormFill shows the message below the button
+const downloadFile = async (item) => {
   if (item.config?.node_id) {
-    window.location.href = `${apiBase.value}/file/${encodeURIComponent(item.config.node_id)}`
+    await downloadUrl(
+      `${apiBase.value}/file/${encodeURIComponent(item.config.node_id)}`,
+      formatMessage('The file could not be opened.')
+    )
   }
 }
 
