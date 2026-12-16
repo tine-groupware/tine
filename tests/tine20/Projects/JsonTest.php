@@ -616,4 +616,35 @@ class Projects_JsonTest extends TestCase
             'the task stays in its project'
         );
     }
+
+    /**
+     * a failed save of a project must not leave the tasks controller delaying the dependent records of later tasks
+     */
+    public function testTaskDependentRecordsAfterFailedProjectSave(): void
+    {
+        // the failed save must not roll back the test transaction (tasks are saved afterwards)
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $task = Tasks_Controller_Task::getInstance()->create(new Tasks_Model_Task([
+            'summary' => 'a task',
+            'status' => 'NEEDS-ACTION',
+        ]));
+
+        // the task of the project has no summary (required): its create fails while the project saves its tasks
+        $projectData = $this->_getProjectData();
+        $projectData[Projects_Model_Project::FLD_TASKS] = [['status' => 'NEEDS-ACTION']];
+        try {
+            $this->_json->saveProject($projectData);
+            self::fail('a task without summary was saved');
+        } catch (Tinebase_Exception_Record_Validation) {
+        }
+
+        $taskData = (new Tasks_Frontend_Json())->saveTask([
+            'summary' => 'task with a dependency',
+            'status' => 'NEEDS-ACTION',
+            Tasks_Model_Task::FLD_DEPENDENS_ON => [[
+                Tasks_Model_TaskDependency::FLD_DEPENDS_ON => $task->getId(),
+            ]],
+        ]);
+        self::assertCount(1, $taskData[Tasks_Model_Task::FLD_DEPENDENS_ON], 'the dependency of the task is not saved');
+    }
 }
