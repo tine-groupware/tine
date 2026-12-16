@@ -37,6 +37,12 @@ class Forms_Controller_Evaluation
     public const KIND_FILES = 'files';
 
     /**
+     * the evaluation shown in the client (json api): the most frequent texts of a text question, the others are one
+     * row "other answers" - a question like "Name" would send every answer otherwise
+     */
+    public const TEXT_LIMIT = 20;
+
+    /**
      * item type => kind of the evaluation, items of other types (texts without answer) are not evaluated
      */
     public const KINDS = [
@@ -146,11 +152,17 @@ class Forms_Controller_Evaluation
      * @param string|null $language of the texts of the form, default: the default language
      * @param (callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void)|null $onResponses gets each chunk
      *  of the responses with their answers too, e.g. for the rows of an export in the same pass
+     * @param int|null $textLimit the texts of a text question: the most frequent ones, the others counted in one row
+     *  "other answers" (marked with 'other' => true) - null: all texts (e.g. the exports)
      * @return array{responses: int, language: string, items: array<int, array{item_id: string, type: string,
      *  kind: string, indentation: int, label: string, answered: int, rows: array<int, array>}>}
      */
-    public function evaluate(Forms_Model_Form $form, ?string $language = null, ?callable $onResponses = null): array
-    {
+    public function evaluate(
+        Forms_Model_Form $form,
+        ?string $language = null,
+        ?callable $onResponses = null,
+        ?int $textLimit = null
+    ): array {
         $form = Forms_Controller_Form::getInstance()->getCachedExpandedForm($form->getId());
         $language = Forms_Controller::getAvailableLanguage($language);
 
@@ -197,7 +209,7 @@ class Forms_Controller_Evaluation
                     self::KIND_YES_NO   => $this->_evaluateYesNo($state, $responseCount, $language),
                     self::KIND_NUMBER   => $this->_evaluateNumbers($state, $language),
                     self::KIND_DATE     => $this->_evaluateDates($state, $language),
-                    self::KIND_TEXTS    => $this->_evaluateTexts($state),
+                    self::KIND_TEXTS    => $this->_evaluateTexts($state, $textLimit, $language),
                     default             => [],
                 },
             ];
@@ -411,17 +423,37 @@ class Forms_Controller_Evaluation
     }
 
     /**
-     * the texts with their count, the most frequent first
+     * the texts with their count, the most frequent first - with a limit only the first ones and a row "other answers"
+     * with the count of the others
      */
-    protected function _evaluateTexts(array $state): array
+    protected function _evaluateTexts(array $state, ?int $limit, string $language): array
     {
         $groups = array_values($state['groups']);
         usort($groups, fn($a, $b) => [$b['count'], $a['label']] <=> [$a['count'], $b['label']]);
 
-        return array_map(
-            fn($group) => $this->_countRow($group['label'], $group['count'], $state['answered']),
-            $groups
-        );
+        $rows = [];
+        $otherCount = 0;
+        foreach ($groups as $index => $group) {
+            if (null !== $limit && $index >= $limit) {
+                $otherCount += $group['count'];
+                continue;
+            }
+            $rows[] = $this->_countRow($group['label'], $group['count'], $state['answered']);
+        }
+        if ($otherCount > 0) {
+            $otherTexts = count($groups) - $limit;
+            // ngettext('Other answers (%d text)', 'Other answers (%d texts)', n)
+            $rows[] = $this->_countRow(
+                sprintf(
+                    $this->_getTranslation($language)
+                        ->plural('Other answers (%d text)', 'Other answers (%d texts)', $otherTexts),
+                    $otherTexts
+                ),
+                $otherCount,
+                $state['answered']
+            ) + ['other' => true];
+        }
+        return $rows;
     }
 
     protected function _countRow(string $label, int $count, int $total): array

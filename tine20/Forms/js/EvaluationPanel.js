@@ -145,10 +145,14 @@ Tine.Forms.EvaluationPanel = Ext.extend(Ext.Panel, {
    * counts with a bar (options, yes / no, texts) or values (numbers, dates)
    */
   getRowsHtml (item) {
-    const rows = item.rows || []
+    // the texts beyond the most frequent ones of the server: one row "other answers", last - only with all texts, while
+    // they are collapsed it would count only a part of the hidden ones
+    const rows = (item.rows || []).filter((row) => !row.other)
+    const otherRows = (item.rows || []).filter((row) => row.other)
     const limit = item.kind === 'texts' && !this.expanded[item.item_id] ? this.textRows : rows.length
+    const shownRows = rows.length > limit ? rows.slice(0, limit) : [...rows, ...otherRows]
     const html = ['<table class="forms-evaluation-rows">']
-    for (const row of rows.slice(0, limit)) {
+    for (const row of shownRows) {
       if (Object.prototype.hasOwnProperty.call(row, 'count')) {
         const width = Math.min(100, Math.max(0, Number(row.percent) || 0))
         html.push('<tr>' +

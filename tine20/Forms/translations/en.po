@@ -158,6 +158,12 @@ msgstr "Earliest"
 msgid "Latest"
 msgstr "Latest"
 
+#, python-format
+msgid "Other answers (%d text)"
+msgid_plural "Other answers (%d texts)"
+msgstr[0] "Other answers (%d text)"
+msgstr[1] "Other answers (%d texts)"
+
 #, python-format, php-format
 msgid "A condition of the question \"%s\" does not fit the question it refers to."
 msgstr "A condition of the question \"%s\" does not fit the question it refers to."

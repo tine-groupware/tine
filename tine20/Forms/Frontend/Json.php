@@ -198,7 +198,12 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     {
         $form = $this->_getAppForm((string)$formId);
         $language = $language ?: Tinebase_Core::getLocale()->getLanguage();
-        return Forms_Controller_Evaluation::getInstance()->evaluate($form, (string)$language);
+        // the most frequent texts of a text question (the client shows an overview)
+        return Forms_Controller_Evaluation::getInstance()->evaluate(
+            $form,
+            (string)$language,
+            textLimit: Forms_Controller_Evaluation::TEXT_LIMIT
+        );
     }
 
     /**
