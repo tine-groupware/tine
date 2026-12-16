@@ -43,6 +43,8 @@ class Sales_Model_Address extends Tinebase_Record_NewAbstract
     public const FLD_COUNTRYNAME = 'countryname';
     public const FLD_CUSTOM1 = 'custom1'; // debit nr - WTF?
     public const FLD_TYPE = 'type';
+    // the default billing / delivery address of its debitor (one per debitor and type)
+    public const FLD_IS_DEFAULT = 'is_default';
     public const FLD_FULLTEXT = 'fulltext';
     
     public const TYPE_POSTAL = 'postal';
@@ -59,7 +61,7 @@ class Sales_Model_Address extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION   => 6,
+        self::VERSION   => 7,
         self::APP_NAME => Sales_Config::APP_NAME,
         self::MODEL_NAME => self::MODEL_NAME_PART,
         self::RECORD_NAME   => 'Address', // ngettext('Address', 'Addresses', n)
@@ -247,6 +249,12 @@ class Sales_Model_Address extends Tinebase_Record_NewAbstract
                     ]]
                 ],
                 self::QUERY_FILTER  => TRUE
+            ],
+            self::FLD_IS_DEFAULT => [
+                self::TYPE          => self::TYPE_BOOLEAN,
+                self::LABEL         => 'Default', // _('Default')
+                self::DEFAULT_VAL   => false,
+                self::SHY           => true,
             ],
             self::FLD_FULLTEXT => [
                 'config' => [

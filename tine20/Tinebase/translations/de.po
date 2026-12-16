@@ -3551,6 +3551,12 @@ msgstr ""
 msgid "Image"
 msgstr "Bild"
 
+msgid "Set as default"
+msgstr "Als Standard festlegen"
+
+msgid "Default"
+msgstr "Standard"
+
 msgid "Could not upload file. File size could be too big. Please notify your Administrator. Max upload size:"
 msgstr "Die Datei konnte nicht hochgeladen werden. Möglicherweise ist die Datei zu groß. Bitte benachrichtigen Sie Ihren Administrator oder Ihre Administratorin. Maximale erlaubte Dateigröße: "
 
@@ -3910,9 +3916,6 @@ msgstr "Übergang von {current} zu {target} ist nicht zulässig."
 
 msgid "Key Field Records"
 msgstr "Schlüsselfeld Datensätze"
-
-msgid "Default"
-msgstr "Default"
 
 msgid "ID"
 msgstr "ID"

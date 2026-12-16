@@ -3533,6 +3533,12 @@ msgstr "Checker"
 msgid "Image"
 msgstr "Image"
 
+msgid "Set as default"
+msgstr "Set as default"
+
+msgid "Default"
+msgstr "Default"
+
 msgid "Could not upload file. File size could be too big. Please notify your Administrator. Max upload size:"
 msgstr "Could not upload file. File size could be too big. Please notify your Administrator. Max upload size:"
 
@@ -3892,9 +3898,6 @@ msgstr "Transition from {current} to {target} is not allowed."
 
 msgid "Key Field Records"
 msgstr "Key Field Records"
-
-msgid "Default"
-msgstr "Default"
 
 msgid "ID"
 msgstr "ID"

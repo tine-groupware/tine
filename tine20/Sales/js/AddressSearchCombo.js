@@ -101,14 +101,17 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
                     // place debitor reference in each addr
                     _.each(addrs, (addr) => {addr.debitor_id = _.assign({... debitors[idx]}, {billing: null, delivery: null})})
                 }));
+                // the type asked for first (delivery, then billing, then postal), and of a type the default address of
+                // the debitor (is_default) - the order of the debitor otherwise
                 const order = ['delivery', 'billing', 'postal']
-                typeRecords.sort((a,b) => {
-                    return order.indexOf(a.type) - order.indexOf(b.type) || b.creation_time > a.creation_time ? 1 : -1;
-                })
+                const rank = (addr) => order.indexOf(addr.type) * 2 + (!!+addr.is_default ? 0 : 1);
+                typeRecords.sort((a, b) => rank(a) - rank(b));
+                // the billing address of the contract of the document comes first (see contract_id of the dialog)
+                const preferred = this.preferredAddressId ? _.find(typeRecords, {id: this.preferredAddressId}) : null;
                 // @TODO check if debitor is right?
                 //       in orders debitor of 'delivery', 'billing' should match receipient?
                 //       in all documents debitor should match precursor receipient?
-                typeRecord = typeRecords[0];
+                typeRecord = preferred || typeRecords[0];
 
                 if (!typeRecord && !division) {
                     const addrs =  _.flatten(_.map(_.cloneDeep(customer.data.debitors), (debitor) => {
