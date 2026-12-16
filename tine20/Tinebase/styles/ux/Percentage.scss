@@ -10,10 +10,18 @@
     position: relative;
 }
 
+// the cells of a grid are aligned to the top and are 1px higher than the bar with the padding of the cell
+// (text cells have a line height of 13px): center the bar in the row
+.x-grid3-cell-inner > .x-progress-wrap.PercentRenderer {
+    margin-top: 1px;
+}
+
 .x-toolbar .PercentRendererText div,
 .PercentRendererText {
     color:#000000;
     font-size:9px;
+    // the line height of the bar centers the text in it
+    line-height: 12px;
     font-weight:bold;
     left:0pt;
     padding:0px 5px;

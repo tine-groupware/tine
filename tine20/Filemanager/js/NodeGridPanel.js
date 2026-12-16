@@ -576,9 +576,9 @@ Tine.Filemanager.NodeGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
         this.quotaBar = new Ext.Component({
             html: '&nbsp;',
             style: {
-                marginTop: '3px',
+                margin: '3px 0',
                 width: '100px',
-                height: '16px'
+                height: '12px'
             }
         });
         const idx = _.indexOf(this.pagingToolbar.items.items, _.find(this.pagingToolbar.items.items, {constructor: Ext.Toolbar.Fill})) +1;
