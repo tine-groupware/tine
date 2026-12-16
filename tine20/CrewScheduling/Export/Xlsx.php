@@ -167,7 +167,7 @@ class CrewScheduling_Export_Xlsx extends Tinebase_Export_Xls
                 $cell->setXfIndex();
             } else {
                 if ($counter > 0) {
-                    $cell->setValue($this->_roles->getByIndex($counter - 1)->getTitle());
+                    $this->_setCellValue($cell, $this->_roles->getByIndex($counter - 1)->getTitle());
                 } else {
                     $cell->setValue(str_replace($replace, '', $cell->getValue()));
                 }
@@ -180,7 +180,7 @@ class CrewScheduling_Export_Xlsx extends Tinebase_Export_Xls
         $lastColumn = ord($lastColumn);
         while ($counter < $countRoles + 1) {
             $newCell = $sheet->getCell(chr($lastColumn + $i) . $headRow);
-            $newCell->setValue($this->_roles->getByIndex($counter - 1)->getTitle());
+            $this->_setCellValue($newCell, $this->_roles->getByIndex($counter - 1)->getTitle());
             $newCell->setXfIndex($cell->getXfIndex());
             ++$i;
             ++$counter;
