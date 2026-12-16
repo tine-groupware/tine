@@ -173,6 +173,16 @@ Jest configuration: `tests/e2etests/jest.config.mjs` (per-test timeout 60s, work
 
 In CI (GitLab), the e2e tests run in the `puppeteer` helper image (`ci/helperimages/puppeteer`) and report JUnit XML; screenshots of failed tests are collected as artifacts. See `ci/gitlab-ci/test_js_jobs.yml`.
 
+The CI job `js-e2e-tests-source` runs in shards: parallel jobs, each with its own tine, that run a part of the test
+files (`npm test -- --shard=<index>/<count>`). `testSequencer.cjs` distributes the test files by their duration in
+`durations.json`, so that the shards end at about the same time (new test files: estimated by their size). Every
+shard keeps the durations of its run as artifact `tests/e2etests/e2e-results.json`. When a test file got much longer
+or shorter, or after new test files, update `durations.json` from the artifacts of all shards of one pipeline:
+
+```bash
+node scripts/updateDurations.cjs e2e-results-1.json e2e-results-2.json
+```
+
 ## Debugging
 
 ### Watch the browser
@@ -345,9 +355,12 @@ tests/e2etests/
 │       └── {App}/{name}.test.js
 ├── screenshots/          # Captured screenshots (gitignored)
 ├── scripts/
-│   └── cdp-inspect.js    # Inspect a running Chrome via the DevTools protocol
+│   ├── cdp-inspect.js    # Inspect a running Chrome via the DevTools protocol
+│   └── updateDurations.cjs  # Update durations.json from the results of a CI run
 ├── .env                  # Configuration
+├── durations.json        # Duration of the test files (CI shards, see "Running Tests")
 ├── jest.config.mjs       # Jest configuration
+├── testSequencer.cjs     # Order of the test files and their shards
 ├── jest-puppeteer.config.cjs  # Legacy (see Tech Stack)
 └── setupTests.js         # Global test setup (page errors, failure screenshots)
 ```
