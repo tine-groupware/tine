@@ -1659,7 +1659,13 @@ msgid "GENDER_Contract"
 msgstr "male"
 
 msgid "Buyer Reference"
+msgstr "Kundenreferenz"
+
+msgid "Buyer Reference / Routing ID"
 msgstr "Kundenreferenz / Leitweg-ID"
+
+msgid "Service Period"
+msgstr "Leistungszeitraum"
 
 msgid "An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931])."
 msgstr "Ein vom Erwerbenden zugewiesener und für interne Lenkungszwecke benutzter Bezeichner (BT-10 [EN 16931])."

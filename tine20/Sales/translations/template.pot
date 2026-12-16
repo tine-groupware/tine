@@ -1644,6 +1644,12 @@ msgstr ""
 msgid "Buyer Reference"
 msgstr ""
 
+msgid "Buyer Reference / Routing ID"
+msgstr ""
+
+msgid "Service Period"
+msgstr ""
+
 msgid "An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931])."
 msgstr ""
 

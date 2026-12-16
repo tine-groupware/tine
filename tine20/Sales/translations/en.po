@@ -1645,6 +1645,12 @@ msgstr "GENDER_Contract"
 msgid "Buyer Reference"
 msgstr "Buyer Reference"
 
+msgid "Buyer Reference / Routing ID"
+msgstr "Buyer Reference / Routing ID"
+
+msgid "Service Period"
+msgstr "Service Period"
+
 msgid "An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931])."
 msgstr "An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931])."
 
