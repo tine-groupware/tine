@@ -228,3 +228,21 @@ export const getOperators = (refItem, itemTypes) => {
   }
   return ['answered', 'not_answered', 'equals', 'not_equals']
 }
+
+/**
+ * whether a rule fits the referenced item, like the server checks it when the form is saved
+ * (Forms_Controller_Form::_ruleFits()): the item expects an answer, the operator is one of its type, the option is one
+ * of its options, the value of "at least" / "less than" is a number
+ */
+export const ruleFits = (rule, refItem, itemTypes) => {
+  if (!rule || !getOperators(refItem, itemTypes).includes(rule.operator)) {
+    return false
+  }
+  if (rule.choice_id) {
+    const choices = Array.isArray(refItem.choices) ? refItem.choices : []
+    if (!itemTypes[refItem.type].hasChoices || !choices.some((choice) => choice?.id === rule.choice_id)) {
+      return false
+    }
+  }
+  return !['greater_or_equal', 'less'].includes(rule.operator) || isNumeric(rule.value)
+}

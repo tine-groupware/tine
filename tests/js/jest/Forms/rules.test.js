@@ -1,4 +1,6 @@
-import { RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool, parseNumber } from 'Forms/rules'
+import {
+  RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool, parseNumber, ruleFits
+} from 'Forms/rules'
 
 const itemTypes = {
   section: { expectsAnswer: false, hasChoices: false, valueField: null },
@@ -135,5 +137,22 @@ describe('Forms rules', () => {
     expect(getOperators(byId('children'), itemTypes)).toContain('less')
     expect(getOperators(byId('car'), itemTypes)).not.toContain('less')
     expect(getOperators(byId('section'), itemTypes)).toEqual([])
+  })
+
+  it('checks whether a rule fits the referenced item (e.g. after its type changed)', () => {
+    const room = { id: 'room', type: 'single_choice', choices: [{ id: 'single' }, { id: 'double' }] }
+    const chosen = { item_id: 'room', choice_id: 'double', operator: 'chosen' }
+    expect(ruleFits(chosen, room, itemTypes)).toBe(true)
+    // the question became a short text: no options, no "chosen"
+    expect(ruleFits(chosen, { ...room, type: 'short_text', choices: [] }, itemTypes)).toBe(false)
+    // an option it doesn't have
+    expect(ruleFits({ ...chosen, choice_id: 'suite' }, room, itemTypes)).toBe(false)
+    // no answer expected
+    expect(ruleFits({ item_id: 'section', operator: 'answered' }, byId('section'), itemTypes)).toBe(false)
+    // at least / less than: a number
+    const children = byId('children')
+    expect(ruleFits({ item_id: 'children', operator: 'greater_or_equal', value: '1' }, children, itemTypes)).toBe(true)
+    expect(ruleFits({ item_id: 'children', operator: 'less', value: 'ten' }, children, itemTypes)).toBe(false)
+    expect(ruleFits({ item_id: 'children', operator: 'equals', value: 'ten' }, children, itemTypes)).toBe(true)
   })
 })
