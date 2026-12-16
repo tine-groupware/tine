@@ -578,6 +578,37 @@ class Sales_JsonTest extends Sales_Document_Abstract
     }
 
     /**
+     * a product save that fails must not use up a product number - else the product numbers have gaps
+     */
+    public function testFailedProductCreateDoesNotUseUpNumber()
+    {
+        // the rollback of the failed create frees the number: it needs a real transaction, not the one of the test.
+        // commit the (still empty) test transaction and start a new one afterwards for the tearDown
+        Tinebase_TransactionManager::getInstance()->commitTransaction($this->_transactionId);
+
+        $numberBackend = new Sales_Backend_Number();
+        $numberBefore = $numberBackend->getCurrent(Sales_Model_Product::class);
+
+        // a sub product mapping needs a product
+        $product = $this->_getProduct()->toArray();
+        $product[Sales_Model_Product::FLD_SUBPRODUCTS] = [[
+            Sales_Model_SubProductMapping::FLD_SHORTCUT => 'shoo',
+            Sales_Model_SubProductMapping::FLD_QUANTITY => 1,
+        ]];
+        try {
+            $this->_instance->saveProduct($product);
+            self::fail('the product with an invalid sub product must not be saved');
+        } catch (Tinebase_Exception_Record_Validation) {
+        } finally {
+            $this->_transactionId = Tinebase_TransactionManager::getInstance()
+                ->startTransaction(Tinebase_Core::getDb());
+        }
+
+        self::assertEquals($numberBefore, $numberBackend->getCurrent(Sales_Model_Product::class),
+            'the failed save used up a product number');
+    }
+
+    /**
      * save product with note
      * 
      * @return array
