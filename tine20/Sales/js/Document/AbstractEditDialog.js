@@ -491,11 +491,27 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                 case 'contract_id':
                     config.listeners = config.listeners || {}
                     config.listeners.select = async (combo, record, index) => {
+                        // the billing address of the contract comes before the default one of the debitor
+                        const billingAddressId = _.get(record, 'data.billing_address_id.id', _.get(record, 'data.billing_address_id')) || null
+                        const billingCombos = _.filter(this.fields, (field) => field instanceof Tine.Sales.AddressSearchCombo
+                            && 'billing' === (field.type || _.get(this.recordClass.getModelConfiguration(), `fields.${field.fieldName}.config.type`, 'billing')))
+                        billingCombos.forEach((field) => { field.preferredAddressId = billingAddressId })
+
                         const customer_id = _.get(record, 'data.customer.id')
                         if (customer_id) {
                             const customer = Record.setFromJson(await Tine.Sales.getCustomer(customer_id), 'Sales.Customer')
                             this.fields.customer_id.onSelect(customer, 0, true)
                         }
+                        // an address chosen before (e.g. with the customer) is replaced by the one of the contract
+                        billingCombos.forEach((field) => {
+                            const current = field.selectedRecord
+                            const currentId = current?.json?.original_id || current?.get?.('original_id') || current?.id
+                            if (billingAddressId && current && currentId !== billingAddressId) {
+                                field.clearValue()
+                                field.isExplicitlyCleared = false
+                                field.checkState(this, this.record)
+                            }
+                        })
                         // contract number, references, evaluation dimensions (server, see takeOverFields)
                         this.takeOverFields()
                     }

@@ -198,7 +198,10 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                     ],
                 ],
                 self::UI_CONFIG                     => [
-                    'plugins'                           => ['sales.address.to-clipboard'],
+                    'plugins'                           => ['sales.address.to-clipboard', [
+                        'ptype'                             => 'tb-grid-default-record',
+                        'field'                             => Sales_Model_Address::FLD_IS_DEFAULT,
+                    ]],
                     'editDialogConfig'              => [
                         'fixedFields'                   => [
                             Sales_Model_Address::FLD_TYPE   => Sales_Model_Address::TYPE_DELIVERY,
@@ -224,7 +227,10 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                     'omitOnSearch'     => false, // is that a thing?
                 ],
                 self::UI_CONFIG                     => [
-                    'plugins'                           => ['sales.address.to-clipboard'],
+                    'plugins'                           => ['sales.address.to-clipboard', [
+                        'ptype'                             => 'tb-grid-default-record',
+                        'field'                             => Sales_Model_Address::FLD_IS_DEFAULT,
+                    ]],
                     'editDialogConfig'              => [
                         'fixedFields'                   => [
                             Sales_Model_Address::FLD_TYPE   => Sales_Model_Address::TYPE_BILLING,
@@ -376,7 +382,6 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                     'columns'                       => [
                         Sales_Model_PaymentMeans::FLD_PAYMENT_MEANS_CODE,
                         Sales_Model_PaymentMeans::FLD_CONFIG,
-                        Sales_Model_PaymentMeans::FLD_DEFAULT,
                     ],
                     // @TODO: define at metadata model????
                     'copyMetadataForProps'          => [
@@ -384,7 +389,8 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
                     ],
                     self::FIELDS_CONFIG             => [
                         'plugins'                       => [[
-                            'ptype'                         => 'tb-grid-one-is-true',
+                            // the default payment means is marked and set like the default address
+                            'ptype'                         => 'tb-grid-default-record',
                             'field'                         => Sales_Model_PaymentMeans::FLD_DEFAULT,
                         ]]
                     ]

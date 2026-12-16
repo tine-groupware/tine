@@ -30,6 +30,7 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE012 = __CLASS__ . '::update012';
     protected const RELEASE019_UPDATE013 = __CLASS__ . '::update013';
     protected const RELEASE019_UPDATE014 = __CLASS__ . '::update014';
+    protected const RELEASE019_UPDATE015 = __CLASS__ . '::update015';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_STRUCTURE       => [
@@ -66,6 +67,10 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE014          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update014',
+            ],
+            self::RELEASE019_UPDATE015          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update015',
             ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -438,5 +443,38 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
             Sales_Model_Document_Debitor::class,
         ]);
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.14', self::RELEASE019_UPDATE014);
+    }
+
+    /**
+     * addresses: field is_default - the default billing and delivery address of a debitor is the one the auto
+     * invoicing took so far (the first one by locality)
+     */
+    public function update015(): void
+    {
+        Setup_SchemaTool::updateSchema([
+            Sales_Model_Address::class,
+        ]);
+
+        $db = $this->getDb();
+        $table = SQL_TABLE_PREFIX . Sales_Model_Address::TABLE_NAME;
+        $rows = $db->select()
+            ->from($table, ['id', Sales_Model_Address::FLD_DEBITOR_ID, Sales_Model_Address::FLD_TYPE])
+            ->where($db->quoteIdentifier(Sales_Model_Address::FLD_DEBITOR_ID) . ' IS NOT NULL')
+            ->where($db->quoteIdentifier(Sales_Model_Address::FLD_TYPE) . ' IN (?)',
+                [Sales_Model_Address::TYPE_BILLING, Sales_Model_Address::TYPE_DELIVERY])
+            ->where($db->quoteIdentifier('is_deleted') . ' = 0')
+            ->order([Sales_Model_Address::FLD_DEBITOR_ID, Sales_Model_Address::FLD_TYPE,
+                Sales_Model_Address::FLD_LOCALITY . ' ASC'])
+            ->query()->fetchAll(Zend_Db::FETCH_ASSOC);
+        $defaults = [];
+        foreach ($rows as $row) {
+            $defaults[$row[Sales_Model_Address::FLD_DEBITOR_ID] . '-' . $row[Sales_Model_Address::FLD_TYPE]] ??= $row['id'];
+        }
+        foreach (array_chunk(array_values($defaults), 500) as $ids) {
+            $db->update($table, [Sales_Model_Address::FLD_IS_DEFAULT => 1],
+                $db->quoteInto($db->quoteIdentifier('id') . ' IN (?)', $ids));
+        }
+
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.15', self::RELEASE019_UPDATE015);
     }
 }

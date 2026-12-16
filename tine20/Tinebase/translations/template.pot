@@ -5081,3 +5081,6 @@ msgstr ""
 
 msgid "Scroll (arrows, mouse wheel, swipe)"
 msgstr ""
+
+msgid "Set as default"
+msgstr ""
