@@ -329,6 +329,94 @@ class Forms_Controller_FormResponseTest extends TestCase
     }
 
     /**
+     * form and owner of a response never change on update: another form is refused, another owner is ignored (the
+     * stored one is kept) - the answers are checked and booked against the stored form
+     */
+    public function testFormAndOwnerOfAResponseNeverChange(): void
+    {
+        $controller = Forms_Controller_FormResponse::getInstance();
+        $otherForm = $this->_createForm();
+        $form = $this->_createForm();
+        $response = $this->_createResponse($form, $this->_getValidAnswers());
+        self::assertSame(1, $this->_getBookedPlaces('single'));
+        $owner = [
+            $response->{Forms_Model_FormResponse::FLD_OWNER_MODEL},
+            $response->{Forms_Model_FormResponse::FLD_OWNER_ID},
+        ];
+        $changeOwner = function (Forms_Model_FormResponse $response): void {
+            $response->{Forms_Model_FormResponse::FLD_OWNER_MODEL} = 'Other_Model_Owner';
+            $response->{Forms_Model_FormResponse::FLD_OWNER_ID} = 'other-owner';
+        };
+        $assertNotMoved = function (Forms_Model_FormResponse $updated) use ($form, $owner): void {
+            self::assertSame($form->getId(), $updated->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID));
+            self::assertSame($owner, [
+                $updated->{Forms_Model_FormResponse::FLD_OWNER_MODEL},
+                $updated->{Forms_Model_FormResponse::FLD_OWNER_ID},
+            ]);
+        };
+        $answers = function (Forms_Model_FormResponse $response): void {
+            $this->_setAnswer($response, 'room', [Forms_Model_Answer::FLD_VALUE_CHOICES => [$this->_ids['double']]]);
+            $this->_setAnswer($response, 'car', [Forms_Model_Answer::FLD_VALUE_TEXT => 'HH-AB 123']);
+            $this->_setAnswer($response, 'parking', [Forms_Model_Answer::FLD_VALUE_NUMBER => 0]);
+        };
+
+        // another form: refused, with and without answers (not loaded)
+        foreach (['with answers' => true, 'without answers' => false] as $label => $withAnswers) {
+            $moved = $controller->get($response->getId());
+            Tinebase_Record_Expander::expandRecord($moved);
+            if ($withAnswers) {
+                $answers($moved);
+            } else {
+                $moved->{Forms_Model_FormResponse::FLD_ANSWERS} = null;
+            }
+            $moved->{Forms_Model_FormResponse::FLD_FORM_ID} = $otherForm->getId();
+            try {
+                $controller->update($moved);
+                self::fail($label . ': the response was moved to another form');
+            } catch (Tinebase_Exception_AccessDenied $e) {
+                // expected
+            }
+            $assertNotMoved($controller->get($response->getId()));
+            self::assertSame(1, $this->_getBookedPlaces('single'), $label);
+            self::assertSame(0, $this->_getBookedPlaces('double'), $label);
+        }
+
+        // another owner, with answers: the owner is kept, the answers are checked and booked against the stored form
+        $changeOwner($response);
+        $answers($response);
+        $updated = $controller->update($response);
+        $assertNotMoved($updated);
+        self::assertSame(0, $this->_getBookedPlaces('single'));
+        self::assertSame(1, $this->_getBookedPlaces('double'));
+
+        // another owner, without answers (not loaded): the owner is kept, the answers stay
+        $stored = $controller->get($response->getId());
+        Tinebase_Record_Expander::expandRecord($stored);
+        $answerIds = $stored->{Forms_Model_FormResponse::FLD_ANSWERS}->getArrayOfIds();
+        $stored->{Forms_Model_FormResponse::FLD_ANSWERS} = null;
+        $changeOwner($stored);
+        $assertNotMoved($controller->update($stored));
+        $stored = $controller->get($response->getId());
+        Tinebase_Record_Expander::expandRecord($stored);
+        self::assertEqualsCanonicalizing($answerIds, $stored->{Forms_Model_FormResponse::FLD_ANSWERS}->getArrayOfIds());
+
+        // nothing booked in the other form
+        $otherItemIds = Forms_Controller_FormItem::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_FormItem::class, [
+                ['field' => Forms_Model_FormItem::FLD_FORM_ID, 'operator' => 'equals', 'value' => $otherForm->getId()],
+            ]),
+            _onlyIds: true
+        );
+        $otherChoices = Forms_Controller_Choice::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_Choice::class, [
+                ['field' => Forms_Model_Choice::FLD_ITEM_ID, 'operator' => 'in', 'value' => $otherItemIds],
+            ])
+        );
+        self::assertNotEmpty($otherChoices->getArrayOfIds());
+        self::assertSame(0, (int)array_sum($otherChoices->{Forms_Model_Choice::FLD_BOOKED_PLACES}));
+    }
+
+    /**
      * an update without answers (null: not loaded, e.g. an owner changes other fields) keeps the answers, their
      * places and files - also without validation
      */

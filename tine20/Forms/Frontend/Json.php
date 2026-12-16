@@ -208,11 +208,9 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         $form = $this->_getFormOfResponse((string)($recordData['id'] ?? ''));
         Forms_Controller_Form::getInstance()->checkFormGrant($form, Tinebase_Controller_Record_Abstract::ACTION_UPDATE);
 
+        // form and owner of the response stay the stored ones (the controller keeps the owner, refuses another form)
         $response = new Forms_Model_FormResponse([], true);
         $response->setFromJsonInUsersTimezone($recordData);
-        $response->{Forms_Model_FormResponse::FLD_FORM_ID} = $form->getId();
-        $response->{Forms_Model_FormResponse::FLD_OWNER_MODEL} = Forms_Model_Form::class;
-        $response->{Forms_Model_FormResponse::FLD_OWNER_ID} = $form->getId();
 
         $old = $controller->doValidation(false);
         try {
