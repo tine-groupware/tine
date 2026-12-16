@@ -39,12 +39,17 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
             $mc = $record::getConfiguration();
             if ($mc->delegateAclField) {
                 if (empty($delegateRecord = $record->{$mc->delegateAclField})) {
-                    throw new Tinebase_Exception_Record_Validation($mc->delegateAclField . ' must not be empty');
+                    // the delegate is gone, e.g. another request deleted the record after this request read it, and
+                    // then its delegate was read: the record gets no grants, and the other records of a search keep
+                    // theirs (the search doesn't fail)
+                    return null;
                 }
                 if ($delegateRecord instanceof Tinebase_Record_RecordSet) {
                     $grants = null;
                     foreach ($delegateRecord as $delegate) {
-                        $newGrants = $func($delegate, $func);
+                        if (null === ($newGrants = $func($delegate, $func))) {
+                            continue;
+                        }
                         if (null === $grants) {
                             $grants = $newGrants;
                         } else {
@@ -68,7 +73,10 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
                     static::$_funcCache[$delegateRecord->getId()] = $delegateRecord;
                 }
                 // see comment below
-                $record->setAccountGrants($func($delegateRecord, $func));
+                if (null === ($grants = $func($delegateRecord, $func))) {
+                    return null;
+                }
+                $record->setAccountGrants($grants);
             } else {
                 // this is important, we allow the record to process the account grants here and then inherit that processed grants down the line
                 // the model down the line do not need to know how to process the grants. HR: Division -> Employee (process grants) -> FreeTime (does not need to know!)
@@ -88,9 +96,12 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
         foreach ($this->ids as $record) {
             if (!$record->{Tinebase_Record_Abstract::FLD_ACCOUNT_GRANTS}) {
                 if (($delAclFld = $this->parentMC->delegateAclField) && $record->{$delAclFld} instanceof Tinebase_Record_RecordSet) {
-                    $containerId = $record->getId();
+                    $containerId = (string)$record->getId();
                 } else {
-                    $containerId = $record->getIdFromProperty($delAclFld ?: $this->parentMC->getContainerProperty());
+                    // empty for a record whose delegate is gone (null as array offset is deprecated since PHP 8.5)
+                    $containerId = (string)$record->getIdFromProperty(
+                        $delAclFld ?: $this->parentMC->getContainerProperty()
+                    );
                 }
                 if (!isset(static::$_containerCache[$containerId])) {
                     static::$_containerCache[$containerId] = $func($record, $func);
