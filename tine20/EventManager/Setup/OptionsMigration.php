@@ -212,8 +212,8 @@ class EventManager_Setup_OptionsMigration
         $responseController = Forms_Controller_FormResponse::getInstance();
         $oldFormMode = $formController->migrationMode(true);
         $oldResponseMode = $responseController->migrationMode(true);
-        // the forms and responses are created for their owners
-        $restoreAcl = Forms_Controller::setAclChecks(false);
+        // the forms and responses are created for their owners, the events and registrations are read as they are
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
         // the dry run: everything in one transaction that is rolled back. The migration: one transaction per event -
         // a failed event is rolled back alone and reported (errors), the next run migrates it (events with a form are
         // skipped)

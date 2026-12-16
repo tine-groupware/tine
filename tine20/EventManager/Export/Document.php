@@ -19,7 +19,8 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
 
     protected function _loadTwig()
     {
-        $this->_records = $this->_controller->search($this->_filter);
+        // the export grant of the folder of the event
+        $this->_records = $this->_controller->search($this->_filter, null, false, false, 'export');
         if ($this->_records->count() !== 1) {
             throw new Tinebase_Exception_Record_Validation('can only export exactly one event at a time');
         }

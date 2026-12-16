@@ -122,6 +122,48 @@ class EventManager_Export_RegistrationListTest extends TestCase
         $export->generate();
     }
 
+    /**
+     * the participant list needs the export grant of the folder of the event - the read grant is not enough
+     */
+    public function testExportNeedsTheExportGrant(): void
+    {
+        $reader = $this->_createTestUser();
+        $exporter = $this->_createTestUser();
+        $container = $this->_getTestContainer(
+            EventManager_Config::APP_NAME,
+            EventManager_Model_Event::class,
+            true,
+            'PHPUnit events ' . Tinebase_Record_Abstract::generateUID(8)
+        );
+        $read = [Tinebase_Model_Grants::GRANT_READ => true];
+        Tinebase_Container::getInstance()->setGrants($container, new Tinebase_Record_RecordSet(
+            Tinebase_Model_Grants::class,
+            [
+                ['account_id' => Tinebase_Core::getUser()->getId(), 'account_type' => 'user',
+                    Tinebase_Model_Grants::GRANT_ADD => true, Tinebase_Model_Grants::GRANT_EDIT => true,
+                    Tinebase_Model_Grants::GRANT_ADMIN => true] + $read,
+                ['account_id' => $reader->getId(), 'account_type' => 'user'] + $read,
+                ['account_id' => $exporter->getId(), 'account_type' => 'user',
+                    Tinebase_Model_Grants::GRANT_EXPORT => true] + $read,
+            ]
+        ), true);
+        $event = $this->_getEvent('phpunit export ' . Tinebase_Record_Abstract::generateUID(8));
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $container->getId();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+
+        $originalUser = Tinebase_Core::getUser();
+        try {
+            Tinebase_Core::setUser($exporter);
+            $this->_getExport('eventmanager_registrations_csv', [$event->getId()])->generate();
+
+            Tinebase_Core::setUser($reader);
+            $this->expectException(Tinebase_Exception_SystemGeneric::class);
+            $this->_getExport('eventmanager_registrations_csv', [$event->getId()])->generate();
+        } finally {
+            Tinebase_Core::setUser($originalUser);
+        }
+    }
+
     public function testExportOfEventWithoutForm(): void
     {
         $this->_eventName = 'phpunit export ' . Tinebase_Record_Abstract::generateUID(8);

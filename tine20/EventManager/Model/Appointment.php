@@ -43,6 +43,8 @@ class EventManager_Model_Appointment extends Tinebase_Record_NewAbstract
         self::DEFAULT_SORT_INFO         =>  ['field' => 'session_number', 'direction' => 'ASC'],
         self::TITLE_PROPERTY            => self::FLD_EVENT_ID,
         self::IS_DEPENDENT              => true,
+        // the grants of the event (its folder)
+        self::DELEGATED_ACL_FIELD       => self::FLD_EVENT_ID,
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_SYSTEM_CUSTOM_FIELDS  => false,

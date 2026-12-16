@@ -52,6 +52,8 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
         self::DEFAULT_SORT_INFO         =>  ['field' => 'participant'],
         self::TITLE_PROPERTY            => '{{participant.n_fn}}',
         self::IS_DEPENDENT              => true,
+        // the grants of the event (its folder)
+        self::DELEGATED_ACL_FIELD       => self::FLD_EVENT_ID,
         self::HAS_SYSTEM_CUSTOM_FIELDS  => true,
         self::MODLOG_ACTIVE             => true,
 
@@ -188,7 +190,9 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
                     self::APP_NAME                  => Forms_Config::APP_NAME,
                     self::MODEL_NAME                => Forms_Model_FormResponse::MODEL_NAME_PART,
                     self::DEPENDENT_RECORDS         => true,
-                    // read / written with the registration - Forms checks no access of its own
+                    // the response has the grants of its form, that is of the event (delegated acl of Forms): read /
+                    // written with the registration, whose grants (of the event) are checked already - not once more
+                    // for each answer
                     self::IGNORE_ACL                => true,
                     self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                     self::REF_ID_FIELD              => Forms_Model_FormResponse::FLD_OWNER_ID,

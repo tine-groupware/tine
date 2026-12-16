@@ -38,6 +38,41 @@ class EventManager_Controller extends Tinebase_Controller_Event
     }
 
     /**
+     * switches the access checks of the record controllers of EventManager and Forms off for trusted code without the
+     * grants of a user - the public pages (anonymous, they check the published events and the tokens themselves),
+     * scheduler jobs, the statistics of an event, migrations, templates and demo data - or on again
+     *
+     * The events have the grants of their folder (container), the registrations, appointments, images, texts and
+     * register contacts the grants of their event, the forms and responses of Forms the grants of their event, too
+     * (delegated acl).
+     *
+     * @return Closure restores the old values
+     */
+    public static function setAclChecks(bool $value): Closure
+    {
+        $controllers = [
+            EventManager_Controller_Event::getInstance(),
+            EventManager_Controller_EventLocalization::getInstance(),
+            EventManager_Controller_Registration::getInstance(),
+            EventManager_Controller_Appointment::getInstance(),
+            EventManager_Controller_ImageMetadata::getInstance(),
+            EventManager_Controller_Register_Contact::getInstance(),
+            EventManager_Controller_Register_ContactPropertiesAddress::getInstance(),
+        ];
+        $oldValues = [];
+        foreach ($controllers as $controller) {
+            $oldValues[] = [$controller, $controller->doContainerACLChecks($value)];
+        }
+        $restoreForms = Forms_Controller::setAclChecks($value);
+        return function () use ($oldValues, $restoreForms) {
+            $restoreForms();
+            foreach ($oldValues as [$controller, $oldValue]) {
+                $controller->doContainerACLChecks($oldValue);
+            }
+        };
+    }
+
+    /**
      * model config hook of Forms_Model_Form: the events are owners of forms - the form of an event has the grants of
      * the event (delegated acl of Forms, see Forms_Model_Form)
      */

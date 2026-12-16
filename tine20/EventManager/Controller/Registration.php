@@ -29,6 +29,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 {
     /** @use Tinebase_Controller_SingletonTrait<EventManager_Controller_Registration> */
     use Tinebase_Controller_SingletonTrait;
+    use EventManager_Controller_PublicUsageTrait;
+    use EventManager_Controller_EventGrantsTrait;
 
     /**
      * Store notification data (recipients, participant, registrant) before deletion
@@ -64,7 +66,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         ]);
 
         $this->_purgeRecords = false;
-        $this->_doContainerACLChecks = false;
+        // the grants of the event (delegated acl)
+        $this->_doContainerACLChecks = true;
         $this->_duplicateCheckOnUpdate = true;
     }
 
@@ -207,6 +210,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = $response;
     }
 
+    /**
+     * the form of the event of a registration being saved (its grants are checked), no grant check of its own
+     */
     protected function _getFormIdOfEvent(string $eventId): ?string
     {
         if ('' === $eventId) {
@@ -256,7 +262,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     }
 
     /**
-     * the stored response of a registration, without its answers
+     * the stored response of a registration, without its answers - read like the dependent field of the registration,
+     * without a grant check of its own: the registration is being saved or was read (its grants are checked)
      */
     protected function _findFormResponse(string $registrationId): ?Forms_Model_FormResponse
     {

@@ -81,7 +81,13 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
                 ['field' => 'container_id', 'operator' => 'equals', 'value' => $container->getId()],
             ]);
 
-            return EventManager_Controller_Event::getInstance()->search($filter)->count() > 0;
+            // the templates, whatever the grants of the user who installs the app
+            $restoreAcl = EventManager_Controller::setAclChecks(false);
+            try {
+                return EventManager_Controller_Event::getInstance()->searchCount($filter) > 0;
+            } finally {
+                $restoreAcl();
+            }
         } catch (Tinebase_Exception_NotFound) {
             return false;
         }
@@ -126,6 +132,17 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
         if (self::hasBeenRun()) {
             return;
         }
+        // the templates are created in their shared folder, whatever the grants of the user who installs the app
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            $this->_createTemplates();
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    protected function _createTemplates(): void
+    {
         $this->_templateContext = null;
 
         $notRequired = [Forms_Model_FormItem::FLD_REQUIRED => Forms_Model_FormItem::REQUIRED_NO];

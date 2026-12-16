@@ -50,10 +50,12 @@ trait EventManager_Export_RegistrationListTrait
     }
 
     /**
-     * the event of the filter (grid selection or edit dialog), the acl is checked by the event controller
+     * the event of the filter (grid selection or edit dialog) - the export grant of its folder is checked by the event
+     * controller
      */
     protected function _getExportEvent(): EventManager_Model_Event
     {
+        // the export grant of the folder of the event (the default action)
         $event = $this->_getSingleRecordOfFilter(
             $this->_controller,
             $this->_translate->_('The participant list can only be exported for exactly one event.')

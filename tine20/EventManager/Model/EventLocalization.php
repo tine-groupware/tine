@@ -26,4 +26,17 @@ class EventManager_Model_EventLocalization extends Tinebase_Record_PropertyLocal
      * @var Tinebase_ModelConfiguration
      */
     protected static $_configurationObject = NULL;
+
+    /**
+     * the texts get the grants of their event
+     *
+     * @param array $_definition
+     */
+    public static function inheritModelConfigHook(array &$_definition)
+    {
+        parent::inheritModelConfigHook($_definition);
+        $_definition[self::DELEGATED_ACL_FIELD] = self::FLD_RECORD_ID;
+        // no account grants of the record: the client uses the grants of the event
+        $_definition[self::JSON_EXPANDER] = null;
+    }
 }

@@ -110,7 +110,13 @@ class EventManager_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
      */
     protected function _onCreate()
     {
-        $this->_createEvents();
+        // the demo data are created in the shared folders, whatever the grants of the user who creates them
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            $this->_createEvents();
+        } finally {
+            $restoreAcl();
+        }
         //$this->_createCustomfields(); // if necessary uncomment
     }
 

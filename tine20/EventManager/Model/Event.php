@@ -297,7 +297,8 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
                     self::APP_NAME                  => Forms_Config::APP_NAME,
                     self::MODEL_NAME                => Forms_Model_Form::MODEL_NAME_PART,
                     self::DEPENDENT_RECORDS         => true,
-                    // read / written with the event - Forms checks no access of its own
+                    // the form has the grants of the event (owner of the form, delegated acl of Forms): read / written
+                    // with the event, whose grants are checked already - not once more for each question and option
                     self::IGNORE_ACL                => true,
                     self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
                     self::REF_ID_FIELD              => Forms_Model_Form::FLD_OWNER_ID,

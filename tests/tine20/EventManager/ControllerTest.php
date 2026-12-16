@@ -376,12 +376,18 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
-     * the forms and answers belong to the event / registration: the generic record api of Tinebase gets nothing of
-     * them, EventManager does
+     * the forms and answers have the grants of their event: without a grant of the folder of the event the generic
+     * record api of Tinebase gets nothing of them, EventManager gets them with the registration / event
      */
     public function testAnswersOnlyThroughTheRegistration()
     {
-        $event = $this->_createEventWithForm();
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $nobody = $this->_createTestUser();
+        $event = $this->_getEvent();
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder()->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
         $registration = EventManager_Controller_Registration::getInstance()->create(
             $this->_getRegistration($event->getId(), [
                 $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'secret-arrival']),
@@ -390,29 +396,18 @@ class EventManager_ControllerTest extends TestCase
         $answer = $this->_findAnswer($registration->getId(), 'arrival');
         self::assertNotNull($answer);
 
-        $tinebaseJson = new Tinebase_Frontend_Json();
-        $result = $tinebaseJson->autoComplete('Forms', 'Answer', 'value_text', 'secret');
-        self::assertSame(0, $result['totalcount'], print_r($result, true));
-        $result = $tinebaseJson->autoComplete('Forms', 'FormItem', 'type', 't');
-        self::assertSame(0, $result['totalcount'], print_r($result, true));
-
-        $result = $tinebaseJson->updateMultipleRecords('Forms', 'Answer', [
-            ['name' => Forms_Model_Answer::FLD_VALUE_TEXT, 'value' => 'changed'],
-        ], [
-            ['field' => 'id', 'operator' => 'equals', 'value' => $answer->getId()],
-        ]);
-        self::assertSame(0, $result['totalcount'], print_r($result, true));
+        $originalUser = Tinebase_Core::getUser();
+        Tinebase_Core::setUser($nobody);
+        try {
+            $this->_assertNoGenericAccess($registration, $answer);
+        } finally {
+            Tinebase_Core::setUser($originalUser);
+        }
         self::assertSame(
             'secret-arrival',
-            $this->_findAnswer($registration->getId(), 'arrival')->{Forms_Model_Answer::FLD_VALUE_TEXT}
+            $this->_findAnswer($registration->getId(), 'arrival')->{Forms_Model_Answer::FLD_VALUE_TEXT},
+            'unchanged'
         );
-
-        try {
-            Forms_Controller_Answer::getInstance()->get($answer->getId());
-            self::fail('the answer must not be readable without its registration');
-        } catch (Tinebase_Exception_AccessDenied) {
-        }
-        self::assertCount(0, Forms_Controller_Answer::getInstance()->getMultiple([$answer->getId()]));
 
         // EventManager gets the answers and the form with the registration / event
         $json = (new EventManager_Frontend_Json())->getRegistration($registration->getId());
@@ -427,6 +422,34 @@ class EventManager_ControllerTest extends TestCase
             $this->_formIds['arrival'],
             array_column($json[EventManager_Model_Event::FLD_FORM][Forms_Model_Form::FLD_ITEMS] ?? [], 'id')
         );
+    }
+
+    protected function _assertNoGenericAccess(
+        EventManager_Model_Registration $registration,
+        Forms_Model_Answer $answer
+    ): void {
+        $tinebaseJson = new Tinebase_Frontend_Json();
+        $result = $tinebaseJson->autoComplete('Forms', 'Answer', 'value_text', 'secret');
+        self::assertSame(0, $result['totalcount'], print_r($result, true));
+
+        $result = $tinebaseJson->updateMultipleRecords('Forms', 'Answer', [
+            ['name' => Forms_Model_Answer::FLD_VALUE_TEXT, 'value' => 'changed'],
+        ], [
+            ['field' => 'id', 'operator' => 'equals', 'value' => $answer->getId()],
+        ]);
+        self::assertSame(0, $result['totalcount'], print_r($result, true));
+
+        try {
+            Forms_Controller_Answer::getInstance()->get($answer->getId());
+            self::fail('the answer must not be readable without a grant of the event');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+        self::assertCount(0, Forms_Controller_Answer::getInstance()->getMultiple([$answer->getId()]));
+        try {
+            (new EventManager_Frontend_Json())->getRegistration($registration->getId());
+            self::fail('the registration must not be readable without a grant of the event');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
     }
 
     /**
@@ -954,9 +977,12 @@ class EventManager_ControllerTest extends TestCase
 
         $originalUser = Tinebase_Core::getUser();
         Tinebase_Core::setUser(Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_ANONYMOUS));
+        // as the public registration: without grants of the event (assertPublicUsage())
+        $restore = EventManager_Controller_Registration::getInstance()->assertPublicUsage();
         try {
             $registration = EventManager_Controller_Registration::getInstance()->create($registration);
         } finally {
+            $restore();
             Tinebase_Core::setUser($originalUser);
         }
         // the path build of the registered contact stops (EventManager_Model_Register_Contact has no relations) - the
@@ -1346,6 +1372,30 @@ class EventManager_ControllerTest extends TestCase
         EventManager_Controller_Event::getInstance()->create($this->_getEvent(mb_strtoupper($name)));
     }
 
+    /**
+     * the name of an event is the name of its folder of files (Filemanager): an event of a folder the user can't read
+     * has its name too - else both events would share the folder of files
+     */
+    public function testCreateEventWithTheNameOfAnEventOfAnotherFolderFails(): void
+    {
+        $user = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$user, [
+            Tinebase_Model_Grants::GRANT_READ   => true,
+            Tinebase_Model_Grants::GRANT_ADD    => true,
+            Tinebase_Model_Grants::GRANT_EDIT   => true,
+        ]]]);
+        $name = 'phpunit hidden ' . Tinebase_Record_Abstract::generateUID(8);
+        $hidden = $this->_getEvent($name);
+        $hidden->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder()->getId();
+        EventManager_Controller_Event::getInstance()->create($hidden);
+        $event = $this->_getEvent(mb_strtoupper($name));
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $ownFolder->getId();
+
+        Tinebase_Core::setUser($user);
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        EventManager_Controller_Event::getInstance()->create($event);
+    }
+
     /************ files on deregistration / delete *************/
 
     /**
@@ -1583,7 +1633,433 @@ class EventManager_ControllerTest extends TestCase
         self::assertSame(0, $this->_getBookedPlaces());
     }
 
+    /**
+     * the events have the grants of their folder, the registrations, the register contacts, the texts and the form of
+     * an event (with its responses and answers, Forms) the grants of the event: without a grant of the folder a user
+     * gets nothing - via search, get, getMultiple or Tinebase.autoComplete -, with the read grant everything, but
+     * changes nothing
+     */
+    public function testEventsAndRegistrationsHaveTheGrantsOfTheirFolder(): void
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        self::assertContains(
+            EventManager_Model_Event::class,
+            Forms_Model_Form::getConfiguration()->getDelegateAclAvailableModels(),
+            'the events are owners of forms (system custom field of the install)'
+        );
+
+        $nobody = $this->_createTestUser();
+        $reader = $this->_createTestUser();
+        $container = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+
+        $name = 'acl ' . Tinebase_Record_Abstract::generateUID(8);
+        $event = $this->_getEvent($name);
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $container->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+        $registration = EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_breakfastAnswer()])
+        );
+        $response = $this->_getFormResponse($registration->getId());
+        self::assertNotNull($response);
+
+        Tinebase_Core::setUser($nobody);
+        $this->_assertEventAccess($event, $registration, $response, $name, false);
+
+        Tinebase_Core::setUser($reader);
+        $this->_assertEventAccess($event, $registration, $response, $name, true);
+        foreach (
+            [
+                'update event'          => fn() => EventManager_Controller_Event::getInstance()->update(
+                    EventManager_Controller_Event::getInstance()->get($event->getId())
+                ),
+                'update registration'   => fn() => EventManager_Controller_Registration::getInstance()->update(
+                    EventManager_Controller_Registration::getInstance()->get($registration->getId())
+                ),
+                'delete registration'   => fn() => EventManager_Controller_Registration::getInstance()
+                    ->delete([$registration->getId()]),
+                'register'              => fn() => EventManager_Controller_Registration::getInstance()->create(
+                    $this->_getRegistration($event->getId())
+                ),
+                'update response'       => fn() => Forms_Controller_FormResponse::getInstance()->update(
+                    Forms_Controller_FormResponse::getInstance()->get($response->getId())
+                ),
+            ] as $label => $call
+        ) {
+            try {
+                $call();
+                self::fail($label . ': not denied');
+            } catch (Tinebase_Exception_AccessDenied) {
+                // expected
+            }
+        }
+
+        // trusted code (e.g. the public registration) gets everything
+        Tinebase_Core::setUser($nobody);
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            self::assertSame($registration->getId(), EventManager_Controller_Registration::getInstance()
+                ->get($registration->getId())->getId());
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    /**
+     * the grants of the records of an event are the ones of the stored event: a client may send the event as data, e.g.
+     * with the folder of another event where the user has the grants
+     */
+    public function testTheRecordsOfAnEventHaveTheGrantsOfTheStoredEvent(): void
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $user = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$user, [
+            Tinebase_Model_Grants::GRANT_READ   => true,
+            Tinebase_Model_Grants::GRANT_ADD    => true,
+            Tinebase_Model_Grants::GRANT_EDIT   => true,
+        ]]]);
+        $event = $this->_getEvent();
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder([[$user, [
+            Tinebase_Model_Grants::GRANT_READ   => true,
+        ]]])->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+        $registration = EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_breakfastAnswer()])
+        );
+        $eventOfOwnFolder = [
+            'id' => $event->getId(),
+            EventManager_Model_Event::FLD_CONTAINER_ID => $ownFolder->getId(),
+        ];
+        $defaults = EventManager_Controller_Registration::getInstance()->getDefaultRegistrationKeyFields();
+        $contact = ['n_given' => 'Read', 'n_family' => 'Only'];
+
+        Tinebase_Core::setUser($user);
+        $json = new EventManager_Frontend_Json();
+        $registrationData = $json->getRegistration($registration->getId());
+        $registrationData[EventManager_Model_Registration::FLD_EVENT_ID] = $eventOfOwnFolder;
+        foreach (
+            [
+                'register'              => [
+                    'event_id'      => $eventOfOwnFolder,
+                    'participant'   => $contact,
+                    'registrant'    => $contact,
+                    'function'      => $this->_getKeyFieldId($defaults['function']),
+                    'source'        => $this->_getKeyFieldId($defaults['source']),
+                    'status'        => $this->_getKeyFieldId($defaults['status']),
+                    'form_response' => [Forms_Model_FormResponse::FLD_ANSWERS => [$this->_breakfastAnswer()]],
+                ],
+                'update registration'   => $registrationData,
+            ] as $label => $data
+        ) {
+            try {
+                $json->saveRegistration($data);
+                self::fail($label . ': not denied');
+            } catch (Tinebase_Exception_AccessDenied) {
+                // expected
+            }
+        }
+
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            self::assertSame(1, EventManager_Controller_Registration::getInstance()->searchCount(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                    ['field' => 'event_id', 'operator' => 'equals', 'value' => $event->getId()],
+                ])
+            ), 'no registration added');
+        } finally {
+            $restoreAcl();
+        }
+        self::assertSame(1, $this->_getBookedPlaces(), 'no place booked');
+    }
+
+    /**
+     * update 20.6 keeps the access of before (every user with the run right of EventManager could do everything with
+     * all events): the group of all users gets read, add, edit, delete and export on every event folder - added, or
+     * merged into its grant - and the other grants are kept; also on the folders that the user who runs the update
+     * (the setup user) has no grant on
+     */
+    public function testUpdateKeepsTheAccessOfAllUsersToTheEventFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $allGrants = [
+            Tinebase_Model_Grants::GRANT_READ,
+            Tinebase_Model_Grants::GRANT_ADD,
+            Tinebase_Model_Grants::GRANT_EDIT,
+            Tinebase_Model_Grants::GRANT_DELETE,
+            Tinebase_Model_Grants::GRANT_EXPORT,
+        ];
+        $reader = $this->_createTestUser();
+        $withoutGroup = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $withGroup = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($withGroup, true);
+        $grants->addRecord(new Tinebase_Model_Grants([
+            'account_id'    => $defaultGroupId,
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+            Tinebase_Model_Grants::GRANT_READ => true,
+        ]));
+        Tinebase_Container::getInstance()->setGrants($withGroup, $grants, true);
+        // the update runs as the setup user, who has no grant on most of the folders
+        $withoutUpdater = $this->_createEventFolder();
+        Tinebase_Container::getInstance()->setGrants($withoutUpdater, new Tinebase_Record_RecordSet(
+            Tinebase_Model_Grants::class,
+            [[
+                'account_id'    => $reader->getId(),
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+                Tinebase_Model_Grants::GRANT_READ => true,
+            ]]
+        ), true, false);
+
+        (new EventManager_Setup_Update_20(Setup_Backend_Factory::factory()))->update006();
+
+        $folders = [
+            'without group grant'                   => $withoutGroup,
+            'with group grant'                      => $withGroup,
+            'without grant of the user who updates' => $withoutUpdater,
+        ];
+        foreach ($folders as $name => $container) {
+            $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($container, true);
+            $groupGrants = $grants->filter(fn ($grant) =>
+                Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id);
+            self::assertCount(1, $groupGrants, $name);
+            foreach ($allGrants as $grant) {
+                self::assertTrue((bool) $groupGrants->getFirstRecord()->{$grant}, $name . ': ' . $grant);
+            }
+            self::assertFalse(
+                (bool) $groupGrants->getFirstRecord()->{Tinebase_Model_Grants::GRANT_ADMIN},
+                $name . ': no admin grant'
+            );
+
+            $readerGrant = $grants->filter('account_id', $reader->getId())->getFirstRecord();
+            self::assertTrue((bool) $readerGrant->{Tinebase_Model_Grants::GRANT_READ}, $name . ': kept');
+            self::assertFalse((bool) $readerGrant->{Tinebase_Model_Grants::GRANT_EDIT}, $name . ': kept');
+            self::assertTrue(Tinebase_Container::getInstance()->hasGrant(
+                $reader,
+                $container,
+                Tinebase_Model_Grants::GRANT_EDIT
+            ), $name . ': the reader may edit through the group, as before');
+        }
+    }
+
+    /**
+     * update 20.6 on a replica: the folders of the primary get the grant from the primary (its update 20.6,
+     * replicated) - the replica applies all modlogs of the primary first and then gives the grant only to the folders
+     * that still lack it: the ones made on the replica itself
+     */
+    public function testUpdateOfAReplicaGivesTheGrantsToItsOwnFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $reader = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $primaryFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $containers = Tinebase_Container::getInstance();
+
+        // the replication: two runs bring changes of the primary (the first one the grant of the folder of the primary
+        // of its update 20.6), the third one nothing
+        $update = new class (Setup_Backend_Factory::factory()) extends EventManager_Setup_Update_20 {
+            public array $replicationRuns = [];
+            public $onFirstRun;
+
+            public function applyPrimaryModlogs(): bool
+            {
+                $this->replicationRuns[] = true;
+                if (count($this->replicationRuns) <= 2) {
+                    if (1 === count($this->replicationRuns)) {
+                        ($this->onFirstRun)();
+                    }
+                    $applications = Tinebase_Application::getInstance();
+                    $applications->setApplicationState(
+                        Tinebase_Config::APP_NAME,
+                        Tinebase_Application::STATE_REPLICATION_MASTER_ID,
+                        (string) ((int) $applications->getApplicationState(
+                            Tinebase_Config::APP_NAME,
+                            Tinebase_Application::STATE_REPLICATION_MASTER_ID
+                        ) + 10)
+                    );
+                }
+                return true;
+            }
+        };
+        $primarySeq = null;
+        $update->onFirstRun = function () use ($containers, $primaryFolder, $defaultGroupId, &$primarySeq) {
+            $grants = $containers->getGrantsOfContainer($primaryFolder, true);
+            $grants->addRecord(new Tinebase_Model_Grants([
+                'account_id'    => $defaultGroupId,
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                Tinebase_Model_Grants::GRANT_READ   => true,
+                Tinebase_Model_Grants::GRANT_ADD    => true,
+                Tinebase_Model_Grants::GRANT_EDIT   => true,
+                Tinebase_Model_Grants::GRANT_DELETE => true,
+                Tinebase_Model_Grants::GRANT_EXPORT => true,
+            ]));
+            $containers->setGrants($primaryFolder, $grants, true, false);
+            $primarySeq = $containers->getContainerById($primaryFolder->getId())->seq;
+        };
+
+        $this->_asReplica(fn () => $update->update006());
+
+        self::assertCount(3, $update->replicationRuns, 'the modlogs of the primary are applied until there are no new');
+        self::assertSame(
+            $primarySeq,
+            $containers->getContainerById($primaryFolder->getId())->seq,
+            'the folder of the primary is left to the primary'
+        );
+        $groupGrants = $containers->getGrantsOfContainer($ownFolder, true)->filter(fn ($grant) =>
+            Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+            && $defaultGroupId === (string) $grant->account_id);
+        self::assertCount(1, $groupGrants, 'the own folder of the replica gets the grant');
+        foreach ([Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_EDIT] as $grant) {
+            self::assertTrue((bool) $groupGrants->getFirstRecord()->{$grant}, $grant);
+        }
+    }
+
+    /**
+     * update 20.6 on a replica without new modlogs of the primary (here: without a primary, the replication state
+     * isn't set) goes on at once
+     */
+    public function testUpdateOfAReplicaWithoutNewModlogsOfThePrimary(): void
+    {
+        self::assertNull(Tinebase_Application::getInstance()->getApplicationState(
+            Tinebase_Config::APP_NAME,
+            Tinebase_Application::STATE_REPLICATION_MASTER_ID
+        ), 'precondition: no replication state');
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $folder = $this->_createEventFolder();
+
+        $this->_asReplica(fn () => (new EventManager_Setup_Update_20(Setup_Backend_Factory::factory()))->update006());
+
+        self::assertCount(1, Tinebase_Container::getInstance()->getGrantsOfContainer($folder, true)->filter(
+            fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id
+        ));
+    }
+
     /************ protected helper funcs *************/
+
+    /**
+     * a folder of events: the test user has all grants, the users the given ones (nobody else has any)
+     *
+     * @param array<int, array{0: Tinebase_Model_User, 1: array<string, bool>}> $userGrants
+     */
+    protected function _createEventFolder(array $userGrants = []): Tinebase_Model_Container
+    {
+        $container = $this->_getTestContainer(
+            EventManager_Config::APP_NAME,
+            EventManager_Model_Event::class,
+            true,
+            'PHPUnit events ' . Tinebase_Record_Abstract::generateUID(8)
+        );
+        $grants = [[
+            'account_id'    => Tinebase_Core::getUser()->getId(),
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_READ   => true,
+            Tinebase_Model_Grants::GRANT_ADD    => true,
+            Tinebase_Model_Grants::GRANT_EDIT   => true,
+            Tinebase_Model_Grants::GRANT_DELETE => true,
+            Tinebase_Model_Grants::GRANT_EXPORT => true,
+            Tinebase_Model_Grants::GRANT_ADMIN  => true,
+        ]];
+        foreach ($userGrants as [$user, $userGrant]) {
+            $grants[] = [
+                'account_id'    => $user->getId(),
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            ] + $userGrant;
+        }
+        Tinebase_Container::getInstance()->setGrants(
+            $container,
+            new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, $grants),
+            true
+        );
+        return $container;
+    }
+
+    /**
+     * the event, its registration, register contacts, texts and form (with its response and answers) are all found
+     * ($expected) or none
+     */
+    protected function _assertEventAccess(
+        EventManager_Model_Event $event,
+        EventManager_Model_Registration $registration,
+        Forms_Model_FormResponse $response,
+        string $name,
+        bool $expected
+    ): void {
+        $count = $expected ? 1 : 0;
+        $eventController = EventManager_Controller_Event::getInstance();
+        $registrationController = EventManager_Controller_Registration::getInstance();
+        $byEvent = fn(string $model, string $field) => Tinebase_Model_Filter_FilterGroup::getFilterForModel($model, [
+            ['field' => $field, 'operator' => 'equals', 'value' => $event->getId()],
+        ]);
+
+        self::assertSame($count, $eventController->searchCount(
+            $byEvent(EventManager_Model_Event::class, 'id')
+        ), 'events');
+        self::assertSame($count, $eventController->getMultiple([$event->getId()])->count(), 'getMultiple events');
+        self::assertSame($count, $registrationController->searchCount(
+            $byEvent(EventManager_Model_Registration::class, EventManager_Model_Registration::FLD_EVENT_ID)
+        ), 'registrations');
+        self::assertSame(
+            $count,
+            $registrationController->getMultiple([$registration->getId()])->count(),
+            'getMultiple registrations'
+        );
+        self::assertSame($expected, EventManager_Controller_Register_Contact::getInstance()->searchCount(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Register_Contact::class, [[
+                'field' => EventManager_Model_Register_Contact::FLD_REGISTRATION_ID,
+                'operator' => 'equals',
+                'value' => $registration->getId(),
+            ]])
+        ) > 0, 'register contacts');
+        self::assertSame($count, EventManager_Controller_EventLocalization::getInstance()->searchCount(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_EventLocalization::class, [
+                ['field' => EventManager_Model_EventLocalization::FLD_RECORD_ID, 'operator' => 'equals',
+                    'value' => $event->getId()],
+                ['field' => EventManager_Model_EventLocalization::FLD_TEXT, 'operator' => 'equals', 'value' => $name],
+            ])
+        ), 'texts');
+        self::assertSame($count, Forms_Controller_Form::getInstance()->searchCount(
+            $byEvent(Forms_Model_Form::class, Forms_Model_Form::FLD_OWNER_ID)
+        ), 'form');
+        self::assertSame(
+            $count,
+            Forms_Controller_FormResponse::getInstance()->getMultiple([$response->getId()])->count(),
+            'response'
+        );
+        self::assertSame(
+            $expected,
+            Forms_Controller_Answer::getInstance()->searchCount(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_Answer::class, [[
+                    'field' => Forms_Model_Answer::FLD_RESPONSE_ID,
+                    'operator' => 'equals',
+                    'value' => $response->getId(),
+                ]])
+            ) > 0,
+            'answers'
+        );
+        self::assertSame($count, (int) (new Tinebase_Frontend_Json())->autoComplete(
+            EventManager_Config::APP_NAME,
+            EventManager_Model_EventLocalization::MODEL_NAME_PART,
+            EventManager_Model_EventLocalization::FLD_TEXT,
+            $name
+        )['totalcount'], 'autoComplete texts');
+
+        foreach (
+            [
+                'get event'         => fn() => $eventController->get($event->getId()),
+                'get registration'  => fn() => $registrationController->get($registration->getId()),
+            ] as $label => $call
+        ) {
+            try {
+                $call();
+                self::assertTrue($expected, $label . ': not denied');
+            } catch (Tinebase_Exception_AccessDenied) {
+                self::assertFalse($expected, $label . ': denied');
+            }
+        }
+    }
 
     protected function _createEventWithForm(
         bool $withFiles = false,

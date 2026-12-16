@@ -19,6 +19,7 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE003 = __CLASS__ . '::update003';
     protected const RELEASE020_UPDATE004 = __CLASS__ . '::update004';
     protected const RELEASE020_UPDATE005 = __CLASS__ . '::update005';
+    protected const RELEASE020_UPDATE006 = __CLASS__ . '::update006';
 
     static protected $_allUpdates = [
         // before the schema updates of all apps: they drop the column booked_options of the registrations
@@ -48,6 +49,10 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
             self::RELEASE020_UPDATE004          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update004',
+            ],
+            self::RELEASE020_UPDATE006          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update006',
             ],
         ],
     ];
@@ -230,5 +235,77 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
         EventManager_Setup_OptionsMigration::keepBookedOptions($this->_backend);
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.5', self::RELEASE020_UPDATE005);
+    }
+
+    /**
+     * the events have the grants of their folder now, the registrations (with their answers) the grants of their
+     * event - before, every user with the run right of EventManager had all of them. To keep that access, the group
+     * of all users gets read, add, edit, delete and export on every event folder (as the folders of the setup); the
+     * other grants of the folders are kept
+     */
+    public function update006(): void
+    {
+        if (Tinebase_Core::isReplica()) {
+            // the folders of the primary and their grants are replicated: they get the grant from the primary (its
+            // update 20.6). The replica applies all modlogs of the primary first - then only the folders made on the
+            // replica itself still lack the grant, the loop below doesn't change the folders of the primary
+            $position = false; // not read yet (the state can be null)
+            $this->_waitForThePrimary(function () use (&$position): bool {
+                $current = Tinebase_Application::getInstance()->getApplicationState(
+                    Tinebase_Config::APP_NAME,
+                    Tinebase_Application::STATE_REPLICATION_MASTER_ID
+                );
+                $caughtUp = false !== $position && $current === $position;
+                $position = $current;
+                return $caughtUp;
+            }, 'all changes');
+        }
+
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $allGrants = [
+            Tinebase_Model_Grants::GRANT_READ,
+            Tinebase_Model_Grants::GRANT_ADD,
+            Tinebase_Model_Grants::GRANT_EDIT,
+            Tinebase_Model_Grants::GRANT_DELETE,
+            Tinebase_Model_Grants::GRANT_EXPORT,
+        ];
+        $containerController = Tinebase_Container::getInstance();
+        // all event folders, not only those the user who runs the update (the setup user) may read
+        $searchAclFilter = $containerController->doSearchAclFilter(false);
+        try {
+            $containers = $containerController->search(new Tinebase_Model_ContainerFilter([
+                ['field' => 'application_id', 'operator' => 'equals', 'value' => Tinebase_Application::getInstance()
+                    ->getApplicationByName(EventManager_Config::APP_NAME)->getId()],
+                ['field' => 'model', 'operator' => 'equals', 'value' => EventManager_Model_Event::class],
+            ]));
+        } finally {
+            $containerController->doSearchAclFilter($searchAclFilter);
+        }
+        foreach ($containers as $container) {
+            $grants = $containerController->getGrantsOfContainer($container, true);
+            $groupGrant = $grants->find(fn ($grant) =>
+                Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id, null);
+            if (null === $groupGrant) {
+                $grantModel = $grants->getRecordClassName();
+                $groupGrant = new $grantModel([
+                    'account_id'    => $defaultGroupId,
+                    'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                ]);
+                $grants->addRecord($groupGrant);
+            }
+            $changed = false;
+            foreach ($allGrants as $grant) {
+                if (!$groupGrant->{$grant}) {
+                    $groupGrant->{$grant} = true;
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $containerController->setGrants($container, $grants, true, false);
+            }
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.6', self::RELEASE020_UPDATE006);
     }
 }

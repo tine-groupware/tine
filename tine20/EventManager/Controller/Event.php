@@ -26,6 +26,7 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
 {
     /** @use Tinebase_Controller_SingletonTrait<EventManager_Controller_Event> */
     use Tinebase_Controller_SingletonTrait;
+    use EventManager_Controller_PublicUsageTrait;
 
     protected static array $updateStatisticsCache = [];
 
@@ -54,7 +55,8 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
         ]);
 
         $this->_purgeRecords = false;
-        $this->_doContainerACLChecks = false;
+        // the grants of the folder (container) of the event
+        $this->_doContainerACLChecks = true;
     }
 
     /**
@@ -141,7 +143,8 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
     }
 
     /**
-     * the form of the event with its questions, choices and texts (null: the event has no form)
+     * the form of the event with its questions, choices and texts (null: the event has no form) - read like the
+     * dependent field of the event, without a grant check of its own: the caller has the event (public pages, exports)
      */
     public function getForm(string $eventId): ?Forms_Model_Form
     {
@@ -164,6 +167,17 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
      * event with its registrations and their answers would be loaded several times per registration otherwise.
      */
     public function updateStatistics(string $event_id, ?string $registration_id = null, bool $is_update = false): void
+    {
+        // all registrations of the event count, whatever the grants of the user who saves one (or of the visitor)
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            $this->_updateStatistics($event_id, $registration_id, $is_update);
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    protected function _updateStatistics(string $event_id, ?string $registration_id, bool $is_update): void
     {
         try {
             $cacheKey = $event_id . '|' . ($registration_id ?? '');
@@ -380,8 +394,17 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
             return;
         }
 
-        $events = $this->search();
-        Tinebase_Record_Expander::expandRecords($events);
+        // all events, also the ones of folders the user can't read: the name of an event is the name of its folder of
+        // files (getEventFolderPath()). Only their names are read, not their registrations and answers
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            $events = $this->search();
+            (new Tinebase_Record_Expander(EventManager_Model_Event::class, [
+                Tinebase_Record_Expander::EXPANDER_PROPERTIES => [EventManager_Model_Event::FLD_NAME => []],
+            ]))->expand($events);
+        } finally {
+            $restoreAcl();
+        }
 
         foreach ($events as $existing) {
             if (

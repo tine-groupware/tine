@@ -37,7 +37,58 @@ class EventManager_Controller_Register_Contact extends Tinebase_Controller_Recor
         ]);
         $this->_modelName = EventManager_Model_Register_Contact::class;
         $this->_purgeRecords = false;
-        $this->_doContainerACLChecks = false;
+        // the grants of their registration or event, see checkFilterACL()
+        $this->_doContainerACLChecks = true;
+    }
+
+    /**
+     * a register contact has the grants of its event: a participant through its registration (registration_id), a
+     * registrant directly (event_id, shared by the registrations of the event it registered) - a search (e.g.
+     * Tinebase.autoComplete) finds only the register contacts of the events the user has the grant for
+     *
+     * They have no json api, they are read and written with their registration, which checks the grants of the event.
+     *
+     * @param Tinebase_Model_Filter_FilterGroup $_filter
+     * @param string $_action get|update|export|sync
+     */
+    public function checkFilterACL(Tinebase_Model_Filter_FilterGroup $_filter, $_action = self::ACTION_GET)
+    {
+        if (!$this->_doContainerACLChecks || $_filter->doIgnoreAcl()) {
+            return;
+        }
+        if ($_filter->getCondition() !== Tinebase_Model_Filter_FilterGroup::CONDITION_AND) {
+            $_filter->andWrapItself();
+            $_filter->isImplicit(true);
+        }
+
+        $eventIds = EventManager_Controller_Event::getInstance()->search(null, null, false, true, $_action);
+        $aclFilter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            EventManager_Model_Register_Contact::class,
+            empty($eventIds) ? [
+                ['field' => 'id', 'operator' => 'in', 'value' => []],
+            ] : [[
+                'condition' => Tinebase_Model_Filter_FilterGroup::CONDITION_OR,
+                'filters'   => [
+                    ['field' => EventManager_Model_Register_Contact::FLD_EVENT_ID, 'operator' => 'in',
+                        'value' => $eventIds],
+                    ['field' => EventManager_Model_Register_Contact::FLD_REGISTRATION_ID, 'operator' => 'definedBy',
+                        'value' => [
+                            ['field' => EventManager_Model_Registration::FLD_EVENT_ID, 'operator' => 'in',
+                                'value' => $eventIds],
+                        ]],
+                ],
+            ]]
+        );
+        $aclFilter->isImplicit(true);
+        $_filter->addFilterGroup($aclFilter);
+    }
+
+    /**
+     * no grant check of their own: they are read and written with their registration (see checkFilterACL())
+     */
+    protected function _checkGrant($_record, $_action, $_throw = true, $_errorMessage = null, $_oldRecord = null)
+    {
+        return true;
     }
 
     /**
