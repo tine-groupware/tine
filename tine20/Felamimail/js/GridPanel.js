@@ -185,7 +185,7 @@ Tine.Felamimail.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             style: {
                 margin: '3px 10px',
                 width: '100px',
-                height: '16px'
+                height: '12px'
             }
         });
         this.pagingToolbar.insert(12, new Ext.Toolbar.Separator());

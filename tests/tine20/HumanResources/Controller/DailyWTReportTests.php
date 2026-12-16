@@ -4,7 +4,7 @@
  *
  * @package     HumanResources
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2018-2022 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2018-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -774,6 +774,9 @@ class HumanResources_Controller_DailyWTReportTests extends HumanResources_TestCa
      */
     public function testCalculateReportsForAccountIdRestoresUserWhenCronuserIsCreated(): void
     {
+        // with an employee, otherwise there is nothing to calculate and the user isn't switched
+        HumanResources_Controller_Employee::getInstance()->create($this->_getEmployee(), false);
+
         $db = Tinebase_Core::getDb();
         $cronUserId = $db->fetchOne($db->select()->from(SQL_TABLE_PREFIX . 'accounts', ['id'])
             ->where($db->quoteIdentifier('login_name') . ' = ?', Tinebase_User::SYSTEM_USER_CRON));
@@ -801,6 +804,28 @@ class HumanResources_Controller_DailyWTReportTests extends HumanResources_TestCa
             $user->accountLoginName,
             Tinebase_Core::getUser()->accountLoginName,
             'the user of the request has to be restored after the calculation'
+        );
+    }
+
+    /**
+     * an account without employee has nothing to calculate: calculateReportsForAccountId() doesn't switch to cronuser,
+     * as every switch of the user recreates all model configurations (e.g. once per timesheet of the demo data)
+     */
+    public function testCalculateReportsForAccountIdWithoutEmployeeKeepsTheUser(): void
+    {
+        $user = Tinebase_Core::getUser();
+        $configuration = HumanResources_Model_Employee::getConfiguration();
+
+        HumanResources_Controller_DailyWTReport::getInstance()->calculateReportsForAccountId(
+            Tinebase_Record_Abstract::generateUID(),
+            Tinebase_DateTime::now()->format('Y-m-d')
+        );
+
+        self::assertSame($user, Tinebase_Core::getUser());
+        self::assertSame(
+            $configuration,
+            HumanResources_Model_Employee::getConfiguration(),
+            'the model configurations must not be recreated: no switch of the user'
         );
     }
 

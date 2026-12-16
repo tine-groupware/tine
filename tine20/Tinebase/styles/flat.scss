@@ -913,22 +913,21 @@ td.x-date-mp-sel a,
   border: none !important;
 }
 
+// progress / percentage bars (Ext.ProgressBar, Ext.ux.PercentRenderer, Ext.ux.PercentCombo,
+// Tine.widgets.grid.QuotaRenderer) look like the progress of bootstrap: rounded corners, no borders
 .x-progress-wrap {
   width: 100%;
+  border: none;
+  border-radius: var(--bs-border-radius);
+  overflow: hidden;
 }
 
 .ext-mb-content + .x-progress-wrap {
-  border: none;
-
   .x-progress-bar {
-    background-image: none;
     background-color: var(--focus-color);
-    border: none;
   }
 
   .x-progress-inner {
-    background-color: #fff;
-    background-image: none;
     height: 20px;
   }
 }
@@ -951,12 +950,12 @@ td.x-date-mp-sel a,
 
 .x-progress-bar {
   background-image: none;
-  border-top-color: #9cbfee;
-  border-bottom-color: #9cbfee;
+  border: none;
 }
 
 .x-progress-inner {
   background-image: none;
+  background-color: var(--bs-secondary-bg);
 }
 
 ///* TOOLS */

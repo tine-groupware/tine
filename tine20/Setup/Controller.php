@@ -1887,6 +1887,11 @@ class Setup_Controller
             $fsConfig->{Tinebase_Config::FILESYSTEM_INDEX_CONTENT} = false;
             Tinebase_Config::getInstance()->setInMemory(Tinebase_Config::FILESYSTEM, $fsConfig);
         }
+        // the config in memory doesn't stop the indexing: the file system instance may exist already (see
+        // setPreviewActive() above) and Tinebase_Config::clearCache() drops the config in memory. Without this, the
+        // install runs java / tika for every file it creates (e.g. the export templates), without an action queue
+        // worker synchronously: ~1 - 2 s per file. The scheduler task checkIndexing indexes them later.
+        $indexingRaii = Tinebase_FileSystem::suspendIndexing();
 
         $count = 0;
         foreach ($applications as $name => $xml) {
@@ -1909,6 +1914,8 @@ class Setup_Controller
 
         // create eventually missing foreign key constraints (cross application constraints...)
         Setup_SchemaTool::updateAllSchema();
+
+        unset($indexingRaii);
 
         return $count;
     }

@@ -31,18 +31,23 @@ const mailAddressRenderer = function (email) {
 Tine.widgets.grid.RendererManager.register('Addressbook', 'Addressbook_Model_Contact', 'email', mailAddressRenderer, 'displayPanel');
 
 /**
- * Render given phone number
+ * Render given phone number as tel: link
+ *
+ * The link uses the normalized number of the record (config.normalizedField, e.g. tel_work_normalized:
+ * +49401111111) - the number as entered (+49 (0)40 1111111) may contain spaces, brackets or a trunk prefix
+ * that dialers don't understand. Without a normalized number the link uses the number as entered.
  *
  * @namespace   Tine.Addressbook
  * @singleton
  */
-const phoneNumberRenderer = function (number) {
+const phoneNumberRenderer = function (number, metadata, record, rowIndex, colIndex, store, config) {
     if (!number) {
         return '';
     }
 
+    const normalized = config?.normalizedField ? record?.get?.(config.normalizedField) : null;
     number = Tine.Tinebase.EncodingHelper.encode(number);
-    const link = 'tel:' + number;
+    const link = 'tel:' + (normalized ? Tine.Tinebase.EncodingHelper.encode(normalized) : number);
     const id = Ext.id() + ':' + number;
 
     // TODO add class="tinebase-phone-link" ?

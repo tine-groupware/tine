@@ -128,7 +128,9 @@ Tine.Addressbook.ContactGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsP
                                             'Addressbook',
                                             'Addressbook_Model_Contact',
                                             'phone',
-                                            'displayPanel').createDelegate(this)
+                                            'displayPanel').createDelegate(this, {
+                                                normalizedField: 'tel_work_normalized'
+                                            }, true)
                                     }, {
                                         xtype: 'ux.displayfield',
                                         name: 'tel_cell',
@@ -138,7 +140,9 @@ Tine.Addressbook.ContactGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsP
                                             'Addressbook',
                                             'Addressbook_Model_Contact',
                                             'phone',
-                                            'displayPanel').createDelegate(this)
+                                            'displayPanel').createDelegate(this, {
+                                                normalizedField: 'tel_cell_normalized'
+                                            }, true)
                                     }, {
                                         xtype: 'ux.displayfield',
                                         name: 'tel_fax',
@@ -230,7 +234,9 @@ Tine.Addressbook.ContactGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsP
                                             'Addressbook',
                                             'Addressbook_Model_Contact',
                                             'phone',
-                                            'displayPanel').createDelegate(this)
+                                            'displayPanel').createDelegate(this, {
+                                                normalizedField: 'tel_home_normalized'
+                                            }, true)
                                     }, {
                                         xtype: 'ux.displayfield',
                                         name: 'tel_cell_private',
@@ -240,7 +246,9 @@ Tine.Addressbook.ContactGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsP
                                             'Addressbook',
                                             'Addressbook_Model_Contact',
                                             'phone',
-                                            'displayPanel').createDelegate(this)
+                                            'displayPanel').createDelegate(this, {
+                                                normalizedField: 'tel_cell_private_normalized'
+                                            }, true)
                                     }, {
                                         xtype: 'ux.displayfield',
                                         name: 'tel_fax_home',
