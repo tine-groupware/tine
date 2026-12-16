@@ -15,6 +15,9 @@ import DDSortPlugin from 'ux/grid/DDSortPlugin'
 
 const MAX_INDENTATION = 5
 
+// the options grid of a choice question: at least this high, else as high as its options (fitChoicesGrid())
+const CHOICES_MIN_HEIGHT = 200
+
 const getConfigLabels = () => ({
   max_length: translate('Maximum length'),
   min: translate('Minimum'),
@@ -95,6 +98,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     // texts: the question is written while typing (buffered), the layout doesn't change
     const onTextChange = () => this.onTextChange()
     const textListeners = { keyup: { fn: onTextChange, buffer: 300 }, change: onTextChange }
+    // fits the options grid after the layout, once for several changes in a row (fitChoicesGrid())
+    this.fitChoicesGridTask = new Ext.util.DelayedTask(this.fitChoicesGrid, this)
 
     this.emptyInfo = new Ext.BoxComponent({
       html: '<div class="forms-item-empty">' + Ext.util.Format.htmlEncode(translate('Select a question on the left or add a new one.')) + '</div>'
@@ -159,6 +164,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
 
     ItemPanel.superclass.initComponent.call(this)
     this.on('afterrender', () => this.loadItem(null), this, { single: true })
+    // a bigger / smaller dialog: more / less space for the options
+    this.on('resize', () => this.fitChoicesGridTask.delay(10))
   },
 
   getLang () {
@@ -345,7 +352,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     const grid = new Tine.widgets.grid.QuickaddGridPanel({
       fieldLabel: translate('Answers'),
       anchor: '100%',
-      height: 200,
+      height: CHOICES_MIN_HEIGHT,
       frame: false,
       recordClass,
       store: new Ext.data.Store({
@@ -422,7 +429,43 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     })
     grid.on('beforeremoverecord', (record) => this.beforeRemoveChoice(record))
     grid.store.on('remove', () => this.commit())
+    // options added / removed, and rows that get higher after their rendering (the language of the label)
+    grid.on('viewready', () => {
+      const observer = new ResizeObserver(() => this.fitChoicesGridTask.delay(10))
+      observer.observe(grid.getView().mainBody.dom)
+      grid.on('destroy', () => observer.disconnect())
+    })
     return grid
+  },
+
+  /**
+   * the options grid shows all options if the panel has the space for them (a big enough dialog), else it gets the
+   * space from its top to the bottom of the panel and its options scroll - never lower than CHOICES_MIN_HEIGHT (in a
+   * very small dialog the panel scrolls)
+   */
+  fitChoicesGrid () {
+    const grid = this.choicesGrid
+    if (!this.rendered || !grid.rendered || !this.choicesContainer.formsShown || !this.body.isVisible(true)) {
+      return
+    }
+    const view = grid.getView()
+    const top = grid.getEl().getY() - this.body.getY() + this.body.dom.scrollTop
+    // below the grid: the margin of its form item and the padding of the panel
+    const itemCt = grid.getEl().up('.x-form-item')
+    const below = (itemCt ? itemCt.getMargins('b') + itemCt.getBottom() - grid.getEl().getBottom() : 0) +
+      this.body.getPadding('b')
+    const available = this.body.dom.clientHeight - top - below
+    // the header gets another height with the new height (columns without / with the vertical scrollbar): again
+    // until it fits
+    for (let i = 0; i < 3; i++) {
+      // toolbar, header with the quick-add fields, a horizontal scrollbar: all but the rows (+ 2px for the borders)
+      const wanted = grid.getHeight() - view.scroller.dom.clientHeight + view.mainBody.getHeight() + 2
+      const height = Math.max(CHOICES_MIN_HEIGHT, Math.min(wanted, available))
+      if (height === grid.getHeight()) {
+        break
+      }
+      grid.setHeight(height)
+    }
   },
 
   /**
@@ -633,6 +676,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     if (changed.some(Boolean)) {
       this.doLayout()
     }
+    // fields shown / hidden above the options grid move its top
+    this.fitChoicesGridTask.delay(10)
   },
 
   onTypeChange () {
