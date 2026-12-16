@@ -147,6 +147,31 @@ class Tinebase_Record_RecordTest extends Tinebase_Record_AbstractTest
         $this->assertTrue((isset($diff['date_single']) || array_key_exists('date_single', $diff)));
     }
 
+    /**
+     * a float 0.0 (e.g. read from a float column) is a value like 0 and '0', null and '' are empty
+     */
+    public function testDiffAndMergeFloatZero()
+    {
+        $record1 = new Tinebase_Record_DummyRecord(['int0' => 0.0], true);
+        $record2 = new Tinebase_Record_DummyRecord(['int0' => null], true);
+        $diff = $record1->diff($record2)->diff;
+        $this->assertArrayHasKey('int0', $diff);
+        $this->assertNull($diff['int0']);
+        $this->assertSame(0.0, $record2->diff($record1)->diff['int0'] ?? 'no diff');
+
+        $record2->int0 = '';
+        $this->assertSame('', $record1->diff($record2)->diff['int0'] ?? 'no diff');
+
+        // zero is zero
+        $record2->int0 = 0;
+        $this->assertTrue($record1->diff($record2)->isEmpty());
+
+        // merge doesn't fill 0.0
+        $record2->int0 = 10;
+        $record1->merge($record2);
+        $this->assertSame(0.0, $record1->int0);
+    }
+
     public function testMerge()
     {
         $record1 = new Tinebase_Record_DummyRecord(array(
