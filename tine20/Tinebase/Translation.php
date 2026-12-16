@@ -375,8 +375,12 @@ class Tinebase_Translation
                         'content' => $filename,
                         'locale' => (string)$locale
                     ));
-                } catch (Zend_Translate_Exception $zte) {
-                    // skip translation file
+                } catch (Zend_Translate_Exception | TypeError $zte) {
+                    // skip translation file - TypeError: a po file without translations (gettextPo of the
+                    // development mode, e.g. a language of an app without any text translated yet)
+                    // @todo fix it in the Zend fork (tine-groupware/zendframework1):
+                    //  ksort($this->_data[$locale] ??= []) in Zend_Translate_Adapter_GettextPo::_loadTranslationData(),
+                    //  then remove the TypeError here - each such file is logged as error now
                     Tinebase_Exception::log($zte);
                 }
             }
