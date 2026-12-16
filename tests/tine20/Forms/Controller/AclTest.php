@@ -24,6 +24,18 @@ class Forms_Controller_AclTest extends TestCase
     use Forms_AppFormTestTrait;
     use Forms_OwnerModelTestTrait;
 
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::_setUpOwnerModels();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        self::_tearDownOwnerModels();
+        parent::tearDownAfterClass();
+    }
+
     protected function setUp(): void
     {
         if (!Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {

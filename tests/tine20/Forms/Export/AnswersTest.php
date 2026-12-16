@@ -26,6 +26,18 @@ class Forms_Export_AnswersTest extends TestCase
 
     protected ?Forms_Model_Form $_form = null;
 
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::_setUpOwnerModels();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        self::_tearDownOwnerModels();
+        parent::tearDownAfterClass();
+    }
+
     protected function setUp(): void
     {
         if (!Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {

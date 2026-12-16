@@ -67,6 +67,8 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
         self::CONTAINERS_NAME           => 'Form folders', // ngettext('Form folder', 'Form folders', n)
         self::HAS_RELATIONS             => false,
         self::HAS_CUSTOM_FIELDS         => false,
+        // the owner apps add their model to the owner models with the model config hook of a system custom field
+        self::HAS_SYSTEM_CUSTOM_FIELDS  => true,
         self::HAS_NOTES                 => false,
         self::HAS_TAGS                  => false,
         // the files to acknowledge of a form of the app (Forms_Controller_Form::getFormsFileFolder())
