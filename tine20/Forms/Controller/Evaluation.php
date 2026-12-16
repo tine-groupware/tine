@@ -253,6 +253,69 @@ class Forms_Controller_Evaluation
     }
 
     /**
+     * the evaluation as rows of a table, e.g. for the exports of Forms and of the owners of forms
+     *
+     * @param array $evaluation of evaluate()
+     * @param Zend_Translate_Adapter $translate of Forms, in the language of the export
+     * @return array<int, array<int, string|int|float>> the header first (question, answer, count, percent, value),
+     *  the number of responses, then per question the number of its answers (a single checkbox also the number of
+     *  responses that showed it) and the rows of its evaluation - an empty row before each question and each section
+     *  (a section stays with its first question), easier to read
+     */
+    public function getRows(array $evaluation, $translate): array
+    {
+        $responseCount = $evaluation['responses'];
+        $emptyRow = ['', '', '', '', ''];
+        $afterSection = false;
+
+        $rows = [[
+            // the msgids have a plural (names of the models)
+            $translate->plural('Question', 'Questions', 1),
+            $translate->plural('Answer', 'Answers', 1),
+            $translate->_('Count'),
+            $translate->_('Percent'),
+            $translate->_('Value'),
+        ], [
+            $translate->_('Responses'), '', $responseCount, '', '',
+        ]];
+        foreach ($evaluation['items'] as $item) {
+            $isSection = self::KIND_SECTION === $item['kind'];
+            if ($isSection || !$afterSection) {
+                $rows[] = $emptyRow;
+            }
+            $afterSection = $isSection;
+            if ($isSection) {
+                $rows[] = [$item['label'], '', '', '', ''];
+                continue;
+            }
+            $rows[] = [
+                $item['label'],
+                $translate->_('Answered'),
+                $item['answered'],
+                $responseCount > 0 ? round($item['answered'] * 100 / $responseCount, 1) : 0.0,
+                '',
+            ];
+            if (isset($item['shown'])) {
+                // a single checkbox: the responses that showed it - the base of the percent of its rows
+                $rows[] = [
+                    $item['label'],
+                    $translate->_('Shown'),
+                    $item['shown'],
+                    $responseCount > 0 ? round($item['shown'] * 100 / $responseCount, 1) : 0.0,
+                    '',
+                ];
+            }
+            foreach ($item['rows'] as $row) {
+                $rows[] = array_key_exists('count', $row)
+                    ? [$item['label'], $row['label'], $row['count'], $row['percent'], '']
+                    // numbers as numbers, dates as text in the language
+                    : [$item['label'], $row['label'], '', '', is_string($row['value']) ? $row['text'] : $row['value']];
+            }
+        }
+        return $rows;
+    }
+
+    /**
      * what the evaluation of an item collects from its answers (_addAnswer()) - not the answers themselves
      *
      * @return array{item: Forms_Model_FormItem, type: ?Forms_ItemType_Abstract, kind: string, answered: int,
