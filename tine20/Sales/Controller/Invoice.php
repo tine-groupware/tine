@@ -1900,8 +1900,10 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
                 Sales_Model_Document_Invoice::FLD_CONTRACT_ID => $contract,
                 Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => new Sales_Model_Document_Address(
+                    // the billing address of the contract, else the default one of the debitor
                     ($contract?->billing_address_id ?:
-                        $debitor->{Sales_Model_Debitor::FLD_BILLING}->getFirstRecord())->toArray(), true
+                        ($debitor->{Sales_Model_Debitor::FLD_BILLING}->find(Sales_Model_Address::FLD_IS_DEFAULT, true)
+                            ?: $debitor->{Sales_Model_Debitor::FLD_BILLING}->getFirstRecord()))->toArray(), true
                 ),
                 // TODO FIXME do we have a FLD_CONTACT_ID?
                 Sales_Model_Document_Invoice::FLD_DOCUMENT_LANGUAGE => 'de',

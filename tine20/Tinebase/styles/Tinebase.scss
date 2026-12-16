@@ -1623,3 +1623,23 @@ div.x-btn-wait,
 .TinebaseCostCenter {
     background-image:url(../../images/icon-set/icon_calculator.svg) !important;
 }
+
+// the default record of a grid (Tine.widgets.grid.DefaultRecordPlugin)
+.tb-default-record-mark {
+    color: #f2a900;
+    margin-right: 5px;
+}
+.tb-default-record-badge {
+    display: inline-block;
+    margin-right: 7px;
+    padding: 0 7px;
+    border-radius: 9px;
+    background: #1565c0;
+    color: #fff;
+    font-size: 11px;
+    font-weight: normal;
+    line-height: 16px;
+}
+.action_default_record {
+    background-image: url(../../images/icon-set/icon_star_full.svg) !important;
+}

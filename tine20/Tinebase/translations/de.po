@@ -3877,7 +3877,7 @@ msgid "Key Field Records"
 msgstr "Schlüsselfeld Datensätze"
 
 msgid "Default"
-msgstr "Default"
+msgstr "Standard"
 
 msgid "ID"
 msgstr "ID"
@@ -5295,3 +5295,6 @@ msgstr "Wer hat Zugriff, und warum"
 
 msgid "Please save it first."
 msgstr "Bitte zuerst speichern."
+
+msgid "Set as default"
+msgstr "Als Standard festlegen"

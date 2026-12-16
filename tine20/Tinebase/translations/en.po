@@ -5081,3 +5081,6 @@ msgstr "Wrap into further lines"
 
 msgid "Scroll (arrows, mouse wheel, swipe)"
 msgstr "Scroll (arrows, mouse wheel, swipe)"
+
+msgid "Set as default"
+msgstr "Set as default"

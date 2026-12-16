@@ -34,6 +34,8 @@ class Sales_Model_Document_Address extends Sales_Model_Address
         $_definition[self::VERSION] = 5;
         $_definition[self::MODEL_NAME] = self::MODEL_NAME_PART;
         $_definition[self::TABLE][self::NAME] = self::TABLE_NAME;
+        // the copy of an address in a document is no default address of a debitor
+        unset($_definition[self::FIELDS][self::FLD_IS_DEFAULT]);
         $_definition[self::TABLE][self::INDEXES] = [
             self::FLD_DOCUMENT_ID => [
                 self::COLUMNS => [self::FLD_DOCUMENT_ID],
