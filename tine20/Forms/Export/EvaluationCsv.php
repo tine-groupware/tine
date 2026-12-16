@@ -21,9 +21,11 @@ declare(strict_types=1);
  */
 class Forms_Export_EvaluationCsv extends Forms_Export_AnswersCsv
 {
-    protected function _getRows(Forms_Model_Form $form, Tinebase_Record_RecordSet $responses, string $language): array
+    protected function _writeFormRows(Forms_Model_Form $form, string $language): int
     {
-        return $this->_getEvaluationRows($form, $responses, $language);
+        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, $language);
+        $this->_writeRows($this->_getEvaluationRows($evaluation), true);
+        return $evaluation['responses'];
     }
 
     protected function _getDownloadFilenamePrefix(): string

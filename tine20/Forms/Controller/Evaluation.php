@@ -54,115 +54,146 @@ class Forms_Controller_Evaluation
     ];
 
     /**
-     * responses per query of their answers
+     * responses per chunk of walkResponses(): the answers of a chunk are read with one query and dropped after it -
+     * about 10 MB for 100 responses with 50 questions (~2 KB per answer record)
      */
-    protected const ANSWERS_CHUNK_SIZE = 500;
+    protected int $_chunkSize = 100;
 
     /**
-     * the responses of the form, oldest first, with their answers
+     * walks the responses of the form, oldest first, chunk by chunk, each response with its answers - only the
+     * answers of one chunk are in memory at a time
      *
-     * @return Tinebase_Record_RecordSet<Forms_Model_FormResponse>
+     * @param callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void $callback gets each chunk
+     * @return int the number of responses
      */
-    public function getResponses(Forms_Model_Form $form): Tinebase_Record_RecordSet
+    public function walkResponses(Forms_Model_Form $form, callable $callback): int
     {
+        $responseController = Forms_Controller_FormResponse::getInstance();
+        $pagination = new Tinebase_Model_Pagination(['sort' => ['creation_time', 'id'], 'dir' => 'ASC']);
+        $responseIds = $this->_searchWithoutAcl($responseController, [
+            ['field' => Forms_Model_FormResponse::FLD_FORM_ID, 'operator' => 'equals', 'value' => $form->getId()],
+        ], $pagination, true);
+
+        $count = 0;
+        foreach (array_chunk($responseIds, $this->_chunkSize) as $chunkIds) {
+            $responses = $this->_searchWithoutAcl($responseController, [
+                ['field' => 'id', 'operator' => 'in', 'value' => $chunkIds],
+            ], $pagination);
+            // search() doesn't load the dependent records: the answers of the chunk with one query
+            $answers = $this->_searchWithoutAcl(Forms_Controller_Answer::getInstance(), [
+                ['field' => Forms_Model_Answer::FLD_RESPONSE_ID, 'operator' => 'in', 'value' => $chunkIds],
+            ]);
+            $answersByResponse = [];
+            foreach ($answers as $answer) {
+                $answersByResponse[$answer->getIdFromProperty(Forms_Model_Answer::FLD_RESPONSE_ID)][] = $answer;
+            }
+            foreach ($responses as $response) {
+                $response->{Forms_Model_FormResponse::FLD_ANSWERS} = new Tinebase_Record_RecordSet(
+                    Forms_Model_Answer::class,
+                    $answersByResponse[$response->getId()] ?? []
+                );
+            }
+            unset($answers, $answersByResponse);
+
+            $count += $responses->count();
+            $callback($responses);
+        }
+        return $count;
+    }
+
+    /**
+     * @return Tinebase_Record_RecordSet|string[] the ids for $onlyIds
+     */
+    protected function _searchWithoutAcl(
+        Tinebase_Controller_Record_Abstract $controller,
+        array $filter,
+        ?Tinebase_Model_Pagination $pagination = null,
+        bool $onlyIds = false
+    ): Tinebase_Record_RecordSet|array {
         $restoreAcl = Forms_Controller::setAclChecks(false);
         try {
-            $responses = Forms_Controller_FormResponse::getInstance()->search(
-                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_FormResponse::class, [
-                    ['field' => Forms_Model_FormResponse::FLD_FORM_ID, 'operator' => 'equals',
-                        'value' => $form->getId()],
-                ], _options: [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true]),
-                new Tinebase_Model_Pagination(['sort' => ['creation_time', 'id'], 'dir' => 'ASC'])
+            return $controller->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+                    $controller->getModel(),
+                    $filter,
+                    _options: [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true]
+                ),
+                $pagination,
+                false,
+                $onlyIds
             );
-
-            // the answers of many responses at once (search() doesn't load the dependent records)
-            $answersByResponse = [];
-            foreach (array_chunk($responses->getArrayOfIds(), self::ANSWERS_CHUNK_SIZE) as $responseIds) {
-                $answers = Forms_Controller_Answer::getInstance()->search(
-                    Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_Answer::class, [
-                        ['field' => Forms_Model_Answer::FLD_RESPONSE_ID, 'operator' => 'in', 'value' => $responseIds],
-                    ], _options: [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true])
-                );
-                foreach ($answers as $answer) {
-                    $answersByResponse[$answer->getIdFromProperty(Forms_Model_Answer::FLD_RESPONSE_ID)][] = $answer;
-                }
-            }
         } finally {
             $restoreAcl();
         }
-
-        foreach ($responses as $response) {
-            $response->{Forms_Model_FormResponse::FLD_ANSWERS} = new Tinebase_Record_RecordSet(
-                Forms_Model_Answer::class,
-                $answersByResponse[$response->getId()] ?? []
-            );
-        }
-        return $responses;
     }
 
     /**
      * the evaluation of the answers of the responses to the current questions of the form, in the order of the form
      *
+     * The responses are walked chunk by chunk (walkResponses()): per question only what its rows need is kept (the
+     * counts, the numbers, the earliest and the latest date, the texts with their count), not the answers.
+     *
      * rows of an item: counts (label, count, percent of the answers of the item - of all responses for yes / no) or
      * values (label, value, text: the value as text in the language)
      *
      * @param string|null $language of the texts of the form, default: the default language
-     * @param Tinebase_Record_RecordSet|null $responses of getResponses(), if the caller has them
+     * @param (callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void)|null $onResponses gets each chunk
+     *  of the responses with their answers too, e.g. for the rows of an export in the same pass
      * @return array{responses: int, language: string, items: array<int, array{item_id: string, type: string,
      *  kind: string, indentation: int, label: string, answered: int, rows: array<int, array>}>}
      */
-    public function evaluate(
-        Forms_Model_Form $form,
-        ?string $language = null,
-        ?Tinebase_Record_RecordSet $responses = null
-    ): array {
+    public function evaluate(Forms_Model_Form $form, ?string $language = null, ?callable $onResponses = null): array
+    {
         $form = Forms_Controller_Form::getInstance()->getCachedExpandedForm($form->getId());
         $language = Forms_Controller::getAvailableLanguage($language);
-        $responses ??= $this->getResponses($form);
-        $responseCount = $responses->count();
 
-        $answersByItem = [];
-        foreach ($responses as $response) {
-            foreach ($response->{Forms_Model_FormResponse::FLD_ANSWERS} ?? [] as $answer) {
-                $answersByItem[$answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID)][] = $answer;
+        $evaluated = [];
+        foreach ($this->_getSortedItems($form) as $item) {
+            $kind = self::KINDS[(string)$item->{Forms_Model_FormItem::FLD_TYPE}] ?? null;
+            if (null !== $kind) {
+                $evaluated[$item->getId()] = $this->_startItem($item, $kind);
             }
         }
 
-        $items = [];
-        foreach ($this->_getSortedItems($form) as $item) {
-            $kind = self::KINDS[(string)$item->{Forms_Model_FormItem::FLD_TYPE}] ?? null;
-            if (null === $kind) {
-                continue;
+        $responseCount = $this->walkResponses(
+            $form,
+            function (Tinebase_Record_RecordSet $responses) use (&$evaluated, $onResponses): void {
+                foreach ($responses as $response) {
+                    foreach ($response->{Forms_Model_FormResponse::FLD_ANSWERS} as $answer) {
+                        $itemId = $answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID);
+                        if (isset($evaluated[$itemId]) && self::KIND_SECTION !== $evaluated[$itemId]['kind']) {
+                            $this->_addAnswer($evaluated[$itemId], $answer);
+                        }
+                    }
+                }
+                if (null !== $onResponses) {
+                    $onResponses($responses);
+                }
             }
-            $result = [
+        );
+
+        $items = [];
+        foreach ($evaluated as $state) {
+            $item = $state['item'];
+            $items[] = [
                 'item_id'       => $item->getId(),
                 'type'          => (string)$item->{Forms_Model_FormItem::FLD_TYPE},
-                'kind'          => $kind,
+                'kind'          => $state['kind'],
                 'indentation'   => (int)$item->{Forms_Model_FormItem::FLD_INDENTATION},
                 'label'         => Forms_Controller::getLocalizedText(
                     $item->{Forms_Model_FormItem::FLD_LABEL},
                     $language
                 ),
-                'answered'      => 0,
-                'rows'          => [],
-            ];
-            if (self::KIND_SECTION !== $kind) {
-                $type = $item->getItemType();
-                $answers = array_values(array_filter(
-                    $answersByItem[$item->getId()] ?? [],
-                    fn(Forms_Model_Answer $answer) => !$type->isEmpty($answer, $item)
-                ));
-                $result['answered'] = count($answers);
-                $result['rows'] = match ($kind) {
-                    self::KIND_CHOICES  => $this->_evaluateChoices($item, $answers, $language),
-                    self::KIND_YES_NO   => $this->_evaluateYesNo($item, $answers, $responseCount, $language),
-                    self::KIND_NUMBER   => $this->_evaluateNumbers($item, $answers, $language),
-                    self::KIND_DATE     => $this->_evaluateDates($item, $answers, $language),
-                    self::KIND_TEXTS    => $this->_evaluateTexts($answers),
+                'answered'      => $state['answered'],
+                'rows'          => match ($state['kind']) {
+                    self::KIND_CHOICES  => $this->_evaluateChoices($state, $language),
+                    self::KIND_YES_NO   => $this->_evaluateYesNo($state, $responseCount, $language),
+                    self::KIND_NUMBER   => $this->_evaluateNumbers($state, $language),
+                    self::KIND_DATE     => $this->_evaluateDates($state, $language),
+                    self::KIND_TEXTS    => $this->_evaluateTexts($state),
                     default             => [],
-                };
-            }
-            $items[] = $result;
+                },
+            ];
         }
 
         return [
@@ -173,50 +204,131 @@ class Forms_Controller_Evaluation
     }
 
     /**
+     * what the evaluation of an item collects from its answers (_addAnswer()) - not the answers themselves
+     *
+     * @return array{item: Forms_Model_FormItem, type: ?Forms_ItemType_Abstract, kind: string, answered: int,
+     *  choices?: Forms_Model_Choice[], counts?: array<string, int>, withDeletedChoice?: int, yesNo?: bool, yes?: int,
+     *  values?: float[], earliest?: ?array{0: string, 1: Forms_Model_Answer},
+     *  latest?: ?array{0: string, 1: Forms_Model_Answer}, groups?: array<string, array{label: string, count: int}>}
+     */
+    protected function _startItem(Forms_Model_FormItem $item, string $kind): array
+    {
+        $state = [
+            'item'      => $item,
+            'type'      => self::KIND_SECTION === $kind ? null : $item->getItemType(),
+            'kind'      => $kind,
+            'answered'  => 0,
+        ];
+        switch ($kind) {
+            case self::KIND_CHOICES:
+                // the options in their order, also the ones nobody chose
+                $choices = $item->{Forms_Model_FormItem::FLD_CHOICES};
+                $choices = $choices instanceof Tinebase_Record_RecordSet ? $choices->asArray() : [];
+                usort($choices, fn($a, $b) => (int)$a->{Forms_Model_Choice::FLD_SORTING}
+                    <=> (int)$b->{Forms_Model_Choice::FLD_SORTING});
+                $state['choices'] = $choices;
+                $state['counts'] = array_fill_keys(array_map(fn($choice) => $choice->getId(), $choices), 0);
+                $state['withDeletedChoice'] = 0;
+                break;
+            case self::KIND_YES_NO:
+                $state['yesNo'] = $state['type'] instanceof Forms_ItemType_Consent && $state['type']->isYesNo($item);
+                $state['yes'] = 0;
+                break;
+            case self::KIND_NUMBER:
+                $state['values'] = [];
+                break;
+            case self::KIND_DATE:
+                $state['earliest'] = null;
+                $state['latest'] = null;
+                break;
+            case self::KIND_TEXTS:
+                $state['groups'] = [];
+                break;
+        }
+        return $state;
+    }
+
+    /**
+     * adds an answer to the evaluation of its item (_startItem()) - empty answers don't count
+     */
+    protected function _addAnswer(array &$state, Forms_Model_Answer $answer): void
+    {
+        $item = $state['item'];
+        $type = $state['type'];
+        if ($type->isEmpty($answer, $item)) {
+            return;
+        }
+        ++$state['answered'];
+
+        switch ($state['kind']) {
+            case self::KIND_CHOICES:
+                // an answer with an option that was deleted since counts once in the row "Deleted option"
+                $deleted = false;
+                foreach (Forms_ItemType_SingleChoice::getChosenIds($answer) as $choiceId) {
+                    if (array_key_exists($choiceId, $state['counts'])) {
+                        ++$state['counts'][$choiceId];
+                    } else {
+                        $deleted = true;
+                    }
+                }
+                if ($deleted) {
+                    ++$state['withDeletedChoice'];
+                }
+                break;
+            case self::KIND_YES_NO:
+                if ($state['yesNo'] && true === $type->getComparableValue($answer, $item)) {
+                    ++$state['yes'];
+                }
+                break;
+            case self::KIND_NUMBER:
+                $value = $type->getComparableValue($answer, $item);
+                if (null !== $value) {
+                    $state['values'][] = (float)$value;
+                }
+                break;
+            case self::KIND_DATE:
+                // ISO strings: compared as strings, of the same date the first answer is kept (for its text)
+                $value = $type->getComparableValue($answer, $item);
+                if (null === $value) {
+                    break;
+                }
+                $value = (string)$value;
+                if (null === $state['earliest'] || strcmp($value, $state['earliest'][0]) < 0) {
+                    $state['earliest'] = [$value, $answer];
+                }
+                if (null === $state['latest'] || strcmp($value, $state['latest'][0]) > 0) {
+                    $state['latest'] = [$value, $answer];
+                }
+                break;
+            case self::KIND_TEXTS:
+                // the same text in other case / with other spaces around counts as the same, the first one is shown
+                $text = trim((string)$answer->{Forms_Model_Answer::FLD_VALUE_TEXT});
+                $key = mb_strtolower($text);
+                $state['groups'][$key] ??= ['label' => $text, 'count' => 0];
+                ++$state['groups'][$key]['count'];
+                break;
+        }
+    }
+
+    /**
      * one row per option of the item in its order (also the options nobody chose), the answers with an option that
      * was deleted since in one row at the end
-     *
-     * @param Forms_Model_Answer[] $answers
      */
-    protected function _evaluateChoices(Forms_Model_FormItem $item, array $answers, string $language): array
+    protected function _evaluateChoices(array $state, string $language): array
     {
-        $choices = $item->{Forms_Model_FormItem::FLD_CHOICES};
-        $choices = $choices instanceof Tinebase_Record_RecordSet ? $choices->asArray() : [];
-        usort($choices, fn($a, $b) => (int)$a->{Forms_Model_Choice::FLD_SORTING}
-            <=> (int)$b->{Forms_Model_Choice::FLD_SORTING});
-
-        $counts = [];
-        foreach ($choices as $choice) {
-            $counts[$choice->getId()] = 0;
-        }
-        $withDeletedChoice = 0;
-        foreach ($answers as $answer) {
-            $deleted = false;
-            foreach (Forms_ItemType_SingleChoice::getChosenIds($answer) as $choiceId) {
-                if (array_key_exists($choiceId, $counts)) {
-                    ++$counts[$choiceId];
-                } else {
-                    $deleted = true;
-                }
-            }
-            if ($deleted) {
-                ++$withDeletedChoice;
-            }
-        }
-
         $rows = [];
-        foreach ($choices as $choice) {
+        foreach ($state['choices'] as $choice) {
             $rows[] = $this->_countRow(
                 Forms_Controller::getLocalizedText($choice->{Forms_Model_Choice::FLD_LABEL}, $language),
-                $counts[$choice->getId()],
-                count($answers)
+                $state['counts'][$choice->getId()],
+                $state['answered']
             );
         }
-        if ($withDeletedChoice > 0) {
+        if ($state['withDeletedChoice'] > 0) {
             $rows[] = $this->_countRow(
                 $this->_getTranslation($language)->_('Deleted option'),
-                $withDeletedChoice,
-                count($answers)
+                $state['withDeletedChoice'],
+                $state['answered']
             );
         }
         return $rows;
@@ -225,45 +337,27 @@ class Forms_Controller_Evaluation
     /**
      * a consent with yes / no: the answers yes and no (of the answers of the question); a single checkbox (and a file
      * to acknowledge): ticked / not ticked of all responses (not ticked = no answer)
-     *
-     * @param Forms_Model_Answer[] $answers
      */
-    protected function _evaluateYesNo(
-        Forms_Model_FormItem $item,
-        array $answers,
-        int $responseCount,
-        string $language
-    ): array {
+    protected function _evaluateYesNo(array $state, int $responseCount, string $language): array
+    {
         // generic words, translated by Tinebase (like Forms_ItemType_Consent::toText())
         $translation = Tinebase_Translation::getTranslation(Tinebase_Config::APP_NAME, new Zend_Locale($language));
-        $type = $item->getItemType();
-        if ($type instanceof Forms_ItemType_Consent && $type->isYesNo($item)) {
-            $yes = count(array_filter($answers, fn($answer) => true === $type->getComparableValue($answer, $item)));
+        if ($state['yesNo']) {
             return [
-                $this->_countRow($translation->_('Yes'), $yes, count($answers)),
-                $this->_countRow($translation->_('No'), count($answers) - $yes, count($answers)),
+                $this->_countRow($translation->_('Yes'), $state['yes'], $state['answered']),
+                $this->_countRow($translation->_('No'), $state['answered'] - $state['yes'], $state['answered']),
             ];
         }
-        $ticked = count($answers);
+        $ticked = $state['answered'];
         return [
             $this->_countRow($translation->_('Yes'), $ticked, $responseCount),
             $this->_countRow($translation->_('No'), max(0, $responseCount - $ticked), $responseCount),
         ];
     }
 
-    /**
-     * @param Forms_Model_Answer[] $answers
-     */
-    protected function _evaluateNumbers(Forms_Model_FormItem $item, array $answers, string $language): array
+    protected function _evaluateNumbers(array $state, string $language): array
     {
-        $type = $item->getItemType();
-        $values = [];
-        foreach ($answers as $answer) {
-            $value = $type->getComparableValue($answer, $item);
-            if (null !== $value) {
-                $values[] = (float)$value;
-            }
-        }
+        $values = $state['values'];
         $count = count($values);
         if (0 === $count) {
             return [];
@@ -284,61 +378,43 @@ class Forms_Controller_Evaluation
     }
 
     /**
-     * the earliest and the latest date (the values are ISO strings: sorted as strings)
-     *
-     * @param Forms_Model_Answer[] $answers
+     * the earliest and the latest date
      */
-    protected function _evaluateDates(Forms_Model_FormItem $item, array $answers, string $language): array
+    protected function _evaluateDates(array $state, string $language): array
     {
-        $type = $item->getItemType();
-        $byValue = [];
-        foreach ($answers as $answer) {
-            $value = $type->getComparableValue($answer, $item);
-            if (null !== $value) {
-                $byValue[(string)$value] ??= $answer;
-            }
-        }
-        if (0 === count($byValue)) {
+        if (null === $state['earliest']) {
             return [];
         }
-        ksort($byValue, SORT_STRING);
-        $earliest = array_key_first($byValue);
-        $latest = array_key_last($byValue);
+        [$earliest, $earliestAnswer] = $state['earliest'];
+        [$latest, $latestAnswer] = $state['latest'];
 
         $translation = $this->_getTranslation($language);
         return [
             $this->_valueRow(
                 $translation->_('Earliest'),
                 $earliest,
-                $type->toText($item, $byValue[$earliest], $language)
+                $state['type']->toText($state['item'], $earliestAnswer, $language)
             ),
             $this->_valueRow(
                 $translation->_('Latest'),
                 $latest,
-                $type->toText($item, $byValue[$latest], $language)
+                $state['type']->toText($state['item'], $latestAnswer, $language)
             ),
         ];
     }
 
     /**
-     * the texts with their count, the most frequent first - the same text in other case / with other spaces around
-     * counts as the same
-     *
-     * @param Forms_Model_Answer[] $answers
+     * the texts with their count, the most frequent first
      */
-    protected function _evaluateTexts(array $answers): array
+    protected function _evaluateTexts(array $state): array
     {
-        $groups = [];
-        foreach ($answers as $answer) {
-            $text = trim((string)$answer->{Forms_Model_Answer::FLD_VALUE_TEXT});
-            $key = mb_strtolower($text);
-            $groups[$key] ??= ['label' => $text, 'count' => 0];
-            ++$groups[$key]['count'];
-        }
-        $groups = array_values($groups);
+        $groups = array_values($state['groups']);
         usort($groups, fn($a, $b) => [$b['count'], $a['label']] <=> [$a['count'], $b['label']]);
 
-        return array_map(fn($group) => $this->_countRow($group['label'], $group['count'], count($answers)), $groups);
+        return array_map(
+            fn($group) => $this->_countRow($group['label'], $group['count'], $state['answered']),
+            $groups
+        );
     }
 
     protected function _countRow(string $label, int $count, int $total): array

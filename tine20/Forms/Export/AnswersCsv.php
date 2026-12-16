@@ -25,17 +25,21 @@ class Forms_Export_AnswersCsv extends Tinebase_Export_CsvNew
     protected function _exportRecords()
     {
         $form = $this->_exportForm = $this->_getExportForm();
-        $responses = $this->_getExportResponses($form);
-        $this->_writeRows($this->_getRows($form, $responses, $this->_getExportLanguage()));
-        $this->_onAfterExportRecords(['totalcount' => $responses->count(), 'results' => []]);
+        $responseCount = $this->_writeFormRows($form, $this->_getExportLanguage());
+        $this->_onAfterExportRecords(['totalcount' => $responseCount, 'results' => []]);
     }
 
     /**
-     * @return array<int, array<int, string|int|float>> the header first
+     * the header, then one row per response - chunk by chunk of the responses
+     *
+     * @return int the number of responses
      */
-    protected function _getRows(Forms_Model_Form $form, Tinebase_Record_RecordSet $responses, string $language): array
+    protected function _writeFormRows(Forms_Model_Form $form, string $language): int
     {
-        return $this->_getAnswerRows($form, $responses, $language);
+        return Forms_Controller_Evaluation::getInstance()->walkResponses(
+            $form,
+            $this->_startAnswerRows($form, $language)
+        );
     }
 
     /**

@@ -29,53 +29,61 @@ trait Forms_Export_SpreadsheetTrait
      */
     protected int $_maxColumnWidth = 60;
 
+    /**
+     * @var array<int, int> column (1 = A) => length of the longest value of the current sheet
+     */
+    protected array $_columnWidths = [];
+
     protected function _exportRecords()
     {
         $form = $this->_exportForm = $this->_getExportForm();
         $language = $this->_getExportLanguage();
-        $responses = $this->_getExportResponses($form);
 
-        $this->_writeSheet(
-            $this->_spreadsheet->getActiveSheet(),
-            $this->_translate->_('Answers'),
-            $this->_getAnswerRows($form, $responses, $language)
+        // one pass over the responses: the answers are written chunk by chunk while the evaluation counts them
+        $answers = $this->_startSheet($this->_spreadsheet->getActiveSheet(), $this->_translate->_('Answers'));
+        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate(
+            $form,
+            $language,
+            $this->_startAnswerRows($form, $language)
         );
-        $this->_writeSheet(
-            $this->_spreadsheet->createSheet(),
-            $this->_translate->_('Evaluation'),
-            $this->_getEvaluationRows($form, $responses, $language)
-        );
+        $this->_finishSheet($answers);
+
+        $sheet = $this->_startSheet($this->_spreadsheet->createSheet(), $this->_translate->_('Evaluation'));
+        $this->_writeRows($this->_getEvaluationRows($evaluation), true);
+        $this->_finishSheet($sheet);
+
         // opened with the answers
         $this->_spreadsheet->setActiveSheetIndex(0);
 
-        $this->_onAfterExportRecords(['totalcount' => $responses->count(), 'results' => []]);
+        $this->_onAfterExportRecords(['totalcount' => $evaluation['responses'], 'results' => []]);
     }
 
     /**
-     * @param array<int, array<int, string|int|float>> $rows the header first
+     * the rows written next go to this sheet
      */
-    protected function _writeSheet(Worksheet $sheet, string $title, array $rows): void
+    protected function _startSheet(Worksheet $sheet, string $title): Worksheet
     {
         $this->_spreadsheet->setActiveSheetIndex($this->_spreadsheet->getIndex($sheet));
         // without the characters excel doesn't allow in the name of a sheet
         $sheet->setTitle(mb_substr(str_replace(['*', ':', '/', '\\', '?', '[', ']'], '', $title), 0, 31));
 
         $this->_rowCount = 0;
-        $this->_writeRows($rows);
+        $this->_columnWidths = [];
+        return $sheet;
+    }
 
+    /**
+     * the header bold and fixed, the auto filter, and the widths of the columns
+     */
+    protected function _finishSheet(Worksheet $sheet): void
+    {
         $lastColumn = $sheet->getHighestColumn();
         $sheet->getStyle('A1:' . $lastColumn . '1')->getFont()->setBold(true);
         $sheet->freezePane('A2');
         $sheet->setAutoFilter('A1:' . $lastColumn . $sheet->getHighestRow());
 
-        $widths = [];
-        foreach ($rows as $row) {
-            foreach (array_values($row) as $index => $value) {
-                $widths[$index] = max($widths[$index] ?? 0, mb_strlen((string)$value));
-            }
-        }
-        foreach ($widths as $index => $width) {
-            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($index + 1))
+        foreach ($this->_columnWidths as $column => $width) {
+            $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($column))
                 ->setWidth(min(max($width, 8), $this->_maxColumnWidth) + 2);
         }
     }
@@ -89,8 +97,10 @@ trait Forms_Export_SpreadsheetTrait
      */
     protected function _writeValue($_value, ?string $_type = null)
     {
+        $column = $this->_columnCount++;
+        $this->_columnWidths[$column] = max($this->_columnWidths[$column] ?? 0, mb_strlen((string)$_value));
         $cell = $this->_spreadsheet->getActiveSheet()
-            ->getCell(Coordinate::stringFromColumnIndex($this->_columnCount++) . $this->_rowCount);
+            ->getCell(Coordinate::stringFromColumnIndex($column) . $this->_rowCount);
         if (is_int($_value) || is_float($_value)) {
             $cell->setValueExplicit($_value, DataType::TYPE_NUMERIC);
         } else {
