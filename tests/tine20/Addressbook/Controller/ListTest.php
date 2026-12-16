@@ -523,6 +523,10 @@ class Addressbook_Controller_ListTest extends TestCase
 
     /**
      * the internal addressbook a new installation creates: name and grants
+     *
+     * not in the update test: an updated installation keeps its "Internal Contacts" (no rename on update)
+     *
+     * @group noupdate
      */
     public function testInternalAddressbookOfInstallation()
     {
