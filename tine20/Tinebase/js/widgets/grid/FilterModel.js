@@ -522,6 +522,21 @@ Ext.extend(Tine.widgets.grid.FilterModel, Ext.util.Observable, {
                     }
                 }));
                 break;
+            case 'record':
+                // a record of valueRecordClass, the value is its id (e.g. the record itself, see ApplicationStarter)
+                const valueRecordClass = Tine.Tinebase.data.RecordMgr.get(this.valueRecordClass);
+                value = Tine.widgets.form.RecordPickerManager.get(valueRecordClass.getMeta('appName'), valueRecordClass, Ext.apply(commonOptions, {
+                    listeners: {
+                        'specialkey': function(field, e) {
+                            if(e.getKey() == e.ENTER){
+                                this.onFiltertrigger();
+                            }
+                        },
+                        'select': this.onFiltertrigger,
+                        scope: this
+                    }
+                }));
+                break;
             case 'bool':
                 value = new Ext.form.ComboBox(Ext.apply(commonOptions, {
                     mode: 'local',

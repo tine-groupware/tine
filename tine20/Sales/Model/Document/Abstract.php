@@ -592,6 +592,13 @@ abstract class Sales_Model_Document_Abstract extends Tinebase_Record_NewAbstract
                     self::MODEL_NAME                    => Sales_Model_Contract::MODEL_NAME_PART,
                 ],
                 self::NULLABLE                      => true,
+                self::UI_CONFIG                     => [
+                    // opens the contract, also from a booked document (the contract is no copy)
+                    'useEditPlugin'                     => true,
+                    'recordEditPluginConfig'            => [
+                        'allowCreateNew'                    => false,
+                    ],
+                ],
             ],
             self::FLD_ATTACHED_DOCUMENTS        => [
                 self::LABEL                         => 'Attached Documents', // _('Attached Documents')

@@ -3883,6 +3883,14 @@ msgstr ""
 msgid "Quota usage"
 msgstr ""
 
+#, python-brace-format
+msgid "Open {recordName}"
+msgstr ""
+
+#, python-brace-format
+msgid "Show in list of {recordsName}"
+msgstr ""
+
 msgid "has notes"
 msgstr ""
 
