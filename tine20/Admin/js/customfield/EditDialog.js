@@ -401,16 +401,16 @@ Tine.Admin.CustomfieldEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             disabled: false,
             border: false,
             frame: true,
-            flex: 1,
+            autoHeight: true,
+            minHeight: 200,
             recordClass: Tine.Admin.Model.CustomFieldRight,
         });
 
         return {
-            layout: 'vbox',
-            layoutConfig: {
-                align: 'stretch',
-                pack: 'start'
-            }, 
+            // form and grants grid grow with their content, the dialog scrolls (the form doesn't fit the default
+            // window size with the bootstrap form styles)
+            layout: 'hfit',
+            autoScroll: true,
             border: false,
             items: [{
                 xtype: 'columnform',
