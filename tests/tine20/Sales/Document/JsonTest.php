@@ -606,6 +606,50 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         $this->_instance->saveDocument_Offer($document->toArray(true));
     }
 
+    /**
+     * an offer with one position "deduction"
+     */
+    protected function _getOfferWithDeduction(float $quantity, float $unitPrice): array
+    {
+        $customer = $this->_createCustomer();
+        return (new SMDOffer([
+            SMDOffer::FLD_CUSTOMER_ID => $customer->toArray(),
+            SMDOffer::FLD_RECIPIENT_ID => $customer->postal->toArray(),
+            SMDOffer::FLD_OFFER_STATUS => SMDOffer::STATUS_DRAFT,
+            SMDOffer::FLD_POSITIONS => [[
+                Sales_Model_DocumentPosition_Offer::FLD_TITLE => 'deduction',
+                Sales_Model_DocumentPosition_Offer::FLD_TYPE => Sales_Model_DocumentPosition_Offer::POS_TYPE_PRODUCT,
+                Sales_Model_DocumentPosition_Offer::FLD_QUANTITY => $quantity,
+                Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE => $unitPrice,
+                Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                Sales_Model_DocumentPosition_Offer::FLD_SALES_TAX_RATE => 19,
+            ]],
+        ]))->toArray(true);
+    }
+
+    /**
+     * the unit price of a position is not negative (EN 16931, BR-27)
+     */
+    public function testNegativeUnitPrice(): void
+    {
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        $this->expectExceptionMessageMatches('/deduction/');
+        $this->_instance->saveDocument_Offer($this->_getOfferWithDeduction(1, -10));
+    }
+
+    /**
+     * a deduction has a negative quantity - its price can't become negative either
+     */
+    public function testNegativeQuantity(): void
+    {
+        $saved = $this->_instance->saveDocument_Offer($this->_getOfferWithDeduction(-1, 10));
+        $this->assertEquals(-10, $saved[SMDOffer::FLD_POSITIONS][0][Sales_Model_DocumentPosition_Offer::FLD_NET_PRICE]);
+
+        $saved[SMDOffer::FLD_POSITIONS][0][Sales_Model_DocumentPosition_Offer::FLD_UNIT_PRICE] = -10;
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        $this->_instance->saveDocument_Offer($saved);
+    }
+
     public function testOfferToOrderToInvoiceTransition()
     {
         $customer = $this->_createCustomer();

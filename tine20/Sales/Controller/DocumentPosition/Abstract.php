@@ -49,6 +49,28 @@ abstract class Sales_Controller_DocumentPosition_Abstract extends Tinebase_Contr
     }
 
     /**
+     * the unit price of a position is not negative: an e-invoice must not have a negative item net price (EN 16931,
+     * BR-27) - a deduction has a negative quantity instead. Only the positions of a reversal negate the unit price.
+     *
+     * @throws Tinebase_Exception_SystemGeneric
+     */
+    protected function _checkUnitPrice(Tinebase_Record_Interface $_record): void
+    {
+        $unitPrice = $_record->has(Sales_Model_DocumentPosition_Abstract::FLD_UNIT_PRICE)
+            ? $_record->{Sales_Model_DocumentPosition_Abstract::FLD_UNIT_PRICE} : null;
+        $isReversal = (bool) $_record->{Sales_Model_DocumentPosition_Abstract::FLD_REVERSAL};
+        if (null === $unitPrice || (float) $unitPrice >= 0 || $isReversal) {
+            return;
+        }
+        $message = Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_(
+            'The unit price of "%1$s" is negative, e-invoices forbid that (BR-27): please enter a negative quantity.'
+        );
+        throw new Tinebase_Exception_SystemGeneric(
+            sprintf($message, $_record->{Sales_Model_DocumentPosition_Abstract::FLD_TITLE})
+        );
+    }
+
+    /**
      * inspect creation of one record (before create)
      *
      * @param   Sales_Model_SubProductMapping $_record
@@ -62,6 +84,7 @@ abstract class Sales_Controller_DocumentPosition_Abstract extends Tinebase_Contr
                 Sales_Model_DocumentPosition_Abstract::FLD_DESCRIPTION . ' can not be both empty at the same time');
         }
         $this->_checkTaxRate($_record);
+        $this->_checkUnitPrice($_record);
         parent::_inspectBeforeCreate($_record);
     }
 
@@ -77,6 +100,7 @@ abstract class Sales_Controller_DocumentPosition_Abstract extends Tinebase_Contr
                 Sales_Model_DocumentPosition_Abstract::FLD_DESCRIPTION . ' can not be both empty at the same time');
         }
         $this->_checkTaxRate($_record);
+        $this->_checkUnitPrice($_record);
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
     }
 }

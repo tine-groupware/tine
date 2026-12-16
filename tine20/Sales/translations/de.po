@@ -623,6 +623,10 @@ msgstr ""
 msgid "Selected debitor is not of selected customer or customer not found"
 msgstr "Der Debitor passt nicht zum Rechnungskunden oder der Kunde ist nicht mehr verfügbar"
 
+#, php-format
+msgid "The unit price of \"%1$s\" is negative, e-invoices forbid that (BR-27): please enter a negative quantity."
+msgstr "Der Einzelpreis von „%1$s“ ist negativ, E-Rechnungen verbieten das (BR-27): bitte eine negative Menge eingeben."
+
 msgid "Document date is required."
 msgstr "Belegdatum erforderlich"
 
