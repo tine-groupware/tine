@@ -35,16 +35,11 @@ Tine.Felamimail.SignatureGridPanel = Ext.extend(Ext.grid.GridPanel, {
         });
 
         me.columns = [
-            {id: 'name', header: me.app.i18n._('Name'), sortable: false},
-            me.checkColumn = new Ext.ux.grid.CheckColumn({
-                id: 'is_default',
-                header: me.app.i18n._('Is Default'),
-                width: 100,
-                listeners: {checkchange: _.bind(me.onCheckChange, me)}
-            })
+            {id: 'name', header: me.app.i18n._('Name'), sortable: false}
         ];
 
-        me.plugins = [me.checkColumn];
+        // the default signature: marked in front of its name, "Set as default" in the toolbar
+        me.plugins = [{ptype: 'tb-grid-default-record', field: 'is_default'}];
 
         me.tbar = [{
             ref: '../addAction',

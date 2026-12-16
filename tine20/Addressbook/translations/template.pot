@@ -614,6 +614,9 @@ msgstr ""
 msgid "Set as preferred E-Mail"
 msgstr ""
 
+msgid "Preferred"
+msgstr ""
+
 msgid "Search for users ..."
 msgstr ""
 

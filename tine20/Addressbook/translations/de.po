@@ -631,6 +631,9 @@ msgstr "Geburtstag"
 msgid "Set as preferred E-Mail"
 msgstr "Als bevorzugte E-Mail setzen"
 
+msgid "Preferred"
+msgstr "Bevorzugt"
+
 msgid "Search for users ..."
 msgstr "Suche nach Benutzer*innen ..."
 

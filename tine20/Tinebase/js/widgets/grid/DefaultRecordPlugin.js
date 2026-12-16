@@ -18,6 +18,10 @@ import OneIsTruePlugin from './OneIsTruePlugin'
  *
  * usage (model config of the records field): 'uiconfig' => ['plugins' => [['ptype' => 'tb-grid-default-record',
  * 'field' => 'is_default']]]
+ *
+ * without a boolean field (e.g. the preferred e-mail of a contact, a field of the contact that names one of the rows):
+ * isDefaultFn / setDefaultFn / canBeDefaultFn instead of field, and label / text for the wording. Ext.grid.PropertyGrid
+ * is supported (the mark is in front of the name of the property).
  */
 const DefaultRecordPlugin = function(config) {
     OneIsTruePlugin.call(this, config);
@@ -34,12 +38,37 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
      */
     autoDefault: true,
 
+    /**
+     * @cfg {Function} isDefaultFn (record) => Boolean, instead of field
+     */
+    isDefaultFn: null,
+
+    /**
+     * @cfg {Function} setDefaultFn (record) => void, instead of field
+     */
+    setDefaultFn: null,
+
+    /**
+     * @cfg {Function} canBeDefaultFn (record) => Boolean, e.g. only rows with a value
+     */
+    canBeDefaultFn: null,
+
+    /**
+     * @cfg {String} label of the mark (translated), default "Default"
+     */
+    label: null,
+
+    /**
+     * @cfg {String} text of the action (translated), default "Set as default"
+     */
+    text: null,
+
     init: function(grid) {
         OneIsTruePlugin.prototype.init.call(this, grid);
         this.grid = grid;
 
         this.action = new Ext.Action({
-            text: i18n._('Set as default'),
+            text: this.text || i18n._('Set as default'),
             iconCls: 'action_default_record',
             disabled: true,
             scope: this,
@@ -73,6 +102,17 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
         const cm = this.grid.getColumnModel ? this.grid.getColumnModel() : this.grid.colModel;
         if (!cm) return;
 
+        const me = this;
+        if (cm.renderPropDelegate) {
+            // Ext.grid.PropertyGrid: the name of the property
+            const renderProp = cm.renderPropDelegate;
+            cm.renderPropDelegate = function(value, metaData, record) {
+                const html = renderProp.apply(this, arguments);
+                return me.isDefault(record) ? me.getMark() + `<b>${html}</b>` : html;
+            };
+            return;
+        }
+
         const fieldIndex = cm.findColumnIndex(this.field);
         if (fieldIndex >= 0) {
             cm.setHidden(fieldIndex, true);
@@ -83,7 +123,6 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
             && !col.isActionColumn && !col.actions);
         if (titleIndex < 0) return;
 
-        const me = this;
         const renderer = cm.getRenderer(titleIndex);
         cm.setRenderer(titleIndex, function(value, metaData, record) {
             const html = renderer ? renderer.apply(this, arguments) : Ext.util.Format.htmlEncode(value);
@@ -92,13 +131,18 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
     },
 
     getMark: function() {
-        const label = Ext.util.Format.htmlEncode(i18n._('Default'));
+        const label = Ext.util.Format.htmlEncode(this.label || i18n._('Default'));
         return `<span class="tb-default-record-mark" ext:qtip="${label}">★</span>`
             + `<span class="tb-default-record-badge">${label}</span>`;
     },
 
     isDefault: function(record) {
-        return !!+record?.get(this.field);
+        if (!record) return false;
+        return this.isDefaultFn ? !!this.isDefaultFn(record) : !!+record.get(this.field);
+    },
+
+    canBeDefault: function(record) {
+        return !!record && (!this.canBeDefaultFn || !!this.canBeDefaultFn(record));
     },
 
     addToToolbar: function() {
@@ -114,16 +158,20 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
      * @param {Tine.Tinebase.data.Record} record
      */
     setDefault: function(record) {
-        if (!record || this.isDefault(record)) return;
-        // OneIsTruePlugin unsets the others
-        record.set(this.field, true);
+        if (!this.canBeDefault(record) || this.isDefault(record)) return;
+        if (this.setDefaultFn) {
+            this.setDefaultFn(record);
+        } else {
+            // OneIsTruePlugin unsets the others
+            record.set(this.field, true);
+        }
         this.grid.getView().refresh();
         this.updateAction();
     },
 
     onStoreChange: function() {
         const store = this.grid.store;
-        if (this.autoDefault && store.getCount() > 0 && !store.data.find((record) => this.isDefault(record))) {
+        if (this.autoDefault && this.field && store.getCount() > 0 && !store.data.find((record) => this.isDefault(record))) {
             store.getAt(0).set(this.field, true);
         }
         this.grid.getView()?.refresh?.();
@@ -132,7 +180,8 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
 
     updateAction: function() {
         const selections = this.grid.getSelectionModel().getSelections?.() || [];
-        this.action.setDisabled(!!this.grid.readOnly || selections.length !== 1 || this.isDefault(selections[0]));
+        this.action.setDisabled(!!this.grid.readOnly || selections.length !== 1 || this.isDefault(selections[0])
+            || !this.canBeDefault(selections[0]));
     }
 });
 

@@ -48,14 +48,8 @@ export default (config) => {
 
         const renderer = Tine.widgets.grid.RendererManager.get(app.appName, config.recordClass, field.fieldName, Tine.widgets.grid.RendererManager.CATEGORY_GRIDPANEL);
         config.customRenderers[name] =  (value, metaData, record) => {
-            let result = renderer(value, metaData, record);
-
-            if (isPreferredField(field.fieldName)) {
-                result = `<div class="tinebase-property-field">
-                    <div>${result}</div>
-                    <div class="tine-textfield-icon ${value ? "renderer_PreferredIcon" : ""}" ext:qtip="${app.i18n._('Preferred')}"></div>
-                </div>`
-            }
+            // the preferred e-mail / address is marked in front of the name (DefaultRecordPlugin below)
+            const result = renderer(value, metaData, record);
 
             if (editDialog.useMultiple) {
                 const fieldName = record.get('name').replace(/^\d{3}_/, '');
@@ -105,9 +99,27 @@ export default (config) => {
         return result;
     }
 
+    // the preferred e-mail / address looks like the default record of other grids (star, label, bold name). It is a
+    // field of the contact that names one of the rows, set with the context menu of an e-mail row
+    const fieldNameOf = (record) => String(record?.get('name') ?? '').replace(/^\d{3}_/, '');
+    const defaultRecordPlugin = Ext.ComponentMgr.createPlugin({
+        ptype: 'tb-grid-default-record',
+        label: app.i18n._('Preferred'),
+        text: app.i18n._('Set as preferred E-Mail'),
+        autoDefault: false,
+        isDefaultFn: (record) => !!record.get('value') && isPreferredField(fieldNameOf(record)),
+        canBeDefaultFn: (record) => !!record.get('value')
+            && Tine.Addressbook.Model.EmailAddress.prototype.getEmailFields().map((f) => f.fieldName).includes(fieldNameOf(record)),
+        setDefaultFn: (record) => {
+            const editDialog = propertyGrid.findParentBy((c) => c instanceof Tine.widgets.dialog.EditDialog);
+            editDialog.record.set('preferred_email', fieldNameOf(record));
+        }
+    });
+
     const propertyGrid = new Ext.grid.PropertyGrid(Object.assign({
         border: false,
         hideHeaders: true,
+        plugins: [defaultRecordPlugin],
         storeConfig: {
             isEditableValue: () => {
                 return true
@@ -177,16 +189,9 @@ export default (config) => {
             const ctxMenu = new Ext.menu.Menu({
                 items: [new Ext.Action({
                     text: app.i18n._('Set as preferred E-Mail'),
-                    iconCls: 'renderer_PreferredIcon',
-                    handler: async (item) => {
-                        const editDialog = propertyGrid.findParentBy(function (c) {
-                            return c instanceof Tine.widgets.dialog.EditDialog
-                        });
-                        if (fieldName.includes('email')) {
-                            editDialog.record.set('preferred_email', fieldName);
-                            propertyGrid.getView().refresh();
-                        }
-                    },
+                    iconCls: 'action_default_record',
+                    disabled: defaultRecordPlugin.isDefault(record),
+                    handler: () => defaultRecordPlugin.setDefault(record),
                 })]
             });
             ctxMenu.showAt(d.getXY());
