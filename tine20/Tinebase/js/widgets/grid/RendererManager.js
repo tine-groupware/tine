@@ -46,6 +46,31 @@ Tine.widgets.grid.RendererManager = function() {
         },
 
         /**
+         * the icon of a record that jumps to it: a click opens its edit dialog, the context menu also offers to show
+         * it in its list (see tineInit). Empty if the record can't be opened on its own (no edit dialog or api,
+         * dependent record, no id).
+         *
+         * @param {Tine.Tinebase.data.Record} record
+         * @return {String} html
+         */
+        getRecordLink: function(record) {
+            const recordClass = record?.constructor;
+            const appName = recordClass?.getMeta?.('appName');
+            const modelName = recordClass?.getMeta?.('modelName');
+            if (!record?.getId() || !appName || recordClass.getModelConfiguration?.()?.isDependent
+                || !_.isFunction(_.get(Tine, `${appName}.get${modelName}`))
+                || !Tine.widgets.dialog.EditDialog.getConstructor(recordClass)) {
+                return '';
+            }
+            const qtip = Tine.Tinebase.common.doubleEncode(formatMessage('Open {recordName}', {
+                recordName: recordClass.getRecordName()
+            }));
+            return `<a href="#" class="tine-record-link" data-record-class="${recordClass.getPhpClassName()}" `
+                + `data-record-id="${Ext.util.Format.htmlEncode(record.getId())}" ext:qtip="${qtip}">`
+                + `<span class="tine-recordclass-gridicon ${recordClass.getIconCls()}">&nbsp;</span></a>`;
+        },
+
+        /**
          * get renderer of well known field names
          *
          * @param {String} fieldName
@@ -111,6 +136,9 @@ Tine.widgets.grid.RendererManager = function() {
                                     value = Ext.util.Format.htmlEncode(_.isFunction(_.get(record, 'getTitle')) ? record.getTitle() : _.get(record, titleProperty, ''));
                                     if (!!+_.get(record, 'data.is_deleted')) {
                                         value = '<span style="text-decoration: line-through;">' + value + '</span>';
+                                    } else if (fieldDefinition.recordLink !== false) {
+                                        // the icon opens the record (click) or offers to show it in its list (context menu), see tineInit
+                                        value = Tine.widgets.grid.RendererManager.getRecordLink(record) + value;
                                     }
                                 }
                             }

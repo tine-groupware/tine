@@ -233,6 +233,24 @@ Ext.apply(Tine.Tinebase.ApplicationStarter,{
             }
         }
         
+        // the record itself: "<record name> is <record>" with a record picker, e.g. to show a record in its list
+        // (see widgets/grid/recordLink.js) - for models with an api to search them
+        if (fieldKey === modelConfig.idProperty && _.get(filterconfig, 'filter') === 'Tinebase_Model_Filter_Id'
+                && modelConfig.recordName && !modelConfig.isDependent
+                && _.isFunction(_.get(Tine, `${appName}.search${modelName}s`))) {
+            return {
+                field: fieldKey,
+                label: modelConfig.recordName,
+                gender: 'GENDER_' + modelConfig.recordName,
+                owningAppName: appName,
+                valueType: 'record',
+                valueRecordClass: `${appName}_Model_${modelName}`,
+                // Tinebase_Model_Filter_Id: the id of the record (no definedBy like the filters of record fields)
+                operators: ['equals', 'not'],
+                defaultOperator: 'equals'
+            };
+        }
+
         var fieldTypeKey = (fieldconfig && fieldconfig.type) ? fieldconfig.type : (filterconfig && filterconfig.type) ? filterconfig.type : 'default',
             label = (filterconfig && filterconfig.hasOwnProperty('label')) ? filterconfig.label : (fieldconfig && fieldconfig.hasOwnProperty('label')) ? fieldconfig.label : null,
             globalI18n = ((filterconfig && filterconfig.hasOwnProperty('useGlobalTranslation')) || (fieldconfig && fieldconfig.hasOwnProperty('useGlobalTranslation')));

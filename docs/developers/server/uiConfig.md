@@ -46,3 +46,35 @@ self::FLD_ACTIVE                    => [
                 ],
             ],
 ~~~
+
+Jump to the record of a record field
+------
+
+Grids and detail panels show an icon in front of the title of a record field (`self::TYPE_RECORD` /
+`self::TYPE_RECORDS`) that jumps to the record:
+
+* click: opens its edit dialog
+* context menu: "Open <record>" or "Show in list of <records>" - the main screen of the model of the record, filtered
+  to it (filter "<record> is <title>", which every main screen of a model with an api has)
+
+The icon is shown if the record can be opened on its own: it has an edit dialog and a json api (`get<Model>`) and is
+not a dependent record. In grids that edit their records, a click on the icon starts no editor. To switch the icon off
+for a field, set `recordLink` to `false`:
+
+~~~ php
+self::FLD_CATEGORY                  => [
+                self::LABEL                         => 'Category', // _('Category')
+                self::TYPE                          => self::TYPE_RECORD,
+                self::CONFIG                        => [
+                    self::APP_NAME                      => Sales_Config::APP_NAME,
+                    self::MODEL_NAME                    => Sales_Model_Document_Category::MODEL_NAME_PART,
+                ],
+                self::UI_CONFIG                     => [
+                    'recordLink'                        => false,
+                ],
+            ],
+~~~
+
+The record picker of a field (edit dialog) gets an own button to open the selected record with `useEditPlugin`
+(`recordEditPluginConfig` for its options, e.g. `allowCreateNew`). On a read-only field (e.g. a booked document) the
+button shows the record.

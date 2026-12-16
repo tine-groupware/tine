@@ -3877,6 +3877,14 @@ msgstr "Loading {0}..."
 msgid "Quota usage"
 msgstr "Quota usage"
 
+#, python-brace-format
+msgid "Open {recordName}"
+msgstr "Open {recordName}"
+
+#, python-brace-format
+msgid "Show in list of {recordsName}"
+msgstr "Show in list of {recordsName}"
+
 msgid "has notes"
 msgstr "has notes"
 

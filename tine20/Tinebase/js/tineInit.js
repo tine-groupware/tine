@@ -15,6 +15,7 @@
 import waitFor from 'util/waitFor.es6';
 import {init as initBroadcastClient} from './broadcastClient'
 import * as localforage from "localforage";
+import {init as initRecordLinks} from './widgets/grid/recordLink'
 
 var EventEmitter = require('events');
 
@@ -297,6 +298,9 @@ Tine.Tinebase.tineInit = {
                 }
             }
         }, this);
+
+        // the context menu of the record icons in grids (open / show in list)
+        initRecordLinks();
 
         Tine.clientVersion.assetHash = window.assetHash;
     },
