@@ -9,6 +9,7 @@
  */
 
 import '../styles/Sales.scss';
+import { getConversionFactor as getBillableUnitConversionFactor } from './billableUnitConversion';
 import './Model/Document/Offer';
 import './Model/Document/Order';
 import './Model/Document/Delivery';
@@ -286,3 +287,16 @@ Tine.Sales.renderAccountable = function(values) {
  * register special renderer for invoice address_id
  */
 Tine.widgets.grid.RendererManager.register('Sales', 'Product', 'accountable', Tine.Sales.renderAccountable);
+
+/**
+ * the factor to convert a quantity of a billable (e.g. 'Data Volume' in bytes) to a unit of measure (UN/ECE code of a
+ * document position, e.g. 'E34' gigabyte), like the auto invoicing does - null if the units can't be converted
+ *
+ * @param {String} unit unit of the billable (Sales_Model_InvoicePosition unit)
+ * @param {String|null} code unit of measure of the position
+ * @param {String|null} model model of the accountable (Sales_Model_InvoicePosition model)
+ * @return {Number|null}
+ */
+Tine.Sales.getBillableUnitConversionFactor = function(unit, code, model) {
+    return getBillableUnitConversionFactor(Tine.Sales.registry?.get('billableUnitConversion'), unit, code, model);
+};

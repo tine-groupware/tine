@@ -168,6 +168,8 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             'defaultContractContainer' => $sharedContainer->toArray(),
             // e.g. "invoice from pdf" (Sales_Model_Document_Invoice::createPositionsFromFileLocation)
             'canParseUnstructuredDocuments' => Sales_Model_Document_Invoice::canParseUnstructuredDocuments(),
+            // the units of the billables and their conversion (Tine.Sales.getBillableUnitConversionFactor)
+            'billableUnitConversion' => Sales_Controller_Invoice::getUnitConversionConfig(),
         );
     }
 

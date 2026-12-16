@@ -1636,7 +1636,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
      * the units of the billables (Sales_Model_Accountable_Interface::getUnit(), lower case) as unit of measure
      * (UN/ECE Recommendation N°20 code) and the factor from the billable's quantity to it
      */
-    protected const BILLABLE_UNITS = [
+    public const BILLABLE_UNITS = [
         'hour'                      => ['HUR', 1.0], // Timetracker
         'piece'                     => ['H87', 1.0], // Sales_Model_ProductAggregate
         // accountables of other apps (hosting / accounting)
@@ -1649,7 +1649,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
     /**
      * accountables whose billables give a unit in another scale than BILLABLE_UNITS: model => unit => [code, factor]
      */
-    protected const BILLABLE_UNITS_BY_MODEL = [
+    public const BILLABLE_UNITS_BY_MODEL = [
         // the data volume of storage / backup paths is in MB (the client renders it multiplied by 1000²)
         'WebAccounting_Model_StoragePath'   => ['data volume' => ['4L', 1.0]],
         'WebAccounting_Model_BackupPath'    => ['data volume' => ['4L', 1.0]],
@@ -1658,7 +1658,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
     /**
      * units of measure that can be converted into each other: code => size in the base unit of the group
      */
-    protected const UNIT_OF_MEASURE_GROUPS = [
+    public const UNIT_OF_MEASURE_GROUPS = [
         // units of time without ambiguity (a day of work is not 24 hours)
         'time'  => ['SEC' => 1, 'MIN' => 60, 'HUR' => 3600],
         'data'  => [
@@ -1669,6 +1669,31 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         // piece and one
         'piece' => ['H87' => 1, 'C62' => 1],
     ];
+
+    /**
+     * units of billables matched by a pattern (regular expression without delimiters, lower case unit): pattern => code
+     */
+    public const BILLABLE_UNIT_PATTERNS = [
+        // virtual machines (Proxmox): vCPU hours are hours. Memory / storage are given in MB / GB hours, there is no
+        // unit of measure for them
+        '^(total|inclusive|exceeding) cpu time in vcpu hour$' => 'HUR',
+    ];
+
+    /**
+     * the tables of the unit conversion, for the client (registry of Sales: billableUnitConversion) - it converts like
+     * _getUnitConversionFactor(), e.g. the quantity above the quota of a contract product in the invoice accounting
+     *
+     * @return array<string, array> billableUnits, billableUnitsByModel, unitOfMeasureGroups, billableUnitPatterns
+     */
+    public static function getUnitConversionConfig(): array
+    {
+        return [
+            'billableUnits'         => self::BILLABLE_UNITS,
+            'billableUnitsByModel'  => self::BILLABLE_UNITS_BY_MODEL,
+            'unitOfMeasureGroups'   => self::UNIT_OF_MEASURE_GROUPS,
+            'billableUnitPatterns'  => self::BILLABLE_UNIT_PATTERNS,
+        ];
+    }
 
     /**
      * @param string|null $unit unit of a billable (Sales_Model_Accountable_Interface::getUnit(), e.g. 'hour', 'Piece')
@@ -1709,10 +1734,10 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         if (isset(self::BILLABLE_UNITS[$unit])) {
             return self::BILLABLE_UNITS[$unit];
         }
-        // virtual machines (Proxmox): vCPU hours are hours. Memory / storage are given in MB / GB hours,
-        // there is no unit of measure for them
-        if (preg_match('/^(total|inclusive|exceeding) cpu time in vcpu hour$/', $unit)) {
-            return ['HUR', 1.0];
+        foreach (self::BILLABLE_UNIT_PATTERNS as $pattern => $code) {
+            if (preg_match('/' . $pattern . '/', $unit)) {
+                return [$code, 1.0];
+            }
         }
         // the unit may be a unit of measure code already
         return [strtoupper($unit), 1.0];
