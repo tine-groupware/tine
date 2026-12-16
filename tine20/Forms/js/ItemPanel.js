@@ -572,7 +572,11 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     const lang = this.getLang()
 
     setShown(this.emptyInfo, !record)
-    _.forEach([this.typeCombo, this.labelField, this.descriptionField, this.indentationField], (f) => setShown(f, !!record))
+    // not _.forEach(): it stops at the first false - setShown() returns false for a field not rendered yet (or not
+    // changed), so the fields after it kept their state (e.g. the question shown without a selected question)
+    for (const field of [this.typeCombo, this.labelField, this.descriptionField, this.indentationField]) {
+      setShown(field, !!record)
+    }
 
     if (record) {
       this.typeCombo.setValue(data.type)
