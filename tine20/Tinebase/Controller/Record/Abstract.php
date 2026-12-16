@@ -736,6 +736,22 @@ abstract class Tinebase_Controller_Record_Abstract
     {
         $this->_checkRight(self::ACTION_GET);
 
+        if (
+            $this->_doContainerACLChecks && $_ignoreACL !== true
+            && ($mc = ($this->_modelName)::getConfiguration()) && $mc->delegateAclField
+        ) {
+            // delegated acl: the container ids of the user don't cover the records of a delegate. Deleted records
+            // are read together with their delegate (e.g. resolving or undeleting a deleted record), which may be
+            // deleted as well and can't be checked - they stay unchecked, as before for the delegated models
+            // without container
+            return $this->getMultiple(
+                $_getDeleted ? $_ids : $this->_getIdsWithDelegatedGrant((array)$_ids),
+                true,
+                $_expander,
+                $_getDeleted
+            );
+        }
+
         // get all allowed containers and add them to getMultiple query
         $containerIds = ($this->_doContainerACLChecks && $_ignoreACL !== true)
            ? Tinebase_Container::getInstance()->getContainerByACL(
@@ -765,6 +781,32 @@ abstract class Tinebase_Controller_Record_Abstract
         $records->applyFieldGrants(self::ACTION_GET);
 
         return $records;
+    }
+
+    /**
+     * the ids of the records of a model with delegated acl the user may get: the search applies the acl filter of
+     * the delegates
+     *
+     * @param array $_ids
+     * @return string[]
+     */
+    protected function _getIdsWithDelegatedGrant(array $_ids): array
+    {
+        $ids = array_values(array_filter($_ids, fn($id) => null !== $id && '' !== $id));
+        if (count($ids) === 0) {
+            return [];
+        }
+
+        /** @var Tinebase_Record_Interface $model */
+        $model = $this->_modelName;
+        return $this->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel($model, [
+                ['field' => $model::getConfiguration()->getIdProperty(), 'operator' => 'in', 'value' => $ids],
+            ]),
+            null,
+            false,
+            true
+        );
     }
 
     /**
@@ -887,6 +929,10 @@ abstract class Tinebase_Controller_Record_Abstract
     {
         if ($_record->has('container_id') && empty($_record->container_id)) {
             $configuration = $_record->getConfiguration();
+            if ($configuration?->hasDelegateAclContainerFallback() && $configuration->isAclDelegated($_record)) {
+                // a record with delegate has no container (see Tinebase_ModelConfiguration::isAclDelegated())
+                return;
+            }
             if ($configuration && ! $configuration->hasPersonalContainer) {
                 // as model has no personal containers, we can't use that as default container
                 throw new Tinebase_Exception_SystemGeneric('Container must be given');
@@ -1385,6 +1431,13 @@ abstract class Tinebase_Controller_Record_Abstract
     protected function _increaseContainerContentSequence(Tinebase_Record_Interface $record, $action = null)
     {
         if ($record->has('container_id')) {
+            if (
+                $record::getConfiguration()?->hasDelegateAclContainerFallback()
+                && empty($record->container_id)
+            ) {
+                // a record with delegate has no container (see Tinebase_ModelConfiguration::isAclDelegated())
+                return;
+            }
             Tinebase_Container::getInstance()->increaseContentSequence($record->container_id, $action, $record->getId());
         }
     }
@@ -2822,10 +2875,11 @@ abstract class Tinebase_Controller_Record_Abstract
             return true;
         }
 
-        if (($mc = $_record->getConfiguration()) && $mc->delegateAclField) {
+        // a record without delegate of a model with container fallback has the grants of its container
+        if (($mc = $_record->getConfiguration()) && $mc->isAclDelegated($_record)) {
             return $this->_checkDelegatedGrant($_record, $_action, $_throw, $_errorMessage, $_oldRecord);
         }
-        
+
         if (! is_object(Tinebase_Core::getUser())) {
             throw new Tinebase_Exception_AccessDenied('User object required to check grants');
         }
@@ -3076,8 +3130,12 @@ abstract class Tinebase_Controller_Record_Abstract
             default => throw new Tinebase_Exception_UnexpectedValue('Unknown action: ' . $_action),
         };
         foreach ($_filter->getAclFilters() as $aclFilter) {
-            if ($aclFilter instanceof Tinebase_Model_Filter_DelegatedAclDynamic) {
-                // the grants for the action are defined by the controllers of the delegate models
+            if (
+                $aclFilter instanceof Tinebase_Model_Filter_DelegatedAclDynamic
+                || $aclFilter instanceof Tinebase_Model_Filter_DelegatedAcl
+            ) {
+                // the grants for the action are defined by the controllers of the delegate models (also at the end
+                // of a chain of delegations)
                 $aclFilter->setAclAction($_action);
             }
         }

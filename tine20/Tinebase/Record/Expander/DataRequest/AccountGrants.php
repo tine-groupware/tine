@@ -37,7 +37,8 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
     {
         $func = function (Tinebase_Record_Interface $record, callable $func) {
             $mc = $record::getConfiguration();
-            if ($mc->delegateAclField) {
+            // a record without delegate of a model with container fallback has the grants of its container
+            if ($mc->isAclDelegated($record)) {
                 if (empty($delegateRecord = $record->{$mc->delegateAclField})) {
                     // the delegate is gone, e.g. another request deleted the record after this request read it, and
                     // then its delegate was read: the record gets no grants, and the other records of a search keep
@@ -99,9 +100,9 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
                     $containerId = (string)$record->getId();
                 } else {
                     // empty for a record whose delegate is gone (null as array offset is deprecated since PHP 8.5)
-                    $containerId = (string)$record->getIdFromProperty(
-                        $delAclFld ?: $this->parentMC->getContainerProperty()
-                    );
+                    $containerId = (string)$record->getIdFromProperty($this->parentMC->isAclDelegated($record)
+                        ? $delAclFld
+                        : $this->parentMC->getContainerProperty());
                 }
                 if (!isset(static::$_containerCache[$containerId])) {
                     static::$_containerCache[$containerId] = $func($record, $func);

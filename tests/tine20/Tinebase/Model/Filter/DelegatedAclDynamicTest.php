@@ -13,6 +13,7 @@
 declare(strict_types=1);
 
 use Tinebase_Model_Filter_DelegatedAclDynamicTestRecord as TestRecord;
+use Tinebase_Model_Filter_DelegatedAclDynamicTestChild as TestChild;
 use Tinebase_Controller_Record_Abstract as RecordController;
 use HumanResources_Model_DivisionGrants as DivisionGrants;
 
@@ -42,7 +43,15 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
             [SQL_TABLE_PREFIX . 'addressbook']
         );
         $db->query('CREATE TEMPORARY TABLE ' . $table . ' (`id` varchar(40) NOT NULL, ' .
-            '`holder_model` varchar(255) DEFAULT NULL, `holder_id` varchar(40) DEFAULT NULL, PRIMARY KEY (`id`))' .
+            '`holder_model` varchar(255) DEFAULT NULL, `holder_id` varchar(40) DEFAULT NULL, ' .
+            // is_deleted: the join of a nested delegation (Tinebase_Model_Filter_DelegatedAcl) checks it
+            '`container_id` varchar(40) DEFAULT NULL, `is_deleted` tinyint(1) NOT NULL DEFAULT 0, ' .
+            'PRIMARY KEY (`id`))' .
+            ($collation ? ' COLLATE ' . $collation : ''));
+        $childTable = $db->quoteIdentifier(SQL_TABLE_PREFIX . TestChild::TABLE_NAME);
+        $db->query('DROP TEMPORARY TABLE IF EXISTS ' . $childTable);
+        $db->query('CREATE TEMPORARY TABLE ' . $childTable . ' (`id` varchar(40) NOT NULL, ' .
+            '`record_id` varchar(40) DEFAULT NULL, `name` varchar(255) DEFAULT NULL, PRIMARY KEY (`id`))' .
             ($collation ? ' COLLATE ' . $collation : ''));
 
         $this->_ctrl = Tinebase_Controller_Filter_DelegatedAclDynamicTestRecord::getInstance();
@@ -53,7 +62,10 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
         $db = Tinebase_Core::getDb();
         $db->query('DROP TEMPORARY TABLE IF EXISTS ' .
             $db->quoteIdentifier(SQL_TABLE_PREFIX . TestRecord::TABLE_NAME));
+        $db->query('DROP TEMPORARY TABLE IF EXISTS ' .
+            $db->quoteIdentifier(SQL_TABLE_PREFIX . TestChild::TABLE_NAME));
         Tinebase_Controller_Filter_DelegatedAclDynamicTestRecord::destroyInstance();
+        Tinebase_Controller_Filter_DelegatedAclDynamicTestChild::destroyInstance();
 
         parent::tearDown();
     }
@@ -107,6 +119,34 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
             $this->_records[$name] = $this->_ctrl->create(new TestRecord([
                 TestRecord::FLD_HOLDER_MODEL => HumanResources_Model_Employee::class,
                 TestRecord::FLD_HOLDER_ID => $employee->getId(),
+            ]));
+        }
+    }
+
+    /**
+     * creates test records without holder (container fallback) in folders with different grants of sclever:
+     *
+     * - folderRead: read grant on the folder
+     * - folderEdit: read + edit grant on the folder
+     * - folderNone: no grant
+     */
+    protected function _createFolderRecords(): void
+    {
+        $grantsData = [
+            'folderRead' => [Tinebase_Model_Grants::GRANT_READ],
+            'folderEdit' => [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_EDIT],
+            'folderNone' => [],
+        ];
+        foreach ($grantsData as $name => $grants) {
+            $container = $this->_getTestContainer(
+                Tinebase_Config::APP_NAME,
+                TestRecord::class,
+                true,
+                $name . Tinebase_Record_Abstract::generateUID(8)
+            );
+            $this->_setScleverGrants($container, $grants);
+            $this->_records[$name] = $this->_ctrl->create(new TestRecord([
+                TestRecord::FLD_CONTAINER_ID => $container->getId(),
             ]));
         }
     }
@@ -274,6 +314,149 @@ class Tinebase_Model_Filter_DelegatedAclDynamicTest extends TestCase
             $this->_getNames($this->_ctrl->search($filter, null, false, true)),
             'the contact id must not match, it is no employee'
         );
+    }
+
+    /**
+     * a model with a container and a dynamic delegate acl field: a record without holder has the grants of its
+     * folder, a record with holder the grants of the holder (and no folder)
+     */
+    public function testRecordsWithoutDelegateHaveTheGrantsOfTheirContainer()
+    {
+        $this->_createTestRecords();
+        $this->_createFolderRecords();
+        $this->assertEmpty($this->_records['contactRead']->{TestRecord::FLD_CONTAINER_ID}, 'a holder, no folder');
+
+        $this->assertCount(9, $this->_ctrl->search(null, null, false, true), 'test user should see all records');
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+
+        $this->assertSame(
+            ['contactEdit', 'contactRead', 'employeeOwn', 'employeeRead', 'folderEdit', 'folderRead'],
+            $this->_getNames($this->_ctrl->search(null, null, false, true))
+        );
+        $this->assertSame(
+            ['contactEdit', 'folderEdit'],
+            $this->_getNames($this->_ctrl->search(null, null, false, true, RecordController::ACTION_UPDATE))
+        );
+        $this->assertSame(
+            6,
+            $this->_ctrl->searchCount(Tinebase_Model_Filter_FilterGroup::getFilterForModel(TestRecord::class, []))
+        );
+
+        $id = $this->_records['folderRead']->getId();
+        $this->assertSame($id, $this->_ctrl->get($id)->getId());
+        try {
+            $this->_ctrl->get($this->_records['folderNone']->getId());
+            $this->fail('sclever must not get folderNone');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+        $this->assertTrue(
+            $this->_ctrl->checkGrant($this->_records['folderEdit'], RecordController::ACTION_UPDATE, false)
+        );
+        $this->assertFalse(
+            $this->_ctrl->checkGrant($this->_records['folderRead'], RecordController::ACTION_UPDATE, false)
+        );
+        $this->assertFalse(
+            $this->_ctrl->checkGrant(new TestRecord([], true), RecordController::ACTION_GET, false),
+            'neither holder nor folder'
+        );
+
+        // the account grants come from the folder or the holder
+        Tinebase_Record_Expander_DataRequest_AccountGrants::clearCache();
+        $records = new Tinebase_Record_RecordSet(TestRecord::class, [
+            $this->_records['folderRead'],
+            $this->_records['folderEdit'],
+            $this->_records['contactEdit'],
+        ]);
+        (new Tinebase_Record_Expander(TestRecord::class, [
+            Tinebase_Record_Expander::EXPANDER_PROPERTY_CLASSES => [
+                Tinebase_Record_Expander::PROPERTY_CLASS_ACCOUNT_GRANTS => [],
+            ],
+        ]))->expand($records);
+        Tinebase_Record_Expander_DataRequest_AccountGrants::clearCache();
+        foreach (['folderRead' => false, 'folderEdit' => true, 'contactEdit' => true] as $name => $edit) {
+            $grants = $records->getById($this->_records[$name]->getId())->{TestRecord::FLD_ACCOUNT_GRANTS};
+            $this->assertTrue((bool)$grants->{Tinebase_Model_Grants::GRANT_READ}, $name);
+            $this->assertSame($edit, (bool)$grants->{Tinebase_Model_Grants::GRANT_EDIT}, $name);
+        }
+    }
+
+    /**
+     * a model delegating its acl to a model with a dynamic delegate acl field (nested delegation): a child has the
+     * acl of the holder or of the folder of its record
+     */
+    public function testNestedDelegationToADynamicDelegate()
+    {
+        $this->_createTestRecords();
+        $this->_createFolderRecords();
+        $childCtrl = Tinebase_Controller_Filter_DelegatedAclDynamicTestChild::getInstance();
+        $children = [];
+        foreach ($this->_records as $name => $record) {
+            $children[$name] = $childCtrl->create(new TestChild([
+                TestChild::FLD_RECORD_ID => $record->getId(),
+                TestChild::FLD_NAME => $name,
+            ]));
+        }
+        $childNames = function (array $ids) use ($children): array {
+            $names = array_keys(array_filter($children, fn($child) => in_array($child->getId(), $ids)));
+            sort($names);
+            return $names;
+        };
+
+        $this->assertCount(9, $childCtrl->search(null, null, false, true), 'test user should see all children');
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+
+        $this->assertSame(
+            ['contactEdit', 'contactRead', 'employeeOwn', 'employeeRead', 'folderEdit', 'folderRead'],
+            $childNames($childCtrl->search(null, null, false, true))
+        );
+        $this->assertSame(
+            ['contactEdit', 'folderEdit'],
+            $childNames($childCtrl->search(null, null, false, true, RecordController::ACTION_UPDATE))
+        );
+
+        $id = $children['folderRead']->getId();
+        $this->assertSame($id, $childCtrl->get($id)->getId());
+        foreach (['contactNone', 'folderNone'] as $name) {
+            try {
+                $childCtrl->get($children[$name]->getId());
+                $this->fail('sclever must not get the child of ' . $name);
+            } catch (Tinebase_Exception_AccessDenied) {
+            }
+        }
+    }
+
+    /**
+     * getMultiple applies the delegated acl - of the holders, of the folders (container fallback) and of the records
+     * of the children (nested delegation), not only the container ids of the user
+     */
+    public function testGetMultipleAppliesDelegatedAcl()
+    {
+        $this->_createTestRecords();
+        $this->_createFolderRecords();
+        $childCtrl = Tinebase_Controller_Filter_DelegatedAclDynamicTestChild::getInstance();
+        $childIds = [];
+        foreach ($this->_records as $name => $record) {
+            $childIds[$name] = $childCtrl->create(new TestChild([
+                TestChild::FLD_RECORD_ID => $record->getId(),
+                TestChild::FLD_NAME => $name,
+            ]))->getId();
+        }
+        $ids = array_map(fn($record) => $record->getId(), $this->_records);
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+
+        $visible = ['contactEdit', 'contactRead', 'employeeOwn', 'employeeRead', 'folderEdit', 'folderRead'];
+        $this->assertSame($visible, $this->_getNames($this->_ctrl->getMultiple(array_values($ids))->getArrayOfIds()));
+        $children = array_keys(array_intersect(
+            $childIds,
+            $childCtrl->getMultiple(array_values($childIds))->getArrayOfIds()
+        ));
+        sort($children);
+        $this->assertSame($visible, $children);
+        $this->assertCount(9, $this->_ctrl->getMultiple(array_values($ids), true), 'ignoreACL: all records');
+        $this->assertCount(0, $this->_ctrl->getMultiple([$ids['contactNone'], $ids['folderNone']]));
     }
 
     public function testDelegateModelNotAvailable()
