@@ -32,6 +32,8 @@ use Tinebase_ModelConfiguration_Const as TMCC;
  */
 trait EventManager_Export_RegistrationListTrait
 {
+    use Tinebase_Export_RowsTrait;
+
     /** @var EventManager_Model_Event|null */
     protected $_exportEvent = null;
 
@@ -42,25 +44,10 @@ trait EventManager_Export_RegistrationListTrait
     {
         $this->_exportEvent = $this->_getExportEvent();
         $rows = $this->_getRegistrationListRows($this->_exportEvent);
+        $this->_writeRows($rows, true);
 
-        $this->_currentRowType = self::ROW_TYPE_GENERIC_HEADER;
-        $this->_writeRegistrationListRow(array_shift($rows));
-
-        $this->_currentRowType = self::ROW_TYPE_RECORD;
-        foreach ($rows as $row) {
-            $this->_writeRegistrationListRow($row);
-        }
-
-        $this->_onAfterExportRecords(['totalcount' => count($rows), 'results' => []]);
-    }
-
-    protected function _writeRegistrationListRow(array $row): void
-    {
-        $this->_startRow();
-        foreach ($row as $value) {
-            $this->_writeValue($value);
-        }
-        $this->_endRow();
+        // without the header
+        $this->_onAfterExportRecords(['totalcount' => count($rows) - 1, 'results' => []]);
     }
 
     /**
@@ -68,14 +55,12 @@ trait EventManager_Export_RegistrationListTrait
      */
     protected function _getExportEvent(): EventManager_Model_Event
     {
-        $events = $this->_controller->search($this->_filter);
-        if ($events->count() !== 1) {
-            throw new Tinebase_Exception_SystemGeneric(
-                $this->_translate->_('The participant list can only be exported for exactly one event.')
-            );
-        }
+        $event = $this->_getSingleRecordOfFilter(
+            $this->_controller,
+            $this->_translate->_('The participant list can only be exported for exactly one event.')
+        );
         // with the localized names (for the file name)
-        return $this->_controller->get($events->getFirstRecord()->getId());
+        return $this->_controller->get($event->getId());
     }
 
     /**
@@ -406,11 +391,10 @@ trait EventManager_Export_RegistrationListTrait
             return parent::getDownloadFilename($_appName, $_format);
         }
 
-        $name = $this->_translate->_('Participants') . '_' . $this->_getEventName($this->_exportEvent);
-        $name = trim(preg_replace('/[^\p{L}\p{N}.-]+/u', '_', $name), '_');
-        // csv: the format is newCsv
-        $format = strtolower(preg_replace('/^new/', '', (string)($_format ?: $this->getFormat())));
-        return $name . '.' . $format;
+        return $this->_getRowsDownloadFilename(
+            $this->_translate->_('Participants') . '_' . $this->_getEventName($this->_exportEvent),
+            $_format
+        );
     }
 
     /**

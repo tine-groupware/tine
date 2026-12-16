@@ -12,6 +12,7 @@
 
 declare(strict_types=1);
 
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -80,6 +81,18 @@ class EventManager_Export_RegistrationListTest extends TestCase
         self::assertSame(DataType::TYPE_STRING, $cell->getDataType());
         self::assertSame('=1+1', $cell->getValue());
         self::assertTrue($sheet->getStyle('A1')->getFont()->getBold());
+        // the layout of Tinebase_Export_SpreadsheetRowsTrait: header fixed, auto filter over all rows
+        self::assertSame('A2', $sheet->getFreezePane());
+        self::assertSame('A1:' . $sheet->getHighestColumn() . count($rows), $sheet->getAutoFilter()->getRange());
+        // columns as wide as their longest value (header included), at least 8 and at most 60 characters, plus 2
+        $width = fn(string $label) => $sheet->getColumnDimension(
+            Coordinate::stringFromColumnIndex(array_search($label, $rows[0], true) + 1)
+        )->getWidth();
+        self::assertEquals(8 + 2, $width('Bus'));
+        self::assertEquals(mb_strlen('Food: Allergies') + 2, $width('Food: Allergies'));
+        // the long description of Albers
+        self::assertEquals(60 + 2, $width(Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME)
+            ->_('Description')));
 
         self::assertStringEndsWith('.xlsx', $export->getDownloadFilename('EventManager', 'xlsx'));
     }
@@ -207,7 +220,7 @@ class EventManager_Export_RegistrationListTest extends TestCase
         $registrationController->create($this->_getRegistration($eventId, 'Albers', [
             $this->_getCheckboxBooking($bus, false),
             $this->_getCheckboxBooking($meat, true),
-        ]));
+        ], null, str_repeat('Arrives one day later, by train. ', 4)));
     }
 
     protected function _getEvent(string $name): EventManager_Model_Event
@@ -302,7 +315,8 @@ class EventManager_Export_RegistrationListTest extends TestCase
         string $eventId,
         string $familyName,
         array $bookedOptions,
-        ?string $registrantEmail = null
+        ?string $registrantEmail = null,
+        string $description = ''
     ): EventManager_Model_Registration {
         $contactController = Addressbook_Controller_Contact::getInstance();
         $participant = $contactController->create(new Addressbook_Model_Contact([
@@ -325,6 +339,7 @@ class EventManager_Export_RegistrationListTest extends TestCase
                 EventManager_Model_Registration::FLD_REGISTRANT         => $registrant,
                 EventManager_Model_Registration::FLD_BOOKED_OPTIONS     => $bookedOptions,
                 EventManager_Model_Registration::FLD_REGISTRATION_DATE  => new Tinebase_DateTime('2026-03-01'),
+                EventManager_Model_Registration::FLD_DESCRIPTION        => $description,
             ]
         ), true);
     }
