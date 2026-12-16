@@ -697,6 +697,24 @@ msgstr ""
 msgid "Legal guardian required"
 msgstr ""
 
+#, python-brace-format
+msgid "The virus scan has blocked your uploaded file \"{name}\". Please upload another file."
+msgstr ""
+
+#, python-brace-format
+msgid "Your uploaded file \"{name}\" is still being scanned for viruses. Please try again later."
+msgstr ""
+
+#, python-brace-format
+msgid "Your uploaded file \"{name}\" could not be loaded."
+msgstr ""
+
+msgid "The virus scan has blocked this file."
+msgstr ""
+
+msgid "The file is being scanned for viruses, please try again later."
+msgstr ""
+
 msgid "Could not download the file."
 msgstr ""
 

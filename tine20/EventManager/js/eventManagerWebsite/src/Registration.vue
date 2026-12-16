@@ -259,6 +259,9 @@
                           :accept="acceptedTypes"
                           :multiple="false"
                         >
+                        <div v-if="uploadNotices[option.id]" class="alert alert-warning upload-notice">
+                          {{ uploadNotices[option.id] }}
+                        </div>
                         <div v-if="uploadedFiles[option.id] && uploadedFiles[option.id].length > 0" class="uploaded-file-info">
                           <div class="file-label">
                             {{formatMessage('Uploaded file')}}:
@@ -388,6 +391,8 @@ const isOpenRegistrant = ref(true);
 const showRegisteredContactAlert = ref(false);
 const replies = ref({});
 const uploadedFiles = ref({});
+// option id => why the previously uploaded file of the registration can't be shown (e.g. quarantined by the virus scan)
+const uploadNotices = ref({});
 const validationErrors = ref([]);
 const isVerifyEmailRegistrant = ref(false);
 const isAlreadyRegistered = ref(false);
@@ -1017,6 +1022,7 @@ const initializeEventOptions = () => {
 
 const loadBookedOptions = async (registration) => {
   const bookedOptions = registration.booked_options || [];
+  uploadNotices.value = {};
 
   for(const bookedOption of bookedOptions) {
     const optionId = bookedOption.option?.id || bookedOption.option;
@@ -1038,6 +1044,8 @@ const loadBookedOptions = async (registration) => {
               await loadPreviouslyUploadedFile(optionId, sc.node_id, sc.file_name, registration.id);
             } catch (error) {
               console.error(`Failed to load file for option ${optionId}:`, error);
+              // the file isn't shown any more: the registrant is told why
+              uploadNotices.value[optionId] = getUploadNotice(error.reason, sc.file_name);
             }
           } else {
             replies.value[optionId] = sc.file_acknowledgement === true || sc.file_acknowledgement === 'true' ? 'true' : 'false';
@@ -1056,7 +1064,9 @@ const loadPreviouslyUploadedFile = async (optionId, nodeId, fileName, regId) => 
   });
   const response = await fetch(`/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`);
   if (!response.ok) {
-    throw new Error(`Failed to fetch file: ${response.statusText}`);
+    const error = new Error(`Failed to fetch file: ${response.status}`);
+    error.reason = await getRefusalReason(response);
+    throw error;
   }
   const blob = await response.blob();
   uploadedFiles.value[optionId] = [new File([blob], fileName, { type: blob.type })];
@@ -1521,6 +1531,8 @@ const handleFileChange = (event, optionId) => {
   const files = event.target.files;
   if (files.length > 0) {
     uploadedFiles.value[optionId] = files;
+    // a new file replaces the one that couldn't be shown
+    delete uploadNotices.value[optionId];
   } else {
     delete uploadedFiles.value[optionId];
   }
@@ -1548,11 +1560,44 @@ const download = (data, name, type) => {
   }, 200);
 };
 
+/**
+ * the reason of a file refused by the virus scan (answer of EventManager_Controller_Registration::publicApiGetFile()):
+ * 'quarantined', 'avscan_pending' - null for other refusals
+ */
+const getRefusalReason = async (response) => {
+  try {
+    const reason = (await response.json())?.reason;
+    return typeof reason === 'string' ? reason : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+/**
+ * why the previously uploaded file of the registration isn't shown
+ */
+const getUploadNotice = (reason, name) => {
+  switch (reason) {
+    case 'quarantined':
+      return formatMessage('The virus scan has blocked your uploaded file "{name}". Please upload another file.', { name });
+    case 'avscan_pending':
+      return formatMessage('Your uploaded file "{name}" is still being scanned for viruses. Please try again later.', { name });
+    default:
+      return formatMessage('Your uploaded file "{name}" could not be loaded.', { name });
+  }
+};
+
 const downloadFile = async (nodeId, name, type) => {
   const params = new URLSearchParams({ eventId: route.params.id });
   const res = await fetch(`/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`);
   if (!res.ok) {
-    showModal({ title: formatMessage('Error'), message: formatMessage('Could not download the file.'), type: 'error' });
+    const reason = await getRefusalReason(res);
+    const message = reason === 'quarantined'
+      ? formatMessage('The virus scan has blocked this file.')
+      : reason === 'avscan_pending'
+        ? formatMessage('The file is being scanned for viruses, please try again later.')
+        : formatMessage('Could not download the file.');
+    showModal({ title: formatMessage('Error'), message, type: 'error' });
     return;
   }
   download(await res.blob(), name, type);
@@ -2300,6 +2345,11 @@ input[type="date"] {
   font-weight: 600;
   margin-bottom: 1rem;
   margin-top: 1rem;
+}
+
+.upload-notice {
+  margin-top: 0.75rem;
+  margin-bottom: 0;
 }
 
 .uploaded-file-info {
