@@ -24,6 +24,6 @@ class EventManager_AllTests
 
     public static function estimatedRunTime()
     {
-        return 320;
+        return 190;
     }
 }
