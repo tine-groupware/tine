@@ -45,7 +45,9 @@
     - npm --prefix $TINE20ROOT/tests/e2etests/ install
     # wait for service to become ready
     - echo -n 'wait for signal_tine_ready ...'; while [ ! -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_tine_ready ]; do sleep 1; done; echo ' done'
-    # todo wait for 
+    # duration of the setup steps: the signal files of the job and its services (tine, webpack) in the order they were written
+    - for f in $(ls -tr ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_*); do echo "$(date -r $f +%H:%M:%S) $(basename $f)"; done
+    # todo wait for
     - if [ -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_wait_for_database_failed ]; then echo "waiting for database failed"; exit 1; fi
     - if [ -f ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_demo_data_install_failed ]; then echo "demo data install failed"; exit 1; fi
   script:
@@ -54,7 +56,9 @@
     - echo TEST_URL=${TEST_URL}
     - export TEST_ENVIROMENT=""
     - cd $TINE20ROOT/tests/e2etests
-    - npm test -- $JS_E2E_TEST_FILTER --reporters=default --reporters=jest-junit
+    # JS_E2E_TEST_SHARD (<index>/<count>, see js-e2e-tests-source): only the test files of this shard
+    # e2e-results.json: the durations of the test files for tests/e2etests/durations.json (scripts/updateDurations.cjs)
+    - npm test -- $JS_E2E_TEST_FILTER ${JS_E2E_TEST_SHARD:+--shard=$JS_E2E_TEST_SHARD --passWithNoTests} --json --outputFile=e2e-results.json --reporters=default --reporters=jest-junit
   after_script:
     - |
       export now=$(date +%s000);
@@ -73,6 +77,7 @@
       - ${CI_PROJECT_DIR}/tine20.log
       - ${CI_PROJECT_DIR}/phpunit-report.xml
       - ${CI_PROJECT_DIR}/tests/e2etests/screenshots/Error/
+      - ${CI_PROJECT_DIR}/tests/e2etests/e2e-results.json
     expire_in: 7 day
   interruptible: true
   rules:
@@ -94,6 +99,12 @@
     - if: $PIPELINE_TYPE =~ /release(,|$)/
 js-e2e-tests-source:
   extends: .js-e2e-tests-source
+  # shards: parallel jobs, each with its own tine (services) and a part of the test files, distributed by their
+  # duration (tests/e2etests/testSequencer.cjs, durations.json)
+  parallel: 2
+  variables:
+    JS_E2E_TEST_SHARD: "${CI_NODE_INDEX}/${CI_NODE_TOTAL}"
+    TEST_WORKER: "4"
   rules:
     - if: $JS_E2E_TESTS_SOURCE_TYPE != "sequential"
       when: never

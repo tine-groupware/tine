@@ -18,6 +18,8 @@ if ! tine20_await_db; then
 fi
 
 test_prepare_mail_db
+# the signal files without a waiting job only show the duration of the setup steps (written to the job log)
+touch ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_db_ready
 
 # setup tine enviroment
 touch ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/${CI_PROJECT_NAMESPACE}/tine20.log
@@ -31,6 +33,7 @@ tine20_install;
 if [ -f ${TINE20ROOT}/scripts/postInstallGitlab.sh ]; then
     ${TINE20ROOT}/scripts/postInstallGitlab.sh;
 fi;
+touch ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/signal_tine_installed
 
 # install demodata
 if [ -z "$TINE_DEMODATASET" ]; then
