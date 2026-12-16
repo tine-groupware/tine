@@ -4,7 +4,7 @@
  *
  * @package     CrewScheduling
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2017-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2017-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -33,6 +33,6 @@ class CrewScheduling_AllTests
 
     public static function estimatedRunTime()
     {
-        return 60;
+        return 65;
     }
 }

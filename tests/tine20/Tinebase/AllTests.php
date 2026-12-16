@@ -22,11 +22,25 @@ class Tinebase_AllTests
 {
     /**
      * suite
+     *
+     * @param int $part 0: all tests, 1 / 2: only that part (see estimatedRunTimeOfParts())
      */
-    public static function suite()
+    public static function suite(int $part = 0)
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Tinebase All Tests');
+        $name = 'Tine 2.0 Tinebase All Tests' . ($part ? ' (part ' . $part . ')' : '');
+        $suite = new \PHPUnit\Framework\TestSuite($name);
+        if (2 !== $part) {
+            self::_addPart1($suite);
+        }
+        if (1 !== $part) {
+            self::_addPart2($suite);
+        }
 
+        return $suite;
+    }
+
+    protected static function _addPart1(\PHPUnit\Framework\TestSuite $suite): void
+    {
         $suite->addTestSuite(Tinebase_ActionQueue_Test::class);
         $suite->addTestSuite(Tinebase_ActionQueue_Backend_RedisTest::class);
         $suite->addTestSuite(Tinebase_Auth_MFATest::class);
@@ -72,6 +86,10 @@ class Tinebase_AllTests
         $suite->addTestSuite(Tinebase_Server_AllTests::class);
         $suite->addTestSuite(Tinebase_LockTest::class);
         $suite->addTestSuite(Tinebase_License_BusinessEditionTest::class);
+    }
+
+    protected static function _addPart2(\PHPUnit\Framework\TestSuite $suite): void
+    {
         $suite->addTestSuite(Tinebase_Delegators_DelegateTest::class);
         $suite->addTestSuite(Tinebase_DaemonTest::class);
         $suite->addTestSuite(Tinebase_FullTextTest::class);
@@ -97,12 +115,22 @@ class Tinebase_AllTests
         $suite->addTest(Tinebase_Record_AllTests::suite());
         $suite->addTest(Tinebase_WebDav_AllTests::suite());
         //$suite->addTest(OpenDocument_AllTests::suite());
-
-        return $suite;
     }
 
     public static function estimatedRunTime()
     {
-        return 550;
+        return 700;
+    }
+
+    /**
+     * The Tinebase tests alone took longer than all tests of any other CI node (php-unit-all-tests-source-parallel),
+     * so AllTests.php runs the two parts as separate units, which can go to different nodes.
+     * The times are from the junit reports of main (2026-12), the branch with the most Tinebase tests.
+     *
+     * @return array<int, int> part => estimated run time in seconds
+     */
+    public static function estimatedRunTimeOfParts(): array
+    {
+        return [1 => 345, 2 => 355];
     }
 }
