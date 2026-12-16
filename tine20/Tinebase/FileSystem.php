@@ -93,6 +93,11 @@ class Tinebase_FileSystem implements
 
     protected $_indexingActive = false;
 
+    /**
+     * no content indexing in this process, whatever the config says (see suspendIndexing())
+     */
+    protected static bool $_indexingSuspended = false;
+
     protected $_previewActive = null;
 
     protected $_streamOptionsForNextOperation = array();
@@ -176,6 +181,10 @@ class Tinebase_FileSystem implements
 
     protected function _isFileIndexingActive(?Object $fsConfig = null): bool
     {
+        if (static::$_indexingSuspended) {
+            return false;
+        }
+
         if (!$fsConfig) {
             $fsConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::FILESYSTEM);
         }
@@ -198,6 +207,29 @@ class Tinebase_FileSystem implements
         return $result;
     }
     
+    /**
+     * suspends the content indexing of new / changed files in this process until the returned RAII is destroyed, also
+     * for a file system instance created or reset meanwhile (unlike a FILESYSTEM_INDEX_CONTENT config in memory, which
+     * Tinebase_Config::clearCache() drops). The scheduler task checkIndexing indexes the files later.
+     *
+     * @return Tinebase_RAII
+     */
+    public static function suspendIndexing(): Tinebase_RAII
+    {
+        $wasSuspended = static::$_indexingSuspended;
+        static::$_indexingSuspended = true;
+        if (null !== self::$_instance) {
+            self::$_instance->_indexingActive = false;
+        }
+
+        return new Tinebase_RAII(function () use ($wasSuspended): void {
+            static::$_indexingSuspended = $wasSuspended;
+            if (null !== self::$_instance) {
+                self::$_instance->_indexingActive = self::$_instance->_isFileIndexingActive();
+            }
+        });
+    }
+
     /**
      * the singleton pattern
      *
