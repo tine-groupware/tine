@@ -465,6 +465,9 @@ msgstr "Es gibt noch keine andere Frage mit einer Antwort."
 msgid "Delete condition"
 msgstr "Bedingung löschen"
 
+msgid "This value does not fit the question - the condition does not work."
+msgstr "Dieser Wert passt nicht zur Frage - die Bedingung funktioniert nicht."
+
 msgid "No options yet."
 msgstr "Noch keine Antwortmöglichkeiten."
 

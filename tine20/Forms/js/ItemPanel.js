@@ -11,7 +11,7 @@ import {
   translate, getItemTypes, getTypeName, renderKeyfield, getKeyfieldText, getText, setText, getAllowedFileTypes,
   openFilePreview
 } from './common'
-import { getOperators, ruleFits } from './rules'
+import { formatRuleValue, getOperators, getValueKind, parseRuleValue, ruleFits, usesValue } from './rules'
 import DDSortPlugin from 'ux/grid/DDSortPlugin'
 
 const MAX_INDENTATION = 5
@@ -184,7 +184,6 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     const itemEditor = localCombo({ lazyInit: false }, [])
     const operatorEditor = localCombo({ lazyInit: false }, [])
     const choiceEditor = localCombo({ lazyInit: false }, [])
-    const valueEditor = new Ext.form.TextField()
 
     const columns = [{
       id: 'item_id',
@@ -206,13 +205,15 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       id: 'answer',
       dataIndex: 'answer',
       header: translate('Answer'),
+      // the editor by the referenced question (cm.getCellEditor() below) - without 'editable' the grid never asks for it
+      editable: true,
       renderer: (value, meta, record) => {
         const refItem = this.formEditPanel.getItemData(record.get('item_id'))
         if (this.itemTypes[refItem?.type]?.hasChoices) {
           const choice = _.find(refItem.choices, { id: record.get('choice_id') })
           return Ext.util.Format.htmlEncode(choice ? getText(choice.label, this.getLang()) : '')
         }
-        return Ext.util.Format.htmlEncode(record.get('value') ?? '')
+        return usesValue(record.get('operator')) ? this.renderRuleValue(refItem, record.get('value')) : ''
       }
     }]
 
@@ -225,7 +226,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       const record = store.getAt(rowIndex)
       const refItem = this.formEditPanel.getItemData(record.get('item_id'))
       const refType = this.itemTypes[refItem?.type]
-      if (!refType || ['answered', 'not_answered'].includes(record.get('operator'))) {
+      if (!refType || !usesValue(record.get('operator'))) {
         return null
       }
       if (refType.hasChoices) {
@@ -234,7 +235,7 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       if (refType.valueField === 'value_bool') {
         return null
       }
-      return (this.valueGridEditor = this.valueGridEditor || new Ext.grid.GridEditor(valueEditor))
+      return this.getRuleValueEditor(getValueKind(refItem, this.itemTypes))
     }
 
     const grid = new Ext.grid.EditorGridPanel({
@@ -299,7 +300,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
             .map((choice) => [choice.id, getText(choice.label, this.getLang())]))
           e.record.data.answer = e.record.get('choice_id')
         } else {
-          e.record.data.answer = e.record.get('value')
+          // a stored value that doesn't fit: empty
+          e.record.data.answer = parseRuleValue(getValueKind(refItem, this.itemTypes), e.record.get('value')) ?? ''
         }
       }
     })
@@ -315,8 +317,11 @@ const ItemPanel = Ext.extend(Ext.Panel, {
         if (this.itemTypes[refItem?.type]?.hasChoices) {
           e.record.set('choice_id', e.value || null)
           e.record.set('value', null)
+        } else if (Ext.isEmpty(e.value) && Ext.isEmpty(e.originalValue)) {
+          // an empty field returns null but was opened with '': nothing entered, a value that doesn't fit is kept
+          return
         } else {
-          e.record.set('value', e.value === '' ? null : e.value)
+          e.record.set('value', formatRuleValue(getValueKind(refItem, this.itemTypes), e.value))
           e.record.set('choice_id', null)
         }
       }
@@ -324,6 +329,47 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       grid.getView().refresh()
     })
     return grid
+  },
+
+  /**
+   * the editor of the value of a condition: a number field for numbers, a date (and time) field for dates
+   */
+  getRuleValueEditor (kind) {
+    this.ruleValueEditors = this.ruleValueEditors || {}
+    if (!this.ruleValueEditors[kind]) {
+      const field = {
+        number: () => new Ext.form.NumberField({ allowDecimals: true, decimalPrecision: 10 }),
+        date: () => new Ext.form.DateField(),
+        datetime: () => new Ext.ux.form.DateTimeField()
+      }[kind]?.() || new Ext.form.TextField()
+      this.ruleValueEditors[kind] = new Ext.grid.GridEditor(field)
+    }
+    return this.ruleValueEditors[kind]
+  },
+
+  /**
+   * the value of a condition in the grid: dates in the format of the user - a value that doesn't fit the question
+   * (e.g. a date not as YYYY-MM-DD, saved before) is marked: "is" never matches, "is not" always does
+   */
+  renderRuleValue (refItem, value) {
+    if (value === null || value === undefined || value === '') {
+      return ''
+    }
+    const kind = getValueKind(refItem, this.itemTypes)
+    const parsed = parseRuleValue(kind, value)
+    if (parsed === null) {
+      return '<span class="forms-rule-value-invalid" style="color:#c00" ext:qtip="' +
+        Ext.util.Format.htmlEncode(translate('This value does not fit the question - the condition does not work.')) +
+        '">' + Ext.util.Format.htmlEncode(value) + '</span>'
+    }
+    if (kind === 'date') {
+      return Ext.util.Format.htmlEncode(Tine.Tinebase.common.dateRenderer.call({ format: ['medium'] }, parsed))
+    }
+    if (kind === 'datetime') {
+      return Ext.util.Format.htmlEncode(Tine.Tinebase.common.dateRenderer.call({ format: ['medium'] }, parsed) + ' ' +
+        Tine.Tinebase.common.timeRenderer.call({ format: ['short'] }, parsed))
+    }
+    return Ext.util.Format.htmlEncode(value)
   },
 
   // --- choices ---

@@ -464,6 +464,9 @@ msgstr "There is no other question with an answer yet."
 msgid "Delete condition"
 msgstr "Delete condition"
 
+msgid "This value does not fit the question - the condition does not work."
+msgstr "This value does not fit the question - the condition does not work."
+
 msgid "No options yet."
 msgstr "No options yet."
 
