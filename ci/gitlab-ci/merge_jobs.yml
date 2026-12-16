@@ -10,10 +10,13 @@
   before_script:
     - !reference [.lib, script]
     - cp $DOCKER_GIT_CONFIG ~/.gitconfig
-    - git_repo_clone_cached
+    # the repo of the merges, with all branches. "quiet": the fetches don't list all branches (~830 lines each)
+    - git_repo_clone_cached ${CI_BUILDS_DIR}/merge quiet
+    # the scripts of this branch (scripts/git: merge_helper.sh, repairMerge.php, merge drivers) in a dir that the merges
+    # don't switch to other branches. A local clone of the merge repo: no second fetch from gitlab
+    - git clone --quiet --branch "${CI_COMMIT_REF_NAME}" ${CI_BUILDS_DIR}/merge ${CI_PROJECT_DIR}
     - git config --global user.email "gitlabci@metaways.de"
     - git config --global user.name "gitlabci"
-    - git_repo_clone_cached ${CI_BUILDS_DIR}/merge
     - cd ${CI_BUILDS_DIR}/merge
     - git config merge.setupxml.name "merge setup.xml driver"
     - git config merge.setupxml.driver "${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge-setupxml-files %A %O %B"
