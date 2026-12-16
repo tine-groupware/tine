@@ -23,7 +23,8 @@ class Forms_Export_EvaluationCsv extends Forms_Export_AnswersCsv
 {
     protected function _writeFormRows(Forms_Model_Form $form, string $language): int
     {
-        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, $language);
+        // the generic words in the language of the export, the texts of the form in $language
+        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, $this->_getRequestedLanguage());
         $this->_writeRows($this->_getEvaluationRows($evaluation), true);
         return $evaluation['responses'];
     }

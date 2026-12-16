@@ -43,7 +43,7 @@ trait Forms_Export_SpreadsheetTrait
         $answers = $this->_startSheet($this->_spreadsheet->getActiveSheet(), $this->_translate->_('Answers'));
         $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate(
             $form,
-            $language,
+            $this->_getRequestedLanguage(),
             $this->_startAnswerRows($form, $language)
         );
         $this->_finishSheet($answers);

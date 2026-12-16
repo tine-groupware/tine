@@ -427,6 +427,51 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
     }
 
     /**
+     * the questions (of $itemIds) shown in the response: answered in it, or existing when it was sent or last changed
+     * and visible by their conditions (the current ones, with the answers of the response) - e.g. for the single
+     * checkboxes of the evaluation: not ticked = shown without an answer (a checkbox not ticked sends no answer)
+     *
+     * @param Tinebase_Record_RecordSet<Forms_Model_FormItem> $items all items of the form (with their rules)
+     * @param string[] $itemIds
+     * @return string[] the ids of the shown ones
+     */
+    public function getShownItemIds(
+        Tinebase_Record_RecordSet $items,
+        Forms_Model_FormResponse $response,
+        array $itemIds
+    ): array {
+        $answersByItem = [];
+        $answers = $response->{Forms_Model_FormResponse::FLD_ANSWERS};
+        foreach ($answers instanceof Tinebase_Record_RecordSet ? $answers : [] as $answer) {
+            $answersByItem[(string)$answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID)] = $answer;
+        }
+        // sent or last changed: a response changed after a question was added was edited with that question
+        $sent = $response->last_modified_time ?: $response->creation_time;
+
+        $visible = [];
+        $shown = [];
+        foreach ($itemIds as $itemId) {
+            $item = $items->getById($itemId);
+            if (!$item) {
+                continue;
+            }
+            if (isset($answersByItem[$itemId])) {
+                $shown[] = $itemId;
+                continue;
+            }
+            $created = $item->creation_time;
+            if ($created instanceof DateTime && $sent instanceof DateTime && $created > $sent) {
+                // added after the response was sent / last changed
+                continue;
+            }
+            if ($this->_isVisible($item, $items, $answersByItem, $visible)) {
+                $shown[] = $itemId;
+            }
+        }
+        return $shown;
+    }
+
+    /**
      * @param array<string, Forms_Model_Answer> $answersByItem
      * @param array<string, bool> $visible cache, false while it is computed (rules in a cycle: not visible)
      */

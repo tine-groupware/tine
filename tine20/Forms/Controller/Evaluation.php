@@ -146,10 +146,12 @@ class Forms_Controller_Evaluation
      * The responses are walked chunk by chunk (walkResponses()): per question only what its rows need is kept (the
      * counts, the numbers, the earliest and the latest date, the texts with their count), not the answers.
      *
-     * rows of an item: counts (label, count, percent of the answers of the item - of all responses for yes / no) or
-     * values (label, value, text: the value as text in the language)
+     * rows of an item: counts (label, count, percent of the answers of the item - of the responses that showed it for
+     * a single checkbox) or values (label, value, text: the value as text in the requested language)
      *
-     * @param string|null $language of the texts of the form, default: the default language
+     * @param string|null $language the requested language (e.g. of the user or the export): the generic words (yes /
+     *  no, minimum, ...) and the formats of numbers and dates in it, the texts of the form in it if the form has it,
+     *  else in the default language (the result's 'language')
      * @param (callable(Tinebase_Record_RecordSet<Forms_Model_FormResponse>): void)|null $onResponses gets each chunk
      *  of the responses with their answers too, e.g. for the rows of an export in the same pass
      * @param int|null $textLimit the texts of a text question: the most frequent ones, the others counted in one row
@@ -164,24 +166,45 @@ class Forms_Controller_Evaluation
         ?int $textLimit = null
     ): array {
         $form = Forms_Controller_Form::getInstance()->getCachedExpandedForm($form->getId());
+        // one language for the generic words (yes / no, minimum, deleted option, ...) and the formats of numbers and
+        // dates: the requested one - the texts of the form in the language it has (else its default language)
+        $wordLanguage = $this->_getWordLanguage($language);
         $language = Forms_Controller::getAvailableLanguage($language);
 
         $evaluated = [];
+        $checkboxIds = [];
         foreach ($this->_getSortedItems($form) as $item) {
             $kind = self::KINDS[(string)$item->{Forms_Model_FormItem::FLD_TYPE}] ?? null;
             if (null !== $kind) {
                 $evaluated[$item->getId()] = $this->_startItem($item, $kind);
+                if (self::KIND_YES_NO === $kind && !$evaluated[$item->getId()]['yesNo']) {
+                    $checkboxIds[] = $item->getId();
+                }
             }
         }
 
+        $items = $form->{Forms_Model_Form::FLD_ITEMS};
+        $responseController = Forms_Controller_FormResponse::getInstance();
         $responseCount = $this->walkResponses(
             $form,
-            function (Tinebase_Record_RecordSet $responses) use (&$evaluated, $onResponses): void {
+            function (Tinebase_Record_RecordSet $responses) use (
+                &$evaluated,
+                $onResponses,
+                $checkboxIds,
+                $items,
+                $responseController
+            ): void {
                 foreach ($responses as $response) {
                     foreach ($response->{Forms_Model_FormResponse::FLD_ANSWERS} as $answer) {
                         $itemId = $answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID);
                         if (isset($evaluated[$itemId]) && self::KIND_SECTION !== $evaluated[$itemId]['kind']) {
                             $this->_addAnswer($evaluated[$itemId], $answer);
+                        }
+                    }
+                    // single checkboxes: "No" only of the responses that showed it (not ticked sends no answer)
+                    if ($checkboxIds) {
+                        foreach ($responseController->getShownItemIds($items, $response, $checkboxIds) as $itemId) {
+                            ++$evaluated[$itemId]['shown'];
                         }
                     }
                 }
@@ -205,11 +228,12 @@ class Forms_Controller_Evaluation
                 ),
                 'answered'      => $state['answered'],
                 'rows'          => match ($state['kind']) {
-                    self::KIND_CHOICES  => $this->_evaluateChoices($state, $language),
-                    self::KIND_YES_NO   => $this->_evaluateYesNo($state, $responseCount, $language),
-                    self::KIND_NUMBER   => $this->_evaluateNumbers($state, $language),
-                    self::KIND_DATE     => $this->_evaluateDates($state, $language),
-                    self::KIND_TEXTS    => $this->_evaluateTexts($state, $textLimit, $language),
+                    self::KIND_CHOICES  => $this->_evaluateChoices($state, $language, $wordLanguage),
+                    self::KIND_YES_NO   => $this->_evaluateYesNo($state, $wordLanguage),
+                    self::KIND_NUMBER   => $this->_evaluateNumbers($state, $wordLanguage),
+                    self::KIND_DATE     => $this->_evaluateDates($state, $wordLanguage),
+                    // "other answers" is a generic word
+                    self::KIND_TEXTS    => $this->_evaluateTexts($state, $textLimit, $wordLanguage),
                     default             => [],
                 },
             ];
@@ -252,6 +276,8 @@ class Forms_Controller_Evaluation
             case self::KIND_YES_NO:
                 $state['yesNo'] = $state['type'] instanceof Forms_ItemType_Consent && $state['type']->isYesNo($item);
                 $state['yes'] = 0;
+                // single checkbox: the responses that showed it
+                $state['shown'] = 0;
                 break;
             case self::KIND_NUMBER:
                 $state['values'] = [];
@@ -333,7 +359,7 @@ class Forms_Controller_Evaluation
      * one row per option of the item in its order (also the options nobody chose), the answers with an option that
      * was deleted since in one row at the end
      */
-    protected function _evaluateChoices(array $state, string $language): array
+    protected function _evaluateChoices(array $state, string $language, string $wordLanguage): array
     {
         $rows = [];
         foreach ($state['choices'] as $choice) {
@@ -345,7 +371,7 @@ class Forms_Controller_Evaluation
         }
         if ($state['withDeletedChoice'] > 0) {
             $rows[] = $this->_countRow(
-                $this->_getTranslation($language)->_('Deleted option'),
+                $this->_getTranslation($wordLanguage)->_('Deleted option'),
                 $state['withDeletedChoice'],
                 $state['answered']
             );
@@ -355,9 +381,11 @@ class Forms_Controller_Evaluation
 
     /**
      * a consent with yes / no: the answers yes and no (of the answers of the question); a single checkbox (and a file
-     * to acknowledge): ticked / not ticked of all responses (not ticked = no answer)
+     * to acknowledge): ticked / not ticked of the responses that showed it (not ticked = shown without an answer, see
+     * Forms_Controller_FormResponse::getShownItemIds()) - responses in which a condition hid it or sent before it
+     * existed don't count
      */
-    protected function _evaluateYesNo(array $state, int $responseCount, string $language): array
+    protected function _evaluateYesNo(array $state, string $language): array
     {
         // generic words, translated by Tinebase (like Forms_ItemType_Consent::toText())
         $translation = Tinebase_Translation::getTranslation(Tinebase_Config::APP_NAME, new Zend_Locale($language));
@@ -368,9 +396,10 @@ class Forms_Controller_Evaluation
             ];
         }
         $ticked = $state['answered'];
+        $shown = max($state['shown'], $ticked);
         return [
-            $this->_countRow($translation->_('Yes'), $ticked, $responseCount),
-            $this->_countRow($translation->_('No'), max(0, $responseCount - $ticked), $responseCount),
+            $this->_countRow($translation->_('Yes'), $ticked, $shown),
+            $this->_countRow($translation->_('No'), $shown - $ticked, $shown),
         ];
     }
 
@@ -497,6 +526,18 @@ class Forms_Controller_Evaluation
         usort($items, fn($a, $b) => (int)$a->{Forms_Model_FormItem::FLD_SORTING}
             <=> (int)$b->{Forms_Model_FormItem::FLD_SORTING});
         return $items;
+    }
+
+    /**
+     * the language of the generic words and formats: the requested one if tine knows it as locale, else the default
+     * language of Forms
+     */
+    protected function _getWordLanguage(?string $language): string
+    {
+        if ($language && Zend_Locale::isLocale($language, true)) {
+            return $language;
+        }
+        return Forms_Controller::getDefaultLanguage();
     }
 
     /**

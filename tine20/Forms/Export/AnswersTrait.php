@@ -17,6 +17,11 @@ declare(strict_types=1);
  * chunk by chunk of the responses) and the evaluation of the answers (Forms_Controller_Evaluation) - the rows are built
  * here instead of iterating the forms of the filter
  *
+ * The answers show what each person answered: in the language of a response the texts at the time of answering (e.g.
+ * an option renamed since keeps its old text in the responses before), in other languages the current texts
+ * (Forms_Controller_FormResponse::getAnswerList()). The evaluation counts the options by their id, with their current
+ * texts.
+ *
  * @package     Forms
  * @subpackage  Export
  */
@@ -55,9 +60,16 @@ trait Forms_Export_AnswersTrait
      */
     protected function _getExportLanguage(): string
     {
-        return Forms_Controller::getAvailableLanguage(
-            $this->_locale instanceof Zend_Locale ? $this->_locale->getLanguage() : null
-        );
+        return Forms_Controller::getAvailableLanguage($this->_getRequestedLanguage());
+    }
+
+    /**
+     * the language of the export (its headers and generic words, also in the evaluation) - the texts of the form may be
+     * in another one (_getExportLanguage())
+     */
+    protected function _getRequestedLanguage(): ?string
+    {
+        return $this->_locale instanceof Zend_Locale ? $this->_locale->getLanguage() : null;
     }
 
     /**
