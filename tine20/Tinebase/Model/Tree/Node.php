@@ -53,6 +53,13 @@ class Tinebase_Model_Tree_Node extends Tinebase_Record_Abstract
     public const MODEL_NAME_PART = 'Tree_Node';
     public const TABLE_NAME = 'tree_nodes';
 
+    /** getDownloadBlocker(): the node is hidden by the virus scan (only its uploader sees it) */
+    public const DOWNLOAD_BLOCKER_HIDDEN = 'hidden';
+    /** getDownloadBlocker(): the content waits for the virus scan */
+    public const DOWNLOAD_BLOCKER_AV_SCAN_PENDING = 'avscan_pending';
+    /** getDownloadBlocker(): the virus scan found something */
+    public const DOWNLOAD_BLOCKER_QUARANTINED = 'quarantined';
+
     // forbidden in windows, @see #202420
     public const FILENAME_FORBIDDEN_CHARS_EXP = '/[\/\\\:*?"<>|]/';
 
@@ -765,6 +772,29 @@ class Tinebase_Model_Tree_Node extends Tinebase_Record_Abstract
     public function isContentBlockedByAvScan(): bool
     {
         return (int)$this->avscan_pending > Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE && !$this->_isUploader();
+    }
+
+    /**
+     * why the content of the node can't be downloaded because of the virus scan - in this order: hidden (to be
+     * answered like a node that doesn't exist), the scan pending, quarantined. null: it can be downloaded.
+     *
+     * One check for all downloads of nodes (Filemanager, the public routes of apps): each caller answers with its own
+     * exception or message.
+     *
+     * @return string|null one of the DOWNLOAD_BLOCKER_* constants
+     */
+    public function getDownloadBlocker(): ?string
+    {
+        if ($this->isHiddenByAvScan()) {
+            return self::DOWNLOAD_BLOCKER_HIDDEN;
+        }
+        if ($this->isContentBlockedByAvScan()) {
+            return self::DOWNLOAD_BLOCKER_AV_SCAN_PENDING;
+        }
+        if ($this->is_quarantined) {
+            return self::DOWNLOAD_BLOCKER_QUARANTINED;
+        }
+        return null;
     }
 
     protected function _isUploader(): bool

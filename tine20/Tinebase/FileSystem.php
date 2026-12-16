@@ -5689,4 +5689,29 @@ class Tinebase_FileSystem implements
 
         return $deleteCount;
     }
+
+    /**
+     * the content of a file node as download response (PSR-7, e.g. for the routes of apps): streamed from the file
+     * system (Tinebase_Server_Expressive emits it in chunks, not read into memory), the name as Content-Disposition
+     * (RFC 6266, Tinebase_Helper::getContentDisposition()) and never rendered by the browser on its own (nosniff).
+     * The caller checks the grants and the virus scan (Tinebase_Model_Tree_Node::getDownloadBlocker()).
+     *
+     * @param string $disposition inline, else attachment
+     * @throws Tinebase_Exception_NotFound the file can't be opened
+     */
+    public function getDownloadResponse(
+        Tinebase_Model_Tree_Node $node,
+        string $disposition = 'attachment'
+    ): \Laminas\Diactoros\Response {
+        $handle = $this->fopen($this->getPathOfNode($node, true), 'r', $node->revision);
+        if (false === $handle) {
+            throw new Tinebase_Exception_NotFound('Could not open file');
+        }
+        return new \Laminas\Diactoros\Response(new \Laminas\Diactoros\Stream($handle), 200, [
+            'Content-Type'              => $node->contenttype ?: Tinebase_Model_Tree_FileObject::DEFAULT_CONTENT_TYPE,
+            'Content-Length'            => (string)(int)($node->revision_size ?: $node->size),
+            'Content-Disposition'       => Tinebase_Helper::getContentDisposition((string)$node->name, $disposition),
+            'X-Content-Type-Options'    => 'nosniff',
+        ]);
+    }
 }

@@ -936,6 +936,45 @@ class Tinebase_FileSystemTest extends TestCase
         return $testPath;
     }
 
+    /**
+     * the download of a node: streamed with its name (RFC 6266) and nosniff - the virus scan blocks it (hidden for
+     * others than the uploader, pending, quarantined)
+     */
+    public function testDownloadResponseAndBlocker()
+    {
+        $path = $this->testCreateFile('Groß phpunit.txt', 'download content');
+        $node = $this->_controller->stat($path);
+
+        $this->assertNull($node->getDownloadBlocker());
+        $response = $this->_controller->getDownloadResponse($node);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('download content', (string)$response->getBody());
+        $this->assertSame((string)strlen('download content'), $response->getHeaderLine('Content-Length'));
+        $this->assertSame(
+            Tinebase_Helper::getContentDisposition('Groß phpunit.txt'),
+            $response->getHeaderLine('Content-Disposition')
+        );
+        $this->assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
+
+        $node->is_quarantined = 1;
+        $this->assertSame(Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_QUARANTINED, $node->getDownloadBlocker());
+        $node->is_quarantined = 0;
+        $node->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION;
+        $this->assertNull($node->getDownloadBlocker(), 'the uploader gets the content');
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        try {
+            $this->assertSame(
+                Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_AV_SCAN_PENDING,
+                $node->getDownloadBlocker()
+            );
+            $node->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE;
+            $this->assertSame(Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_HIDDEN, $node->getDownloadBlocker());
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+    }
+
     public function testModLogAndIndexContent()
     {
         // check for tika installation
