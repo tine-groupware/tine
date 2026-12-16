@@ -41,8 +41,26 @@ class RecordEditFieldTriggerPlugin extends FieldTriggerPlugin {
 
         if (this.isReadOnly()) {
             this.setVisible(!!this.field.selectedRecord);
-            this.setTriggerClass('action_preview');
+            // the dialog edits the record itself (e.g. the contract of a booked document): edit icon, view icon only
+            // without edit grant or for a local copy (the dialog is read only then)
+            this.setTriggerClass(this.opensEditable() ? 'action_edit' : 'action_preview');
         }
+    }
+
+    /**
+     * the dialog of a read only field opens the record for editing: it's not a local copy, and the user has the edit
+     * grant (if the record knows its grants - otherwise the dialog decides)
+     *
+     * @return {Boolean}
+     */
+    opensEditable() {
+        const editDialogClass = Tine.widgets.dialog.EditDialog.getConstructor(this.field.recordClass);
+        const mode = this.editDialogMode ?? this.editDialogConfig?.mode ?? editDialogClass?.prototype.mode ?? '';
+        if (!editDialogClass || String(mode).match(/local/)) {
+            return false;
+        }
+        const grants = _.get(this.field.selectedRecord, this.field.recordClass.getMeta('grantsPath'));
+        return !_.isObject(grants) || !!(grants.editGrant || grants.adminGrant);
     }
 
     // allow to configure defaults from outside

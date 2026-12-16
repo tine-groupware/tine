@@ -5084,3 +5084,11 @@ msgstr "Scroll (arrows, mouse wheel, swipe)"
 
 msgid "Set as default"
 msgstr "Set as default"
+
+#, python-brace-format
+msgid "Open {recordName}"
+msgstr "Open {recordName}"
+
+#, python-brace-format
+msgid "Show in list of {recordsName}"
+msgstr "Show in list of {recordsName}"

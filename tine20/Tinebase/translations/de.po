@@ -5298,3 +5298,11 @@ msgstr "Bitte zuerst speichern."
 
 msgid "Set as default"
 msgstr "Als Standard festlegen"
+
+#, python-brace-format
+msgid "Open {recordName}"
+msgstr "{recordName} öffnen"
+
+#, python-brace-format
+msgid "Show in list of {recordsName}"
+msgstr "In der Liste der {recordsName} anzeigen"

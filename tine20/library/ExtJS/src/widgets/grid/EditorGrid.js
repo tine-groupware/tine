@@ -177,7 +177,13 @@ grid.on('validateedit', function(e) {
         });
 
         if(this.clicksToEdit === 1){
-            this.on("cellclick", this.onCellDblClick, this);
+            this.on("cellclick", function(g, row, col, e){
+                // the icon of a record field jumps to the record (Tine.widgets.grid.RendererManager.getRecordLink)
+                if(e && e.getTarget && e.getTarget("a.tine-record-link")){
+                    return;
+                }
+                this.onCellDblClick(g, row, col, e);
+            }, this);
         }else {
             var view = this.getView();
             if(this.clicksToEdit === 'auto' && view.mainBody){
@@ -226,7 +232,8 @@ grid.on('validateedit', function(e) {
 
     // private
     onAutoEditClick : function(e, t){
-        if(e.button !== 0){
+        // no edit: the icon of a record field jumps to the record (Tine.widgets.grid.RendererManager.getRecordLink)
+        if(e.button !== 0 || e.getTarget("a.tine-record-link")){
             return;
         }
         // like in the file managers of the desktop, only a click into the grid that has the focus edits: the click that

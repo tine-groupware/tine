@@ -15,6 +15,7 @@
 import waitFor from 'util/waitFor.es6';
 import {init as initBroadcastClient, isConnected as isBroadcastClientConnected} from './broadcastClient'
 import * as localforage from "localforage";
+import {init as initRecordLinks, showInList} from './widgets/grid/recordLink'
 
 var EventEmitter = require('events');
 
@@ -219,7 +220,11 @@ Tine.Tinebase.tineInit = {
             }
     
             const [recordClass, recordId] = Tine.Tinebase.common.findRecordFromTarget(target);
-            if (recordClass && recordId) {
+            if (recordClass && recordId && target.dom.dataset?.recordAction === 'list') {
+                // the icon of a record field whose default action is the list (Tine.widgets.grid.RendererManager.getRecordLink)
+                e.stopEvent();
+                showInList(recordClass, recordId).catch((error) => Tine.log.error('showInList failed', error));
+            } else if (recordClass && recordId) {
                 e.stopEvent();
                 const EditDialog = Tine.widgets.dialog.EditDialog.getConstructor(recordClass);
                 if (EditDialog?.openWindow) {
@@ -297,6 +302,9 @@ Tine.Tinebase.tineInit = {
                 }
             }
         }, this);
+
+        // the context menu of the record icons in grids (open / show in list)
+        initRecordLinks();
 
         Tine.clientVersion.assetHash = window.assetHash;
     },

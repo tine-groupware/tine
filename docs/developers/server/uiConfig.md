@@ -46,3 +46,58 @@ self::FLD_ACTIVE                    => [
                 ],
             ],
 ~~~
+
+Jump to the record of a record field
+------
+
+Grids and detail panels show an icon in front of the title of a record field (`self::TYPE_RECORD` /
+`self::TYPE_RECORDS`) that jumps to the record:
+
+* click: opens its edit dialog, or shows it in its list (see `recordLinkAction` below)
+* context menu: "Open <record>" or "Show in list of <records>" - the main screen of the model of the record, filtered
+  to it (filter "<record> is <title>", which every main screen of a model with an api has). The action of a click
+  comes first.
+
+The icon is the icon of the model of the record. A copy of a record (a model with `denormalizationOf`, e.g. the customer
+of a sales document) shows the icon of the original model and jumps to the original record.
+
+The icon is shown if the record can be opened on its own: it has an edit dialog and a json api (`get<Model>`) and is
+not a dependent record. In grids that edit their records, a click on the icon starts no editor. To switch the icon off
+for a field, set `recordLink` to `false`:
+
+~~~ php
+self::FLD_CATEGORY                  => [
+                self::LABEL                         => 'Category', // _('Category')
+                self::TYPE                          => self::TYPE_RECORD,
+                self::CONFIG                        => [
+                    self::APP_NAME                      => Sales_Config::APP_NAME,
+                    self::MODEL_NAME                    => Sales_Model_Document_Category::MODEL_NAME_PART,
+                ],
+                self::UI_CONFIG                     => [
+                    'recordLink'                        => false,
+                ],
+            ],
+~~~
+
+The action of a click is `recordLinkAction`: `edit` (default) or `list`. It is set in the `uiconfig` of the field, or
+in the `uiconfig` of the model of the record for all fields that point to it - the field wins:
+
+~~~ php
+// the model of the record: all fields that point to a contract show it in the list of contracts
+self::UI_CONFIG => [
+    'recordLinkAction' => 'list',
+],
+
+// a field: its click opens the contract
+self::FLD_CONTRACT_ID => [
+    ...
+    self::UI_CONFIG => [
+        'recordLinkAction' => 'edit',
+    ],
+],
+~~~
+
+The record picker of a field (edit dialog) gets an own button to open the selected record with `useEditPlugin`
+(`recordEditPluginConfig` for its options, e.g. `allowCreateNew`). On a read-only field (e.g. a booked document) the
+button still opens the record for editing (edit icon) - unless the dialog edits a local copy or the record says the
+user has no edit grant (view icon).

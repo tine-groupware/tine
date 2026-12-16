@@ -5084,3 +5084,11 @@ msgstr ""
 
 msgid "Set as default"
 msgstr ""
+
+#, python-brace-format
+msgid "Open {recordName}"
+msgstr ""
+
+#, python-brace-format
+msgid "Show in list of {recordsName}"
+msgstr ""
