@@ -272,6 +272,12 @@ msgstr "We have sent you a new link. Please check your emails."
 msgid "This type of file is not allowed."
 msgstr "This type of file is not allowed."
 
+msgid "Evaluation of the answers (CSV)"
+msgstr "Evaluation of the answers (CSV)"
+
+msgid "Per question of the form the number of answers, of each option, the numbers, dates and texts"
+msgstr "Per question of the form the number of answers, of each option, the numbers, dates and texts"
+
 msgid "Participant list with answers (CSV)"
 msgstr "Participant list with answers (CSV)"
 
@@ -283,6 +289,12 @@ msgstr "Participant list with answers (XLSX)"
 
 msgid "Export Events"
 msgstr "Export Events"
+
+msgid "The event has no form, there are no answers to evaluate."
+msgstr "The event has no form, there are no answers to evaluate."
+
+msgid "Evaluation"
+msgstr "Evaluation"
 
 msgid "The participant list can only be exported for exactly one event."
 msgstr "The participant list can only be exported for exactly one event."
@@ -351,6 +363,9 @@ msgstr "Search Participant"
 
 msgid "Search participant ..."
 msgstr "Search participant ..."
+
+msgid "The evaluation can only be shown with the app Forms. Please ask your administrator for the right to use it."
+msgstr "The evaluation can only be shown with the app Forms. Please ask your administrator for the right to use it."
 
 msgid "Multi-appointment"
 msgstr "Multi-appointment"

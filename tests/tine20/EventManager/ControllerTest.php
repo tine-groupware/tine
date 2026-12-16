@@ -1776,6 +1776,52 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * the tab "Evaluation" of the event dialog: the evaluation of the answers of the registrations of the event (like
+     * the evaluation of a form of Forms), with the read grant of the event
+     */
+    public function testEventEvaluation(): void
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $nobody = $this->_createTestUser();
+        $event = $this->_getEvent();
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder()->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+        $registrationController = EventManager_Controller_Registration::getInstance();
+        $registrationController->create($this->_getRegistration($event->getId(), [$this->_breakfastAnswer()]));
+        $registrationController->create($this->_getRegistration($event->getId(), [
+            $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Monday']),
+        ]));
+
+        $json = new EventManager_Frontend_Json();
+        $evaluation = $json->getEventEvaluation($event->getId());
+        self::assertSame(2, $evaluation['responses']);
+        $items = array_column($evaluation['items'], null, 'item_id');
+        $breakfast = array_values(array_filter(
+            $items[$this->_formIds['extras']]['rows'],
+            fn($row) => ($row['count'] ?? null) === 1
+        ));
+        self::assertCount(1, $breakfast, print_r($items[$this->_formIds['extras']], true));
+        self::assertSame(1, $items[$this->_formIds['arrival']]['answered']);
+
+        // an event without a form: nothing to evaluate
+        self::assertNull($json->getEventEvaluation(EventManager_Controller_Event::getInstance()
+            ->create($this->_getEvent())->getId()));
+
+        $originalUser = Tinebase_Core::getUser();
+        Tinebase_Core::setUser($nobody);
+        try {
+            $json->getEventEvaluation($event->getId());
+            self::fail('the evaluation must not be readable without a grant of the event');
+        } catch (Tinebase_Exception_AccessDenied) {
+            // expected
+        } finally {
+            Tinebase_Core::setUser($originalUser);
+        }
+    }
+
+    /**
      * update 20.6 keeps the access of before (every user with the run right of EventManager could do everything with
      * all events): the group of all users gets read, add, edit, delete and export on every event folder - added, or
      * merged into its grant - and the other grants are kept; also on the folders that the user who runs the update

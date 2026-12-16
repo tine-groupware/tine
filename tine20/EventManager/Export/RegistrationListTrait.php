@@ -343,6 +343,38 @@ trait EventManager_Export_RegistrationListTrait
     }
 
     /**
+     * the evaluation of the answers of the registrations as rows (Forms_Controller_Evaluation, like the evaluation in
+     * the exports of Forms): the header first - no rows: the event has no form
+     *
+     * @return array<int, array<int, string|int|float>>
+     */
+    protected function _getEvaluationRows(EventManager_Model_Event $event): array
+    {
+        $form = EventManager_Controller_Event::getInstance()->getForm($event->getId());
+        if (null === $form) {
+            return [];
+        }
+        $evaluationController = Forms_Controller_Evaluation::getInstance();
+        return $evaluationController->getRows(
+            // the generic words in the language of the export, the texts of the form in a language it has (as the
+            // exports of Forms)
+            $evaluationController->evaluate(
+                $form,
+                $this->_locale instanceof Zend_Locale ? $this->_locale->getLanguage() : null
+            ),
+            Tinebase_Translation::getTranslation(Forms_Config::APP_NAME, $this->_locale)
+        );
+    }
+
+    /**
+     * the first part of the name of the file
+     */
+    protected function _getDownloadFilenamePrefix(): string
+    {
+        return $this->_translate->_('Participants');
+    }
+
+    /**
      * e.g. Participants_Summer_camp_2026.csv
      */
     public function getDownloadFilename($_appName = null, $_format = null)
@@ -352,7 +384,7 @@ trait EventManager_Export_RegistrationListTrait
         }
 
         return $this->_getRowsDownloadFilename(
-            $this->_translate->_('Participants') . '_' . $this->_getEventName($this->_exportEvent),
+            $this->_getDownloadFilenamePrefix() . '_' . $this->_getEventName($this->_exportEvent),
             $_format
         );
     }

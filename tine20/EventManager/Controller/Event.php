@@ -160,6 +160,29 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract 
     }
 
     /**
+     * the evaluation of the answers of the registrations of the event (read grant of the event): per question of its
+     * form the count of each option, the numbers, dates and texts, like the evaluation of a form of the app Forms
+     * (Forms_Controller_Evaluation::evaluate()) - null: the event has no form
+     *
+     * @param string|null $language of the texts of the form, default: the language of the user
+     */
+    public function getFormEvaluation(string $eventId, ?string $language = null): ?array
+    {
+        // the read grant of the event (the event without its registrations)
+        $this->get($eventId, null, false);
+        $form = $this->getForm($eventId);
+        if (null === $form) {
+            return null;
+        }
+        // the most frequent texts of a text question (the client shows an overview, as Forms.getFormEvaluation)
+        return Forms_Controller_Evaluation::getInstance()->evaluate(
+            $form,
+            $language ?: Tinebase_Core::getLocale()->getLanguage(),
+            textLimit: Forms_Controller_Evaluation::TEXT_LIMIT
+        );
+    }
+
+    /**
      * booked / available places of the event; the registration (if given) goes to the waiting list when the event is
      * full or the registration deadline is over
      *

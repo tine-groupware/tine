@@ -36,6 +36,11 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
     initComponent: function () {
         this.app = Tine.Tinebase.appMgr.get('EventManager');
+        // the evaluation of the answers of the registrations (tab "Evaluation", the panel of the app Forms)
+        this.evaluationPanel = Ext.ComponentMgr.isRegistered('forms.evaluationpanel') ? Ext.ComponentMgr.create({
+            xtype: 'forms.evaluationpanel',
+            loadEvaluation: (eventId) => Tine.EventManager.getEventEvaluation(eventId)
+        }) : null;
         this.supr().initComponent.apply(this, arguments);
 
         this.rrulePanel = new Tine.Calendar.RrulePanel({
@@ -100,6 +105,14 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             this.templateAlert.setVisible(!this.isNewRecord() && !!this.record.get('is_template'));
         }
         this.toggleUnlimitedPlacesFields();
+
+        // the evaluation of the stored registrations (a new event has none), loaded when it is shown
+        if (this.evaluationPanel) {
+            this.evaluationPanel.setFormId(this.record.id && !this.record.phantom ? this.record.id : null);
+            if (this.evaluationPanel.isVisible()) {
+                this.evaluationPanel.load();
+            }
+        }
     },
 
     checkStates: function () {
@@ -551,6 +564,21 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                     }]
                 }
                 ]
+            }, {
+                title: this.app.i18n._('Evaluation'),
+                border: false,
+                frame: true,
+                layout: 'fit',
+                items: [this.evaluationPanel || {
+                    xtype: 'box',
+                    html: Ext.util.Format.htmlEncode(
+                        this.app.i18n._('The evaluation can only be shown with the app Forms. Please ask your administrator for the right to use it.')
+                    )
+                }],
+                listeners: {
+                    // the answers of the registrations as stored now
+                    activate: () => this.evaluationPanel?.load()
+                }
             }, {
                 title: this.app.i18n._('Multi-appointment'),
                 autoScroll: true,

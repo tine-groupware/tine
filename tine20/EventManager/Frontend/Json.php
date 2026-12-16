@@ -72,6 +72,22 @@ class EventManager_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         ));
     }
 
+    /**
+     * the evaluation of the answers of the registrations of an event (read grant of the event), like the evaluation
+     * of a form of the app Forms (tab "Evaluation" of the event dialog) - null: the event has no form
+     *
+     * @param string $eventId
+     * @param string $language of the texts of the form, default (null): the language of the user
+     * @return array
+     */
+    public function getEventEvaluation($eventId, $language = null)
+    {
+        return EventManager_Controller_Event::getInstance()->getFormEvaluation(
+            (string)$eventId,
+            null === $language ? null : (string)$language
+        );
+    }
+
     protected function _withoutFormsValidation(callable $fn)
     {
         $old = Forms_Controller_FormResponse::getInstance()->doValidation(false);

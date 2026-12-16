@@ -272,6 +272,12 @@ msgstr ""
 msgid "This type of file is not allowed."
 msgstr ""
 
+msgid "Evaluation of the answers (CSV)"
+msgstr ""
+
+msgid "Per question of the form the number of answers, of each option, the numbers, dates and texts"
+msgstr ""
+
 msgid "Participant list with answers (CSV)"
 msgstr ""
 
@@ -282,6 +288,12 @@ msgid "Participant list with answers (XLSX)"
 msgstr ""
 
 msgid "Export Events"
+msgstr ""
+
+msgid "The event has no form, there are no answers to evaluate."
+msgstr ""
+
+msgid "Evaluation"
 msgstr ""
 
 msgid "The participant list can only be exported for exactly one event."
@@ -350,6 +362,9 @@ msgid "Search Participant"
 msgstr ""
 
 msgid "Search participant ..."
+msgstr ""
+
+msgid "The evaluation can only be shown with the app Forms. Please ask your administrator for the right to use it."
 msgstr ""
 
 msgid "Multi-appointment"
