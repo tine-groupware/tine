@@ -200,6 +200,83 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
         $this->_prepareNotificationRecipients($_record);
         $this->_storeFiles($_record);
+        $this->_assertRulesFit($_record);
+    }
+
+    /**
+     * the conditions of the questions fit the questions they refer to, like the form editor offers them: a question of
+     * the same form that expects an answer, an operator of its type (Forms_Model_Rule::getOperators()), one of its
+     * options and a number for "at least" / "less than". A condition that doesn't fit would hide or show its question
+     * always (e.g. "chosen" for a question that became a short text).
+     *
+     * @param array<string, string[]> $storedChoiceIds id of a question => the ids of its stored options - for the
+     *  questions whose options are not sent (not changed)
+     * @throws Tinebase_Exception_SystemGeneric
+     */
+    protected function _assertRulesFit(Forms_Model_Form $form, array $storedChoiceIds = []): void
+    {
+        $items = [];
+        foreach ($form->{Forms_Model_Form::FLD_ITEMS} ?? [] as $item) {
+            $item = is_array($item) ? $item : $item->toArray();
+            if (!empty($item['id'])) {
+                $items[$item['id']] = $item;
+            }
+        }
+        foreach ($items as $item) {
+            foreach ($item[Forms_Model_FormItem::FLD_RULES] ?? [] as $rule) {
+                $rule = is_array($rule) ? $rule : $rule->toArray();
+                if (!$this->_ruleFits($rule, $items, $storedChoiceIds)) {
+                    $label = $item[Forms_Model_FormItem::FLD_LABEL] ?? null;
+                    throw new Tinebase_Exception_SystemGeneric(sprintf(
+                        Tinebase_Translation::getTranslation(Forms_Config::APP_NAME)->_(
+                            'A condition of the question "%s" does not fit the question it refers to.'
+                        ),
+                        is_array($label) && is_array(reset($label)) ? (string)(reset($label)['text'] ?? '')
+                            : Forms_Controller::getLocalizedText($label)
+                    ));
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array $rule data of Forms_Model_Rule
+     * @param array<string, array> $items id => data of the questions of the form
+     * @param array<string, string[]> $storedChoiceIds see _assertRulesFit()
+     */
+    protected function _ruleFits(array $rule, array $items, array $storedChoiceIds): bool
+    {
+        $refItem = $items[(string)($rule[Forms_Model_Rule::FLD_ITEM_ID] ?? '')] ?? null;
+        if (null === $refItem) {
+            return false;
+        }
+        try {
+            $type = Forms_ItemType_Abstract::getInstance((string)($refItem[Forms_Model_FormItem::FLD_TYPE] ?? ''));
+        } catch (Tinebase_Exception $e) {
+            return false;
+        }
+        $operator = $rule[Forms_Model_Rule::FLD_OPERATOR] ?? null;
+        $operator = is_array($operator) ? ($operator['id'] ?? null) : $operator;
+        if (!in_array($operator, Forms_Model_Rule::getOperators($type), true)) {
+            return false;
+        }
+        $choiceId = $rule[Forms_Model_Rule::FLD_CHOICE_ID] ?? null;
+        if (null !== $choiceId && '' !== $choiceId) {
+            $choices = $refItem[Forms_Model_FormItem::FLD_CHOICES] ?? null;
+            $choiceIds = null === $choices
+                ? ($storedChoiceIds[$refItem['id']] ?? [])
+                : array_filter(array_map(fn($choice) => is_array($choice) ? ($choice['id'] ?? null) : null, $choices));
+            if (!$type->hasChoices() || !in_array($choiceId, $choiceIds, true)) {
+                return false;
+            }
+        }
+        if (
+            in_array($operator, [Forms_Model_Rule::OPERATOR_GREATER_OR_EQUAL, Forms_Model_Rule::OPERATOR_LESS], true)
+            && !is_numeric($rule[Forms_Model_Rule::FLD_VALUE] ?? null)
+        ) {
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -336,6 +413,12 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
                         'value' => $oldItems->getArrayOfIds()],
                 ], _options: [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true])
             );
+
+        $storedChoiceIds = [];
+        foreach ($oldChoices as $choice) {
+            $storedChoiceIds[$choice->getIdFromProperty(Forms_Model_Choice::FLD_ITEM_ID)][] = $choice->getId();
+        }
+        $this->_assertRulesFit($_record, $storedChoiceIds);
 
         $removedItemIds = array_diff($oldItems->getArrayOfIds(), $newItemIds);
         $removedChoiceIds = [];

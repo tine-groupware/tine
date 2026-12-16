@@ -95,4 +95,27 @@ class Forms_Model_Rule extends Tinebase_Record_NewAbstract
      * @var Tinebase_ModelConfiguration
      */
     protected static $_configurationObject = null;
+
+    /**
+     * the operators of a condition to a question of this type, the same as in the form editor (getOperators() of
+     * rules.js) - none: the question expects no answer
+     *
+     * @return string[]
+     */
+    public static function getOperators(Forms_ItemType_Abstract $type): array
+    {
+        if (!$type->expectsAnswer()) {
+            return [];
+        }
+        if ($type->hasChoices() || Forms_Model_Answer::FLD_VALUE_BOOL === $type->getValueField()) {
+            return [self::OPERATOR_CHOSEN, self::OPERATOR_NOT_CHOSEN];
+        }
+        $operators = [self::OPERATOR_ANSWERED, self::OPERATOR_NOT_ANSWERED, self::OPERATOR_EQUALS,
+            self::OPERATOR_NOT_EQUALS];
+        if (Forms_Model_Answer::FLD_VALUE_NUMBER === $type->getValueField()) {
+            $operators[] = self::OPERATOR_GREATER_OR_EQUAL;
+            $operators[] = self::OPERATOR_LESS;
+        }
+        return $operators;
+    }
 }

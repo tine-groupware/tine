@@ -159,6 +159,10 @@ msgid "Latest"
 msgstr "Latest"
 
 #, python-format, php-format
+msgid "A condition of the question \"%s\" does not fit the question it refers to."
+msgstr "A condition of the question \"%s\" does not fit the question it refers to."
+
+#, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr "The question \"%s\" has answers and cannot be deleted."
 
@@ -199,6 +203,9 @@ msgstr "Uploads a file as the answer to a question of a public form"
 
 msgid "File of a question of a public form"
 msgstr "File of a question of a public form"
+
+msgid "The file could not be opened."
+msgstr "The file could not be opened."
 
 msgid "This form is closed."
 msgstr "This form is closed."
@@ -473,6 +480,12 @@ msgstr "Title"
 msgid "Description"
 msgstr "Description"
 
+msgid "Change type"
+msgstr "Change type"
+
+msgid "Conditions of other questions refer to this question and do not fit its new type. These conditions will be deleted. Continue?"
+msgstr "Conditions of other questions refer to this question and do not fit its new type. These conditions will be deleted. Continue?"
+
 msgid "Loading ..."
 msgstr "Loading ..."
 
@@ -518,9 +531,6 @@ msgstr "The form has no questions yet."
 
 msgid "Open file"
 msgstr "Open file"
-
-msgid "The file could not be opened."
-msgstr "The file could not be opened."
 
 msgid "Save answers"
 msgstr "Save answers"

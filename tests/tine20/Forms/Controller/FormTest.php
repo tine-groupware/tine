@@ -145,6 +145,70 @@ class Forms_Controller_FormTest extends TestCase
         );
     }
 
+    /**
+     * a condition refers to a question of the same form that expects an answer, with an operator of its type, one of
+     * its options and a number for "at least" / "less than" - otherwise the form isn't saved (the question would be
+     * hidden or shown always)
+     */
+    public function testConditionsMustFitTheQuestionTheyReferTo(): void
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $controller = Forms_Controller_Form::getInstance();
+        $form = $this->_getExpandedForm($this->_createForm()->getId());
+        $form->{Forms_Model_Form::FLD_ITEMS}->addRecord(new Forms_Model_FormItem([
+            Forms_Model_FormItem::FLD_TYPE      => Forms_Model_FormItem::TYPE_NUMBER,
+            Forms_Model_FormItem::FLD_SORTING   => 9,
+            Forms_Model_FormItem::FLD_LABEL     => [['language' => 'de', 'text' => 'Anzahl']],
+        ], true));
+        $form = $this->_getExpandedForm($controller->update($form)->getId());
+        $choiceItem = $this->_getItemByType($form, Forms_Model_FormItem::TYPE_SINGLE_CHOICE);
+        $numberItem = $this->_getItemByType($form, Forms_Model_FormItem::TYPE_NUMBER);
+        $sectionItem = $this->_getItemByType($form, Forms_Model_FormItem::TYPE_SECTION);
+        $textItemId = $this->_getItemByType($form, Forms_Model_FormItem::TYPE_SHORT_TEXT)->getId();
+        $yesId = $choiceItem->{Forms_Model_FormItem::FLD_CHOICES}->getFirstRecord()->getId();
+
+        $saveWithRule = function (array $rule, bool $sendChoices = true) use ($controller, $form, $textItemId) {
+            $form = $this->_getExpandedForm($form->getId());
+            $items = $form->{Forms_Model_Form::FLD_ITEMS};
+            $items->getById($textItemId)->{Forms_Model_FormItem::FLD_RULES} = [$rule];
+            if (!$sendChoices) {
+                // the options of the questions are not changed
+                foreach ($items as $item) {
+                    $item->{Forms_Model_FormItem::FLD_CHOICES} = null;
+                }
+            }
+            return $controller->update($form);
+        };
+
+        $notFitting = [
+            'unknown question'      => ['item_id' => Tinebase_Record_Abstract::generateUID(), 'operator' => 'chosen'],
+            'section'               => ['item_id' => $sectionItem->getId(), 'operator' => 'answered'],
+            'operator of a text'    => ['item_id' => $choiceItem->getId(), 'operator' => 'equals', 'value' => 'Ja'],
+            'option of another one' => ['item_id' => $choiceItem->getId(), 'operator' => 'chosen',
+                'choice_id' => Tinebase_Record_Abstract::generateUID()],
+            'option of a number'    => ['item_id' => $numberItem->getId(), 'operator' => 'equals',
+                'choice_id' => $yesId],
+            'not a number'          => ['item_id' => $numberItem->getId(), 'operator' => 'less', 'value' => 'ten'],
+            'chosen of a number'    => ['item_id' => $numberItem->getId(), 'operator' => 'chosen'],
+        ];
+        foreach ($notFitting as $label => $rule) {
+            try {
+                $saveWithRule($rule);
+                self::fail($label . ': condition accepted');
+            } catch (Tinebase_Exception_SystemGeneric $e) {
+                self::assertStringContainsString('Essenswünsche', $e->getMessage(), $label);
+            }
+        }
+
+        // fitting conditions - also to an option that is not sent (the options are not changed)
+        $saveWithRule(['item_id' => $numberItem->getId(), 'operator' => 'greater_or_equal', 'value' => '3']);
+        $saveWithRule(['item_id' => $choiceItem->getId(), 'operator' => 'chosen', 'choice_id' => $yesId], false);
+        $rule = $this->_getExpandedForm($form->getId())->{Forms_Model_Form::FLD_ITEMS}->getById($textItemId)
+            ->{Forms_Model_FormItem::FLD_RULES}->getFirstRecord();
+        self::assertSame($yesId, $rule->{Forms_Model_Rule::FLD_CHOICE_ID});
+    }
+
     public function testUpdateFormItemsAndChoices(): void
     {
         $form = $this->_getExpandedForm($this->_createForm()->getId());
