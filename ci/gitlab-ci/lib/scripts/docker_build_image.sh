@@ -4,6 +4,7 @@ docker_build_image_dev() {
     # cd ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20
     docker build \
         --target dev \
+        --build-arg BUILD_TARGET=dev \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
@@ -21,6 +22,7 @@ docker_build_image_test() {
     # cd ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20
     docker build \
         --target test \
+        --build-arg BUILD_TARGET=test \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
@@ -37,6 +39,7 @@ docker_build_image_built() {
     # cd ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20
     docker build \
         --target built \
+        --build-arg BUILD_TARGET=built \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
@@ -63,6 +66,7 @@ docker_build_image_built_test() {
     # cd ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20
     docker build \
         --target test-built \
+        --build-arg BUILD_TARGET=test-built \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
@@ -90,6 +94,7 @@ docker_build_image_packages() {
     # cd ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20
     docker build \
         --target packages \
+        --build-arg BUILD_TARGET=packages \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg APT_MIRROR=${APT_MIRROR} \
         --build-arg BUILT_IMAGE \
