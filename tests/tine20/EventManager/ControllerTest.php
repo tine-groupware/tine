@@ -4,7 +4,7 @@
  *
  * @package     EventManagers
  * @license     https://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2025-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Tonia Wulff <t.leuschel@metaways.de>
  *
  */
@@ -529,6 +529,59 @@ class EventManager_ControllerTest extends TestCase
             self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         } finally {
             $_GET = $oldGet;
+        }
+    }
+
+    /**
+     * the checks of the virus scan before a download, like the Filemanager: a quarantined file and a file whose scan is
+     * pending are refused, a new file hidden by the scan is not found - for a visitor of the public page who is not the
+     * uploader of the file
+     */
+    public function testPublicGetFileChecksTheVirusScan(): void
+    {
+        $event = $this->_getEvent();
+        EventManager_Controller_Event::getInstance()->create($event);
+        EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
+        $nodeId = $this->_getOptionNodeId(EventManager_Controller_Event::getInstance()->get($event->getId()));
+
+        // flags, status, the reason for the registration page (refusals of the virus scan)
+        $cases = [
+            'clean'         => [[], 200, null],
+            'quarantined'   => [['is_quarantined' => 1], 403, EventManager_Exception_AvScan::QUARANTINED],
+            'scan pending'  => [
+                ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION],
+                403,
+                EventManager_Exception_AvScan::PENDING,
+            ],
+            'new file hidden by the scan' => [
+                ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE],
+                404,
+                null,
+            ],
+        ];
+        $oldGet = $_GET;
+        $testUser = Tinebase_Core::getUser();
+        try {
+            $_GET = ['eventId' => $event->getId()];
+            foreach ($cases as $case => [$flags, $expectedStatus, $expectedReason]) {
+                $this->_setAvScanFlags($nodeId, $flags + ['is_quarantined' => 0, 'avscan_pending' => 0]);
+                // without a login: the route runs as the anonymous system user, not the uploader of the file
+                Tinebase_Core::unsetUser();
+                $response = EventManager_Controller_Registration::getInstance()->publicApiGetFile($nodeId);
+                Tinebase_Core::setUser($testUser);
+                $body = (string) $response->getBody();
+                self::assertSame($expectedStatus, $response->getStatusCode(), $case . ': ' . $body);
+                if (200 === $expectedStatus) {
+                    self::assertSame('test file content', $body, $case);
+                } else {
+                    self::assertStringNotContainsString('test file content', $body, $case);
+                    $data = json_decode($body, true);
+                    self::assertSame($expectedReason, is_array($data) ? ($data['reason'] ?? null) : null, $case);
+                }
+            }
+        } finally {
+            $_GET = $oldGet;
+            Tinebase_Core::setUser($testUser);
         }
     }
 
@@ -1247,6 +1300,25 @@ class EventManager_ControllerTest extends TestCase
     protected function _getNodePath(string $nodeId): string
     {
         return Tinebase_FileSystem::getInstance()->getPathOfNode($nodeId, true);
+    }
+
+    /**
+     * sets the flags of the virus scan of the current revision of the node (as the scan does)
+     *
+     * @param array<string, int> $flags
+     */
+    protected function _setAvScanFlags(string $nodeId, array $flags): void
+    {
+        $fs = Tinebase_FileSystem::getInstance();
+        $node = $fs->get($nodeId);
+        $db = Tinebase_Core::getDb();
+        $db->update(
+            SQL_TABLE_PREFIX . 'tree_filerevisions',
+            $flags,
+            $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $node->object_id) . ' AND '
+                . $db->quoteInto($db->quoteIdentifier('revision') . ' = ?', (int) $node->revision)
+        );
+        $fs->clearStatCache();
     }
 
     protected function _getDeregisteredName(): string
