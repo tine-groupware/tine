@@ -126,6 +126,11 @@ Tine.widgets.customfields.Field = Ext.extend(Ext.Panel, {
                     case 'integer':
                     case 'int':
                         fieldDef.xtype = 'numberfield';
+                        // with a length the input box is as wide as the digits it takes, not the whole column
+                        // content-box: padding and border of the theme come on top of the digits
+                        if (parseInt(def.length, 10) > 0 && !fieldDef.style) {
+                            fieldDef.style = `box-sizing: content-box; max-width: calc(${parseInt(def.length, 10)}ch + 2px);`;
+                        }
                         break;
                     case 'date':
                         fieldDef.xtype = 'datefield';
