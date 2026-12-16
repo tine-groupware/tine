@@ -130,6 +130,12 @@ docker_build_test:
     - if: $PIPELINE_TYPE =~ /build-test-images/
   timeout: 60m
   interruptible: false
+  # the apt downloads from the Ubuntu servers fail now and then (e.g. a 404 for a package of the index while their
+  # servers sync after a security update, or timeouts) - a second try a few minutes later usually passes
+  retry:
+    max: 1
+    when:
+      - script_failure
 
 docker_build_packages:
   extends: .abstract_jobs.docker
