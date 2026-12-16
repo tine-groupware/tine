@@ -377,6 +377,11 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                 self::LABEL                         => 'Unit Price', // _('Unit Price')
                 self::TYPE                          => self::TYPE_MONEY,
                 self::NULLABLE                      => true,
+                self::UI_CONFIG                     => [
+                    // not negative (EN 16931, BR-27): a deduction has a negative quantity
+                    // see Sales_Controller_DocumentPosition_Abstract::_checkUnitPrice()
+                    'allowNegative'                     => false,
+                ],
             ],
             self::FLD_POSITION_PRICE                 => [
                 self::LABEL                         => 'Total before Discount', // _('Total before Discount')
