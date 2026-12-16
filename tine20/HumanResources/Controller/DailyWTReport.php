@@ -6,7 +6,7 @@
  * @subpackage  Controller
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * @copyright   Copyright (c) 2018-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2018-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -1021,6 +1021,16 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
 
     public function calculateReportsForAccountId(string $accountId, string $date): void
     {
+        // Nothing to calculate for an account without employee (e.g. the timesheets of the demo data, which are
+        // created before the employees). Check that before switching to cronuser: every switch of the user recreates
+        // all model configurations (Tinebase_Core::setUser()). The backend counts without acl, like cronuser would.
+        $employeeFilter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_Employee::class, [
+            ['field' => 'account_id', 'operator' => 'equals', 'value' => $accountId],
+        ]);
+        if (0 === (int) HumanResources_Controller_Employee::getInstance()->getBackend()->searchCount($employeeFilter)) {
+            return;
+        }
+
         // Switch back explicitly instead of in the destructor of a Tinebase_RAII: when createSystemUser() has to
         // create cronuser, it throws and catches an exception while this frame is on the stack. Xdebug (develop mode)
         // keeps the local variables of the stack of an exception, so an RAII object here outlived its unset(): the
@@ -1033,11 +1043,7 @@ class HumanResources_Controller_DailyWTReport extends Tinebase_Controller_Record
 
         try {
             /** @var HumanResources_Model_Employee $employee */
-            $employee = HumanResources_Controller_Employee::getInstance()->search(
-                Tinebase_Model_Filter_FilterGroup::getFilterForModel(HumanResources_Model_Employee::class, [
-                    ['field' => 'account_id', 'operator' => 'equals', 'value' => $accountId],
-                ])
-            )->getFirstRecord();
+            $employee = HumanResources_Controller_Employee::getInstance()->search($employeeFilter)->getFirstRecord();
 
             if ($employee) {
                 $this->calculateReportsForEmployee($employee, new Tinebase_DateTime($date));
