@@ -413,9 +413,8 @@ abstract class Tinebase_Frontend_Http_Abstract extends Tinebase_Frontend_Abstrac
         header('X-Content-Type-Options: nosniff');
 
         if ($disposition) {
-            $headerLine = 'Content-Disposition: ' . $disposition . '; filename="' . $filename . '"';
-            $headerLine = str_replace(["\r\n", "\r", "\n"], '', $headerLine);
-            header($headerLine);
+            // the name as ascii and as UTF-8 (RFC 6266) - a raw UTF-8 name in filename="…" is garbled by some clients
+            header('Content-Disposition: ' . Tinebase_Helper::getContentDisposition((string)$filename, $disposition));
         }
         if (empty($contentType)) {
             $contentType = Tinebase_Model_Tree_FileObject::DEFAULT_CONTENT_TYPE;
