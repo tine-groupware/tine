@@ -5,7 +5,7 @@
  * @package     Sales
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Jonas Fischer <j.fischer@metaways.de>
- * @copyright   Copyright (c) 2011-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2011-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -264,44 +264,65 @@ class Sales_Setup_Initialize extends Setup_Initialize
 
     public static function initializeEDocumentVATEX(): void
     {
-        static::_importVatExData(json_decode(file_get_contents(__DIR__ . '/VATEX_1.json'), true), 'en');
-        static::_importVatExData(json_decode(file_get_contents(__DIR__ . '/VATEX_1_DE.json'), true), 'de');
+        static::_importVatExData([
+            'en' => json_decode(file_get_contents(__DIR__ . '/VATEX_1.json'), true),
+            'de' => json_decode(file_get_contents(__DIR__ . '/VATEX_1_DE.json'), true),
+        ]);
     }
 
-    protected static function _importVatExData(array $vatexData, string $lang): void
+    /**
+     * creates / updates each VATEX code once with the texts of all languages - not once per language: the update of
+     * an existing code (expand, diff, dependent records) cost more than its create
+     *
+     * @param array<string, array> $vatexDataByLang language => data of its code list file
+     */
+    protected static function _importVatExData(array $vatexDataByLang): void
     {
+        $rowsByCode = [];
+        foreach ($vatexDataByLang as $lang => $vatexData) {
+            foreach ($vatexData['daten'] as $row) {
+                $rowsByCode[$row[0]][$lang] = $row;
+            }
+        }
+        $offsets = [
+            Sales_Model_EDocument_VATEX::FLD_NAME => 1,
+            Sales_Model_EDocument_VATEX::FLD_DESCRIPTION => 2,
+            Sales_Model_EDocument_VATEX::FLD_REMARK => 3,
+        ];
+
         $vatexCtrl = Sales_Controller_EDocument_VATEX::getInstance();
-        foreach ($vatexData['daten'] as $row) {
-            if (null === ($vatex = $vatexCtrl->getByCode($row[0]))) {
-                $vatexCtrl->create(new Sales_Model_EDocument_VATEX([
-                    Sales_Model_EDocument_VATEX::FLD_CODE => $row[0],
-                    Sales_Model_EDocument_VATEX::FLD_NAME => [[
-                        Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE => $lang,
-                        Sales_Model_EDocument_VATEXLocalization::FLD_TEXT => $row[1],
-                    ]],
-                    Sales_Model_EDocument_VATEX::FLD_DESCRIPTION => [[
-                        Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE => $lang,
-                        Sales_Model_EDocument_VATEXLocalization::FLD_TEXT => $row[2],
-                    ]],
-                    Sales_Model_EDocument_VATEX::FLD_REMARK => array_merge([], $row[3] ? [[
-                        Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE => $lang,
-                        Sales_Model_EDocument_VATEXLocalization::FLD_TEXT => $row[3],
-                    ]] : []),
-                ]));
-            } else {
-                Tinebase_Record_Expander::expandRecord($vatex);
-                foreach ([
-                             Sales_Model_EDocument_VATEX::FLD_NAME => 1,
-                             Sales_Model_EDocument_VATEX::FLD_DESCRIPTION => 2,
-                             Sales_Model_EDocument_VATEX::FLD_REMARK => 3,
-                         ] as $property => $offset) {
-                    if (null === ($text = $vatex->{$property}->find(Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE, $lang))) {
-                        $vatex->{$property}->addRecord(new Sales_Model_EDocument_VATEXLocalization([
+        foreach ($rowsByCode as $code => $rowsByLang) {
+            if (null === ($vatex = $vatexCtrl->getByCode((string)$code))) {
+                $data = [Sales_Model_EDocument_VATEX::FLD_CODE => (string)$code];
+                foreach ($offsets as $property => $offset) {
+                    $data[$property] = [];
+                    foreach ($rowsByLang as $lang => $row) {
+                        // most codes have no remark
+                        if (Sales_Model_EDocument_VATEX::FLD_REMARK === $property && !$row[$offset]) {
+                            continue;
+                        }
+                        $data[$property][] = [
                             Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE => $lang,
                             Sales_Model_EDocument_VATEXLocalization::FLD_TEXT => $row[$offset],
-                        ], true));
-                    } else {
-                        $text->{Sales_Model_EDocument_VATEXLocalization::FLD_TEXT} = $row[$offset];
+                        ];
+                    }
+                }
+                $vatexCtrl->create(new Sales_Model_EDocument_VATEX($data));
+            } else {
+                Tinebase_Record_Expander::expandRecord($vatex);
+                foreach ($offsets as $property => $offset) {
+                    foreach ($rowsByLang as $lang => $row) {
+                        if (null === ($text = $vatex->{$property}->find(Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE, $lang))) {
+                            if (Sales_Model_EDocument_VATEX::FLD_REMARK === $property && !$row[$offset]) {
+                                continue;
+                            }
+                            $vatex->{$property}->addRecord(new Sales_Model_EDocument_VATEXLocalization([
+                                Sales_Model_EDocument_VATEXLocalization::FLD_LANGUAGE => $lang,
+                                Sales_Model_EDocument_VATEXLocalization::FLD_TEXT => $row[$offset],
+                            ], true));
+                        } else {
+                            $text->{Sales_Model_EDocument_VATEXLocalization::FLD_TEXT} = $row[$offset];
+                        }
                     }
                 }
                 $vatexCtrl->update($vatex);
