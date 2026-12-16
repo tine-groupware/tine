@@ -4,7 +4,7 @@
  * 
  * @package     Tinebase
  * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2008-2024 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2008-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -278,6 +278,34 @@ class Tinebase_ConfigTest extends TestCase
         } finally {
             unlink($confdfolder . '/config1.inc.php');
             unlink($confdfolder . '/config2.inc.php');
+        }
+    }
+
+    /**
+     * a conf.d file with a syntax error is skipped, the other files are still used
+     */
+    public function testComposeConfigDirSkipsFileWithSyntaxError()
+    {
+        $confdfolder = rtrim(Tinebase_Config::getInstance()->get(Tinebase_Config::CONFD_FOLDER), '/');
+        if (empty($confdfolder) || !is_dir($confdfolder) || !is_writable($confdfolder)) {
+            static::markTestSkipped('confd folder not defined or not a writeable folder');
+        }
+
+        // the files are composed in alphabetical order: the broken file comes first, the valid one is still used
+        $brokenFile = $confdfolder . '/configBroken.inc.php';
+        $validFile = $confdfolder . '/configValid.inc.php';
+        try {
+            // the closing bracket is missing
+            static::assertNotFalse(file_put_contents($brokenFile, "<?php\nreturn ['configBroken' => 'value',\n"));
+            static::assertNotFalse(file_put_contents($validFile, "<?php\nreturn ['configValid' => 'value'];\n"));
+            Tinebase_Config::getInstance()->clearCache();
+
+            $this->assertEquals('value', Tinebase_Config::getInstance()->get('configValid'));
+            $this->assertNull(Tinebase_Config::getInstance()->get('configBroken'));
+        } finally {
+            @unlink($brokenFile);
+            @unlink($validFile);
+            Tinebase_Config::getInstance()->clearCache();
         }
     }
 
