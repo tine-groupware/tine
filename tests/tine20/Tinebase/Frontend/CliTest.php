@@ -256,7 +256,15 @@ class Tinebase_Frontend_CliTest extends TestCase
         $this->_releaseDBLockIds[] = 'Tinebase_Frontend_Cli::triggerAsyncEvents::' . Tinebase_Core::getTinebaseId();
 
         ob_start();
-        $result = $this->_cli->triggerAsyncEvents($opts);
+        // Tinebase_Scheduler::run() stops after 90 seconds and picks the due tasks at random: a slow task (e.g.
+        // Tinebase_FileSystemCheckIndex sends every file not indexed yet to tika) leaves the others to the next run,
+        // like the next cron run
+        for ($run = 1; $run <= 3; ++$run) {
+            $result = $this->_cli->triggerAsyncEvents($opts);
+            if (0 !== $result || null === $scheduler->getBackend()->getDueTask()) {
+                break;
+            }
+        }
         ob_get_clean();
         static::assertEquals(0, $result, 'cli triggerAsyncEvents did run successfully');
         
