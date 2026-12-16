@@ -532,7 +532,9 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         }, []);
 
         // some adjustments
-        Object.assign(this.columns.find((c) => c.dataIndex === 'type'),{ header: '', width: 15, renderer: _.bind(this.typeRenderer, this) });
+        // the type has no column: alternative and optional positions are labelled in front of their title (titleRenderer),
+        // headings, texts and page breaks are recognizable by themselves
+        this.columns = this.columns.filter((c) => c.dataIndex !== 'type');
         Object.assign(this.columns.find((c) => c.dataIndex === 'pos_number'),{ width: 40 });
         // @TODO product_id picker nur sales produkte die noch aktiv
         Object.assign(this.columns.find((c) => c.dataIndex === 'title'),{ quickaddField: this.getProductPicker(), renderer: _.bind(this.titleRenderer, this) });
@@ -763,7 +765,13 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     titleRenderer(value, metadata, record) {
-        let str = '<div class="sales-document-positiongrid-title">' + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
+        const type = record.get('type');
+        // alternative and optional positions look like products otherwise (only without total)
+        const label = ['ALTERNATIVE', 'OPTIONAL'].indexOf(type) >= 0
+            ? `<span class="sales-document-positiongrid-type sales-document-positiongrid-type-${type.toLowerCase()}">`
+                + Tine.Tinebase.widgets.keyfield.Renderer.get('Sales', 'documentPositionType', 'text')(type) + '</span>'
+            : '';
+        let str = '<div class="sales-document-positiongrid-title">' + label + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
         if (record.get('description')) {
             // markdown, with the line breaks of the description field
             this.descriptionRenderer = this.descriptionRenderer
@@ -771,10 +779,6 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             str += '<div class="sales-document-positiongrid-description">' + this.descriptionRenderer(record.get('description')) + '</div>';
         }
         return str;
-    },
-
-    typeRenderer() {
-        return '';
     },
 
     // @TODO have modelconfig type for this fields!
