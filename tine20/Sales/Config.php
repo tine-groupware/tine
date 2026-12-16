@@ -6,7 +6,7 @@
  * @subpackage  Config
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Alexander Stintzing <a.stintzing@metaways.de>
- * @copyright   Copyright (c) 2012-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2012-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -164,8 +164,6 @@ class Sales_Config extends Tinebase_Config_Abstract
     const VAT_PROCEDURE_REVERSE_CHARGE = 'reverseCharge';
     const VAT_PROCEDURE_FREE_EXPORT_ITEM = 'freeExportItem'; // was export
     const VAT_PROCEDURE_ZERO_RATED_GOODS = 'zeroRatedGoods';
-
-    const REVERSE_CHANGE_TEMPLATE = 'reverseChargeTemplate';
 
     /**
      * followup status
@@ -1613,6 +1611,11 @@ class Sales_Config extends Tinebase_Config_Abstract
                         'system' => true,
                         Sales_Model_EDocument_VATProcedure::FLD_UNTDID_5305 => 'O',
                         Sales_Model_EDocument_VATProcedure::FLD_VATEX => ['vatex-eu-o'],
+                        Sales_Model_EDocument_VATProcedure::FLD_DOCUMENT_NOTE => [
+                            'de' => 'Gemäß § 3a UStG handelt es sich um eine im Inland nicht steuerbare Leistung.',
+                            'en' => 'Pursuant to Section 3a of the German VAT Act (UStG), this service is not taxable '
+                                . 'in Germany.',
+                        ],
                     ], [
                         'id' => self::VAT_PROCEDURE_REVERSE_CHARGE,
                         //_('Reverse charge')
@@ -1621,6 +1624,13 @@ class Sales_Config extends Tinebase_Config_Abstract
                         'system' => true,
                         Sales_Model_EDocument_VATProcedure::FLD_UNTDID_5305 => 'AE',
                         Sales_Model_EDocument_VATProcedure::FLD_VATEX => ['vatex-eu-ae'],
+                        // "Steuerschuldnerschaft des Leistungsempfängers" is required by § 14a Abs. 5 UStG
+                        Sales_Model_EDocument_VATProcedure::FLD_DOCUMENT_NOTE => [
+                            'de' => "Steuerschuldnerschaft des Leistungsempfängers gemäß § 13b UStG. "
+                                . "Reverse-Charge-Verfahren.\nUSt-IdNr. des Leistungsempfängers: { vatid }",
+                            'en' => "Tax liability of the recipient of the service according to Section 13b UStG. "
+                                . "Reverse charge procedure.\nVAT ID of the service recipient: { vatid }",
+                        ],
                     ], [
                         'id' => self::VAT_PROCEDURE_FREE_EXPORT_ITEM,
                         //_('Free export item, tax not charged')
@@ -1629,6 +1639,11 @@ class Sales_Config extends Tinebase_Config_Abstract
                         'system' => true,
                         Sales_Model_EDocument_VATProcedure::FLD_UNTDID_5305 => 'G',
                         Sales_Model_EDocument_VATProcedure::FLD_VATEX => ['vatex-eu-g'],
+                        Sales_Model_EDocument_VATProcedure::FLD_DOCUMENT_NOTE => [
+                            'de' => 'Steuerfreie Ausfuhrlieferung gemäß § 4 Nr. 1 Buchst. a i. V. m. § 6 UStG.',
+                            'en' => 'VAT-exempt export delivery pursuant to Section 4 No. 1 (a) in conjunction with '
+                                . 'Section 6 of the German VAT Act (UStG).',
+                        ],
                     ], [
                         'id' => self::VAT_PROCEDURE_ZERO_RATED_GOODS,
                         //_('Zero rated goods')
@@ -1636,25 +1651,15 @@ class Sales_Config extends Tinebase_Config_Abstract
                         'icon' => null,
                         'system' => true,
                         Sales_Model_EDocument_VATProcedure::FLD_UNTDID_5305 => 'Z',
+                        // the zero rate of German VAT: photovoltaic systems
+                        Sales_Model_EDocument_VATProcedure::FLD_DOCUMENT_NOTE => [
+                            'de' => 'Umsatzsteuer 0 % gemäß § 12 Abs. 3 UStG (Nullsteuersatz).',
+                            'en' => 'VAT rate 0 % pursuant to Section 12 (3) of the German VAT Act (UStG) '
+                                . '(zero rate).',
+                        ],
                     ]
                 ],
                 self::DEFAULT_STR => self::VAT_PROCEDURE_STANDARD,
-            ],
-        ],
-        self::REVERSE_CHANGE_TEMPLATE => [
-            //_('Reverse Charge Template')
-            self::LABEL                 => 'Reverse Charge Template',
-            //_('Enabled Features in Sales Application.')
-            self::DESCRIPTION           => 'Reverse Charge Templates in multiple languages.',
-            self::TYPE                  => self::TYPE_ARRAY,
-            self::CLIENTREGISTRYINCLUDE => false,
-            self::SETBYADMINMODULE      => false,
-            self::SETBYSETUPMODULE      => false,
-            self::DEFAULT_STR           => [
-                'de' => 'Steuerschuldnerschaft des Leistungsempfangers gemaß §13b UStG. Reverse-Charge-Verfahren.
-USt.-ID des Leistungsempfangers: { vatid }',
-                'en' => 'Tax liability of the recipient of the service according to §13b UStG. Reverse charge procedure.
-VAT ID of the service recipient: { vatid }',
             ],
         ],
         self::DEFAULT_DIVISION => [
