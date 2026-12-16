@@ -65,13 +65,55 @@ class Forms_Controller_Choice extends Tinebase_Controller_Record_Abstract
      */
     public function reservePlaces(array $choiceIds, bool $ignoreLimit = false): array
     {
+        return $this->bookPlaces($choiceIds, [], $ignoreLimit);
+    }
+
+    /**
+     * releases one place of each choice
+     *
+     * @param string[] $choiceIds
+     */
+    public function releasePlaces(array $choiceIds): void
+    {
+        $this->bookPlaces([], $choiceIds);
+    }
+
+    /**
+     * books one place of each choice to reserve and releases one of each choice to release - in one pass in the order
+     * of the ids: the rows are always locked in the same order, also when a response changes its choices (it books the
+     * new ones and releases the old ones), so two responses don't deadlock
+     *
+     * a choice in both lists stays as it is
+     *
+     * @param string[] $reserveIds
+     * @param string[] $releaseIds
+     * @param bool $ignoreLimit book also if the choice is full (e.g. an admin changes a response)
+     * @return string[] ids of the choices to reserve that are full (nothing booked for them)
+     */
+    public function bookPlaces(array $reserveIds, array $releaseIds, bool $ignoreLimit = false): array
+    {
+        $reserve = array_flip(self::_sortedIds($reserveIds));
+        $release = array_flip(self::_sortedIds($releaseIds));
         $db = Tinebase_Core::getDb();
         $booked = $db->quoteIdentifier(Forms_Model_Choice::FLD_BOOKED_PLACES);
         $total = $db->quoteIdentifier(Forms_Model_Choice::FLD_TOTAL_PLACES);
 
         $full = [];
-        foreach (array_unique($choiceIds) as $choiceId) {
+        foreach (self::_sortedIds(array_merge(array_keys($reserve), array_keys($release))) as $choiceId) {
+            if (isset($reserve[$choiceId]) === isset($release[$choiceId])) {
+                continue;
+            }
             $where = [$db->quoteInto($db->quoteIdentifier('id') . ' = ?', $choiceId)];
+            if (isset($release[$choiceId])) {
+                $db->update(
+                    SQL_TABLE_PREFIX . Forms_Model_Choice::TABLE_NAME,
+                    [Forms_Model_Choice::FLD_BOOKED_PLACES => new Zend_Db_Expr(
+                        'CASE WHEN ' . $booked . ' > 0 THEN ' . $booked . ' - 1 ELSE 0 END'
+                    )],
+                    $where
+                );
+                continue;
+            }
             if (!$ignoreLimit) {
                 $where[] = '(' . $total . ' IS NULL OR ' . $booked . ' < ' . $total . ')';
             }
@@ -88,26 +130,40 @@ class Forms_Controller_Choice extends Tinebase_Controller_Record_Abstract
     }
 
     /**
-     * releases one place of each choice
+     * locks the rows of the choices (SELECT ... FOR UPDATE) in the order of the ids, like bookPlaces()
+     *
+     * Call it as the first statement of the transaction that books the places, before a read creates the read view of
+     * the transaction. Otherwise MariaDB (innodb_snapshot_isolation, REPEATABLE READ) refuses to book a choice that
+     * another transaction changed after that read ("1020 Record has changed since last read") - also every send that
+     * waits for the row lock of another send booking the same choice. Locked first, the send waits before its first
+     * read and then reads the committed counts.
      *
      * @param string[] $choiceIds
      */
-    public function releasePlaces(array $choiceIds): void
+    public function lockPlaces(array $choiceIds): void
     {
-        if (count($choiceIds) === 0) {
-            return;
-        }
         $db = Tinebase_Core::getDb();
-        $booked = $db->quoteIdentifier(Forms_Model_Choice::FLD_BOOKED_PLACES);
-        foreach (array_unique($choiceIds) as $choiceId) {
-            $db->update(
-                SQL_TABLE_PREFIX . Forms_Model_Choice::TABLE_NAME,
-                [Forms_Model_Choice::FLD_BOOKED_PLACES => new Zend_Db_Expr(
-                    'CASE WHEN ' . $booked . ' > 0 THEN ' . $booked . ' - 1 ELSE 0 END'
-                )],
-                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $choiceId)
-            );
+        foreach (self::_sortedIds($choiceIds) as $choiceId) {
+            $db->select()
+                ->forUpdate(true)
+                ->from(SQL_TABLE_PREFIX . Forms_Model_Choice::TABLE_NAME, ['id'])
+                ->where($db->quoteIdentifier('id') . ' = ?', $choiceId)
+                ->query()
+                ->fetchAll();
         }
+    }
+
+    /**
+     * the ids once and sorted: the rows of the choices are always locked in the same order
+     *
+     * @param string[] $choiceIds
+     * @return string[]
+     */
+    protected static function _sortedIds(array $choiceIds): array
+    {
+        $ids = array_values(array_unique(array_map('strval', $choiceIds)));
+        sort($ids, SORT_STRING);
+        return $ids;
     }
 
     /**

@@ -543,9 +543,10 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
         ));
         $oldChosenIds = array_values(array_filter($oldChosenIds, fn($id) => isset($choiceItems[$id])));
 
-        $choiceController = Forms_Controller_Choice::getInstance();
-        $full = $choiceController->reservePlaces(
+        // one pass in the order of the ids: no deadlock with a response that changes its choices the other way round
+        $full = Forms_Controller_Choice::getInstance()->bookPlaces(
             array_diff($newChosenIds, $oldChosenIds),
+            array_diff($oldChosenIds, $newChosenIds),
             !$this->_doValidation
         );
         if (count($full) > 0) {
@@ -562,10 +563,56 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
                     )
                 );
             }
-            // the places booked so far are released by the rollback of the transaction
+            // the places booked / released so far are restored by the rollback of the transaction
             throw new Forms_Exception_Validation($errors);
         }
-        $choiceController->releasePlaces(array_diff($oldChosenIds, $newChosenIds));
+    }
+
+    /**
+     * locks the places a save of a response can book or release (Forms_Controller_Choice::lockPlaces()): the choices
+     * of the form chosen in the answers to save or in the stored answers of the response
+     *
+     * Call it as the first statement of the transaction of the save, with the form and the stored answers read before
+     * the transaction (each read in the transaction creates its read view). Stored answers that another save changes
+     * meanwhile are not locked - booking them can still fail with a retryable error (Forms_Controller::
+     * retryOnDbConflict()).
+     *
+     * @param Forms_Model_Form $form the expanded form (getCachedExpandedForm())
+     * @param iterable<Forms_Model_Answer|array<string, mixed>> $answers the answers to save
+     * @param iterable<Forms_Model_Answer|array<string, mixed>>|null $storedAnswers the stored answers of the response
+     */
+    public function lockPlaces(Forms_Model_Form $form, iterable $answers, ?iterable $storedAnswers = null): void
+    {
+        $formChoiceIds = [];
+        foreach ($form->{Forms_Model_Form::FLD_ITEMS} ?? [] as $item) {
+            foreach ($item->{Forms_Model_FormItem::FLD_CHOICES} ?? [] as $choice) {
+                $formChoiceIds[$choice->getId()] = true;
+            }
+        }
+        if (count($formChoiceIds) === 0) {
+            return;
+        }
+
+        $chosenIds = [];
+        foreach ([$answers, $storedAnswers ?? []] as $list) {
+            foreach ($list as $answer) {
+                if (is_array($answer)) {
+                    $answer = new Forms_Model_Answer([
+                        Forms_Model_Answer::FLD_VALUE_CHOICES => $answer[Forms_Model_Answer::FLD_VALUE_CHOICES] ?? null,
+                    ], true);
+                }
+                if (!$answer instanceof Forms_Model_Answer) {
+                    continue;
+                }
+                foreach (Forms_ItemType_SingleChoice::getChosenIds($answer) as $choiceId) {
+                    // only choices of the form: the answers of a request are not checked yet
+                    if (isset($formChoiceIds[$choiceId])) {
+                        $chosenIds[] = $choiceId;
+                    }
+                }
+            }
+        }
+        Forms_Controller_Choice::getInstance()->lockPlaces($chosenIds);
     }
 
     /**
