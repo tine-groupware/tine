@@ -148,6 +148,8 @@ const BoilerplatePanel = Ext.extend(Ext.Panel, {
         if (!this.editDialog.loadRequest && !booked && String(this.gabpArgs) !== String(gabpArgs)) {
             this.gabpArgs = gabpArgs;
             const { results } = await Tine.Sales.getApplicableBoilerplates(...gabpArgs);
+            // the dialog may have been closed meanwhile (the panel is destroyed then, it has no ownerCt anymore)
+            if (this.isDestroyed) return;
             this.applicableBoilerplatesData = results;
 
             await this.applicableBoilerplatesData.asyncForEach(async (applicableBoilerplateData) => {
@@ -185,6 +187,8 @@ const BoilerplatePanel = Ext.extend(Ext.Panel, {
                     }
                 }
             });
+            // closed while the user chose a boilerplate
+            if (this.isDestroyed) return;
 
             record.set('boilerplates', Tine.Tinebase.common.assertComparable(_.map(this.store.data.items, 'data'), true));
             this.onBoilerplatesLoad(editDialog);
