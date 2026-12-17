@@ -29,7 +29,6 @@ class SSO_Facade_OpenIdConnect_IdToken extends IdToken
         $token = $configuration->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('kid', method_exists($privateKey, 'getKid') ? $privateKey->getKid() : null)
             ->issuedBy($this->getIssuer() ?? "none")
-            ->withHeader('sub', $this->getSubject())
             ->relatedTo($this->getSubject())
             ->permittedFor($this->getAudience())
             ->expiresAt($this->getExpiration())
@@ -38,6 +37,14 @@ class SSO_Facade_OpenIdConnect_IdToken extends IdToken
             ->withClaim('auth_time', $this->getAuthTime()->getTimestamp())
             ->withClaim('nonce', $this->getNonce())
             ->withClaim('azp', $this->getAudience());
+
+        // how the user logged in (see SSO_Controller::_answerOIdAuthRequest())
+        if (!empty($amr = $this->getAmr())) {
+            $token = $token->withClaim('amr', array_values((array)$amr));
+        }
+        if (!empty($acr = $this->getAcr())) {
+            $token = $token->withClaim('acr', (string)$acr);
+        }
 
         foreach ($this->extra as $key => $value) {
             $token = $token->withClaim($key, $value);

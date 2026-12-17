@@ -49,9 +49,67 @@ class Tinebase_Controller extends Tinebase_Controller_Event
 
     protected $_forceUnlockLoginArea = false;
 
+    /**
+     * session key of the context of the last interactive login, see getLoginContext()
+     */
+    public const SESSION_LOGIN_CONTEXT = 'loginContext';
+
+    /**
+     * authentication method references (RFC 8176) of the second factor validated by the current login
+     *
+     * @var string[]|null
+     */
+    protected ?array $_secondFactorAmr = null;
+
     public function forceUnlockLoginArea(bool $bool = true)
     {
         $this->_forceUnlockLoginArea = $bool;
+    }
+
+    /**
+     * the context of the last login of the session (e.g. for OpenID Connect ID tokens):
+     *  - auth_time: unix timestamp of the login (password and second factor accepted)
+     *  - amr: authentication method references (RFC 8176), e.g. ['pwd', 'otp', 'mfa']
+     *  - mfa: true if a second factor other than a knowledge factor (PIN) was validated
+     *
+     * @return array{auth_time: int, amr: string[], mfa: bool}|null null: no login in this session
+     */
+    public static function getLoginContext(): ?array
+    {
+        try {
+            $context = Tinebase_Session::getSessionNamespace()->{self::SESSION_LOGIN_CONTEXT} ?? null;
+        } catch (Zend_Session_Exception) {
+            // no session (e.g. cli, requests without session)
+            return null;
+        }
+        return is_array($context) ? $context : null;
+    }
+
+    /**
+     * stores the context of the login in the session (see getLoginContext())
+     */
+    protected function _setLoginContext(?string $password): void
+    {
+        $amr = null !== $password && '' !== $password ? ['pwd'] : [];
+        $mfa = false;
+        if ($this->_secondFactorAmr) {
+            $amr = array_merge($amr, $this->_secondFactorAmr);
+            // a PIN is a second knowledge factor
+            if ($mfa = [] !== array_diff($this->_secondFactorAmr, ['pin'])) {
+                $amr[] = 'mfa';
+            }
+        }
+        $this->_secondFactorAmr = null;
+
+        try {
+            Tinebase_Session::getSessionNamespace()->{self::SESSION_LOGIN_CONTEXT} = [
+                'auth_time' => time(),
+                'amr' => array_values(array_unique($amr)),
+                'mfa' => $mfa,
+            ];
+        } catch (Zend_Session_Exception) {
+            // no session (e.g. cli, requests without session)
+        }
     }
 
     /**
@@ -134,6 +192,7 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         $accessLog = Tinebase_AccessLog::getInstance()->getAccessLogEntry($loginName, $authResult, $request,
             $clientIdString);
 
+        $this->_secondFactorAmr = null;
         $user = $this->_validateAuthResult($authResult, $accessLog);
 
         if (!($user instanceof Tinebase_Model_FullUser)) {
@@ -141,6 +200,7 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         }
 
         $this->_loginUser($user, $accessLog, $password);
+        $this->_setLoginContext($password);
 
         if (null !== $password) {
             $this->_checkPasswordPolicyAtLogin($password, $user);
@@ -1008,6 +1068,12 @@ class Tinebase_Controller extends Tinebase_Controller_Event
                             $password,
                             $user
                         );
+                        $mfaAdapter = Tinebase_Auth_MFA::getInstance(
+                            $userCfg->{Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID}
+                        )->getAdapter();
+                        $this->_secondFactorAmr =
+                            $mfaAdapter instanceof Tinebase_Auth_MFA_AuthMethodReferencesInterface
+                                ? $mfaAdapter->getAuthMethodReferences() : [];
                         break;
                     }
                 }

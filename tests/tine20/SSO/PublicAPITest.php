@@ -565,4 +565,158 @@ class SSO_PublicAPITest extends TestCase
         $this->assertStringContainsString('"sub":"' . $this->_originalTestUser->getId() . '"', $response);
         $this->assertStringContainsString('"groups":["', $response);
     }
+
+    /**
+     * authorization with the existing session of a login 5 minutes ago (password only)
+     */
+    public function testOAuthIdTokenOfExistingSession(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $authTime = time() - 300;
+        Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} = [
+            'auth_time' => $authTime,
+            'amr' => ['pwd'],
+            'mfa' => false,
+        ];
+
+        $idToken = $this->_getIdTokenOfCodeFlow($relyingParty);
+
+        $this->assertSame($authTime, $idToken['claims']['auth_time'],
+            'auth_time must be the time of the login, not of the authorization');
+        $this->assertSame(['pwd'], $idToken['claims']['amr']);
+        $this->assertArrayNotHasKey('acr', $idToken['claims']);
+        $this->assertArrayNotHasKey('sub', $idToken['header'], 'sub is a claim, not a JWS header parameter');
+        $this->assertSame($this->_originalTestUser->getId(), $idToken['claims']['sub']);
+        $this->assertSame($this->_originalTestUser->accountEmailAddress, $idToken['claims']['email'],
+            'scope email: the email address must be in the ID token, too');
+        $this->assertTrue($idToken['claims']['email_verified']);
+    }
+
+    public function testOAuthIdTokenOfLoginWithTOTP(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $totp = $this->_prepTOTP();
+        $credentials = TestServer::getInstance()->getTestCredentials();
+        $loginTime = time();
+
+        $idToken = $this->_getIdTokenOfCodeFlow($relyingParty, [
+            'username' => $credentials['username'],
+            'password' => $credentials['password'],
+            'MFAUserConfigId' => $this->_originalTestUser->mfa_configs->getFirstRecord()->getId(),
+            'MFAPassword' => $totp->now(),
+        ]);
+
+        $this->assertSame(['pwd', 'otp', 'mfa'], $idToken['claims']['amr']);
+        $this->assertSame(SSO_Controller::OIDC_ACR_MFA, $idToken['claims']['acr']);
+        $this->assertGreaterThanOrEqual($loginTime, $idToken['claims']['auth_time']);
+    }
+
+    /**
+     * a PIN is a second knowledge factor: no mfa
+     */
+    public function testOAuthIdTokenOfLoginWithPin(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $this->_createAreaLockConfig();
+        $this->_originalTestUser->mfa_configs = new Tinebase_Record_RecordSet(Tinebase_Model_MFA_UserConfig::class, [[
+            Tinebase_Model_MFA_UserConfig::FLD_ID => 'userpin',
+            Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID => 'pin',
+            Tinebase_Model_MFA_UserConfig::FLD_CONFIG_CLASS => Tinebase_Model_MFA_PinUserConfig::class,
+            Tinebase_Model_MFA_UserConfig::FLD_CONFIG => new Tinebase_Model_MFA_PinUserConfig([
+                Tinebase_Model_MFA_PinUserConfig::FLD_PIN => '123456',
+            ]),
+        ]]);
+        $this->_originalTestUser = Tinebase_User::getInstance()->updateUser($this->_originalTestUser);
+        $credentials = TestServer::getInstance()->getTestCredentials();
+
+        $idToken = $this->_getIdTokenOfCodeFlow($relyingParty, [
+            'username' => $credentials['username'],
+            'password' => $credentials['password'],
+            'MFAUserConfigId' => 'userpin',
+            'MFAPassword' => '123456',
+        ]);
+
+        $this->assertSame(['pwd', 'pin'], $idToken['claims']['amr']);
+        $this->assertArrayNotHasKey('acr', $idToken['claims']);
+    }
+
+    public function testWellKnownOpenIdConfiguration(): void
+    {
+        $response = SSO_Controller::publicGetWellKnownOpenIdConfiguration();
+        $this->assertSame(200, $response->getStatusCode());
+        $config = json_decode((string)$response->getBody(), true);
+
+        $this->assertContains('S256', $config['code_challenge_methods_supported']);
+        $this->assertSame([SSO_Controller::OIDC_ACR_MFA], $config['acr_values_supported']);
+        foreach (['sub', 'auth_time', 'amr', 'acr', 'email', 'email_verified'] as $claim) {
+            $this->assertContains($claim, $config['claims_supported']);
+        }
+    }
+
+    protected function _createConfidentialOAuthRelyingParty(): SSO_Model_RelyingParty
+    {
+        return SSO_Controller_RelyingParty::getInstance()->create(new SSO_Model_RelyingParty([
+            SSO_Model_RelyingParty::FLD_NAME => 'unittest',
+            SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+            SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig([
+                SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS   => ['https://unittest.test/uri'],
+                SSO_Model_OAuthOIdRPConfig::FLD_SECRET          => 'unittest',
+                SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL => true,
+            ]),
+        ]));
+    }
+
+    /**
+     * authorization code flow (scope openid profile email): authorization request - with the login data as POST body
+     * (login of the SSO login page) or with the existing session -, then the token request
+     *
+     * @return array{header: array, claims: array} the ID token
+     */
+    protected function _getIdTokenOfCodeFlow(SSO_Model_RelyingParty $relyingParty, ?array $loginData = null): array
+    {
+        $redirectUri = $relyingParty->{SSO_Model_RelyingParty::FLD_CONFIG}
+            ->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS}[0];
+        $query = [
+            'response_type' => 'code',
+            'scope' => 'openid profile email',
+            'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
+            'state' => 'af0ifjsldkj',
+            'nonce' => 'nonce',
+            'redirect_uri' => $redirectUri,
+        ];
+        $request = (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala?' . http_build_query($query),
+            $loginData ? 'POST' : 'GET'))->withQueryParams($query);
+        if ($loginData) {
+            $request = $request->withParsedBody($loginData);
+            Tinebase_Auth::getInstance()->setBackend();
+            Tinebase_Core::unsetUser();
+            unset(Tinebase_Session::getSessionNamespace()->currentAccount);
+        }
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class, $request);
+
+        $response = SSO_Controller::publicAuthorize();
+        $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
+        $this->assertTrue((bool)preg_match('/code=([^&]+)/', $response->getHeader('Location')[0], $m),
+            'no code in the redirect url');
+
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+            (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala', 'POST'))->withParsedBody([
+                'grant_type' => 'authorization_code',
+                'code' => $m[1],
+                'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
+                'client_secret' => 'unittest',
+                'redirect_uri' => $redirectUri,
+            ]));
+        $response = SSO_Controller::publicToken();
+        Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets the anonymous user
+        $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
+        $tokenResponse = json_decode((string)$response->getBody(), true);
+        $this->assertArrayHasKey('id_token', $tokenResponse);
+
+        [$header, $claims] = explode('.', $tokenResponse['id_token']);
+        return [
+            'header' => json_decode(base64_decode(strtr($header, '-_', '+/')), true),
+            'claims' => json_decode(base64_decode(strtr($claims, '-_', '+/')), true),
+        ];
+    }
 }
