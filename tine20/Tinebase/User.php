@@ -25,7 +25,6 @@ class Tinebase_User implements Tinebase_Controller_Interface
     public const ACTIVEDIRECTORY = 'ActiveDirectory';
     public const LDAP   = 'Ldap';
     public const SQL    = 'Sql';
-    public const TYPO3  = 'Typo3';
     
     /**
      * user status constants
@@ -278,11 +277,6 @@ class Tinebase_User implements Tinebase_Controller_Interface
 
                 case self::SQL:
                     $result = new Tinebase_User_Sql($options);
-
-                    break;
-
-                case self::TYPO3:
-                    $result = new Tinebase_User_Typo3();
 
                     break;
 
