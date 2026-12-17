@@ -23,7 +23,7 @@ describe('test email rendering', () => {
         await page.waitForSelector('button.vue-button.ok-button', {timeout: 2000})
         await expectPuppeteer(page.toClick('button.vue-button.ok-button'))
       } catch (e) {}
-      await expectPuppeteer(page).toMatchElement('.t-app-felamimail .x-grid3-col-subject', {text: 'Test ' + i});
+      await waitForMessageInGrid('Test ' + i);
     }
   })
 
@@ -57,6 +57,36 @@ describe('test email rendering', () => {
 afterAll(async () => {
   await lib.closeBrowser();
 });
+
+/**
+ * Waits until the grid shows the message with the given subject. If it doesn't, the refresh button checks the mails
+ * again.
+ *
+ * The import reloads the grid only if the mail check after it finds the new message. The other test files run at the
+ * same time with the same user, and their browsers check the mails of the same INBOX in the background. If one of them
+ * updates the message cache of the INBOX at that moment, the INBOX is locked: the mail check after the import returns
+ * without the new message (the INBOX comes back with cache_status "updating"), and the next check is only after the
+ * update interval of the user (5 minutes).
+ */
+async function waitForMessageInGrid (subject) {
+  const maxChecks = 3;
+  for (let check = 1; ; check++) {
+    try {
+      await page.waitForFunction(
+        (text) => Array.from(document.querySelectorAll('.t-app-felamimail .x-grid3-col-subject'))
+          .some((el) => el.textContent.replace(/\s+/g, ' ').trim() === text),
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')},
+        subject
+      );
+      return;
+    } catch (e) {
+      if (check === maxChecks) {
+        throw new Error(`message "${subject}" is not in the grid after ${maxChecks} mail checks`, {cause: e});
+      }
+    }
+    await lib.clickOnElement(page, '.t-app-felamimail .x-btn-image.x-tbar-loading');
+  }
+}
 
 async function openEmailPreview (title){
   await lib.clickOnElementWithLabel(page, '.t-app-felamimail .x-grid3-col-subject', title);

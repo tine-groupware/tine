@@ -37,6 +37,8 @@ const pendingRequests = new WeakMap();
 // of waitForNetworkIdle()
 const requestsInFlight = new WeakMap();
 const requestCounts = new WeakMap();
+// Chrome: requests per page that a new document of the page cut off, see proxyConsole()
+const cutOffRequests = new WeakMap();
 // all browsers: start time per request, also after its end - the log of a failed request tells how long it ran
 const requestStarts = new WeakMap();
 // a request running longer hangs: it is logged with the others running (see proxyConsole)
@@ -171,6 +173,9 @@ const helpers = {
     /**
      * Waits until the network of the page is idle: no request for idleTime ms.
      *
+     * Chrome: the requests that a new document of the page (e.g. a reload) cut off don't count. Chrome reports no end
+     * for some of them, so page.waitForNetworkIdle() would never resolve (see proxyConsole()).
+     *
      * Firefox (WebDriver BiDi) reports no end for some requests of static files (e.g. images from its cache), so
      * page.waitForNetworkIdle() never resolves there. In Firefox only the requests of other resources count (e.g. the
      * json api), tracked since proxyConsole().
@@ -185,8 +190,18 @@ const helpers = {
         const pending = internal.isFirefox() ? pendingRequests.get(page) : null;
         if (!pending) {
             const requestCount = requestCounts.get(page) || 0;
+            const cutOff = cutOffRequests.get(page);
+            const deadline = Date.now() + timeout;
             try {
-                return await page.waitForNetworkIdle({timeout, idleTime});
+                while (true) {
+                    // NOTE: page.waitForNetworkIdle() counts the cut-off requests: allow that many in flight
+                    const ignored = cutOff ? cutOff.size : 0;
+                    await page.waitForNetworkIdle({timeout: Math.max(deadline - Date.now(), 1), idleTime, concurrency: ignored});
+                    // one of them ended meanwhile, so another request may have been in flight: wait again without it
+                    if (!cutOff || cutOff.size >= ignored) {
+                        return;
+                    }
+                }
             } catch (err) {
                 // NOTE: tells a request without end (still pending) from continuous traffic (many requests)
                 const inFlight = helpers.describeRequestsInFlight(page);
@@ -655,6 +670,12 @@ const helpers = {
         // NOTE: like page.waitForNetworkIdle(), a request ends with its response
         const inFlight = new Map();
         requestsInFlight.set(page, inFlight);
+        const cutOff = new Set();
+        cutOffRequests.set(page, cutOff);
+        const end = (request) => {
+            inFlight.delete(request);
+            cutOff.delete(request);
+        };
         page
             .on('request', request => {
                 const start = Date.now();
@@ -662,9 +683,31 @@ const helpers = {
                 requestStarts.set(request, start);
                 requestCounts.set(page, (requestCounts.get(page) || 0) + 1);
             })
-            .on('response', response => inFlight.delete(response.request()))
-            .on('requestfinished', request => inFlight.delete(request))
-            .on('requestfailed', request => inFlight.delete(request));
+            .on('response', response => end(response.request()))
+            .on('requestfinished', request => end(request))
+            .on('requestfailed', request => end(request));
+        // A new document of the page (e.g. a reload) cuts off the requests of the document before it. Chrome reports no
+        // end for a request the old document sends while the new one loads (e.g. Felamimail.fillAttachmentCache, sent
+        // by a timer 15 s after the start of tine): it stays in flight forever, also for page.waitForNetworkIdle(). So
+        // these requests are kept apart from the ones in flight, for waitForNetworkIdle(). The CDP event
+        // Page.frameNavigated of the main frame comes for a new document only (puppeteer's event "framenavigated" also
+        // for a change of the URL hash).
+        if (!internal.isFirefox()) {
+            try {
+                const cdp = await page.createCDPSession();
+                cdp.on('Page.frameNavigated', ({frame}) => {
+                    if (!frame.parentId) {
+                        for (const request of inFlight.keys()) {
+                            cutOff.add(request);
+                        }
+                        inFlight.clear();
+                    }
+                });
+                await cdp.send('Page.enable');
+            } catch (e) {
+                // e.g. the page was closed meanwhile - its requests don't matter anymore
+            }
+        }
 
         // A request that hangs (e.g. Tinebase.setState for 90 s, then "Unable to connect to the server.") is logged
         // while it runs, once, with the other requests running in the windows of this browser - one of them may hold
