@@ -580,8 +580,24 @@
       # lib/scripts/merge.sh
       merge_merge_upwards () {
           if ! ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh MergeUpwards "$1" "$2" "customers"; then
-              matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL."
+              matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL.$(merge_conflicts_message)"
               return 1
+          fi
+      }
+      
+      # the files with conflicts of the failed merge (still in progress after merge_helper.sh) for the matrix message, at most
+      # 20: "\n" and the escaped file names go into the JSON of matrix_send_message as they are. Nothing if the merge failed
+      # without conflicts (e.g. a failed pull or push, or repairMerge.php failed to repair tine20/composer.lock).
+      merge_conflicts_message () {
+          conflicts=$(git -c core.quotePath=false diff --name-only --diff-filter=U 2> /dev/null)
+          if [ "$conflicts" = "" ]; then
+              return 0
+          fi
+          conflicts_count=$(printf '%s\n' "$conflicts" | wc -l | tr -d ' ')
+          printf '\\nConflicts (%s):' "$conflicts_count"
+          printf '%s\n' "$conflicts" | head -n 20 | sed -e 's/[\\"]/\\&/g' -e 's/^/\\n- /' | tr -d '\n'
+          if [ "$conflicts_count" -gt 20 ]; then
+              printf '\\n- ... and %s more' $((conflicts_count - 20))
           fi
       }
       
@@ -2212,8 +2228,24 @@
         # lib/scripts/merge.sh
         merge_merge_upwards () {
             if ! ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh MergeUpwards "$1" "$2" "customers"; then
-                matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL."
+                matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL.$(merge_conflicts_message)"
                 return 1
+            fi
+        }
+        
+        # the files with conflicts of the failed merge (still in progress after merge_helper.sh) for the matrix message, at most
+        # 20: "\n" and the escaped file names go into the JSON of matrix_send_message as they are. Nothing if the merge failed
+        # without conflicts (e.g. a failed pull or push, or repairMerge.php failed to repair tine20/composer.lock).
+        merge_conflicts_message () {
+            conflicts=$(git -c core.quotePath=false diff --name-only --diff-filter=U 2> /dev/null)
+            if [ "$conflicts" = "" ]; then
+                return 0
+            fi
+            conflicts_count=$(printf '%s\n' "$conflicts" | wc -l | tr -d ' ')
+            printf '\\nConflicts (%s):' "$conflicts_count"
+            printf '%s\n' "$conflicts" | head -n 20 | sed -e 's/[\\"]/\\&/g' -e 's/^/\\n- /' | tr -d '\n'
+            if [ "$conflicts_count" -gt 20 ]; then
+                printf '\\n- ... and %s more' $((conflicts_count - 20))
             fi
         }
         
@@ -3842,8 +3874,24 @@
         # lib/scripts/merge.sh
         merge_merge_upwards () {
             if ! ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh MergeUpwards "$1" "$2" "customers"; then
-                matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL."
+                matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL.$(merge_conflicts_message)"
                 return 1
+            fi
+        }
+        
+        # the files with conflicts of the failed merge (still in progress after merge_helper.sh) for the matrix message, at most
+        # 20: "\n" and the escaped file names go into the JSON of matrix_send_message as they are. Nothing if the merge failed
+        # without conflicts (e.g. a failed pull or push, or repairMerge.php failed to repair tine20/composer.lock).
+        merge_conflicts_message () {
+            conflicts=$(git -c core.quotePath=false diff --name-only --diff-filter=U 2> /dev/null)
+            if [ "$conflicts" = "" ]; then
+                return 0
+            fi
+            conflicts_count=$(printf '%s\n' "$conflicts" | wc -l | tr -d ' ')
+            printf '\\nConflicts (%s):' "$conflicts_count"
+            printf '%s\n' "$conflicts" | head -n 20 | sed -e 's/[\\"]/\\&/g' -e 's/^/\\n- /' | tr -d '\n'
+            if [ "$conflicts_count" -gt 20 ]; then
+                printf '\\n- ... and %s more' $((conflicts_count - 20))
             fi
         }
         
@@ -5511,8 +5559,24 @@
         # lib/scripts/merge.sh
         merge_merge_upwards () {
             if ! ${CI_BUILDS_DIR}/${CI_PROJECT_NAMESPACE}/tine20/scripts/git/merge_helper.sh MergeUpwards "$1" "$2" "customers"; then
-                matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL."
+                matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL.$(merge_conflicts_message)"
                 return 1
+            fi
+        }
+        
+        # the files with conflicts of the failed merge (still in progress after merge_helper.sh) for the matrix message, at most
+        # 20: "\n" and the escaped file names go into the JSON of matrix_send_message as they are. Nothing if the merge failed
+        # without conflicts (e.g. a failed pull or push, or repairMerge.php failed to repair tine20/composer.lock).
+        merge_conflicts_message () {
+            conflicts=$(git -c core.quotePath=false diff --name-only --diff-filter=U 2> /dev/null)
+            if [ "$conflicts" = "" ]; then
+                return 0
+            fi
+            conflicts_count=$(printf '%s\n' "$conflicts" | wc -l | tr -d ' ')
+            printf '\\nConflicts (%s):' "$conflicts_count"
+            printf '%s\n' "$conflicts" | head -n 20 | sed -e 's/[\\"]/\\&/g' -e 's/^/\\n- /' | tr -d '\n'
+            if [ "$conflicts_count" -gt 20 ]; then
+                printf '\\n- ... and %s more' $((conflicts_count - 20))
             fi
         }
         

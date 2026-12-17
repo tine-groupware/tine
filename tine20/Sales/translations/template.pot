@@ -2776,3 +2776,9 @@ msgstr ""
 
 msgid "The positions of the documents of the debitor show net or gross prices (e.g. business or private customers)."
 msgstr ""
+
+msgid "Buyer Reference / Routing ID"
+msgstr ""
+
+msgid "Service Period"
+msgstr ""

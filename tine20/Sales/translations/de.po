@@ -1535,7 +1535,7 @@ msgid "GENDER_Contract"
 msgstr "male"
 
 msgid "Buyer Reference"
-msgstr "Kundenreferenz / Leitweg-ID"
+msgstr "Kundenreferenz"
 
 msgid "An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931])."
 msgstr "Ein vom Erwerbenden zugewiesener und für interne Lenkungszwecke benutzter Bezeichner (BT-10 [EN 16931])."
@@ -2900,3 +2900,9 @@ msgstr "Die Positionen der Belege des Debitors zeigen Netto- oder Bruttopreise (
 #, php-format
 msgid "The unit price of \"%1$s\" is negative, e-invoices forbid that (BR-27): please enter a negative quantity."
 msgstr "Der Einzelpreis von „%1$s“ ist negativ, E-Rechnungen verbieten das (BR-27): bitte eine negative Menge eingeben."
+
+msgid "Buyer Reference / Routing ID"
+msgstr "Kundenreferenz / Leitweg-ID"
+
+msgid "Service Period"
+msgstr "Leistungszeitraum"

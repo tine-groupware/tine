@@ -270,3 +270,22 @@
     font-weight: bold;
     line-height: 18px;
 }
+
+// alternative and optional positions: label in front of the title (DocumentPosition/AbstractGridPanel.js titleRenderer)
+.sales-document-positiongrid-type {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 7px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: normal;
+    line-height: 15px;
+}
+.sales-document-positiongrid-type-alternative {
+    background: #fff3cd;
+    color: #8a6100;
+}
+.sales-document-positiongrid-type-optional {
+    background: #e3f2fd;
+    color: #0d47a1;
+}

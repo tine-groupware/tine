@@ -638,11 +638,13 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         }, []);
 
         // some adjustments
-        Object.assign(this.columns.find((c) => c.dataIndex === 'type'),{ header: '', width: 15, renderer: _.bind(this.typeRenderer, this) });
+        // the type has no column: alternative and optional positions are labelled in front of their title (titleRenderer),
+        // headings, texts and page breaks are recognizable by themselves
+        this.columns = this.columns.filter((c) => c.dataIndex !== 'type');
         // tags column (click opens tags menu)
         Object.assign(this.columns.find((c) => c.dataIndex === 'tags') || {}, { id: 'tags', header: i18n._('Tags'), width: 50, hidden: false, responsiveLevel: 'small', renderer: Tine.Tinebase.common.tagsRenderer });
-        // leading columns: pos, type, tags
-        const leadingCols = ['pos_number', 'type', 'tags'].map((dataIndex) => this.columns.find((c) => c.dataIndex === dataIndex)).filter(Boolean);
+        // leading columns: pos, tags
+        const leadingCols = ['pos_number', 'tags'].map((dataIndex) => this.columns.find((c) => c.dataIndex === dataIndex)).filter(Boolean);
         this.columns = leadingCols.concat(this.columns.filter((c) => leadingCols.indexOf(c) < 0));
         Object.assign(this.columns.find((c) => c.dataIndex === 'pos_number'),{ width: 40 });
         // NOTE: GroupingView / DDSortPlugin need the columns, but they are never displayed (no responsiveLevel -> stay hidden)
@@ -871,7 +873,13 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     },
 
     titleRenderer(value, metadata, record) {
-        let str = '<div class="sales-document-positiongrid-title">' + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
+        const type = record.get('type');
+        // alternative and optional positions look like products otherwise (only without total)
+        const label = ['ALTERNATIVE', 'OPTIONAL'].indexOf(type) >= 0
+            ? `<span class="sales-document-positiongrid-type sales-document-positiongrid-type-${type.toLowerCase()}">`
+                + Tine.Tinebase.widgets.keyfield.Renderer.get('Sales', 'documentPositionType', 'text')(type) + '</span>'
+            : '';
+        let str = '<div class="sales-document-positiongrid-title">' + label + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
         // NOTE: also an empty description (hidden): the description editor is shown on top of it (tab in the title)
         // the description is markdown, with the line breaks of the description field
         this.descriptionRenderer = this.descriptionRenderer
@@ -881,10 +889,6 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             + (record.get('description') ? this.descriptionRenderer(record.get('description')) : '')
             + '</div>';
         return str;
-    },
-
-    typeRenderer() {
-        return '';
     },
 
     // @TODO have modelconfig type for this fields!

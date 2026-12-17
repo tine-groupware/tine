@@ -254,7 +254,7 @@ class Sales_Model_Debitor extends Tinebase_Record_NewAbstract
             ],
             self::FLD_BUYER_REFERENCE       => [
                 self::TYPE                      => self::TYPE_STRING,
-                self::LABEL                     => 'Buyer Reference', // _('Buyer Reference')
+                self::LABEL                     => 'Buyer Reference / Routing ID', // _('Buyer Reference / Routing ID')
                 self::DESCRIPTION               => 'An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931]).', // _('An identifier assigned by the acquirer and used for internal control purposes (BT-10 [EN 16931]).')
                 self::LENGTH                    => 255,
                 self::NULLABLE                  => true,
