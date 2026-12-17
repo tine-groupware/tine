@@ -61,6 +61,6 @@ class Felamimail_AllTests
 
     public static function estimatedRunTime()
     {
-        return 330;
+        return 295;
     }
 }
