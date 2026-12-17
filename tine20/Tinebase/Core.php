@@ -419,7 +419,8 @@ class Tinebase_Core
     {
         $cacheKey = $_applicationName . '_' . $_modelName . '_' . ($_ignoreACL?1:0);
         if (isset(self::$appInstanceCache[$cacheKey])) {
-            return self::$appInstanceCache[$cacheKey];
+            // the cache holds the controller class: its instance may have been replaced since (destroyInstance())
+            return call_user_func([self::$appInstanceCache[$cacheKey], 'getInstance']);
         }
 
         $extract = Tinebase_Application::extractAppAndModel($_applicationName, $_modelName);
@@ -472,7 +473,7 @@ class Tinebase_Core
         if (! isset($controller)) {
             if (method_exists($controllerName, 'getInstance')) {
                 $controller = call_user_func([$controllerName, 'getInstance']);
-                self::$appInstanceCache[$cacheKey] = $controller;
+                self::$appInstanceCache[$cacheKey] = $controllerName;
             } else {
                 throw new Tinebase_Exception_NotFound('No Application Controller found: '
                     . $controllerName . ' has no method getInstance()');
