@@ -1097,6 +1097,73 @@ class Calendar_RruleTests extends \PHPUnit\Framework\TestCase
         $this->assertEquals('2003-03-28 08:00:00', $event->getOriginalDtStart()->format(Tinebase_Record_Abstract::ISO8601LONG));
     }
     
+    /**
+     * mergeRecurrenceSet groups the exceptions by uid: the exceptions of a series replace only its own recurrences,
+     * also if the uid of another series starts with its uid
+     */
+    public function testMergeRecurrenceSetExceptionsOfSeveralSeries()
+    {
+        $events = new Tinebase_Record_RecordSet(Calendar_Model_Event::class);
+        $series = [
+            ['id' => 'base1', 'uid' => 'series-uid', 'hour' => 8],
+            ['id' => 'base2', 'uid' => 'series-uid-2', 'hour' => 10],
+            ['id' => 'base3', 'uid' => 'shared-uid', 'hour' => 12],
+            ['id' => 'base4', 'uid' => 'shared-uid', 'hour' => 12],
+        ];
+        foreach ($series as $data) {
+            $events->addRecord(new Calendar_Model_Event([
+                'id'            => $data['id'],
+                'uid'           => $data['uid'],
+                'summary'       => 'daily ' . $data['id'],
+                'dtstart'       => sprintf('2024-12-30 %02d:00:00', $data['hour']),
+                'dtend'         => sprintf('2024-12-30 %02d:30:00', $data['hour']),
+                'rrule'         => 'FREQ=DAILY;INTERVAL=1',
+                'originator_tz' => 'UTC',
+            ]));
+        }
+        // moved instance of the first series
+        $events->addRecord(new Calendar_Model_Event([
+            'id'            => 'exception1',
+            'uid'           => 'series-uid',
+            'summary'       => 'moved',
+            'dtstart'       => '2025-01-10 15:00:00',
+            'dtend'         => '2025-01-10 15:30:00',
+            'recurid'       => 'series-uid-2025-01-10 08:00:00',
+            'base_event_id' => 'base1',
+            'originator_tz' => 'UTC',
+        ]));
+
+        $from = new Tinebase_DateTime('2025-01-01 00:00:00');
+        $until = new Tinebase_DateTime('2025-01-31 00:00:00');
+        Calendar_Model_Rrule::mergeRecurrenceSet($events, $from, $until);
+
+        $startsOf = function (string $uid) use ($events): array {
+            $starts = [];
+            foreach ($events->filter('uid', $uid) as $event) {
+                $starts[] = $event->dtstart->format(Tinebase_Record_Abstract::ISO8601LONG);
+            }
+            sort($starts);
+            return $starts;
+        };
+
+        $starts = $startsOf('series-uid');
+        $this->assertCount(31, $starts, 'base event, 29 recurrences, exception');
+        $this->assertContains('2025-01-10 15:00:00', $starts);
+        $this->assertNotContains('2025-01-10 08:00:00', $starts, 'exception did not replace its recurrence');
+        $this->assertContains('2025-01-11 08:00:00', $starts);
+
+        $starts = $startsOf('series-uid-2');
+        $this->assertCount(31, $starts, 'base event, 30 recurrences');
+        $this->assertContains('2025-01-10 10:00:00', $starts);
+
+        // two series with the same uid: the recurrences of the first one hide those of the second one at the same
+        // time, as their recurids are the same
+        $starts = $startsOf('shared-uid');
+        $this->assertCount(32, $starts, 'base events, 30 recurrences of the first series');
+        $this->assertCount(30, $events->filter('base_event_id', 'base3'));
+        $this->assertCount(0, $events->filter('base_event_id', 'base4'));
+    }
+
     public function testAlarmAdjust()
     {
         $event = new Calendar_Model_Event(array(
