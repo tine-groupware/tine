@@ -131,12 +131,6 @@ msgstr "Angehörige (z. B. eigene Kinder)"
 msgid "Pastoral Erzbistum Hamburg URL to events"
 msgstr "Pastoral Erzbistum Hamburg URL zu Veranstaltungen"
 
-msgid "Available Languages"
-msgstr "Verfügbare Sprachen"
-
-msgid "List of the languages in which multilingual texts are available."
-msgstr "Liste der Sprachen, in denen mehrsprachige Texte verfügbar sind."
-
 msgid "EVENT SHARED CONTAINER NAME"
 msgstr "NAME DES GEMEINSAMEN CONTAINERS FÜR EVENTS"
 
@@ -663,14 +657,14 @@ msgstr "Bitte füllen Sie alle erforderlichen Felder aus."
 msgid "Legal guardian required"
 msgstr "Sorgeberechtigte Person erforderlich"
 
+msgid "Could not download the file."
+msgstr "Die Datei konnte nicht heruntergeladen werden."
+
 msgid "The virus scan has blocked this file."
 msgstr "Der Virenscanner hat diese Datei blockiert."
 
 msgid "The file is being scanned for viruses, please try again later."
 msgstr "Die Datei wird auf Viren geprüft, bitte versuchen Sie es später noch einmal."
-
-msgid "Could not download the file."
-msgstr "Die Datei konnte nicht heruntergeladen werden."
 
 msgid "The file could not be uploaded."
 msgstr "Die Datei konnte nicht hochgeladen werden."
@@ -1006,6 +1000,12 @@ msgstr "Die Anmeldefrist für die Veranstaltung %1$s ist abgelaufen. Wir setzen 
 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr "Leider ist die Veranstaltung %1$s derzeit ausgebucht. Wir setzen Sie auf unsere Warteliste. Sobald ein Platz frei wird, werden wir Sie informieren."
+
+#~ msgid "Available Languages"
+#~ msgstr "Verfügbare Sprachen"
+
+#~ msgid "List of the languages in which multilingual texts are available."
+#~ msgstr "Liste der Sprachen, in denen mehrsprachige Texte verfügbar sind."
 
 #~ msgid "Level"
 #~ msgstr "Ebene"

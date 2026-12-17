@@ -5,7 +5,6 @@ msgstr ""
 "PO-Revision-Date: 2008-07-29 21:14+0100\n"
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
-"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -127,12 +126,6 @@ msgstr "Dependants"
 
 msgid "Pastoral Erzbistum Hamburg URL to events"
 msgstr "Pastoral Erzbistum Hamburg URL to events"
-
-msgid "Available Languages"
-msgstr "Available Languages"
-
-msgid "List of the languages in which multilingual texts are available."
-msgstr "List of the languages in which multilingual texts are available."
 
 msgid "EVENT SHARED CONTAINER NAME"
 msgstr "EVENT SHARED CONTAINER NAME"
@@ -660,14 +653,14 @@ msgstr "Please fill all required fields."
 msgid "Legal guardian required"
 msgstr "Legal guardian required"
 
+msgid "Could not download the file."
+msgstr "Could not download the file."
+
 msgid "The virus scan has blocked this file."
 msgstr "The virus scan has blocked this file."
 
 msgid "The file is being scanned for viruses, please try again later."
 msgstr "The file is being scanned for viruses, please try again later."
-
-msgid "Could not download the file."
-msgstr "Could not download the file."
 
 msgid "The file could not be uploaded."
 msgstr "The file could not be uploaded."

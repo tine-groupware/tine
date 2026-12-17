@@ -328,7 +328,7 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
                 'SELECT ' . implode(', ', $selectCols) . ' FROM ' . $eventTableName . ' WHERE is_deleted=0'
             )->fetchAll(Zend_Db::FETCH_ASSOC);
 
-            foreach (EventManager_Config::getInstance()->{EventManager_Config::LANGUAGES_AVAILABLE}->records as $lang) {
+            foreach (EventManager_Config::getOldLanguagesAvailable()[EventManager_Config::RECORDS] as $lang) {
                 foreach ($rows as $row) {
                     foreach ($sourceFields as $fieldName) {
                         $value = $row[$fieldName];
@@ -340,7 +340,7 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
                             Tinebase_Record_PropertyLocalization::FLD_RECORD_ID => $row['id'],
                             Tinebase_Record_PropertyLocalization::FLD_TYPE => $fieldName,
                             Tinebase_Record_PropertyLocalization::FLD_TEXT => $value,
-                            Tinebase_Record_PropertyLocalization::FLD_LANGUAGE => $lang->id,
+                            Tinebase_Record_PropertyLocalization::FLD_LANGUAGE => $lang['id'],
                         ];
                         try {
                             $db->insert($locTableName, $localization);

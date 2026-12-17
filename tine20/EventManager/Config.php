@@ -25,7 +25,11 @@ class EventManager_Config extends Tinebase_Config_Abstract
     use Tinebase_Controller_SingletonTrait;
 
     public const APP_NAME = 'EventManager';
-    public const LANGUAGES_AVAILABLE = 'languagesAvailable';
+    /**
+     * the old list of the languages of the texts of the events - the events take the list of Forms now
+     * (Forms_Config::LANGUAGES_AVAILABLE, update 20.7), only the updates read it (getOldLanguagesAvailable())
+     */
+    public const OLD_LANGUAGES_AVAILABLE = 'languagesAvailable';
     public const EVENT_TYPE = 'eventType';
     public const EVENT_STATUS = 'eventStatus';
     public const REGISTRATION_FUNCTION = 'registrationFunction';
@@ -254,22 +258,6 @@ class EventManager_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => true,
         ],
-        self::LANGUAGES_AVAILABLE => [
-            self::LABEL                 => 'Available Languages', //_('Available Languages')
-            self::DESCRIPTION           => 'List of the languages in which multilingual texts are available.',
-            //_('List of the languages in which multilingual texts are available.')
-            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
-            'localeTranslationList'     => 'Language',
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => [
-                self::RECORDS               => [
-                    ['id' => 'de', 'value' => 'German'],
-                    ['id' => 'en', 'value' => 'English'],
-                ],
-                self::DEFAULT_STR           => 'de',
-            ],
-        ],
         self::EVENT_SHARED_CONTAINER_NAME => [
             self::LABEL                 => 'EVENT SHARED CONTAINER NAME',
             //_('EVENT SHARED CONTAINER NAME')
@@ -360,5 +348,25 @@ class EventManager_Config extends Tinebase_Config_Abstract
     public static function getProperties()
     {
         return self::$_properties;
+    }
+
+    /**
+     * the languages of the old config languagesAvailable of EventManager: its stored value (database / config file),
+     * else its default (German, English) - for the updates only
+     *
+     * @return array{records: array<int, array<string, mixed>>, default: string}
+     */
+    public static function getOldLanguagesAvailable(): array
+    {
+        $stored = static::getInstance()->get(self::OLD_LANGUAGES_AVAILABLE);
+        $stored = $stored instanceof Tinebase_Config_Struct ? $stored->toArray() : [];
+
+        return [
+            self::RECORDS       => $stored[self::RECORDS] ?? [
+                ['id' => 'de', 'value' => 'German'],
+                ['id' => 'en', 'value' => 'English'],
+            ],
+            self::DEFAULT_STR   => $stored[self::DEFAULT_STR] ?? 'de',
+        ];
     }
 }

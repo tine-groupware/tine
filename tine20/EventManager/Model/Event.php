@@ -92,11 +92,14 @@ class EventManager_Model_Event extends Tinebase_Record_NewAbstract
             ],
         ],
 
+        // one list for the texts of an event and of its form (they are shown together on the registration page) - the
+        // keyfield of another app: APPLICATION for the server, APP_NAME for the client
         self::LANGUAGES_AVAILABLE => [
             self::TYPE => self::TYPE_KEY_FIELD,
-            self::NAME => EventManager_Config::LANGUAGES_AVAILABLE,
+            self::NAME => Forms_Config::LANGUAGES_AVAILABLE,
             self::CONFIG => [
-                self::APP_NAME => EventManager_Config::APP_NAME,
+                self::APPLICATION => Forms_Config::APP_NAME,
+                self::APP_NAME => Forms_Config::APP_NAME,
             ],
         ],
 

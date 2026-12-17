@@ -20,6 +20,7 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE004 = __CLASS__ . '::update004';
     protected const RELEASE020_UPDATE005 = __CLASS__ . '::update005';
     protected const RELEASE020_UPDATE006 = __CLASS__ . '::update006';
+    protected const RELEASE020_UPDATE007 = __CLASS__ . '::update007';
 
     static protected $_allUpdates = [
         // before the schema updates of all apps: they drop the column booked_options of the registrations
@@ -53,6 +54,10 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
             self::RELEASE020_UPDATE006          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update006',
+            ],
+            self::RELEASE020_UPDATE007          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update007',
             ],
         ],
     ];
@@ -307,5 +312,38 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
         }
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.6', self::RELEASE020_UPDATE006);
+    }
+
+    /**
+     * the texts of the events have the languages of Forms now (one list for the texts of an event and of its form):
+     * the languages of the old list of EventManager that Forms doesn't have yet are added to the list of Forms (its
+     * default language stays), the old config is removed
+     */
+    public function update007(): void
+    {
+        $formsConfig = Forms_Config::getInstance();
+        $languages = $formsConfig->get(Forms_Config::LANGUAGES_AVAILABLE);
+        $records = [];
+        foreach ($languages->records as $record) {
+            $records[] = array_filter($record->toArray(), fn ($value) => null !== $value);
+        }
+        $ids = array_column($records, 'id');
+        $added = false;
+        foreach (EventManager_Config::getOldLanguagesAvailable()[EventManager_Config::RECORDS] as $record) {
+            if (!in_array($record['id'], $ids, true)) {
+                $records[] = $record;
+                $ids[] = $record['id'];
+                $added = true;
+            }
+        }
+        if ($added) {
+            $formsConfig->set(Forms_Config::LANGUAGES_AVAILABLE, [
+                Forms_Config::RECORDS       => $records,
+                Forms_Config::DEFAULT_STR   => $languages->default,
+            ]);
+        }
+        EventManager_Config::getInstance()->delete(EventManager_Config::OLD_LANGUAGES_AVAILABLE);
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.7', self::RELEASE020_UPDATE007);
     }
 }

@@ -1937,6 +1937,70 @@ class EventManager_ControllerTest extends TestCase
         ));
     }
 
+    /**
+     * the texts of the events have the languages of Forms (one list for the texts of an event and of its form): the
+     * server reads the keyfield of the language of a text from Forms (APPLICATION), the client too (APP_NAME)
+     */
+    public function testEventTextsHaveTheLanguagesOfForms(): void
+    {
+        $eventLanguages = EventManager_Model_Event::getConfiguration()
+            ->{Tinebase_ModelConfiguration_Const::LANGUAGES_AVAILABLE};
+        self::assertSame(Forms_Config::LANGUAGES_AVAILABLE, $eventLanguages[Tinebase_ModelConfiguration_Const::NAME]);
+        self::assertSame(Forms_Config::APP_NAME, $eventLanguages[Tinebase_ModelConfiguration_Const::CONFIG]
+            [Tinebase_ModelConfiguration_Const::APP_NAME], 'client');
+
+        $languageField = EventManager_Model_EventLocalization::getConfiguration()->getFields()
+            [Tinebase_Record_PropertyLocalization::FLD_LANGUAGE];
+        self::assertSame(Forms_Config::APP_NAME, $languageField[Tinebase_ModelConfiguration_Const::CONFIG]
+            [Tinebase_ModelConfiguration_Const::APPLICATION], 'server');
+        self::assertSame(
+            Forms_Config::getInstance()->get(Forms_Config::LANGUAGES_AVAILABLE)->default,
+            $languageField[Tinebase_ModelConfiguration_Const::DEFAULT_VAL],
+            'the default language of a text is the one of Forms'
+        );
+    }
+
+    /**
+     * update 20.7: the languages of the old list of EventManager that Forms doesn't have are added to the list of
+     * Forms (its default stays), the old config is removed - without a stored old list its default (German, English)
+     */
+    public function testUpdateAddsTheLanguagesOfTheEventsToTheListOfForms(): void
+    {
+        // the configs are cached beyond the rollback of the test transaction
+        $this->_addCleanup(function () {
+            Forms_Config::getInstance()->clearCache();
+            EventManager_Config::getInstance()->clearCache();
+        });
+        Forms_Config::getInstance()->set(Forms_Config::LANGUAGES_AVAILABLE, [
+            Forms_Config::RECORDS       => [['id' => 'de', 'value' => 'German'], ['id' => 'it', 'value' => 'Italian']],
+            Forms_Config::DEFAULT_STR   => 'it',
+        ]);
+        EventManager_Config::getInstance()->set(EventManager_Config::OLD_LANGUAGES_AVAILABLE, [
+            EventManager_Config::RECORDS        => [
+                ['id' => 'de', 'value' => 'German'],
+                ['id' => 'fr', 'value' => 'French'],
+            ],
+            EventManager_Config::DEFAULT_STR    => 'fr',
+        ]);
+        $update = new EventManager_Setup_Update_20(Setup_Backend_Factory::factory());
+
+        $update->update007();
+
+        $languages = Forms_Config::getInstance()->get(Forms_Config::LANGUAGES_AVAILABLE);
+        self::assertSame(['de', 'it', 'fr'], $languages->records->getArrayOfIds());
+        self::assertSame('it', $languages->default, 'the default language of Forms stays');
+        self::assertNull(
+            EventManager_Config::getInstance()->get(EventManager_Config::OLD_LANGUAGES_AVAILABLE),
+            'the old config is removed'
+        );
+
+        // again, without a stored old list: its default
+        $update->update007();
+
+        self::assertSame(['de', 'it', 'fr', 'en'], Forms_Config::getInstance()
+            ->get(Forms_Config::LANGUAGES_AVAILABLE)->records->getArrayOfIds());
+    }
+
     /************ protected helper funcs *************/
 
     /**

@@ -127,12 +127,6 @@ msgstr ""
 msgid "Pastoral Erzbistum Hamburg URL to events"
 msgstr ""
 
-msgid "Available Languages"
-msgstr ""
-
-msgid "List of the languages in which multilingual texts are available."
-msgstr ""
-
 msgid "EVENT SHARED CONTAINER NAME"
 msgstr ""
 
@@ -655,13 +649,13 @@ msgstr ""
 msgid "Legal guardian required"
 msgstr ""
 
+msgid "Could not download the file."
+msgstr ""
+
 msgid "The virus scan has blocked this file."
 msgstr ""
 
 msgid "The file is being scanned for viruses, please try again later."
-msgstr ""
-
-msgid "Could not download the file."
 msgstr ""
 
 msgid "The file could not be uploaded."
