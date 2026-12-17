@@ -874,7 +874,8 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
                     const member = attendee.get('user_id');
                     const memberId = attendee.getUserId();
 
-                    member.count = _.get(memberCounts, 'user/' + member.id, 0);
+                    // NOTE: the keys of the member counts are "<user_type><signature delimiter><user id>"
+                    member.count = _.get(memberCounts, [['user', member.id].join(Tine.Calendar.Model.Attender.getAttendeeStore.signatureDelimiter)], 0);
 
                     /** IDEA
                     const capabilities = new AttendeeCapability(member);
