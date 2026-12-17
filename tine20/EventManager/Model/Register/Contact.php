@@ -29,7 +29,7 @@ class EventManager_Model_Register_Contact extends Addressbook_Model_Contact
     {
         parent::inheritModelConfigHook($_definition);
 
-        $_definition[self::VERSION] = 2;
+        $_definition[self::VERSION] = 3;
         $_definition[self::APP_NAME] = EventManager_Config::APP_NAME;
         $_definition[self::MODEL_NAME] = self::MODEL_NAME_PART;
         $_definition[self::IS_DEPENDENT] = true;

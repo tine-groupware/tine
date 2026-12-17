@@ -59,7 +59,38 @@ class Addressbook_Setup_Update_20 extends Setup_Update_Abstract
      */
     public function update002(): void
     {
-        $db = $this->getDb();
+        // NOTE: without the transaction of the update - its reads of the contacts would block the schema update of
+        //       deleteCustomField (ALTER TABLE on its own connection, waiting for the metadata lock)
+        Tinebase_TransactionManager::getInstance()->rollBack();
+
+        if (self::migrateTelPreferToPreferredPhone($this->getDb())) {
+            // the system custom field of the definition shows the field in the contact (applyToContactModel) -
+            // without it the field is disabled as in the model (its column stays)
+            $cfCtrl = Tinebase_CustomField::getInstance();
+            $appId = Tinebase_Application::getInstance()->getApplicationByName(Addressbook_Config::APP_NAME)
+                ->getId();
+            $cfc = $cfCtrl->getCustomFieldByNameAndApplication(
+                $appId,
+                'tel_prefer',
+                Addressbook_Model_Contact::class,
+                true
+            );
+            if (null !== $cfc) {
+                $cfCtrl->deleteCustomField($cfc);
+            }
+        }
+
+        $this->addApplicationUpdate(Addressbook_Config::APP_NAME, '20.2', self::RELEASE020_UPDATE002);
+    }
+
+    /**
+     * the numbers of tel_prefer as preferred phone numbers (update002)
+     *
+     * @param Zend_Db_Adapter_Abstract $db
+     * @return bool the definition tel_prefer was removed: no contact has a number there anymore
+     */
+    public static function migrateTelPreferToPreferredPhone(Zend_Db_Adapter_Abstract $db): bool
+    {
         $table = SQL_TABLE_PREFIX . Addressbook_Model_Contact::TABLE_NAME;
         $definitionTable = SQL_TABLE_PREFIX . Addressbook_Model_ContactProperties_Definition::TABLE_NAME;
         $columns = array_keys($db->describeTable($table));
@@ -71,56 +102,42 @@ class Addressbook_Setup_Update_20 extends Setup_Update_Abstract
             ->where('link_type = ?', Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE)
             ->where('is_deleted = 0')), ['tel_prefer'])));
 
-        if (in_array('tel_prefer', $columns)) {
-            $hasNumber = $db->quoteIdentifier('tel_prefer') . ' IS NOT NULL AND ' . $db->quoteIdentifier('tel_prefer')
-                . " <> ''";
-            $rows = $db->fetchAll($db->select()->from($table)->where($hasNumber));
-            foreach ($rows as $row) {
-                $preferredField = null;
-                foreach ($telFields as $telField) {
-                    $normalized = $row[$telField . '_normalized'] ?? null;
-                    $sameNumber = $row[$telField] === $row['tel_prefer']
-                        || (!empty($normalized) && $normalized === $row['tel_prefer_normalized']);
-                    if (!empty($row[$telField]) && $sameNumber) {
-                        $preferredField = $telField;
-                        break;
-                    }
-                }
-                $set = ['tel_prefer' => null, 'tel_prefer_normalized' => null];
-                if (null === $preferredField) {
-                    if (!in_array('tel_other', $telFields) || !empty($row['tel_other'])) {
-                        continue;
-                    }
-                    $preferredField = 'tel_other';
-                    $set['tel_other'] = $row['tel_prefer'];
-                    $set['tel_other_normalized'] = $row['tel_prefer_normalized'];
-                }
-                $set['preferred_phone'] = $preferredField;
-                $db->update($table, $set, $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $row['id']));
-            }
-
-            if (0 === (int)$db->fetchOne($db->select()->from($table, ['COUNT(*)'])->where($hasNumber))) {
-                $db->delete($definitionTable, [
-                    $db->quoteInto($db->quoteIdentifier('name') . ' = ?', 'tel_prefer'),
-                    $db->quoteInto($db->quoteIdentifier('is_system') . ' = ?', 1),
-                ]);
-                // the system custom field of the definition shows the field in the contact (applyToContactModel) -
-                // without it the field is disabled as in the model (its column stays)
-                $cfCtrl = Tinebase_CustomField::getInstance();
-                $appId = Tinebase_Application::getInstance()->getApplicationByName(Addressbook_Config::APP_NAME)
-                    ->getId();
-                $cfc = $cfCtrl->getCustomFieldByNameAndApplication(
-                    $appId,
-                    'tel_prefer',
-                    Addressbook_Model_Contact::class,
-                    true
-                );
-                if (null !== $cfc) {
-                    $cfCtrl->deleteCustomField($cfc);
+        if (!in_array('tel_prefer', $columns)) {
+            return false;
+        }
+        $hasNumber = $db->quoteIdentifier('tel_prefer') . ' IS NOT NULL AND ' . $db->quoteIdentifier('tel_prefer')
+            . " <> ''";
+        foreach ($db->fetchAll($db->select()->from($table)->where($hasNumber)) as $row) {
+            $preferredField = null;
+            foreach ($telFields as $telField) {
+                $normalized = $row[$telField . '_normalized'] ?? null;
+                $sameNumber = $row[$telField] === $row['tel_prefer']
+                    || (!empty($normalized) && $normalized === $row['tel_prefer_normalized']);
+                if (!empty($row[$telField]) && $sameNumber) {
+                    $preferredField = $telField;
+                    break;
                 }
             }
+            $set = ['tel_prefer' => null, 'tel_prefer_normalized' => null];
+            if (null === $preferredField) {
+                if (!in_array('tel_other', $telFields) || !empty($row['tel_other'])) {
+                    continue;
+                }
+                $preferredField = 'tel_other';
+                $set['tel_other'] = $row['tel_prefer'];
+                $set['tel_other_normalized'] = $row['tel_prefer_normalized'];
+            }
+            $set['preferred_phone'] = $preferredField;
+            $db->update($table, $set, $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $row['id']));
         }
 
-        $this->addApplicationUpdate(Addressbook_Config::APP_NAME, '20.2', self::RELEASE020_UPDATE002);
+        if (0 !== (int)$db->fetchOne($db->select()->from($table, ['COUNT(*)'])->where($hasNumber))) {
+            return false;
+        }
+        $db->delete($definitionTable, [
+            $db->quoteInto($db->quoteIdentifier('name') . ' = ?', 'tel_prefer'),
+            $db->quoteInto($db->quoteIdentifier('is_system') . ' = ?', 1),
+        ]);
+        return true;
     }
 }

@@ -1314,19 +1314,12 @@ class Addressbook_ControllerTest extends TestCase
             $db->update($table, ['tel_prefer' => $number], $db->quoteInto('id = ?', $contact->getId()));
         }
 
-        $update = function () {
-            // like setup.php --update
-            Tinebase_Core::setUser(Setup_Update_Abstract::getSetupFromConfigOrCreateOnTheFly());
-            try {
-                (new Addressbook_Setup_Update_20(Setup_Backend_Factory::factory()))->update002();
-            } finally {
-                Tinebase_Core::setUser($this->_originalTestUser);
-            }
-        };
+        // NOTE: the migration of update002 - the update itself leaves the transaction (of the test)
+        $update = fn() => Addressbook_Setup_Update_20::migrateTelPreferToPreferredPhone($db);
         $row = fn(Addressbook_Model_Contact $contact) => $db->fetchRow($db->select()
             ->from($table, ['tel_prefer', 'tel_other', 'preferred_phone'])->where('id = ?', $contact->getId()));
 
-        $update();
+        $this->assertFalse($update(), 'a number is left in "Prefer"');
         $this->assertEquals(['tel_prefer' => null, 'tel_other' => null, 'preferred_phone' => 'tel_cell'],
             $row($sameNumber), 'the phone field with the same number');
         $this->assertEquals(['tel_prefer' => null, 'tel_other' => '+49 40 4444', 'preferred_phone' => 'tel_other'],
@@ -1336,7 +1329,7 @@ class Addressbook_ControllerTest extends TestCase
         $this->assertNotEmpty($definitionId(), 'the field "Prefer" stays while a contact has a number there');
 
         $db->update($table, ['tel_prefer' => null], $db->quoteInto('id = ?', $otherTaken->getId()));
-        $update();
+        $this->assertTrue($update(), 'no number left in "Prefer"');
         $this->assertEmpty($definitionId(), 'the field "Prefer" is removed');
     }
 }
