@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Auth
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2021-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
  */
 
@@ -15,7 +15,9 @@
  * @package     Tinebase
  * @subpackage  Auth
  */
-class Tinebase_Auth_MFA_GenericSmsAdapter implements Tinebase_Auth_MFA_AdapterInterface
+class Tinebase_Auth_MFA_GenericSmsAdapter implements
+    Tinebase_Auth_MFA_AdapterInterface,
+    Tinebase_Auth_MFA_AuthMethodReferencesInterface
 {
     /** @var Tinebase_Model_MFA_GenericSmsConfig */
     protected $_config;
@@ -123,5 +125,11 @@ class Tinebase_Auth_MFA_GenericSmsAdapter implements Tinebase_Auth_MFA_AdapterIn
         }
         Tinebase_Session::getSessionNamespace()->{static::class} = null;
         return true;
+    }
+
+    public function getAuthMethodReferences(): array
+    {
+        // one-time code by SMS
+        return ['sms'];
     }
 }

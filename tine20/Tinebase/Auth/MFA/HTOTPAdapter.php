@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Auth
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2021-2025 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Paul Mehrer <p.mehrer@metaways.de>
  */
 
@@ -18,7 +18,9 @@ use OTPHP\HOTP;
  * @package     Tinebase
  * @subpackage  Auth
  */
-class Tinebase_Auth_MFA_HTOTPAdapter implements Tinebase_Auth_MFA_AdapterInterface
+class Tinebase_Auth_MFA_HTOTPAdapter implements
+    Tinebase_Auth_MFA_AdapterInterface,
+    Tinebase_Auth_MFA_AuthMethodReferencesInterface
 {
     protected $_mfaId;
 
@@ -113,5 +115,11 @@ class Tinebase_Auth_MFA_HTOTPAdapter implements Tinebase_Auth_MFA_AdapterInterfa
             }
             return false;
         }
+    }
+
+    public function getAuthMethodReferences(): array
+    {
+        // one-time password (TOTP / HOTP)
+        return ['otp'];
     }
 }
