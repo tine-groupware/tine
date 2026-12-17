@@ -715,7 +715,11 @@ Tine.CrewScheduling.EventMembersGrid = Ext.extend(Ext.grid.GridPanel, {
     // align height to max number of attendee
     renderMembersDropZone: function(role, value, metadata, record, rowIndex, colIndex, store) {
         metadata.css = 'cs-members-cell-wrap';
-        return new HTMLProxy(new Promise(async (resolve) => {
+        // NOTE: the member counts are counted from the member tokens in the grid (getMemberCount()), so they are updated
+        //       when the tokens of the cell are in the DOM: the proxy of the cell is replaced asynchronously (and retried
+        //       later if it isn't in the DOM yet), an update before could miss the tokens of the cell
+        const proxy = new HTMLProxy();
+        proxy.setRenderer(new Promise(async (resolve) => {
             var _ = window.lodash,
                 me = this,
                 groupName = String(metadata.id.split(':')[0]).replaceAll('¿', ' '),
@@ -756,8 +760,6 @@ Tine.CrewScheduling.EventMembersGrid = Ext.extend(Ext.grid.GridPanel, {
                 }
             }
 
-            me.debouncedUpdateMemberCounts();
-
             resolve( new Expression(this.templates.membersCell.apply({
                 id: record.id + ':' + role.id,
                 memberTokens: me.memberToken.getTokens(roleAttendees, true, '<br />'),
@@ -770,7 +772,9 @@ Tine.CrewScheduling.EventMembersGrid = Ext.extend(Ext.grid.GridPanel, {
                 colorG: role.colorRGB[1],
                 colorB: role.colorRGB[2]
             })));
-        }));
+        })).then(() => this.debouncedUpdateMemberCounts());
+
+        return proxy;
     },
 
     /**
