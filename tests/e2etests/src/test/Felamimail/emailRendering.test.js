@@ -3,8 +3,11 @@ import lib from '../../lib/browser.js';
 
 beforeAll(async () => {
   await lib.getBrowser('E-Mail')
-  await page.waitForSelector('a span',{text: "Posteingang"})
-  await expectPuppeteer(page).toClick('a span',{text: "Posteingang"})
+  // the folders of the account come from the mail server after the app is opened - the inbox may take longer than
+  // the default timeout of expect-puppeteer (e.g. the first mail access of a pipeline). NOTE: waitForSelector has no
+  // text option, it doesn't wait for the inbox
+  await lib.clickOnElementWithLabel(page, '.t-app-felamimail .x-tree-node a span', 'Posteingang',
+      {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')})
   await new Promise(r => setTimeout(r, 2000))
 })
 
