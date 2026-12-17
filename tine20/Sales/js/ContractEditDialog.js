@@ -49,23 +49,8 @@ Tine.Sales.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      * @type combo
      */
     addressPicker: null,
-    
-    /**
-     * if true, number will be readOnly and will be generated automatically
-     * @type {Boolean} autoGenerateNumber
-     */
-    autoGenerateNumber: null,
-    
-    /**
-     * how should the number be validated text/integer possible
-     * @type {String} validateNumber
-     */
-    validateNumber: null,
 
     initComponent: function() {
-        this.autoGenerateNumber = (Tine.Sales.registry.get('config').contractNumberGeneration.value == 'auto') ? true : false;
-        this.validateNumber = Tine.Sales.registry.get('config').contractNumberValidation.value;
-
         Tine.Sales.ContractEditDialog.superclass.initComponent.call(this);
 
         // register additional action for genericpickergridpanel
@@ -202,19 +187,6 @@ Tine.Sales.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     initContainerSelector: Ext.emptyFn,
     
     /**
-     * extra validation for the number field, calls parent
-     * @return {Boolean}
-     */
-    isValid: function() {
-        var valid = Tine.Sales.ContractEditDialog.superclass.isValid.call(this);
-        var isValid = this.autoGenerateNumber ? true : (this.validateNumber == 'integer') ? Ext.isNumber(Ext.num(this.getForm().findField('number').getValue())) : true;
-        if (!isValid) {
-            this.getForm().findField('number').markInvalid(this.app.i18n._('Please use a decimal number here!'));
-        }
-        return isValid && valid;
-    },
-    
-    /**
      * executed after record got updated from proxy
      * 
      * @private
@@ -244,14 +216,10 @@ Tine.Sales.ContractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             editDialogRecordProperty: 'Positions'
         });
         
-        var items = [[{
-            columnWidth: .25,
-            fieldLabel: this.app.i18n._('Number'),
-            name: 'number',
-            multiEditable: false,
-            readOnly: this.autoGenerateNumber,
-            allowBlank: this.autoGenerateNumber
-        },{
+        var items = [[
+            // numbering range (CoreData -> Numbering Ranges): read only unless its numbers are editable
+            this.fieldManager('number', { columnWidth: .25, multiEditable: false }),
+        {
             columnWidth: .75,
             fieldLabel: this.app.i18n._('Title'),
             name: 'title',

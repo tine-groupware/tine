@@ -50,7 +50,7 @@ class Sales_Model_Contract extends Tinebase_Record_Abstract
      * @var array
      */
     protected static $_modelConfiguration = array(
-        self::VERSION       => 12,
+        self::VERSION       => 13,
         'recordName'        => 'Contract', // gettext('GENDER_Contract')
         'recordsName'       => 'Contracts', // ngettext('Contract', 'Contracts', n)
         'hasRelations'      => TRUE,
@@ -171,9 +171,15 @@ class Sales_Model_Contract extends Tinebase_Record_Abstract
             ),
             'number' => array(
                 'label' => 'Number', //_('Number')
-                'type'  => 'string',
+                'type'  => self::TYPE_NUMBERABLE_STRING,
                 self::LENGTH => 64,
                 'queryFilter' => TRUE,
+                // numbering range: CoreData -> Numbering Ranges ("Sales_Model_Contract number")
+                self::CONFIG => [
+                    Tinebase_Numberable::STEPSIZE          => 1,
+                    Tinebase_Numberable_String::PREFIX     => 'V-',
+                    Tinebase_Numberable_String::ZEROFILL   => 5,
+                ],
             ),
             'title' => array(
                 'label'   => 'Title', // _('Title')

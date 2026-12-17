@@ -37,18 +37,6 @@ class Sales_Config extends Tinebase_Config_Abstract
      */
     const IGNORE_BILLABLES_BEFORE = 'ignoreBillablesBefore';
     
-    /**
-     * How should the contract number be created
-     * @var string
-     */
-    const CONTRACT_NUMBER_GENERATION = 'contractNumberGeneration';
-    
-    /**
-     * How should the contract number be validated
-     * @var string
-     */
-    const CONTRACT_NUMBER_VALIDATION = 'contractNumberValidation';
-
     const DEFAULT_DEBITOR_EDOCUMENT_DISPATCH_TYPE = 'defaultDebitorEDocumentDispatchType';
     /**
      * price type (net / gross) of new debitors
@@ -1212,32 +1200,6 @@ class Sales_Config extends Tinebase_Config_Abstract
             'clientRegistryInclude' => TRUE,
             'setByAdminModule'      => TRUE,
             'default'               => '2000-01-01 22:00:00'
-        ),
-        self::CONTRACT_NUMBER_GENERATION => array(
-                                   //_('Contract Number Creation')
-            'label'                 => 'Contract Number Creation',
-                                   //_('Should the contract number be set manually or be auto-created?')
-            'description'           => 'Should the contract number be set manually or be auto-created?',
-            'type'                  => 'string',
-                                    // _('automatically')
-                                    // _('manually')
-            'options'               => array(array('auto', 'automatically'), array('manual', 'manually')),
-            'clientRegistryInclude' => TRUE,
-            'setByAdminModule'      => TRUE,
-            'default'               => 'auto'
-        ),
-        self::CONTRACT_NUMBER_VALIDATION => array(
-                                   //_('Contract Number Validation')
-            'label'                 => 'Contract Number Validation',
-                                   //_('The Number can be validated as text or number.')
-            'description'           => 'The Number can be validated as text or number.',
-            'type'                  => 'string',
-                                    // _('Number')
-                                    // _('Text')
-            'options'               => array(array('integer', 'Number'), array('string', 'Text')),
-            'clientRegistryInclude' => TRUE,
-            'setByAdminModule'      => TRUE,
-            'default'               => 'string'
         ),
         self::LANGUAGES_AVAILABLE => [
             self::LABEL                 => 'Languages Available', //_('Languages Available')

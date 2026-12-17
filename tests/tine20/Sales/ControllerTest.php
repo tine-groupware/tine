@@ -38,12 +38,15 @@ class Sales_ControllerTest extends TestCase
     {
         parent::setUp();
 
-        Sales_Config::getInstance()->set(Sales_Config::CONTRACT_NUMBER_VALIDATION, 'text');
-        
         $this->_backend = Sales_Controller_Contract::getInstance();
-        
-        $this->_backend->setNumberPrefix();
-        $this->_backend->setNumberZerofill();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+
+        // the numberables are cached with the settings of their numbering range
+        Tinebase_Numberable::clearCache();
     }
 
     public function testEvalDimFilter()
@@ -97,7 +100,6 @@ class Sales_ControllerTest extends TestCase
         
         // cleanup
         $this->_backend->delete($contract->getId());
-        $this->_decreaseNumber();
     }
     
     /**
@@ -117,7 +119,6 @@ class Sales_ControllerTest extends TestCase
         
         // cleanup
         $this->_backend->delete($contract->getId());
-        $this->_decreaseNumber();
     }
 
     public function testRelatedContractTouch()
@@ -152,23 +153,176 @@ class Sales_ControllerTest extends TestCase
         ), TRUE);
     }
     
-    /**
-     * decrease contracts number
-     */
-    protected function _decreaseNumber()
+    protected function _getContractNumberingRange(): Tinebase_Model_NumberableConfig
     {
-        $numberBackend = new Sales_Backend_Number();
-        $number = $numberBackend->getNext('Sales_Model_Contract', Tinebase_Core::getUser()->getId());
-        
-        // reset or delete old number
-        if ($number->number == 2) {
-            $numberBackend->delete($number);
-        } else {
-            $number->number -= 2;
-            $numberBackend->update($number);
+        foreach (Sales_Model_Contract::getConfiguration()->getAutoincrementFields() as $fieldDef) {
+            if ('number' === $fieldDef['fieldName']) {
+                return Tinebase_Numberable::getCreateUpdateNumberableConfig(Sales_Model_Contract::class, 'number',
+                    $fieldDef);
+            }
         }
+        self::fail('contract number is no numberable');
     }
-    
+
+    protected function _setContractNumberingRange(array $data): Tinebase_Model_NumberableConfig
+    {
+        $numberingRange = $this->_getContractNumberingRange();
+        foreach ($data as $field => $value) {
+            $numberingRange->{$field} = $value;
+        }
+        $numberingRange = Tinebase_Controller_NumberableConfig::getInstance()->update($numberingRange);
+        Tinebase_Numberable::clearCache();
+        return $numberingRange;
+    }
+
+    /**
+     * the contract numbers come from the numbering range "Sales_Model_Contract number" (CoreData -> Numbering
+     * Ranges) - not editable: a given number is ignored, a changed number is kept
+     */
+    public function testContractNumberFromNumberingRange()
+    {
+        $numberingRange = $this->_getContractNumberingRange();
+        self::assertSame('V-', $numberingRange->{Tinebase_Model_NumberableConfig::FLD_PREFIX});
+        self::assertEquals(5, $numberingRange->{Tinebase_Model_NumberableConfig::FLD_ZEROFILL});
+        self::assertFalse((bool)$numberingRange->{Tinebase_Model_NumberableConfig::FLD_EDITABLE});
+
+        $contract1 = $this->_backend->create($this->_getContract());
+        self::assertMatchesRegularExpression('/^V-\d{5,}$/', $contract1->number);
+
+        $contract2 = $this->_getContract();
+        $contract2->number = 'V-99999';
+        $contract2 = $this->_backend->create($contract2);
+        self::assertSame((int)substr($contract1->number, 2) + 1, (int)substr($contract2->number, 2),
+            'the given number must be ignored');
+
+        $contract2->number = 'V-99999';
+        $contract2 = $this->_backend->update($contract2);
+        self::assertNotSame('V-99999', $contract2->number, 'the number must not be changed');
+    }
+
+    /**
+     * editable numbering range: the numbers can be set and changed, a changed number is freed
+     */
+    public function testEditableContractNumber()
+    {
+        $this->_setContractNumberingRange([Tinebase_Model_NumberableConfig::FLD_EDITABLE => true]);
+
+        $contract1 = $this->_getContract();
+        $contract1->number = 'V-90000';
+        $contract1 = $this->_backend->create($contract1);
+        self::assertSame('V-90000', $contract1->number);
+
+        $contract2 = $this->_backend->create($this->_getContract());
+        self::assertSame('V-90001', $contract2->number, 'next number after the highest one');
+
+        // renumber the last contract: its number is freed and the next contract gets it again (no gap)
+        $contract2->number = 'V-90005';
+        $contract2 = $this->_backend->update($contract2);
+        self::assertSame('V-90005', $contract2->number);
+        $contract2->number = 'V-90001';
+        $this->_backend->update($contract2);
+        $contract3 = $this->_backend->create($this->_getContract());
+        self::assertSame('V-90002', $contract3->number);
+
+        // a number in use can't be set twice
+        $contract4 = $this->_getContract();
+        $contract4->number = 'V-90000';
+        try {
+            $this->_backend->create($contract4);
+            self::fail('a contract number must not be used twice');
+        } catch (Tinebase_Exception_UnexpectedValue) {}
+    }
+
+    /**
+     * a contract save that fails must not use up a contract number - else the contract numbers have gaps
+     */
+    public function testFailedContractCreateDoesNotUseUpNumber()
+    {
+        // the rollback of the failed create frees the number: it needs a real transaction, not the one of the test.
+        // commit the (still empty) test transaction and start a new one afterwards for the tearDown
+        Tinebase_TransactionManager::getInstance()->commitTransaction($this->_transactionId);
+
+        $db = Tinebase_Core::getDb();
+        $bucket = $this->_getContractNumberingRange()->{Tinebase_Model_NumberableConfig::FLD_BUCKET_KEY};
+        $countNumbers = fn() => (int)$db->fetchOne('SELECT COUNT(*) FROM ' . $db->quoteIdentifier(SQL_TABLE_PREFIX
+            . 'numberable') . ' WHERE ' . $db->quoteInto($db->quoteIdentifier('bucket') . ' = ?', $bucket));
+        $numbersBefore = $countNumbers();
+
+        // a contract has max one customer
+        $contract = $this->_getContract();
+        $contract->relations = array_map(fn($persona) => [
+            'related_degree' => Tinebase_Model_Relation::DEGREE_SIBLING,
+            'related_model' => Addressbook_Model_Contact::class,
+            'related_backend' => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+            'related_id' => $this->_personas[$persona]->contact_id,
+            'type' => 'CUSTOMER',
+        ], ['sclever', 'pwulf']);
+        try {
+            $this->_backend->create($contract);
+            self::fail('the contract with two customers must not be saved');
+        } catch (Tinebase_Exception_InvalidRelationConstraints) {
+        } finally {
+            $this->_transactionId = Tinebase_TransactionManager::getInstance()->startTransaction($db);
+        }
+
+        self::assertSame($numbersBefore, $countNumbers(), 'the failed save used up a contract number');
+    }
+
+    /**
+     * update Sales 19.17: the contract numbers move from the old counter to the numbering range, the old settings
+     * "manually" / "number" become an editable range without prefix
+     */
+    public function testUpdateMovesContractNumbersToNumberingRange()
+    {
+        $db = Tinebase_Core::getDb();
+        $salesAppId = Tinebase_Application::getInstance()->getApplicationByName(Sales_Config::APP_NAME)->getId();
+        $numberableTable = SQL_TABLE_PREFIX . 'numberable';
+        $db->delete($numberableTable, $db->quoteInto($db->quoteIdentifier('bucket') . ' LIKE ?',
+            Sales_Model_Contract::class . '#%'));
+        foreach (['contractNumberGeneration' => 'manual', 'contractNumberValidation' => 'integer'] as $name => $value) {
+            $db->insert(SQL_TABLE_PREFIX . 'config', [
+                'id' => Tinebase_Record_Abstract::generateUID(),
+                'application_id' => $salesAppId,
+                'name' => $name,
+                'value' => json_encode($value),
+            ]);
+        }
+        // contracts with manual numbers (written by the backend, like before the update)
+        $contractBackend = new Sales_Backend_Contract();
+        foreach (['17', '18', 'X-3', '25'] as $number) {
+            $contract = $this->_getContract();
+            $contract->number = $number;
+            $contract->container_id = Sales_Controller_Contract::getSharedContractsContainer()->getId();
+            $contract = $contractBackend->create($contract);
+            if ('25' === $number) {
+                $contract->is_deleted = 1;
+                $contractBackend->update($contract);
+            }
+        }
+
+        // like setup.php --update
+        Tinebase_Core::setUser(Setup_Update_Abstract::getSetupFromConfigOrCreateOnTheFly());
+        (new Sales_Setup_Update_19(Setup_Backend_Factory::factory()))->update017();
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $numberingRange = $this->_getContractNumberingRange();
+        self::assertTrue((bool)$numberingRange->{Tinebase_Model_NumberableConfig::FLD_EDITABLE});
+        self::assertSame('', $numberingRange->{Tinebase_Model_NumberableConfig::FLD_PREFIX});
+        $numbers = $db->fetchCol('SELECT ' . $db->quoteIdentifier('number') . ' FROM '
+            . $db->quoteIdentifier($numberableTable) . ' WHERE ' . $db->quoteInto($db->quoteIdentifier('bucket')
+            . ' = ?', $numberingRange->{Tinebase_Model_NumberableConfig::FLD_BUCKET_KEY}));
+        self::assertContains('17', array_map('strval', $numbers));
+        self::assertContains('18', array_map('strval', $numbers));
+        self::assertNotContains('25', array_map('strval', $numbers), 'number of a deleted contract');
+        self::assertSame('0', (string)$db->fetchOne('SELECT COUNT(*) FROM ' . $db->quoteIdentifier(SQL_TABLE_PREFIX
+            . 'config') . ' WHERE ' . $db->quoteInto($db->quoteIdentifier('name') . ' IN (?)',
+            ['contractNumberGeneration', 'contractNumberValidation'])), 'old settings removed');
+
+        Tinebase_Numberable::clearCache();
+        $contract = $this->_backend->create($this->_getContract());
+        self::assertSame((string)(max(array_map('intval', $numbers)) + 1), $contract->number);
+    }
+
     /**
      * tests resolving the fulltext property of the address
      */
@@ -298,7 +452,6 @@ class Sales_ControllerTest extends TestCase
 
         // cleanup
         $this->_backend->delete($contract->getId());
-        $this->_decreaseNumber();
         $prodTest->getUit()->delete(array($productOne->getId(), $productTwo->getId()));
     }
 
