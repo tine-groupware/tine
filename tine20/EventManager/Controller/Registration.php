@@ -294,6 +294,191 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             === EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT;
     }
 
+    /**
+     * the registration of the event awaiting the consent of this guardian for this participant (the oldest one), see
+     * _doProcessRegistration()
+     *
+     * the participant of a registration awaiting the consent has no contact yet (nothing goes into the addressbook
+     * before the consent), so the duplicate check doesn't find it: the same participant has the same first and last
+     * name (case and whitespace don't matter) and the same birthday - if the form asks for it, the other fields may be
+     * entered differently by the minor and the guardian
+     */
+    protected function _findPendingParentConsent(
+        string $eventId,
+        string $guardianEmail,
+        array $contactDetails
+    ): ?EventManager_Model_Registration {
+        $givenName = $this->_normalizeName($contactDetails['n_given'] ?? null);
+        $familyName = $this->_normalizeName($contactDetails['n_family'] ?? null);
+        if ($givenName === '' || $familyName === '' || $guardianEmail === '') {
+            return null;
+        }
+        $bday = $this->_getDateString($contactDetails['bday'] ?? null);
+
+        $pendingIds = $this->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                [
+                    TMFA::FIELD => EventManager_Model_Registration::FLD_EVENT_ID,
+                    TMFA::OPERATOR => TMFA::OP_EQUALS,
+                    TMFA::VALUE => $eventId,
+                ],
+                [
+                    TMFA::FIELD => EventManager_Model_Registration::FLD_STATUS,
+                    TMFA::OPERATOR => TMFA::OP_EQUALS,
+                    TMFA::VALUE => EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT,
+                ],
+            ]),
+            new Tinebase_Model_Pagination(['sort' => 'creation_time', 'dir' => 'ASC']),
+            false,
+            true
+        );
+        if (empty($pendingIds)) {
+            return null;
+        }
+
+        $rcController = EventManager_Controller_Register_Contact::getInstance();
+        $restore = $rcController->assertPublicUsage();
+        try {
+            $participants = $rcController->search(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Register_Contact::class, [
+                    [
+                        TMFA::FIELD => EventManager_Model_Register_Contact::FLD_REGISTRATION_ID,
+                        TMFA::OPERATOR => 'in',
+                        TMFA::VALUE => $pendingIds,
+                    ],
+                    [
+                        TMFA::FIELD => EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE,
+                        TMFA::OPERATOR => TMFA::OP_EQUALS,
+                        TMFA::VALUE => EventManager_Model_Registration::FLD_PARTICIPANT,
+                    ],
+                ])
+            );
+        } finally {
+            $restore();
+        }
+
+        foreach ($pendingIds as $registrationId) {
+            $participant = $participants->find(
+                EventManager_Model_Register_Contact::FLD_REGISTRATION_ID,
+                $registrationId
+            );
+            if (
+                !$participant
+                || $this->_normalizeName($participant->n_given) !== $givenName
+                || $this->_normalizeName($participant->n_family) !== $familyName
+                || ($bday !== null && $this->_getDateString($participant->bday) !== $bday)
+            ) {
+                continue;
+            }
+            $registration = $this->get($registrationId);
+            try {
+                $this->_assertRegistrationAccess($registration, $guardianEmail, $eventId);
+            } catch (Tinebase_Exception_AccessDenied) {
+                // awaits the consent of another guardian
+                continue;
+            }
+            return $registration;
+        }
+        return null;
+    }
+
+    /**
+     * the guardian completes a registration awaiting the consent (consent link, see _findPendingParentConsent()), but
+     * registered the participant already (e.g. with the own registration link, the consent link was used later): the
+     * same participant can't be registered twice (see _getDuplicateFilter()) - the registration awaiting the consent
+     * is deleted, the existing one gets the data of the form
+     *
+     * @return EventManager_Model_Register_Contact the participant of the registration to complete / update
+     */
+    protected function _replacePendingByRegistrationOfParticipant(
+        EventManager_Model_Register_Contact $participant,
+        Addressbook_Model_Contact $participantContact,
+        string $guardianEmail
+    ): EventManager_Model_Register_Contact {
+        if (!empty($participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID})) {
+            // linked to the contact already: no registration awaiting the consent
+            return $participant;
+        }
+        $pendingRegistration = $this->get($participant->{EventManager_Model_Register_Contact::FLD_REGISTRATION_ID});
+        if (!$this->_isAwaitingParentConsent($pendingRegistration)) {
+            return $participant;
+        }
+        $eventId = (string) $pendingRegistration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID);
+
+        // the participant of the registration awaiting the consent has no contact (yet): not found here
+        $existingId = $this->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                [
+                    TMFA::FIELD => EventManager_Model_Registration::FLD_EVENT_ID,
+                    TMFA::OPERATOR => TMFA::OP_EQUALS,
+                    TMFA::VALUE => $eventId,
+                ],
+                [
+                    TMFA::FIELD => EventManager_Model_Registration::FLD_PARTICIPANT,
+                    TMFA::OPERATOR => 'definedBy',
+                    TMFA::VALUE => [
+                        [
+                            TMFA::FIELD    => EventManager_Model_Register_Contact::FLD_REGISTRATION_TYPE,
+                            TMFA::OPERATOR => TMFA::OP_EQUALS,
+                            TMFA::VALUE    => EventManager_Model_Registration::FLD_PARTICIPANT,
+                        ],
+                        [
+                            TMFA::FIELD    => EventManager_Model_Register_Contact::FLD_ORIGINAL_ID,
+                            TMFA::OPERATOR => TMFA::OP_EQUALS,
+                            TMFA::VALUE    => $participantContact->getId(),
+                        ],
+                    ],
+                ],
+            ]),
+            new Tinebase_Model_Pagination(['sort' => 'creation_time', 'dir' => 'ASC', 'limit' => 1]),
+            false,
+            true
+        )[0] ?? null;
+        if (!$existingId) {
+            return $participant;
+        }
+        try {
+            $this->_assertRegistrationAccess($this->get($existingId), $guardianEmail, $eventId);
+        } catch (Tinebase_Exception_AccessDenied) {
+            // registered by someone else: the duplicate check refuses it
+            return $participant;
+        }
+
+        $this->delete([$pendingRegistration->getId()]);
+        return $this->getOrCreateRegisterContact(
+            [EventManager_Model_Register_Contact::FLD_REGISTRATION_ID => $existingId],
+            EventManager_Model_Registration::FLD_PARTICIPANT
+        );
+    }
+
+    private function _normalizeName($name): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $name)));
+    }
+
+    /**
+     * @return string|null the date as Y-m-d (e.g. of a birthday)
+     */
+    private function _getDateString($value): ?string
+    {
+        if ($value instanceof DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+        $value = trim((string) $value);
+        if ($value === '') {
+            return null;
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}/', $value, $matches)) {
+            return $matches[0];
+        }
+        try {
+            return (new DateTime($value))->format('Y-m-d');
+        } catch (Exception) {
+            return $value;
+        }
+    }
+
+
     public function delete($_ids)
     {
         if ($_ids instanceof Tinebase_Record_RecordSet) {
@@ -1151,6 +1336,26 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $request['contactDetails']['email'] = $verifiedEmail;
         }
 
+        if ($requestedRegistrationId === '' && $isOnBehalf) {
+            // the participant may await the consent of this guardian already (e.g. the minor asked for the consent,
+            // then the guardian registers the minor with an own registration link - or the minor asks again): that
+            // registration is completed instead of registering the participant a second time
+            $pendingRegistration = $this->_findPendingParentConsent(
+                (string) $event_id,
+                $verifiedEmail,
+                $request['contactDetails']
+            );
+            if ($pendingRegistration && $awaitingParentConsent) {
+                // the minor asks again: the guardian gets a new link, the data stays as it is - anyone with a verified
+                // email address who knows the participant could change it otherwise. The guardian checks and completes
+                // the data with the consent anyway.
+                return $pendingRegistration;
+            }
+            if ($pendingRegistration) {
+                $requestedRegistrationId = $pendingRegistration->getId();
+            }
+        }
+
         if ($requestedRegistrationId !== '') {
             $existingRegistration = $this->get($requestedRegistrationId);
             $this->_assertRegistrationAccess($existingRegistration, $verifiedEmail, (string) $event_id);
@@ -1229,6 +1434,14 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $registrant = $isSelfRegistration
             ? $this->getOrCreateRegisterContact($request['contactDetails'], 'registrant')
             : $this->getOrCreateRegisterContact($request['registrantDetails'], 'registrant');
+
+        if (!$awaitingParentConsent && $participantContact && $participant->registration_id) {
+            $participant = $this->_replacePendingByRegistrationOfParticipant(
+                $participant,
+                $participantContact,
+                $verifiedEmail
+            );
+        }
 
         //participant replies:
         $options = $request['replies'];
