@@ -333,7 +333,7 @@ class Sales_Model_Invoice extends Tinebase_Record_Abstract
                 self::SHY                   => true,
             ],
             self::FLD_BUYER_REFERENCE        => [
-                self::LABEL                         => 'Buyer Reference', //_('Buyer Reference')
+                self::LABEL                         => 'Buyer Reference / Routing ID', // _('Buyer Reference / Routing ID')
                 self::TYPE                          => self::TYPE_STRING,
                 self::LENGTH                        => 255,
                 self::NULLABLE                      => true,
