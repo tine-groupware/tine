@@ -849,8 +849,11 @@ class Tinebase_Frontend_CliTest extends TestCase
         ob_start();
         $result = $this->_cli->monitoringCheckDiskUsage();
         $out = ob_get_clean();
-        self::assertEquals(0, $result);
-        self::assertStringContainsString("DISK OK", $out);
+        // df has to run and its output has to be parsed - the usage (OK / WARN / CRIT) depends on the disk of the
+        // test host, the thresholds are tested in testMonitoringCheckDiskUsageMockedDf
+        self::assertMatchesRegularExpression('/^DISK (OK|WARN|CRIT): \d+% used$/m', $out);
+        preg_match('/^DISK (OK|WARN|CRIT):/m', $out, $matches);
+        self::assertEquals(['OK' => 0, 'WARN' => 1, 'CRIT' => 2][$matches[1]], $result, $out);
     }
 
     public function testLogMonitoringResultWithEmailNotification()
