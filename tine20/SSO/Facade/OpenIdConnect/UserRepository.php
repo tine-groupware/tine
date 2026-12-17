@@ -47,7 +47,11 @@ class SSO_Facade_OpenIdConnect_UserRepository implements \Idaas\OpenID\Repositor
                     $result['family_name'] = $userEntity->getTineUser()->accountLastName;
                     break;
                 case 'email':
-                    $result['email'] = $userEntity->getTineUser()->accountEmailAddress;
+                    if ($email = $userEntity->getTineUser()->accountEmailAddress) {
+                        $result['email'] = $email;
+                        // the email address of the account is managed by tine, the user can't change it
+                        $result['email_verified'] = true;
+                    }
                     break;
                 case 'sasl_loginname':
                     $result['sasl_loginname'] = $this->idToken?->claims()->get('sasl_loginname') ?: $userEntity->getTineUser()->accountEmailAddress;
