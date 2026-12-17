@@ -48,7 +48,7 @@ export default (config) => {
 
         const renderer = Tine.widgets.grid.RendererManager.get(app.appName, config.recordClass, field.fieldName, Tine.widgets.grid.RendererManager.CATEGORY_GRIDPANEL);
         config.customRenderers[name] =  (value, metaData, record) => {
-            // the preferred e-mail / address is marked in front of the name (DefaultRecordPlugin below)
+            // the preferred e-mail is marked at the end of its value (DefaultRecordPlugin below)
             const result = renderer(value, metaData, record);
 
             if (editDialog.useMultiple) {
@@ -88,31 +88,27 @@ export default (config) => {
     // config.setValue = Ext.emptyFn;
     // config.validate = function() { return this.isValid(); };
 
-    const isPreferredField = (fieldName) => {
-        let result = false;
-        const editDialog = propertyGrid.findParentBy(function (c) { return c instanceof Tine.widgets.dialog.EditDialog});
-        ['preferred_email', 'preferred_address'].forEach((preferred_field) => {
-            if (editDialog.record.get(preferred_field) === fieldName) {
-                result = true;
-            }
-        })
-        return result;
-    }
-
-    // the preferred e-mail / address looks like the default record of other grids (star, label, bold name). It is a
-    // field of the contact that names one of the rows, set with the context menu of an e-mail row
+    // the preferred e-mail looks like the default record of other grids: the name in bold, a star and the label at the end
+    // of the value (DefaultRecordPlugin). It is a field of the contact that names one of the rows (preferred_email), set
+    // with the menu of the row
     const fieldNameOf = (record) => String(record?.get('name') ?? '').replace(/^\d{3}_/, '');
+    const getEditDialog = () => editDialog || propertyGrid.findParentBy((c) => c instanceof Tine.widgets.dialog.EditDialog);
+    const fieldsOf = (specialType) => _.filter(config.recordClass.getModelConfiguration().fields,
+        (field) => field?.specialType === specialType && !field.disabled).map((field) => field.fieldName);
+    const preferredFieldOf = (fieldName) => {
+        return fieldsOf('Addressbook_Model_ContactProperties_Email').includes(fieldName) ? 'preferred_email' : null;
+    };
     const defaultRecordPlugin = Ext.ComponentMgr.createPlugin({
         ptype: 'tb-grid-default-record',
         label: app.i18n._('Preferred'),
-        text: app.i18n._('Set as preferred E-Mail'),
         autoDefault: false,
-        isDefaultFn: (record) => !!record.get('value') && isPreferredField(fieldNameOf(record)),
-        canBeDefaultFn: (record) => !!record.get('value')
-            && Tine.Addressbook.Model.EmailAddress.prototype.getEmailFields().map((f) => f.fieldName).includes(fieldNameOf(record)),
+        isDefaultFn: (record) => {
+            const preferredField = preferredFieldOf(fieldNameOf(record));
+            return !!record.get('value') && !!preferredField && getEditDialog()?.record.get(preferredField) === fieldNameOf(record);
+        },
+        canBeDefaultFn: (record) => !!record.get('value') && !!preferredFieldOf(fieldNameOf(record)),
         setDefaultFn: (record) => {
-            const editDialog = propertyGrid.findParentBy((c) => c instanceof Tine.widgets.dialog.EditDialog);
-            editDialog.record.set('preferred_email', fieldNameOf(record));
+            getEditDialog().record.set(preferredFieldOf(fieldNameOf(record)), fieldNameOf(record));
         }
     });
 
@@ -133,11 +129,24 @@ export default (config) => {
         });
         editDialog.on('load', onRecordLoad);
         editDialog.on('recordUpdate', onRecordUpdate);
-        propertyGrid.on('cellclick', showCtxMenu);
-        propertyGrid.on('rowcontextmenu', function(grid, row, e) {
+        // the menu of an e-mail with a value: right click on its name or value, click on its name, and a
+        // click on its value instead of the editor (the menu has "Edit")
+        propertyGrid.on('cellmousedown', (grid, row, col) => {
+            menuOnClick = col === 1 && hasMenu(propertyGrid.store.getAt(row));
+        });
+        propertyGrid.on('beforeedit', () => {
+            const cancel = menuOnClick;
+            menuOnClick = false;
+            return !cancel;
+        });
+        propertyGrid.on('cellclick', (grid, row, col, e) => {
+            menuOnClick = false;
+            showMenu(row, e);
+        });
+        propertyGrid.on('rowcontextmenu', (grid, row, e) => {
             e.stopEvent();
-            showCtxMenu(grid, row, 0, e);
-        }, this);
+            showMenu(row, e);
+        });
 
         editDialog.on('multipleRecordUpdate', onMultipleRecordUpdate);
 
@@ -180,22 +189,53 @@ export default (config) => {
         });
     };
 
-    const showCtxMenu = (e, row, c, d) => {
+    let menuOnClick = false;
+    const hasMenu = (record) => !!record?.get('value') && !!preferredFieldOf(fieldNameOf(record));
+
+    const showMenu = (row, e) => {
         const record = propertyGrid.store.getAt(row);
-        const fieldName = record.data.name.replace(/^\d{3}_/, '');
-        const value = record.data.value;
-        const emailFields = Tine.Addressbook.Model.EmailAddress.prototype.getEmailFields().map((f) => f.fieldName);
-        if (value && c === 0 && emailFields.includes(fieldName)) {
-            const ctxMenu = new Ext.menu.Menu({
-                items: [new Ext.Action({
-                    text: app.i18n._('Set as preferred E-Mail'),
-                    iconCls: 'action_default_record',
-                    disabled: defaultRecordPlugin.isDefault(record),
-                    handler: () => defaultRecordPlugin.setDefault(record),
-                })]
-            });
-            ctxMenu.showAt(d.getXY());
+        if (!hasMenu(record)) return;
+        const value = String(record.get('value'));
+        const readOnly = !!getEditDialog()?.readOnly;
+
+        const items = [new Ext.Action({
+            text: app.i18n._('Set as preferred E-Mail'),
+            iconCls: 'action_default_record',
+            disabled: readOnly || defaultRecordPlugin.isDefault(record),
+            handler: () => defaultRecordPlugin.setDefault(record),
+        })];
+        if (Tine.Tinebase.appMgr.isEnabled('Felamimail')) {
+            items.push(new Ext.Action({
+                text: i18n._('Compose Message To'),
+                iconCls: 'action_composeEmail',
+                handler: () => {
+                    const defaults = Tine.Felamimail.Model.Message.getDefaultData();
+                    defaults.to = [value];
+                    Tine.Felamimail.MessageEditDialog.openWindow({
+                        record: new Tine.Felamimail.Model.Message(defaults, 0)
+                    });
+                },
+            }));
         }
+        items.push(new Ext.Action({
+            text: i18n._('Copy to Clipboard'),
+            iconCls: 'action_copy',
+            handler: async () => {
+                await navigator.clipboard.writeText(value);
+                Ext.ux.Notification.show(i18n._('Copied to clipboard'),
+                    window.formatMessage('"{value}" was copied to clipboard', {value}));
+            },
+        }), new Ext.Action({
+            text: i18n._('Edit'),
+            iconCls: 'action_edit',
+            hidden: readOnly,
+            handler: () => propertyGrid.startEditing(row, 1),
+        }));
+
+        const menu = new Ext.menu.Menu({items});
+        // NOTE: deferred - the handler of the clicked item runs after the hide
+        menu.on('hide', () => menu.destroy.defer(100, menu));
+        menu.showAt(e.getXY());
     };
 
     return propertyGrid;

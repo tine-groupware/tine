@@ -38,7 +38,6 @@ Tine.Tinebase.widgets.keyfield.ConfigGrid = Ext.extend(Tine.widgets.grid.Quickad
     resetAllOnNew: true,
     useBBar: true,
     border: false,
-    defaultCheck: null,
     hasDefaultCheck: true,
     cols: null,
 
@@ -61,16 +60,17 @@ Tine.Tinebase.widgets.keyfield.ConfigGrid = Ext.extend(Tine.widgets.grid.Quickad
         this.configI18n = this.configApp ? this.configApp.i18n : i18n;
         this.initStore();
 
+        this.plugins = this.plugins || [];
         if (this.hasDefaultCheck) {
-            this.defaultCheck = new Ext.ux.grid.CheckColumn({
-                id: 'default',
-                header: i18n._('Default'),
-                dataIndex: 'default',
-                sortable: false,
-                align: 'center',
-                width: 55
-            });
-            this.plugins = [this.defaultCheck];
+            // the default value (one per parent value of dependent keyfields, or none): star and label at the value,
+            // actions "Set as default" / "Remove default"
+            this.plugins.push(Ext.ComponentMgr.createPlugin({
+                ptype: 'tb-grid-default-record',
+                field: 'default',
+                markColumn: 'value',
+                removable: true,
+                groupFn: (record) => this.getParentId(record)
+            }));
         }
 
         Tine.Tinebase.widgets.keyfield.ConfigGrid.superclass.initComponent.call(this);
@@ -111,21 +111,9 @@ Tine.Tinebase.widgets.keyfield.ConfigGrid = Ext.extend(Tine.widgets.grid.Quickad
             reader: new Ext.data.ArrayReader({idIndex: 0}, this.recordClass),
             listeners: {
                 scope: this,
+                // NOTE: one default per parent value - the default record plugin (groupFn, see initComponent)
                 'update': function (store, rec, operation) {
                     rec.commit(true);
-
-                    // be sure that only one default is checked
-                    if (this.hasDefaultCheck && rec.get('default')) {
-                        // reset other default of same parentId
-                        var parentId = this.getParentId(rec);
-
-                        store.each(function (r) {
-                            if (this.getParentId(r) == parentId && r.id !== rec.id) {
-                                r.set('default', false);
-                                r.commit(true);
-                            }
-                        }, this);
-                    }
                 }
             }
         });
@@ -146,7 +134,6 @@ Tine.Tinebase.widgets.keyfield.ConfigGrid = Ext.extend(Tine.widgets.grid.Quickad
             if (!this.cols) {
                 var fields = this.recordClass.getFieldDefinitions(),
                     cols = [
-                        this.defaultCheck,
                         {
                             id: 'id',
                             header: i18n._('ID'),

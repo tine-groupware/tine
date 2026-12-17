@@ -5092,3 +5092,6 @@ msgstr "Open {recordName}"
 #, python-brace-format
 msgid "Show in list of {recordsName}"
 msgstr "Show in list of {recordsName}"
+
+msgid "Remove default"
+msgstr "Remove default"

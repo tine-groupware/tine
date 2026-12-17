@@ -1640,6 +1640,33 @@ div.x-btn-wait,
     font-weight: normal;
     line-height: 16px;
 }
+// Ext.grid.PropertyGrid: the mark at the end of the value - the label only if there is room for it
+.tb-default-record-value {
+    display: flex;
+    align-items: center;
+    .tb-default-record-value-text {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .tb-default-record-mark {
+        flex: none;
+        margin: 0 0 0 auto;
+        padding-left: 5px;
+    }
+    .tb-default-record-badge {
+        flex: none;
+        margin: 0 0 0 5px;
+    }
+    &.tb-default-record-value-narrow .tb-default-record-badge {
+        display: none;
+    }
+}
 .action_default_record {
     background-image: url(../../images/icon-set/icon_star_full.svg) !important;
+}
+.action_default_record_remove {
+    background-image: url(../../images/icon-set/icon_star_out.svg) !important;
 }
