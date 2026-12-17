@@ -17,7 +17,7 @@ if [ "$1" == "activate" ]; then
     mv /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.save || true
     sed s#APT_MIRROR#${APT_MIRROR}#g /etc/apt/sources.list.d/ubuntu-mirror.list.save > /etc/apt/sources.list.d/ubuntu-mirror.list
 
-    if [-f /etc/apt/sources.list.d/php.list ]; then
+    if [ -f /etc/apt/sources.list.d/php.list ]; then
         mv /etc/apt/sources.list.d/php.list /etc/apt/sources.list.d/php.list.save || true
 
         sed s#https://packages.sury.org#${APT_MIRROR}/sury#g /etc/apt/sources.list.d/php.list* > /etc/apt/sources.list.d/php-mirror.list
