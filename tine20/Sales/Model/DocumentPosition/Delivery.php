@@ -76,8 +76,6 @@ class Sales_Model_DocumentPosition_Delivery extends Sales_Model_DocumentPosition
                 self::FLD_TITLE,
                 self::FLD_QUANTITY,
                 self::FLD_UNIT,
-                self::FLD_EVAL_DIM_COST_CENTER,
-                self::FLD_PRODUCT_ID,
             ],
         ];
     }

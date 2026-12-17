@@ -72,7 +72,6 @@ class Sales_Model_DocumentPosition_Credit extends Sales_Model_DocumentPosition_A
                 self::FLD_NET_PRICE,
                 self::FLD_SALES_TAX_RATE,
                 self::FLD_GROSS_PRICE,
-                self::FLD_EVAL_DIM_COST_CENTER,
                 self::FLD_SERVICE_PERIOD_START,
                 self::FLD_SERVICE_PERIOD_END,
             ],
