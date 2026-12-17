@@ -478,7 +478,6 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
     }
 
-
     public function delete($_ids)
     {
         if ($_ids instanceof Tinebase_Record_RecordSet) {
@@ -559,7 +558,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             }
             if (!$class) {
                 $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-                throw new Tinebase_Exception_SystemGeneric(
+                throw EventManager_Controller::userError(
                     $translate->_('This option cannot be booked. Please remove it from the booked options.')
                 );
             }
@@ -727,7 +726,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             return parent::create($_record, $_duplicateCheck);
         } catch (Tinebase_Exception_Duplicate $ted) {
             $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-            throw new Tinebase_Exception_SystemGeneric(
+            throw EventManager_Controller::userError(
                 $translate->_('It is not possible to add the same participant multiple times')
             );
         }
@@ -749,7 +748,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             return parent::update($_record, $_duplicateCheck, $_updateDeleted);
         } catch (Tinebase_Exception_Duplicate $ted) {
             $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-            throw new Tinebase_Exception_SystemGeneric(
+            throw EventManager_Controller::userError(
                 $translate->_('It is not possible to add the same participant multiple times')
             );
         }
@@ -1241,7 +1240,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $response = new \Laminas\Diactoros\Response('php://memory', 409, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($tecc->getMessage()));
         } catch (Tinebase_Exception_Duplicate $ted) {
-            Tinebase_Exception::log($ted);
+            // the same participant twice: no error of tine, not for Sentry
+            Tinebase_Exception::logExceptionToLogger($ted);
             $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
             $response = new \Laminas\Diactoros\Response('php://memory', 422, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode([
@@ -1282,9 +1282,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             return $registration;
         } catch (Tinebase_Exception_Duplicate $ted) {
             $tm->rollBack();
-            Tinebase_Exception::log($ted);
+            // the same participant twice: no error of tine, not for Sentry
+            Tinebase_Exception::logExceptionToLogger($ted);
             $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-            throw new Tinebase_Exception_SystemGeneric(
+            throw EventManager_Controller::userError(
                 $translate->_('It is not possible to add the same participant multiple times')
             );
         } catch (Throwable $t) {
@@ -1317,7 +1318,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         // (e.g. from before the setting was changed) can still be updated
         $registersDependants = $this->_registersDependants($event);
         if ($registersDependants && !$isOnBehalf && $requestedRegistrationId === '') {
-            throw new Tinebase_Exception_SystemGeneric($translate->_(
+            throw EventManager_Controller::userError($translate->_(
                 'For this event, participants can only be registered by another person (e.g. children by their parents).'
             ));
         }
@@ -1357,7 +1358,12 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         }
 
         if ($requestedRegistrationId !== '') {
-            $existingRegistration = $this->get($requestedRegistrationId);
+            try {
+                $existingRegistration = $this->get($requestedRegistrationId);
+            } catch (Tinebase_Exception_NotFound $tenf) {
+                // e.g. deleted meanwhile
+                throw EventManager_Controller::userError($tenf);
+            }
             $this->_assertRegistrationAccess($existingRegistration, $verifiedEmail, (string) $event_id);
             $request['contactDetails']['registration_id'] = $requestedRegistrationId;
             $request['registrantDetails']['registration_id'] = $requestedRegistrationId;
@@ -1395,12 +1401,12 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         if ($isUnderage && !$awaitingParentConsent) {
             if ($isOnBehalf) {
                 if (!$isLegalGuardian) {
-                    throw new Tinebase_Exception_SystemGeneric(
+                    throw EventManager_Controller::userError(
                         $translate->_('Minors must be registered by a legal guardian!')
                     );
                 }
             } elseif (!$isUpdatingExistingRegistration && !$parentConsentGiven) {
-                throw new Tinebase_Exception_SystemGeneric(
+                throw EventManager_Controller::userError(
                     sprintf(
                         $translate->_('Parent or guardian consent is required for participants under %d.'),
                         (int) EventManager_Config::getInstance()->get(EventManager_Config::GUARDIAN_REQUIRED_AGE)
@@ -1670,10 +1676,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $parentEmail = trim((string)($request['parentEmail'] ?? ''));
 
             if (!$parentEmail || !preg_match(Tinebase_Mail::EMAIL_ADDRESS_REGEXP, $parentEmail)) {
-                throw new Tinebase_Exception_SystemGeneric('A valid parent/guardian email is required');
+                throw EventManager_Controller::userError('A valid parent/guardian email is required');
             }
             if (!$this->isParticipantUnderage($request['contactDetails'] ?? [])) {
-                throw new Tinebase_Exception_SystemGeneric('Parent consent is not required for this participant');
+                throw EventManager_Controller::userError('Parent consent is not required for this participant');
             }
             if (!$key = EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}) {
                 throw new Tinebase_Exception_SystemGeneric('EventManager JWT key is not configured');
@@ -1871,14 +1877,14 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         } catch (\Firebase\JWT\ExpiredException $ee) {
             // the signature is verified before the expiry
             if (!$allowExpired) {
-                throw new Tinebase_Exception_SystemGeneric($invalid);
+                throw EventManager_Controller::userError($invalid);
             }
             $decoded = $ee->getPayload();
         } catch (Exception $e) {
-            throw new Tinebase_Exception_SystemGeneric($invalid);
+            throw EventManager_Controller::userError($invalid);
         }
         if (empty($decoded->registrationId) || empty($decoded->parentEmail) || empty($decoded->eventId)) {
-            throw new Tinebase_Exception_SystemGeneric($invalid);
+            throw EventManager_Controller::userError($invalid);
         }
 
         // the link is valid as long as the registration awaits the consent: once confirmed (or deleted) it's used up
@@ -1890,10 +1896,10 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 (string) $decoded->eventId
             );
         } catch (Tinebase_Exception_NotFound | Tinebase_Exception_AccessDenied) {
-            throw new Tinebase_Exception_SystemGeneric($invalid);
+            throw EventManager_Controller::userError($invalid);
         }
         if (!$this->_isAwaitingParentConsent($registration)) {
-            throw new Tinebase_Exception_SystemGeneric($invalid);
+            throw EventManager_Controller::userError($invalid);
         }
 
         return [$decoded, $registration];
@@ -2610,7 +2616,11 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $email = $this->_getEmailFromToken((string) ($_POST['token'] ?? ''));
             // no uploads for draft events
             EventManager_Controller_Event::getInstance()->getPublicEvent((string) $event_id);
-            $registration = $this->get($registration_id);
+            try {
+                $registration = $this->get($registration_id);
+            } catch (Tinebase_Exception_NotFound $tenf) {
+                throw EventManager_Controller::userError($tenf);
+            }
             $this->_assertRegistrationAccess($registration, $email, (string) $event_id);
 
             $isFileOptionOfEvent = false;
@@ -2628,14 +2638,16 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                             FILTER_VALIDATE_BOOLEAN
                         )
                     ) {
-                        throw new Tinebase_Exception_AccessDenied('This option does not accept uploads');
+                        throw EventManager_Controller::userError(
+                            new Tinebase_Exception_AccessDenied('This option does not accept uploads')
+                        );
                     }
                     $isFileOptionOfEvent = true;
                     break;
                 }
             }
             if (!$isFileOptionOfEvent) {
-                throw new Tinebase_Exception_AccessDenied('Unknown file option');
+                throw EventManager_Controller::userError(new Tinebase_Exception_AccessDenied('Unknown file option'));
             }
 
             $response = new \Laminas\Diactoros\Response(headers: ['Content-Type' => 'application/json']);
@@ -2652,7 +2664,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 
                     $uploadedTmp = $_FILES['files']['tmp_name'][$i];
                     if (!is_uploaded_file($uploadedTmp)) {
-                        throw new Tinebase_Exception_Record_NotAllowed('Invalid upload');
+                        throw EventManager_Controller::userError(
+                            new Tinebase_Exception_Record_NotAllowed('Invalid upload')
+                        );
                     }
 
                     $path = Tinebase_TempFile::getTempPath();
@@ -2686,7 +2700,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 }
 
                 if (empty($booked_options)) {
-                    throw new Tinebase_Exception_Record_Validation('No valid file uploaded');
+                    throw EventManager_Controller::userError(
+                        new Tinebase_Exception_Record_Validation('No valid file uploaded')
+                    );
                 }
 
                 foreach ($old_booked_options as $booked_option) {
@@ -3062,17 +3078,18 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         if (!$key = EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}) {
             throw new Tinebase_Exception_SystemGeneric('EventManager JWT key is not configured');
         }
+        // e.g. the link of the email verification expired
         if (empty($token)) {
-            throw new Tinebase_Exception_AccessDenied('Missing token');
+            throw EventManager_Controller::userError(new Tinebase_Exception_AccessDenied('Missing token'));
         }
         try {
             $decoded = JWT::decode($token, new \Firebase\JWT\Key($key, 'HS256'));
         } catch (Throwable $t) {
-            throw new Tinebase_Exception_AccessDenied('Invalid or expired token');
+            throw EventManager_Controller::userError(new Tinebase_Exception_AccessDenied('Invalid or expired token'));
         }
         $email = strtolower(trim((string) ($decoded->email ?? '')));
         if ($email === '') {
-            throw new Tinebase_Exception_AccessDenied('Invalid or expired token');
+            throw EventManager_Controller::userError(new Tinebase_Exception_AccessDenied('Invalid or expired token'));
         }
         return $email;
     }
@@ -3087,7 +3104,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             && (string) $registration->getIdFromProperty(EventManager_Model_Registration::FLD_EVENT_ID)
             !== (string) $eventId
         ) {
-            throw new Tinebase_Exception_AccessDenied('Registration does not belong to this event');
+            throw EventManager_Controller::userError(
+                new Tinebase_Exception_AccessDenied('Registration does not belong to this event')
+            );
         }
 
         $registrant = $registration->{EventManager_Model_Registration::FLD_REGISTRANT};
@@ -3099,7 +3118,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             : '';
 
         if ($registrantEmail === '' || !hash_equals($registrantEmail, $email)) {
-            throw new Tinebase_Exception_AccessDenied('You are not allowed to access this registration');
+            throw EventManager_Controller::userError(
+                new Tinebase_Exception_AccessDenied('You are not allowed to access this registration')
+            );
         }
     }
 

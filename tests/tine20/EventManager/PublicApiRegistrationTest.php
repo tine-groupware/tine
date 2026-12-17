@@ -1636,7 +1636,7 @@ class EventManager_PublicApiRegistrationTest extends TestCase
 
     /**
      * someone else registered the participant already (same contact, here by the email of the participant): the
-     * confirmation of the other guardian doesn't touch that registration
+     * confirmation of the other guardian doesn't touch that registration - and the error is no error of tine (Sentry)
      */
     public function testParentConsentConfirmOfParticipantRegisteredByOthersFails()
     {
@@ -1671,11 +1671,25 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             (string) EventManager_Controller_Registration::getInstance()->get($registrationId)
                 ->{EventManager_Model_Registration::FLD_STATUS}
         );
+
+        // not sent to Sentry (linked like the confirmation does it)
+        $controller = EventManager_Controller_Registration::getInstance();
+        $participant = $this->_getRegisterContact($pendingRegistrationId, 'participant');
+        $participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+            = $this->_getRegisterContact($registrationId, 'participant')
+                ->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID};
+        EventManager_Controller_Register_Contact::getInstance()->update($participant);
+        try {
+            $controller->update($controller->get($pendingRegistrationId));
+            self::fail('duplicate expected');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            self::assertFalse($tesg->logToSentry());
+        }
     }
 
     /**
      * the consent link is valid as long as the registration awaits the consent (not only for the lifetime of the
-     * links of the email verification)
+     * links of the email verification) - an invalid or expired link is no error of tine (Sentry)
      */
     public function testParentConsentLinkLifetime()
     {
@@ -1690,6 +1704,87 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             new Key(EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256')
         );
         self::assertGreaterThanOrEqual(time() + $days * 86400 - 60, $decoded->exp);
+
+        $loadPending = new ReflectionMethod($controller, '_loadPendingParentConsent');
+        $expired = JWT::encode([
+            'eventId' => 'event', 'parentEmail' => 'parent@example.org', 'registrationId' => 'registration',
+            'exp' => time() - 60,
+        ], EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256');
+        try {
+            $loadPending->invoke($controller, $expired);
+            self::fail('expired link accepted');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            self::assertSame(
+                $this->_translate('This confirmation link is invalid or has expired.'),
+                $tesg->getMessage()
+            );
+            self::assertFalse($tesg->logToSentry());
+        }
+    }
+
+    /**
+     * errors of the person registering (expired links, unknown or draft events, registrations of others, missing
+     * input) are logged, but not sent to Sentry
+     */
+    public function testUserErrorsOfThePublicRegistrationAreNotSentToSentry()
+    {
+        $controller = EventManager_Controller_Registration::getInstance();
+        $assertUserError = function (callable $call, string $exceptionClass) {
+            try {
+                $call();
+                self::fail('exception expected');
+            } catch (Tinebase_Exception $e) {
+                self::assertInstanceOf($exceptionClass, $e, $e->getMessage());
+                self::assertFalse($e->logToSentry(), $e->getMessage());
+            }
+        };
+
+        // expired link of the email verification
+        $getEmailFromToken = new ReflectionMethod($controller, '_getEmailFromToken');
+        $expired = JWT::encode(
+            ['email' => 'someone@example.org', 'exp' => time() - 60],
+            EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET},
+            'HS256'
+        );
+        $assertUserError(
+            fn() => $getEmailFromToken->invoke($controller, $expired),
+            Tinebase_Exception_AccessDenied::class
+        );
+
+        // unknown and draft events
+        [$event] = $this->_createEventWithOptions();
+        $assertUserError(
+            fn() => EventManager_Controller_Event::getInstance()
+                ->getPublicEvent(Tinebase_Record_Abstract::generateUID()),
+            Tinebase_Exception_NotFound::class
+        );
+        $draft = $this->_setEventToDraft($this->_createEventWithOptions()[0]);
+        $assertUserError(
+            fn() => EventManager_Controller_Event::getInstance()->getPublicEvent($draft->getId()),
+            Tinebase_Exception_NotFound::class
+        );
+
+        // the registration of someone else
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $parentEmail, [])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        $assertRegistrationAccess = new ReflectionMethod($controller, '_assertRegistrationAccess');
+        $assertUserError(
+            fn() => $assertRegistrationAccess->invoke($controller, $controller->get($data['id']), 'other@example.org'),
+            Tinebase_Exception_AccessDenied::class
+        );
+
+        // a minor, but not registered by a legal guardian (before anything is written)
+        $doProcessRegistration = new ReflectionMethod($controller, '_doProcessRegistration');
+        $body = $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('parent'), []);
+        $body['isLegalGuardian'] = false;
+        $assertUserError(
+            fn() => $doProcessRegistration->invoke($controller, $body, $event->getId(), false, 'other@example.org'),
+            Tinebase_Exception_SystemGeneric::class
+        );
     }
 
     public function testPublicApiPostParentConsentConfirmWithInvalidToken()
