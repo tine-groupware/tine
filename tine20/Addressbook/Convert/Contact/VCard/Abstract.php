@@ -614,15 +614,14 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
         Addressbook_Model_Contact $record,
         \Sabre\VObject\Component $card
     ): void {
-        // NOTE: the phone fields are set up with the configuration of the contact model (contact properties)
-        Addressbook_Model_Contact::getConfiguration();
         $preferredField = $record->preferred_phone;
-        $number = $preferredField && isset(Addressbook_Model_Contact::getTelefoneFields()[$preferredField])
+        $number = $preferredField && isset($this->_getPhoneFields()[$preferredField])
             ? (string)$record->{$preferredField} : '';
         $marked = false;
         /** @var \Sabre\VObject\Property $tel */
         foreach ($card->select('TEL') as $tel) {
-            $types = isset($tel['TYPE']) ? $tel['TYPE']->getParts() : [];
+            $typeParameter = $tel['TYPE'];
+            $types = $typeParameter instanceof \Sabre\VObject\Parameter ? $typeParameter->getParts() : [];
             $otherTypes = array_values(array_filter($types, fn($type) => strtolower((string)$type) !== 'pref'));
             if (!empty($types) && empty($otherTypes)) {
                 continue;
@@ -649,11 +648,36 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
      */
     protected function _isPreferredProperty(\Sabre\VObject\Property $property): bool
     {
-        if (isset($property['PREF']) && (int)(string)$property['PREF'] === 1) {
+        $prefParameter = $property['PREF'];
+        if ($prefParameter instanceof \Sabre\VObject\Parameter && (int)$prefParameter->getValue() === 1) {
             return true;
         }
-        return isset($property['TYPE'])
-            && in_array('pref', array_map('strtolower', $property['TYPE']->getParts()));
+        $typeParameter = $property['TYPE'];
+        return $typeParameter instanceof \Sabre\VObject\Parameter
+            && in_array('pref', array_map('strtolower', $typeParameter->getParts()));
+    }
+
+    /**
+     * the phone fields of the contact: the contact properties of the model phone with a field of their own (inline)
+     *
+     * @return array<string, string> name => name
+     */
+    protected function _getPhoneFields(): array
+    {
+        $phoneFields = [];
+        $phoneDefs = $this->_cpDefs->filter(
+            Addressbook_Model_ContactProperties_Definition::FLD_MODEL,
+            Addressbook_Model_ContactProperties_Phone::class
+        );
+        foreach ($phoneDefs as $cpDef) {
+            $isInline = $cpDef->{Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE}
+                === Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE;
+            if ($isInline) {
+                $name = $cpDef->{Addressbook_Model_ContactProperties_Definition::FLD_NAME};
+                $phoneFields[$name] = $name;
+            }
+        }
+        return $phoneFields;
     }
 
     /**
@@ -669,8 +693,7 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
         if (null === $preferredField) {
             return;
         }
-        Addressbook_Model_Contact::getConfiguration();
-        $telFields = Addressbook_Model_Contact::getTelefoneFields();
+        $telFields = $this->_getPhoneFields();
         if (!isset($telFields[$preferredField]) || $preferredField === 'tel_prefer') {
             $number = $data[$preferredField] ?? null;
             // a field of its own (tel_prefer, where its row is shown) only if no other field has the number
