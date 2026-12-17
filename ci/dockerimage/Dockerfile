@@ -167,11 +167,14 @@ ENV TINE20ROOT=$TINE20ROOT
 ARG APT_MIRROR=""
 ARG OS_BASE_IMAGE
 # todo: install nginx brotli
+# dist-upgrade: the packages of the ubuntu image and of the PHP stage are updated too, so the update check of
+# docker_build_os_base (apt list --upgradable) finds only updates released after the build
 # tika: the latest patch version of tika 3.2.* - its version goes to /usr/local/share/tika.version for the update check
 # of docker_build_os_base
 RUN if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "os-base is prebuilt: ${OS_BASE_IMAGE}, skipped"; exit 0; fi \
  && apt-mirror activate \
  && apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade \
  && apt-get install -y \
     busybox \
     default-jre \
