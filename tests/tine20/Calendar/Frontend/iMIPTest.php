@@ -81,6 +81,8 @@ class Calendar_Frontend_iMIPTest extends TestCase
         // remove instance to prevent acl pollution
         Admin_Controller_EmailAccount::destroyInstance();
         Calendar_Controller_Event::unsetInstance();
+        // tests switch the user: the facade keeps the calendar user (and the event controller) of its creation
+        Calendar_Controller_MSEventFacade::unsetInstance();
     }
 
     public function testInviteExceptionThenSeries()
@@ -2047,6 +2049,319 @@ CREATED:20240613T160230Z', $iMIP->ics);
             'first attendee must be uninvited from the exception');
         $this->assertNotNull(Calendar_Model_Attender::getAttendee($finalException->attendee, $pwulfAttender),
             'third attendee must still attend the exception');
+    }
+
+    /**
+     * the external organizer splits a daily series at its 6th occurrence ("this and following events"). Hardly any
+     * client sends RECURRENCE-ID;RANGE=THISANDFUTURE for this - the organizer sends two separate REQUESTs instead:
+     *  - the old series: same UID, higher SEQUENCE, RRULE with UNTIL before the split - its exceptions after the split
+     *    are dropped
+     *  - the new series: a new UID (Google: <old UID>_R<start of the split>) with its own RRULE
+     * the old series must end before the split - no occurrence and no exception after it - so that the new series
+     * doesn't duplicate occurrences, whichever of the two messages arrives first
+     */
+    public function testSeriesSplitByExternalOrganizer(): void
+    {
+        $this->_testSeriesSplitByExternalOrganizer(newSeriesFirst: false);
+    }
+
+    /**
+     * like testSeriesSplitByExternalOrganizer, but the new series arrives before the truncated old series: until the
+     * old series is truncated, the occurrences after the split are there twice
+     */
+    public function testSeriesSplitByExternalOrganizerNewSeriesFirst(): void
+    {
+        $this->_testSeriesSplitByExternalOrganizer(newSeriesFirst: true);
+    }
+
+    protected function _testSeriesSplitByExternalOrganizer(bool $newSeriesFirst): void
+    {
+        $uid = Tinebase_Record_Abstract::generateUID();
+        $day = $this->_getExternalSeriesDayFn();
+        $splitDay = 5;
+        $this->_createAcceptedExternalSeries($uid);
+
+        // the old series ends one second before the split (like Google does it), the exception after the split is
+        // dropped, the one before the split is sent again
+        $truncateIMIP = $this->_getExternalSeriesIMIP(Calendar_Model_iMIP::METHOD_REQUEST, [
+            $this->_getExternalSeriesVevent($uid, 1, $day(0), ['RRULE:FREQ=DAILY;UNTIL='
+                . $this->_toIcsUtc($day($splitDay)->subSecond(1))], 'ACCEPTED'),
+            $this->_getExternalSeriesVevent($uid, 1, $day(2, 10), ['RECURRENCE-ID:' . $this->_toIcsUtc($day(2))],
+                'ACCEPTED'),
+        ]);
+        // the new series starts at the split, 5 hours later
+        $newUid = $uid . '_R' . $day($splitDay)->format('Ymd\THis');
+        $newSeriesIMIP = $this->_getExternalSeriesIMIP(Calendar_Model_iMIP::METHOD_REQUEST, [
+            $this->_getExternalSeriesVevent($newUid, 0, $day($splitDay, 14), ['RRULE:FREQ=DAILY;COUNT=5']),
+        ]);
+        $processNewSeries = function () use ($newSeriesIMIP) {
+            // a new invitation: not auto processed, the user accepts it
+            $this->_iMIPFrontend->autoProcess($newSeriesIMIP);
+            $this->_iMIPFrontend->process($newSeriesIMIP, Calendar_Model_Attender::STATUS_ACCEPTED);
+            $this->assertEmpty($newSeriesIMIP->preconditions, 'no preconditions expected for the new series');
+        };
+
+        if ($newSeriesFirst) {
+            $processNewSeries();
+            $this->assertCount(15, $this->_getExternalSeriesOccurrences(),
+                'until the old series is truncated, the occurrences after the split are there twice');
+        }
+        $this->_iMIPFrontend->autoProcess($truncateIMIP);
+        $this->assertEmpty($truncateIMIP->preconditions, 'no preconditions expected for the truncated series');
+        if (! $newSeriesFirst) {
+            $processNewSeries();
+        }
+
+        $expected = [];
+        for ($i = 0; $i < 10; $i++) {
+            $expected[$day($i)->format('Y-m-d')] = [$i >= $splitDay ? '14:00' : (2 === $i ? '10:00' : '09:00')];
+        }
+        $this->assertSame($expected, $this->_getExternalSeriesOccurrencesByDay(),
+            'old series until the split (with its exception on the 3rd day), new series from the split on');
+
+        $oldSeries = $this->_getExternalSeriesEvents($uid);
+        $this->assertCount(2, $oldSeries, 'base event and the exception before the split expected'
+            . ' - the exception after the split must be deleted');
+        $oldBaseEvent = $oldSeries->find('recurid', null);
+        $this->assertStringContainsString('UNTIL=', $oldBaseEvent->rrule);
+        $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED,
+            Calendar_Model_Attender::getOwnAttender($oldBaseEvent->attendee)?->status,
+            'the attendance of the old series must be kept');
+
+        $newSeries = $this->_getExternalSeriesEvents($newUid);
+        $this->assertCount(1, $newSeries);
+        $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED,
+            Calendar_Model_Attender::getOwnAttender($newSeries->getFirstRecord()->attendee)?->status);
+    }
+
+    /**
+     * some organizers don't truncate the old series when they split it, but cancel its occurrences after the split one
+     * by one (CANCEL with RECURRENCE-ID): they must no longer take place - also the one with an exception
+     */
+    public function testCancelOccurrencesByExternalOrganizer(): void
+    {
+        $uid = Tinebase_Record_Abstract::generateUID();
+        $day = $this->_getExternalSeriesDayFn();
+        $this->_createAcceptedExternalSeries($uid);
+
+        $vevents = [];
+        for ($i = 5; $i < 10; $i++) {
+            $vevents[] = $this->_getExternalSeriesVevent($uid, 1, $day($i, 7 === $i ? 10 : 9),
+                ['RECURRENCE-ID:' . $this->_toIcsUtc($day($i)), 'STATUS:CANCELLED'], 'ACCEPTED');
+        }
+        $cancelIMIP = $this->_getExternalSeriesIMIP(Calendar_Model_iMIP::METHOD_CANCEL, $vevents);
+        $this->_iMIPFrontend->autoProcess($cancelIMIP);
+        $this->assertEmpty($cancelIMIP->preconditions, 'no preconditions expected');
+
+        $expected = [];
+        for ($i = 0; $i < 5; $i++) {
+            $expected[$day($i)->format('Y-m-d')] = [2 === $i ? '10:00' : '09:00'];
+        }
+        $this->assertSame($expected, $this->_getExternalSeriesOccurrencesByDay(),
+            'the cancelled occurrences must no longer take place');
+    }
+
+    /**
+     * CANCEL with RECURRENCE-ID;RANGE=THISANDFUTURE (RFC 5545 3.2.13): the occurrence and all following ones are
+     * cancelled
+     */
+    public function testCancelThisAndFutureByExternalOrganizer(): void
+    {
+        $uid = Tinebase_Record_Abstract::generateUID();
+        $day = $this->_getExternalSeriesDayFn();
+        // a colleague attends the series, too
+        $sclever = $this->_personas['sclever'];
+        $scleverAttendee = 'ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED:mailto:' . $sclever->accountEmailAddress;
+        $this->_createAcceptedExternalSeries($uid, [$scleverAttendee]);
+        $calCtrl = Calendar_Controller_Event::getInstance();
+        $scleverAttendeeFilter = new Calendar_Model_Attender(['user_type' => Calendar_Model_Attender::USERTYPE_USER,
+            'user_id' => $sclever->contact_id]);
+        $series = $calCtrl->get($this->_getExternalSeriesEvents($uid)->find('recurid', null)->getId());
+        $scleverSeriesAttendee = Calendar_Model_Attender::getAttendee($series->attendee, $scleverAttendeeFilter);
+        $scleverSeriesAttendee->status = Calendar_Model_Attender::STATUS_ACCEPTED;
+        $calCtrl->attenderStatusUpdate($series, $scleverSeriesAttendee, $scleverSeriesAttendee->status_authkey);
+        $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED, Calendar_Model_Attender::getAttendee(
+            $calCtrl->get($series->getId())->attendee, $scleverAttendeeFilter)?->status);
+
+        $cancelIMIP = $this->_getExternalSeriesIMIP(Calendar_Model_iMIP::METHOD_CANCEL, [
+            $this->_getExternalSeriesVevent($uid, 1, $day(5), ['RECURRENCE-ID;RANGE=THISANDFUTURE:'
+                . $this->_toIcsUtc($day(5)), 'STATUS:CANCELLED', $scleverAttendee], 'ACCEPTED'),
+        ]);
+        $this->_iMIPFrontend->autoProcess($cancelIMIP);
+        $this->assertEmpty($cancelIMIP->preconditions, 'no preconditions expected');
+
+        $expected = [];
+        for ($i = 0; $i < 5; $i++) {
+            $expected[$day($i)->format('Y-m-d')] = [2 === $i ? '10:00' : '09:00'];
+        }
+        $this->assertSame($expected, $this->_getExternalSeriesOccurrencesByDay(),
+            'the occurrence and all following ones must be cancelled');
+
+        // the remaining occurrences are unchanged: the attendees don't need to answer again
+        $series = $this->_getExternalSeriesEvents($uid)->find('recurid', null);
+        $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED,
+            Calendar_Model_Attender::getOwnAttender($series->attendee)?->status);
+        $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED,
+            Calendar_Model_Attender::getAttendee($series->attendee, $scleverAttendeeFilter)?->status);
+    }
+
+    /**
+     * REQUEST with RECURRENCE-ID;RANGE=THISANDFUTURE (RFC 5545 3.2.13): the change applies to the occurrence and all
+     * following ones. This is not supported (it needs a split of the series that keeps the UID of the organizer): the
+     * message is rejected as unsupported instead of applying the change to the occurrence only
+     */
+    public function testRequestThisAndFutureByExternalOrganizer(): void
+    {
+        $uid = Tinebase_Record_Abstract::generateUID();
+        $day = $this->_getExternalSeriesDayFn();
+        $this->_createAcceptedExternalSeries($uid);
+
+        // the occurrences from the 6th on take place 5 hours later
+        $requestIMIP = $this->_getExternalSeriesIMIP(Calendar_Model_iMIP::METHOD_REQUEST, [
+            $this->_getExternalSeriesVevent($uid, 1, $day(5, 14), [
+                'RECURRENCE-ID;RANGE=THISANDFUTURE:' . $this->_toIcsUtc($day(5))], 'ACCEPTED'),
+        ]);
+        $this->_iMIPFrontend->prepareComponent($requestIMIP);
+        $this->assertSame([Calendar_Model_iMIP::PRECONDITION_SUPPORTED],
+            array_keys(current($requestIMIP->preconditions) ?: []), print_r($requestIMIP->preconditions, true));
+
+        try {
+            $this->_iMIPFrontend->autoProcess($requestIMIP);
+            $this->fail('the message must be rejected');
+        } catch (Calendar_Exception_iMIP) {
+            $this->addToAssertionCount(1);
+        }
+
+        $expected = [];
+        for ($i = 0; $i < 10; $i++) {
+            $expected[$day($i)->format('Y-m-d')] = [in_array($i, [2, 7]) ? '10:00' : '09:00'];
+        }
+        $this->assertSame($expected, $this->_getExternalSeriesOccurrencesByDay(), 'the series must be unchanged');
+    }
+
+    protected const EXTERNAL_SERIES_ORGANIZER = 'series.organizer@example.org';
+
+    /**
+     * @return Closure(int, int=): Tinebase_DateTime the start of the occurrence of the given day of the test series
+     */
+    protected function _getExternalSeriesDayFn(): Closure
+    {
+        $dtstart = Tinebase_DateTime::now()->setTimezone('UTC')->addDay(1)->setTime(9, 0);
+        return fn(int $n, int $hour = 9) => $dtstart->getClone()->addDay($n)->setTime($hour, 0);
+    }
+
+    /**
+     * a daily series of 10 occurrences from the external organizer, accepted by the current user, with two exceptions
+     * (one hour later): on the 3rd and the 8th day
+     *
+     * @param string[] $props further properties of the VEVENTs, e.g. ATTENDEE
+     */
+    protected function _createAcceptedExternalSeries(string $uid, array $props = []): void
+    {
+        $day = $this->_getExternalSeriesDayFn();
+        $iMIP = $this->_getExternalSeriesIMIP(Calendar_Model_iMIP::METHOD_REQUEST, [
+            $this->_getExternalSeriesVevent($uid, 0, $day(0), array_merge(['RRULE:FREQ=DAILY;COUNT=10'], $props)),
+            $this->_getExternalSeriesVevent($uid, 0, $day(2, 10),
+                array_merge(['RECURRENCE-ID:' . $this->_toIcsUtc($day(2))], $props)),
+            $this->_getExternalSeriesVevent($uid, 0, $day(7, 10),
+                array_merge(['RECURRENCE-ID:' . $this->_toIcsUtc($day(7))], $props)),
+        ]);
+        $this->_iMIPFrontend->process($iMIP, Calendar_Model_Attender::STATUS_ACCEPTED);
+        $this->assertEmpty($iMIP->preconditions, 'no preconditions expected for the invitation');
+
+        $expected = [];
+        for ($i = 0; $i < 10; $i++) {
+            $expected[$day($i)->format('Y-m-d')] = [in_array($i, [2, 7]) ? '10:00' : '09:00'];
+        }
+        $this->assertSame($expected, $this->_getExternalSeriesOccurrencesByDay());
+        $this->assertCount(3, $this->_getExternalSeriesEvents($uid), 'base event and 2 exceptions expected');
+    }
+
+    protected function _toIcsUtc(Tinebase_DateTime $dt): string
+    {
+        return $dt->getClone()->setTimezone('UTC')->format('Ymd\THis\Z');
+    }
+
+    /**
+     * @param string[] $props further properties, e.g. RRULE, RECURRENCE-ID, STATUS
+     */
+    protected function _getExternalSeriesVevent(string $uid, int $seq, Tinebase_DateTime $dtstart, array $props = [],
+                                                string $ownPartstat = 'NEEDS-ACTION'): string
+    {
+        return implode("\r\n", array_merge([
+            'BEGIN:VEVENT',
+            'UID:' . $uid,
+            'SEQUENCE:' . $seq,
+            'DTSTAMP:' . $this->_toIcsUtc(Tinebase_DateTime::now()),
+            'DTSTART:' . $this->_toIcsUtc($dtstart),
+            'DTEND:' . $this->_toIcsUtc($dtstart->getClone()->addHour(1)),
+            'SUMMARY:Daily sync',
+            'ORGANIZER;CN=External Organizer:mailto:' . self::EXTERNAL_SERIES_ORGANIZER,
+            'ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=External Organizer:mailto:'
+                . self::EXTERNAL_SERIES_ORGANIZER,
+            'ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=' . $ownPartstat . ';RSVP=TRUE:mailto:'
+                . Tinebase_Core::getUser()->accountEmailAddress,
+        ], $props, ['END:VEVENT']));
+    }
+
+    /**
+     * @param string[] $vevents
+     */
+    protected function _getExternalSeriesIMIP(string $method, array $vevents): Calendar_Model_iMIP
+    {
+        return new Calendar_Model_iMIP([
+            'id'         => Tinebase_Record_Abstract::generateUID(),
+            'ics'        => implode("\r\n", array_merge(['BEGIN:VCALENDAR', 'VERSION:2.0',
+                'PRODID:-//tine//iMIP series test//EN', 'METHOD:' . $method], $vevents, ['END:VCALENDAR'])) . "\r\n",
+            'method'     => $method,
+            'originator' => self::EXTERNAL_SERIES_ORGANIZER,
+        ]);
+    }
+
+    /**
+     * @return Tinebase_Record_RecordSet<Calendar_Model_Event> base event and exceptions with the uid
+     */
+    protected function _getExternalSeriesEvents(string $uid): Tinebase_Record_RecordSet
+    {
+        return Calendar_Controller_Event::getInstance()->search(new Calendar_Model_EventFilter([
+            ['field' => 'uid', 'operator' => 'equals', 'value' => $uid],
+        ]));
+    }
+
+    /**
+     * @return array<string, string[]> start times (H:i, UTC) of the occurrences of the next 12 days that take place
+     *   (not cancelled), by day (Y-m-d, UTC)
+     */
+    protected function _getExternalSeriesOccurrencesByDay(): array
+    {
+        $result = [];
+        foreach ($this->_getExternalSeriesOccurrences() as $occurrence) {
+            $dtstart = $occurrence->dtstart->getClone()->setTimezone('UTC');
+            $result[$dtstart->format('Y-m-d')][] = $dtstart->format('H:i');
+        }
+        ksort($result);
+        foreach ($result as &$times) {
+            sort($times);
+        }
+        return $result;
+    }
+
+    /**
+     * @return Tinebase_Record_RecordSet<Calendar_Model_Event> occurrences of the next 12 days in the invitation
+     *   container of the external organizer that take place (not cancelled)
+     */
+    protected function _getExternalSeriesOccurrences(): Tinebase_Record_RecordSet
+    {
+        $from = Tinebase_DateTime::now()->setTimezone('UTC')->setTime(0, 0);
+        $until = $from->getClone()->addDay(12);
+        $events = Calendar_Controller_Event::getInstance()->search(new Calendar_Model_EventFilter([
+            ['field' => 'container_id', 'operator' => 'equals', 'value' => Calendar_Controller::getInstance()
+                ->getInvitationContainer(null, self::EXTERNAL_SERIES_ORGANIZER)->getId()],
+            ['field' => 'period', 'operator' => 'within', 'value' => ['from' => $from, 'until' => $until]],
+        ]));
+        Calendar_Model_Rrule::mergeRecurrenceSet($events, $from, $until);
+        return $events->filter(fn(Calendar_Model_Event $event) => !$event->is_deleted
+            && Calendar_Model_Event::STATUS_CANCELED !== $event->status);
     }
 
     /**
