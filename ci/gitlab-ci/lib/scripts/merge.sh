@@ -73,10 +73,18 @@ merge_matrix_merge_github () {
     elif [ "${MERGE_MIRROR_GITHUB}" = "false" ]; then
         warnings="${warnings}\n- Merge to and from github is disabled: $1 -> $2 skipped."
     elif [ "$2" = "github" ]; then
-        merge_merge_mirror customers "$1" github main || merge_matrix_failed "$1 -> github" merge_mirror
+        merge_merge_mirror customers "$1" github main || merge_matrix_mirror_failed "$1" "$2"
     else
-        merge_merge_mirror github main customers "$2" || merge_matrix_failed "github -> $2" merge_mirror
+        merge_merge_mirror github main customers "$2" || merge_matrix_mirror_failed "$1" "$2"
     fi
+}
+
+# a failed merge into or from the mirror on github ($1 into $2): the matrix message like merge_merge_upwards, with the
+# files with conflicts (before merge_matrix_failed aborts the merge). "|| true": "set -e" of the job applies here (the
+# last command of an AND-OR list) - a message that can't be sent must not end the job.
+merge_matrix_mirror_failed () {
+    matrix_send_message "$MATRIX_ROOM" "🔴 Auto merging $1 into $2 failed in $CI_PIPELINE_NAME $CI_JOB_URL.$(merge_conflicts_message)" || true
+    merge_matrix_failed "$1 -> $2" merge_mirror
 }
 
 # collects a failed merge ($1: label) and resets the merge clone: no merge in progress, and the local destination
