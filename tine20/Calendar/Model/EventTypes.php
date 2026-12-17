@@ -103,6 +103,7 @@ class Calendar_Model_EventTypes extends Tinebase_Record_NewAbstract
                 self::CONFIG            => [
                     self::APP_NAME          => Calendar_Config::APP_NAME,
                     self::MODEL_NAME        => 'Event',
+                    self::IS_PARENT         => true,
                 ],
                 self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => false, 'presence' => 'required'],
                 self::LABEL             => 'Event', // _('Event')

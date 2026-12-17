@@ -252,6 +252,7 @@ class Sales_Model_DocumentPosition_Abstract extends Tinebase_Record_NewAbstract
                     self::APP_NAME                      => Sales_Config::APP_NAME,
                     //self::MODEL_NAME                    => Sales_Model_Document_Abstract::MODEL_NAME_PART,
                     self::FOREIGN_FIELD                 => Sales_Model_Document_Abstract::FLD_POSITIONS,
+                    self::IS_PARENT                     => true,
                 ],
                 self::VALIDATORS                    => [
                     Zend_Filter_Input::ALLOW_EMPTY      => false,

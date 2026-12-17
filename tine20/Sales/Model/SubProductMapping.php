@@ -116,6 +116,7 @@ class Sales_Model_SubProductMapping extends Tinebase_Record_NewAbstract
                 self::CONFIG => [
                     self::APP_NAME              => Sales_Config::APP_NAME,
                     self::MODEL_NAME            => Sales_Model_Product::MODEL_NAME_PART,
+                    self::IS_PARENT             => true,
                 ],
                 self::VALIDATORS                => [
                     Zend_Filter_Input::ALLOW_EMPTY  => false,

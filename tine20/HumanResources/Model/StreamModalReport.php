@@ -87,6 +87,7 @@ class HumanResources_Model_StreamModalReport extends Tinebase_Record_NewAbstract
                 self::CONFIG                    => [
                     self::APP_NAME                  => HumanResources_Config::APP_NAME,
                     self::MODEL_NAME                => HumanResources_Model_StreamModality::MODEL_NAME_PART,
+                    self::IS_PARENT                 => true,
                 ]
             ],
             self::FLD_START                 => [

@@ -52,6 +52,7 @@ class Tinebase_Model_InstanceMailDomain extends Tinebase_Record_NewAbstract
                 self::CONFIG            => [
                     self::APP_NAME          => Tinebase_Config::APP_NAME,
                     self::MODEL_NAME        => Tinebase_Model_Instance::MODEL_NAME_PART,
+                    self::IS_PARENT         => true,
                 ],
                 self::DISABLED          => true,
                 self::LABEL                 => 'Instance ID', // _('Instance ID')

@@ -268,6 +268,56 @@ class Tinebase_ApplicationTest extends TestCase
     }
 
     /**
+     * the refIdField of a dependent records field (dependentRecords in a record / records field, not stored as JSON)
+     * is the parent property (isParent) of the record model: the controller refuses a change of the parent property in
+     * the record's own update (Tinebase_Controller_Record_Abstract::_inspectBeforeUpdate())
+     *
+     * TODO the record model should be isDependent, too - not checked yet: isDependent changes the behaviour of many
+     *   models (e.g. the UI: local ids in edit dialogs, no links in renderers), so it needs to be set model by model
+     */
+    public function testSanityCheckDependentRecordModels(): void
+    {
+        // standalone records that a parent keeps as dependent records - they may change their parent
+        $standaloneModels = [
+            Tasks_Model_Task::class, // Projects and Crm leads keep their tasks as dependent records (refId source)
+        ];
+
+        $problems = [];
+        foreach (Tinebase_Application::getInstance()->getModelsOfAllApplications() as $model) {
+            /** @var Tinebase_Record_Interface $model */
+            if (!($mc = $model::getConfiguration())) {
+                continue;
+            }
+            foreach (array_merge($mc->recordFields ?: [], $mc->recordsFields ?: []) as $property => $fieldDef) {
+                $config = $fieldDef[Tinebase_ModelConfiguration_Const::CONFIG] ?? [];
+                $isDependentRecords = $config[Tinebase_ModelConfiguration_Const::DEPENDENT_RECORDS] ?? false;
+                if (!$isDependentRecords || isset($config[Tinebase_ModelConfiguration_Const::STORAGE])) {
+                    continue;
+                }
+                /** @var Tinebase_Record_Interface $childModel */
+                $childModel = $config[Tinebase_ModelConfiguration_Const::RECORD_CLASS_NAME];
+                if (in_array($childModel, $standaloneModels)) {
+                    continue;
+                }
+                $childMc = $childModel::getConfiguration();
+                $field = $model . '::' . $property . ' → ' . $childModel;
+                // TODO check isDependent, too (see above): $childMc?->isDependent
+                if ($childMc?->denormalizationOf) {
+                    // the parent property of a denormalized copy points to its original (not guarded)
+                    continue;
+                }
+                $refIdField = $config[Tinebase_ModelConfiguration_Const::REF_ID_FIELD] ?? '';
+                $refIdConfig = $childMc?->getFields()[$refIdField][Tinebase_ModelConfiguration_Const::CONFIG] ?? [];
+                if (!($refIdConfig[Tinebase_ModelConfiguration_Const::IS_PARENT] ?? false)) {
+                    $problems[] = $field . ': its refIdField ' . $refIdField . ' is not isParent';
+                }
+            }
+        }
+
+        $this->assertSame([], array_values(array_unique($problems)), 'the refId of dependent records needs isParent');
+    }
+
+    /**
      * Test
      */
     public function testGetModelsOfAllApplications()

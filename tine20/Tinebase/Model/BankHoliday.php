@@ -71,6 +71,7 @@ class Tinebase_Model_BankHoliday extends Tinebase_Record_NewAbstract
                 self::CONFIG                => [
                     self::APP_NAME              => Tinebase_Config::APP_NAME,
                     self::MODEL_NAME            => Tinebase_Model_BankHolidayCalendar::MODEL_NAME_PART,
+                    self::IS_PARENT             => true,
                 ],
                 self::VALIDATORS            => [
                     Zend_Filter_Input::ALLOW_EMPTY => false,

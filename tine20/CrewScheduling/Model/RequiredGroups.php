@@ -102,6 +102,7 @@ class CrewScheduling_Model_RequiredGroups extends Tinebase_Record_NewAbstract
                     self::APP_NAME          => CrewScheduling_Config::APP_NAME,
 //                    self::MODEL_NAME        => CrewScheduling_Model_EventTypeConfig::MODEL_NAME_PART, // NOTE: it's used for both
                     self::MODEL_NAME        => CrewScheduling_Model_SchedulingRole::MODEL_NAME_PART,
+                    self::IS_PARENT         => true,
                 ],
                 self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => false, 'presence' => 'required'],
                 self::LABEL             => 'Scheduling Role', // _('Scheduling Role')
