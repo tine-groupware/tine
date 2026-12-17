@@ -573,4 +573,67 @@ class Tinebase_Export_XlsxTest extends TestCase
 
         $raii();
     }
+
+    /**
+     * a text of a record that starts with "=" is written as text, never as formula: the export
+     * without a template (_writeValue()) and the export with the markers of a template (_setValue())
+     */
+    public function testTextIsNeverAFormula(): void
+    {
+        $task = Tasks_Controller_Task::getInstance()->create(new Tasks_Model_Task([
+            'summary' => '=1+1',
+            'description' => '=HYPERLINK("https://example.org","click")',
+        ]));
+        $this->_assertNoFormula('tasks_xls', Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            Tasks_Model_Task::class,
+            [['field' => 'id', 'operator' => 'equals', 'value' => $task->getId()]]
+        ), ['=1+1', '=HYPERLINK("https://example.org","click")']);
+
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given' => 'PHPUnit formula ' . Tinebase_Record_Abstract::generateUID(8),
+            'n_family' => '=2+2',
+        ]), false);
+        $this->_assertNoFormula('adb_xls', Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            Addressbook_Model_Contact::class,
+            [['field' => 'id', 'operator' => 'equals', 'value' => $contact->getId()]]
+        ), ['=2+2']);
+    }
+
+    /**
+     * the export of the definition has the texts as text cells - and no formula with them
+     *
+     * @param string[] $texts
+     */
+    protected function _assertNoFormula(string $definitionName, Tinebase_Model_Filter_FilterGroup $filter, array $texts): void
+    {
+        $export = Tinebase_Export::factory($filter, [
+            'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName($definitionName)->getId(),
+        ]);
+        $file = Tinebase_TempFile::getTempPath();
+        try {
+            $export->generate();
+            $export->write($file);
+            $spreadsheet = IOFactory::createReader('Xlsx')->load($file);
+        } finally {
+            @unlink($file);
+        }
+
+        $found = [];
+        foreach ($spreadsheet->getActiveSheet()->getRowIterator() as $row) {
+            foreach ($row->getCellIterator() as $cell) {
+                $value = (string)$cell->getValue();
+                foreach ($texts as $text) {
+                    if (str_contains($value, substr($text, 1))) {
+                        self::assertSame(
+                            PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING,
+                            $cell->getDataType(),
+                            $definitionName . ': ' . $cell->getCoordinate() . ' ' . $value
+                        );
+                        $found[] = $text;
+                    }
+                }
+            }
+        }
+        self::assertEqualsCanonicalizing($texts, array_values(array_unique($found)), $definitionName);
+    }
 }

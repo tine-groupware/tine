@@ -429,7 +429,14 @@ class Tinebase_Export_Xls extends Tinebase_Export_Abstract implements Tinebase_R
         }
 
         if (null !== ($cell = $this->_findCell($_key))) {
-            $cell->setValue(str_replace($_key, $_value, $cell->getValue()));
+            $templateValue = $cell->getValue();
+            $value = str_replace($_key, $_value, $templateValue);
+            if (\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_FORMULA === $cell->getDataType()) {
+                // a formula of the template
+                $cell->setValue($value);
+            } else {
+                $this->_setCellValue($cell, $value);
+            }
         }
 
         foreach($this->_spreadsheet->getActiveSheet()->getDrawingCollection() as $drawing) {
@@ -519,7 +526,22 @@ class Tinebase_Export_Xls extends Tinebase_Export_Abstract implements Tinebase_R
         if (null !== $type) {
             $cell->setValueExplicit($_value, $type);
         } else {
-            $cell->setValue($_value);
+            $this->_setCellValue($cell, $_value);
+        }
+    }
+
+    /**
+     * sets a value of the data (records, the markers of a template) into a cell: a text that starts with "=" stays a
+     * text, setValue() would make it a formula. Numbers, dates and the other texts as before.
+     *
+     * @param mixed $_value
+     */
+    protected function _setCellValue(Cell $_cell, $_value): void
+    {
+        if (is_string($_value) && strlen($_value) > 1 && '=' === $_value[0]) {
+            $_cell->setValueExplicit($_value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        } else {
+            $_cell->setValue($_value);
         }
     }
 
