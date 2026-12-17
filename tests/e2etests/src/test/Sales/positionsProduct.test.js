@@ -4,8 +4,9 @@ import lib from '../../lib/browser.js';
 // product of a position is an icon in front of its title then: its tooltip names the product, a click opens it. Shown
 // with the column menu, the column is "Sales-Produkt" with the product icon (not to be mixed up with the title column
 // "Bezeichnung", the product or service of the position), and the icon at the title is gone.
-// NOTE: orders - no other test uses them: the test shows the product column, the positions grid of each document
-//       type saves its columns for the user (the other tests open invoices with the product column hidden)
+// NOTE: credits - no other test uses them: the test shows the product column, the positions grid of each document
+//       type saves its columns for the user (the other tests open invoices with the product column hidden, a shown
+//       column moves their cells). Not orders: their module isn't shown on every installation.
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Positions Product ${suffix}`;
 const PRODUCT = `E2E Linked Product ${suffix}`;
@@ -95,21 +96,21 @@ beforeAll(async () => {
             title: posTitle, pos_number: String(i + 1), sorting: (i + 1) * 10000, type: 'PRODUCT', product_id: productId,
             quantity: 1, unit_price: 10, unit_price_type: 'net', sales_tax_rate: 19,
         }));
-        const order = await Tine.Sales.saveDocument_Order({
+        const credit = await Tine.Sales.saveDocument_Credit({
             document_title: title, customer_id: customer, recipient_id: customer.postal, positions,
         });
-        return {order: order.id, customer: customer.id, product: product.id};
+        return {credit: credit.id, customer: customer.id, product: product.id};
     }, {title: TITLE, productName: PRODUCT, withProduct: WITH_PRODUCT, withoutProduct: WITHOUT_PRODUCT});
-    await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Aufträge');
-    // the quick filter loads the grid with the order of the test (a load of all orders may meet records other tests
+    await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Gutschriften');
+    // the quick filter loads the grid with the credit of the test (a load of all credits may meet records other tests
     // change meanwhile)
     await lib.setQuickFilter(global.page, '.t-app-sales', TITLE);
 });
 
 afterAll(async () => {
     await dialog?.close();
-    await global.page.evaluate(async ({order, customer, product}) => {
-        await Tine.Sales.deleteDocument_Orders([order]);
+    await global.page.evaluate(async ({credit, customer, product}) => {
+        await Tine.Sales.deleteDocument_Credits([credit]);
         await Tine.Sales.deleteCustomers([customer]);
         await Tine.Sales.deleteProducts([product]);
     }, ids);
