@@ -25,7 +25,6 @@ class Tinebase_Group
     public const ACTIVEDIRECTORY = 'ActiveDirectory';
     public const LDAP            = 'Ldap';
     public const SQL             = 'Sql';
-    public const TYPO3           = 'Typo3';
     
     
     /**
@@ -127,10 +126,6 @@ class Tinebase_Group
                 
             case self::SQL:
                 $result = new Tinebase_Group_Sql();
-                break;
-            
-            case self::TYPO3:
-                $result = new Tinebase_Group_Typo3();
                 break;
                 
             default:

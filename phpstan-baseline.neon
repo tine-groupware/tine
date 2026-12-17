@@ -4301,21 +4301,6 @@ parameters:
 			path: tine20/Tinebase/Group/Sql.php
 
 		-
-			message: "#^Class Tinebase_Exception_AccessDenied constructor invoked with 0 parameters, 1\\-2 required\\.$#"
-			count: 6
-			path: tine20/Tinebase/Group/Typo3.php
-
-		-
-			message: "#^PHPDoc tag @param references unknown parameter\\: \\$_account$#"
-			count: 1
-			path: tine20/Tinebase/Group/Typo3.php
-
-		-
-			message: "#^PHPDoc tag @param references unknown parameter\\: \\$_groupName$#"
-			count: 1
-			path: tine20/Tinebase/Group/Typo3.php
-
-		-
 			message: "#^PHPDoc tag @param references unknown parameter\\: \\$_value$#"
 			count: 1
 			path: tine20/Tinebase/Helper.php
