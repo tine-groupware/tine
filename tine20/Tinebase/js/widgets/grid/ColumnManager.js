@@ -356,8 +356,11 @@ Tine.widgets.grid.ColumnManager = function() {
                 if (fieldDefinition?.uiconfig?.responsiveLevel) {
                     config.responsiveLevel = fieldDefinition.uiconfig.responsiveLevel;
                 }
-                if (fieldDefinition.hasOwnProperty('shy') && !config.responsiveLevel) {
-                    if (fieldDefinition.shy) config.responsiveLevel = 'large';
+                // NOTE: shy columns are hidden also with a responsive level (e.g. of the layouts of the model): grids
+                //       without responsive layout (edit dialogs, see EditorGrid) show what isn't hidden, whatever the
+                //       width - the responsive layout decides by the level of the column alone
+                if (fieldDefinition.hasOwnProperty('shy')) {
+                    if (fieldDefinition.shy && !config.responsiveLevel) config.responsiveLevel = 'large';
                     config.hidden = !!fieldDefinition.shy;
                 }
                 if (fieldDefinition?.uiconfig?.responsiveLevel) {
