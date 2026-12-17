@@ -38,6 +38,11 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
   windowHeight: 750,
   // the attachments of a form are its files to acknowledge (tab "Questions"), not managed in the dialog
   hideAttachmentsPanel: true,
+  /**
+   * @cfg {Boolean} showAnswers
+   * opens the dialog on the tab "Answers" (the link of the notification emails, Tine.Forms.Application.showAnswers())
+   */
+  showAnswers: false,
 
   initComponent () {
     this.app = Tine.Tinebase.appMgr.get('Forms')
@@ -209,6 +214,8 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
       items: [this.formEditPanel]
     }, {
       title: translate('Answers'),
+      // the tab of showAnswers, by its id - not by its position (more tabs, e.g. of plugins, may come before it)
+      itemId: 'answers',
       border: false,
       frame: true,
       layout: 'fit',
@@ -228,6 +235,10 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         activate: () => this.evaluationPanel.load()
       }
     })
+    if (this.showAnswers) {
+      // the answers are loaded with the record (onAfterRecordLoad())
+      formItems.activeTab = 'answers'
+    }
     return formItems
   }
 })

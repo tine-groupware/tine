@@ -35,6 +35,7 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         Forms_Model_Choice::MODEL_NAME_PART,
         Forms_Model_ChoiceLocalization::MODEL_NAME_PART,
         Forms_Model_Rule::MODEL_NAME_PART,
+        Forms_Model_NotificationRecipient::MODEL_NAME_PART,
         Forms_Model_FormResponse::MODEL_NAME_PART,
         Forms_Model_Answer::MODEL_NAME_PART,
     ];
@@ -236,6 +237,37 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     }
 
     // --- helpers ---
+
+    /**
+     * the users of the notification recipients of a form (the dialog shows their names) - the record keeps the ids:
+     * the users are not expanded with the form, they would be in its modlog (Forms_Model_Form, JSON_EXPANDER)
+     *
+     * @param Tinebase_Record_Interface $_record
+     * @return array
+     */
+    protected function _recordToJson($_record)
+    {
+        $result = parent::_recordToJson($_record);
+        if (
+            !$_record instanceof Forms_Model_Form
+            || !is_array($result[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS] ?? null)
+        ) {
+            return $result;
+        }
+
+        $field = Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID;
+        $recipients = $result[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS];
+        $ids = array_filter(array_map(fn($recipient) => $recipient[$field] ?? null, $recipients), 'is_string');
+        $users = Tinebase_User::getInstance()->getMultiple(array_values($ids), Tinebase_Model_User::class, true);
+        foreach ($recipients as $key => $recipient) {
+            $user = is_string($recipient[$field] ?? null) ? $users->getById($recipient[$field]) : false;
+            if ($user) {
+                $recipients[$key][$field] = $user->toArray();
+            }
+        }
+        $result[Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS] = $recipients;
+        return $result;
+    }
 
     /**
      * a form the user may read (read grant of its container or its owner)

@@ -636,6 +636,353 @@ class Forms_Controller_PublicApiTest extends TestCase
         self::assertSame(403, $status);
     }
 
+    // --- notifications ---
+
+    public function testNoNotificationWithoutRecipients(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true]);
+
+        self::flushMailer();
+        $this->_setAnonymous();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), false);
+        self::assertSame(200, $status);
+        Tinebase_Core::setUser($this->_originalTestUser);
+        self::assertSame([], self::getMessages());
+    }
+
+    public function testNotificationOnNewResponse(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true]);
+        // sclever may not read the form (personal folder of the test user): no email for her
+        $this->_setRecipients($form, [$this->_originalTestUser->getId(), $this->_personas['sclever']->getId()]);
+
+        self::flushMailer();
+        $this->_setAnonymous();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna Answer'), false);
+        self::assertSame(200, $status);
+        Tinebase_Core::setUser($this->_originalTestUser);
+
+        $translate = $this->_getTranslationOfUser($this->_originalTestUser);
+        [$subject, $body] = $this->_getNotification($this->_originalTestUser);
+        self::assertSame(
+            sprintf($translate->_('New response to the form "%s"'), $form->{Forms_Model_Form::FLD_NAME}),
+            $subject
+        );
+        self::assertStringContainsString($translate->_('anonymous (public link)'), $body);
+        self::assertStringContainsString(
+            Forms_Controller_ResponseNotification::getAnswersUrl($form->getId()),
+            $body
+        );
+        self::assertStringContainsString('/#/Forms/showAnswers/' . $form->getId(), $body);
+        // no answers in the email
+        self::assertStringNotContainsString('Anna Answer', $body);
+
+        // a response of a logged in user: with the name
+        self::flushMailer();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), true);
+        self::assertSame(200, $status);
+        [, $body] = $this->_getNotification($this->_originalTestUser);
+        self::assertStringContainsString($this->_originalTestUser->accountDisplayName, $body);
+    }
+
+    public function testNotificationInTheLanguageOfTheRecipient(): void
+    {
+        $form = $this->_createAppForm();
+        $this->_setGrants($form, 'sclever', [Tinebase_Model_Grants::GRANT_READ => true]);
+        $this->_setGrants($form, 'pwulf', [Tinebase_Model_Grants::GRANT_READ => true]);
+        $scleverId = $this->_personas['sclever']->getId();
+        $pwulfId = $this->_personas['pwulf']->getId();
+        $this->_setRecipients($form, [$scleverId, $pwulfId]);
+        $preferences = Tinebase_Core::getPreference();
+        try {
+            $preferences->setValueForUser(Tinebase_Preference::LOCALE, 'de', $scleverId, true);
+            $preferences->setValueForUser(Tinebase_Preference::LOCALE, 'en', $pwulfId, true);
+
+            self::flushMailer();
+            [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), true);
+            self::assertSame(200, $status);
+
+            // (a text without quotes: the po files of a development setup don't translate texts with quotes)
+            [, $body] = $this->_getNotification($this->_personas['sclever']);
+            self::assertStringContainsString('Gesendet am: ', $body);
+            [, $body] = $this->_getNotification($this->_personas['pwulf']);
+            self::assertStringContainsString('Sent on: ', $body);
+        } finally {
+            // the rollback of the test doesn't reset the preferences cached in the process (the next tests)
+            $preferences->resetAppPrefsCache();
+        }
+    }
+
+    /**
+     * only new responses are notified: not a response changed by the user who sent it, nor the answers changed in the
+     * edit dialog of the form
+     */
+    public function testNoNotificationOnChangedResponse(): void
+    {
+        $form = $this->_createAppForm();
+        $this->_setRecipients($form, [$this->_originalTestUser->getId()]);
+
+        self::flushMailer();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), true);
+        self::assertSame(200, $status);
+        self::assertCount(1, self::getMessages());
+
+        // changed by the user who sent it
+        self::flushMailer();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anne'), true);
+        self::assertSame(200, $status);
+        self::assertCount(1, $this->_getResponses($form));
+        self::assertSame([], self::getMessages());
+
+        // changed in the edit dialog of the form
+        self::flushMailer();
+        $response = $this->_getResponses($form)->getFirstRecord();
+        Tinebase_Record_Expander::expandRecord($response);
+        $responseData = $response->toArray();
+        (new Forms_Frontend_Json())->saveFormResponse($responseData);
+        self::assertSame([], self::getMessages());
+    }
+
+    public function testNotificationOfDeletedResponse(): void
+    {
+        $form = $this->_createAppForm();
+        $this->_setRecipients($form, [$this->_originalTestUser->getId()]);
+        $response = $this->_createAppResponse($form);
+        $this->_asOwner(fn() => Forms_Controller_FormResponse::getInstance()->delete([$response->getId()]));
+
+        self::flushMailer();
+        self::assertSame(0, Forms_Controller_ResponseNotification::getInstance()->send($response->getId()));
+        self::assertSame([], self::getMessages());
+    }
+
+    /**
+     * the emails are queued in the transaction of the response and sent after its commit - none for a response that
+     * is rolled back (e.g. the first try of Forms_Controller::retryOnDbConflict())
+     */
+    public function testNotificationAfterTheCommit(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true]);
+        $this->_setRecipients($form, [$this->_originalTestUser->getId()]);
+        $openTransactions = count(Tinebase_TransactionManager::getInstance()->getOpenTransactionIds());
+        $notification = new class extends Forms_Controller_ResponseNotification {
+            /** @var array<int> the open transactions on each call of queue() */
+            public array $openTransactions = [];
+
+            public function __construct()
+            {
+            }
+
+            public function queue(Forms_Model_Form $form, Forms_Model_FormResponse $response): void
+            {
+                $this->openTransactions[] = count(Tinebase_TransactionManager::getInstance()->getOpenTransactionIds());
+                parent::queue($form, $response);
+            }
+        };
+        (new ReflectionProperty(Forms_Controller_ResponseNotification::class, '_instance'))
+            ->setValue(null, $notification);
+        $actionQueue = Tinebase_ActionQueue::getInstance();
+        // the test helper sends the actions at once
+        $waitForTransactionManager = Tinebase_ActionQueue::$waitForTransactionManager;
+        Tinebase_ActionQueue::$waitForTransactionManager = true;
+        try {
+            self::flushMailer();
+            $this->_setAnonymous();
+            [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), false);
+            Tinebase_Core::setUser($this->_originalTestUser);
+            self::assertSame(200, $status);
+            // in the transaction of the response (one more than the one of the test)
+            self::assertSame([$openTransactions + 1], $notification->openTransactions);
+            self::assertSame([], self::getMessages(), 'not before the commit');
+            // what the commit of the transaction runs
+            $actionQueue->transactionCommit();
+            self::assertCount(1, $this->_getMessagesTo($this->_originalTestUser));
+
+            // rolled back: what the rollback of the transaction runs
+            self::flushMailer();
+            $this->_setAnonymous();
+            [$status] = $this->_postResponse($form, $this->_getAnswersData('Anne'), false);
+            Tinebase_Core::setUser($this->_originalTestUser);
+            self::assertSame(200, $status);
+            $actionQueue->transactionRollback();
+            $actionQueue->transactionCommit();
+            self::assertSame([], self::getMessages());
+        } finally {
+            Tinebase_ActionQueue::$waitForTransactionManager = $waitForTransactionManager;
+            $actionQueue->transactionRollback();
+            Forms_Controller_ResponseNotification::destroyInstance();
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+    }
+
+    /**
+     * the email names the user who sent the response - also when the user is deleted until the email is sent
+     */
+    public function testNotificationNamesADeletedSender(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true]);
+        $this->_setRecipients($form, [$this->_originalTestUser->getId()]);
+        $sender = $this->_createTestUser();
+        $actionQueue = Tinebase_ActionQueue::getInstance();
+        // sent after the commit, not at once (the test helper)
+        $waitForTransactionManager = Tinebase_ActionQueue::$waitForTransactionManager;
+        Tinebase_ActionQueue::$waitForTransactionManager = true;
+        try {
+            self::flushMailer();
+            Tinebase_Core::setUser($sender);
+            [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), true);
+            Tinebase_Core::setUser($this->_originalTestUser);
+            self::assertSame(200, $status);
+            Tinebase_User::getInstance()->deleteUser($sender->getId());
+            // what the commit of the transaction runs
+            $actionQueue->transactionCommit();
+        } finally {
+            Tinebase_ActionQueue::$waitForTransactionManager = $waitForTransactionManager;
+            $actionQueue->transactionRollback();
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+
+        [, $body] = $this->_getNotification($this->_originalTestUser);
+        self::assertStringContainsString(': ' . $sender->accountDisplayName . "\n", $body);
+    }
+
+    /**
+     * the public link must not flood the mailboxes of the recipients: at most LIMIT_PER_HOUR responses to a form within
+     * an hour are notified, the email of the last one says so
+     */
+    public function testNotificationLimitPerHour(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true]);
+        $this->_setRecipients($form, [$this->_originalTestUser->getId()]);
+        // responses of the last hour, not sent with the page (no emails) - they count
+        for ($i = 1; $i < Forms_Controller_ResponseNotification::LIMIT_PER_HOUR; $i++) {
+            $this->_createAppResponse($form, 'Anna ' . $i);
+        }
+        $translate = $this->_getTranslationOfUser($this->_originalTestUser);
+        $limitText = $translate->_('Many responses at the moment: the next responses are not notified by email.');
+
+        // the last one notified
+        [, $body] = $this->_postAnonymousResponseAndGetNotification($form);
+        self::assertStringContainsString($limitText, $body);
+        self::assertStringContainsString(
+            sprintf(
+                $translate->_('Emails are sent again when there are fewer than %d responses within an hour.'),
+                Forms_Controller_ResponseNotification::LIMIT_PER_HOUR
+            ),
+            $body
+        );
+
+        // the next one: saved, no email
+        self::flushMailer();
+        $this->_setAnonymous();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anne'), false);
+        self::assertSame(200, $status);
+        Tinebase_Core::setUser($this->_originalTestUser);
+        self::assertSame([], self::getMessages());
+        self::assertCount(Forms_Controller_ResponseNotification::LIMIT_PER_HOUR + 1, $this->_getResponses($form));
+
+        // an hour later they don't count any more
+        $db = Tinebase_Core::getDb();
+        $db->update(SQL_TABLE_PREFIX . Forms_Model_FormResponse::TABLE_NAME, [
+            'creation_time' => Tinebase_DateTime::now()->subHour(2)->format(Tinebase_Record_Abstract::ISO8601LONG),
+        ], $db->quoteInto($db->quoteIdentifier(Forms_Model_FormResponse::FLD_OWNER_ID) . ' = ?', $form->getId()));
+        [, $body] = $this->_postAnonymousResponseAndGetNotification($form);
+        self::assertStringNotContainsString($limitText, $body);
+    }
+
+    /**
+     * an error with one recipient (also an Error, e.g. a TypeError of strict types) doesn't stop the emails of the
+     * others
+     */
+    public function testNotificationErrorOfOneRecipient(): void
+    {
+        $form = $this->_createAppForm();
+        $sclever = $this->_personas['sclever'];
+        $this->_setGrants($form, 'sclever', [Tinebase_Model_Grants::GRANT_READ => true]);
+        $this->_setRecipients($form, [$this->_originalTestUser->getId(), $sclever->getId()]);
+        $response = $this->_createAppResponse($form);
+
+        $notification = new class ($this->_originalTestUser->getId()) extends Forms_Controller_ResponseNotification {
+            public function __construct(protected string $failingAccountId)
+            {
+            }
+
+            protected function _sendTo(
+                string $accountId,
+                Forms_Model_Form $form,
+                ?string $senderName,
+                ?Tinebase_DateTime $time,
+                bool $limitReached = false
+            ): bool {
+                if ($accountId === $this->failingAccountId) {
+                    throw new TypeError('test error of the first recipient');
+                }
+                return parent::_sendTo($accountId, $form, $senderName, $time, $limitReached);
+            }
+        };
+
+        self::flushMailer();
+        self::assertSame(1, $notification->send($response->getId()));
+        self::assertCount(1, $this->_getMessagesTo($sclever));
+    }
+
+    /**
+     * only users who may log in and read the form get the email: the run right of Forms and the read or admin grant of
+     * its folder (the admin grant includes the others) - deleted and expired users get none, the others get theirs
+     *
+     * The users who get one are the users who may open the link: the check of Forms itself, as each user
+     * (Forms_Controller_Form::checkFormGrant()) - the emails don't check it so (see
+     * Forms_Controller_ResponseNotification::_mayReadForm()).
+     */
+    public function testNotificationOnlyToUsersWhoMayReadTheForm(): void
+    {
+        $form = $this->_createAppForm(null, [Forms_Model_Form::FLD_IS_PUBLIC => true]);
+        $sclever = $this->_personas['sclever'];
+        $jsmith = $this->_personas['jsmith'];
+        $pwulf = $this->_personas['pwulf'];
+        $rwright = $this->_personas['rwright'];
+        $this->_setGrants($form, $sclever, [Tinebase_Model_Grants::GRANT_ADMIN => true]);
+        $this->_setGrants($form, $jsmith, [Tinebase_Model_Grants::GRANT_READ => true]);
+        $this->_setGrants($form, $pwulf, [Tinebase_Model_Grants::GRANT_READ => true]);
+        // the read grant, but not the run right of Forms: a user in a group without roles (the roles of the other
+        // users stay as they are)
+        $noRunRight = $this->_createTestUser(['accountPrimaryGroup' => Admin_Controller_Group::getInstance()->create(
+            new Tinebase_Model_Group(['name' => 'phpunit_' . Tinebase_Record_Abstract::generateUID(8)])
+        )->getId()] + $this->_getUserData());
+        self::assertFalse($noRunRight->hasRight(Forms_Config::APP_NAME, Tinebase_Acl_Rights::RUN));
+        $this->_setGrants($form, $noRunRight, [Tinebase_Model_Grants::GRANT_READ => true]);
+        $deleted = $this->_createTestUser();
+        // the deleted user first: the others still get theirs
+        $this->_setRecipients($form, [$deleted->getId(), $sclever->getId(), $jsmith->getId(), $pwulf->getId(),
+            $rwright->getId(), $noRunRight->getId()]);
+        Tinebase_User::getInstance()->deleteUser($deleted->getId());
+        // expired since yesterday (the status compares the day of the expiry date, see Tinebase_User_Sql)
+        Tinebase_User::getInstance()->setExpiryDate($pwulf->getId(), Tinebase_DateTime::now()->subDay(1));
+        self::assertSame(
+            Tinebase_Model_User::ACCOUNT_STATUS_EXPIRED,
+            Tinebase_User::getInstance()->getFullUserById($pwulf->getId())->accountStatus
+        );
+
+        self::flushMailer();
+        $this->_setAnonymous();
+        [$status] = $this->_postResponse($form, $this->_getAnswersData('Anna'), false);
+        self::assertSame(200, $status);
+        Tinebase_Core::setUser($this->_originalTestUser);
+        self::assertCount(1, $this->_getMessagesTo($sclever), 'the admin grant only');
+        self::assertCount(1, $this->_getMessagesTo($jsmith), 'the read grant');
+        self::assertCount(0, $this->_getMessagesTo($pwulf), 'expired');
+        self::assertCount(0, $this->_getMessagesTo($rwright), 'no grant');
+        self::assertCount(0, $this->_getMessagesTo($noRunRight), 'no run right: couldn\'t open the link');
+        self::assertCount(2, self::getMessages(), 'none to the deleted user');
+
+        foreach ([$sclever, $jsmith, $pwulf, $rwright, $noRunRight] as $user) {
+            self::assertSame(
+                $this->_mayOpenForm($user, $form),
+                1 === count($this->_getMessagesTo($user)),
+                'the email to ' . $user->accountLoginName . ' and whether the user may open the form'
+            );
+        }
+    }
+
     // --- helpers ---
 
     /**
@@ -655,6 +1002,93 @@ class Forms_Controller_PublicApiTest extends TestCase
                 . $db->quoteInto($db->quoteIdentifier('revision') . ' = ?', (int)$node->revision)
         );
         $fs->clearStatCache();
+    }
+
+    /**
+     * the users who get the emails of the form (ids)
+     */
+    protected function _setRecipients(Forms_Model_Form $form, array $accountIds): void
+    {
+        $controller = Forms_Controller_Form::getInstance();
+        $form = $controller->get($form->getId());
+        $form->{Forms_Model_Form::FLD_NOTIFICATION_RECIPIENTS} = array_map(
+            fn(string $id) => [Forms_Model_NotificationRecipient::FLD_ACCOUNT_ID => $id],
+            $accountIds
+        );
+        $controller->update($form);
+    }
+
+    /**
+     * whether the user may open the form of the link of the emails: log in (enabled), the run right of Forms and the
+     * check of Forms itself (as the user)
+     */
+    protected function _mayOpenForm(Tinebase_Model_User $user, Forms_Model_Form $form): bool
+    {
+        $fullUser = Tinebase_User::getInstance()->getFullUserById($user->getId());
+        if (
+            Tinebase_Model_User::ACCOUNT_STATUS_ENABLED !== $fullUser->accountStatus
+            || !$fullUser->hasRight(Forms_Config::APP_NAME, Tinebase_Acl_Rights::RUN)
+        ) {
+            return false;
+        }
+        Tinebase_Core::setUser($fullUser);
+        try {
+            return Forms_Controller_Form::getInstance()->checkFormGrant(
+                $form,
+                Tinebase_Controller_Record_Abstract::ACTION_GET,
+                false
+            );
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+    }
+
+    /**
+     * a new anonymous response, and the one email of it to the test user: [subject, body]
+     */
+    protected function _postAnonymousResponseAndGetNotification(Forms_Model_Form $form): array
+    {
+        self::flushMailer();
+        $this->_setAnonymous();
+        try {
+            [$status] = $this->_postResponse($form, $this->_getAnswersData('Anonymous'), false);
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+        self::assertSame(200, $status);
+        return $this->_getNotification($this->_originalTestUser);
+    }
+
+    protected function _getTranslationOfUser(Tinebase_Model_User $user): Zend_Translate
+    {
+        return Tinebase_Translation::getTranslation(Forms_Config::APP_NAME, Tinebase_Translation::getLocale(
+            Tinebase_Core::getPreference()->getValueForUser(Tinebase_Preference::LOCALE, $user->getId())
+        ));
+    }
+
+    /**
+     * the one email to the user: [subject, body]
+     */
+    protected function _getNotification(Tinebase_Model_User $user): array
+    {
+        $messages = $this->_getMessagesTo($user);
+        self::assertCount(1, $messages, 'emails to ' . $user->accountLoginName . ': ' . count($messages));
+        return [
+            iconv_mime_decode($messages[0]->getSubject(), 0, 'UTF-8'),
+            quoted_printable_decode($messages[0]->getBodyText()->getRawContent()),
+        ];
+    }
+
+    /**
+     * @return array<Zend_Mail> the emails sent to the user
+     */
+    protected function _getMessagesTo(Tinebase_Model_User $user): array
+    {
+        $email = Tinebase_User::getInstance()->getFullUserById($user->getId())->accountEmailAddress;
+        return array_values(array_filter(
+            self::getMessages(),
+            fn(Zend_Mail $message) => in_array($email, $message->getRecipients(), true)
+        ));
     }
 
     protected function _setAnonymous(): void
@@ -725,15 +1159,22 @@ class Forms_Controller_PublicApiTest extends TestCase
     /**
      * grants of the folder of the form: the test user all, the persona the given grants
      */
-    protected function _setGrants(Forms_Model_Form $form, string $persona, array $personaGrants): void
-    {
+    /**
+     * @param string|Tinebase_Model_User $persona the login name of a persona, or a user
+     */
+    protected function _setGrants(
+        Forms_Model_Form $form,
+        string|Tinebase_Model_User $persona,
+        array $personaGrants
+    ): void {
         $container = Tinebase_Container::getInstance()->getContainerById(
             $form->getIdFromProperty(Forms_Model_Form::FLD_CONTAINER_ID)
         );
         $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($container, true);
         $grantClass = $container->getGrantClass();
+        $user = $persona instanceof Tinebase_Model_User ? $persona : $this->_personas[$persona];
         $grants->addRecord(new $grantClass(
-            ['account_id' => $this->_personas[$persona]->getId(), 'account_type' => 'user'] + $personaGrants
+            ['account_id' => $user->getId(), 'account_type' => 'user'] + $personaGrants
         ));
         Tinebase_Container::getInstance()->setGrants($container, $grants, true);
     }
