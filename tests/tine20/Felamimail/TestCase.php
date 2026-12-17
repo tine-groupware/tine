@@ -281,17 +281,28 @@ abstract class Felamimail_TestCase extends TestCase
      */
     protected function _searchForMessageBySubject($_subject, $_folderName = 'INBOX', $_doAssertions = true)
     {
-        // give server some time to send and receive messages
-        sleep(1);
-
-        $result = $this->_getMessages($_folderName);
-
-        $message = [];
-        foreach ($result['results'] as $mail) {
-            if ($mail['subject'] == $_subject) {
-                $message = $mail;
-            }
+        if (! $_doAssertions) {
+            // the callers without assertions check that a message is gone - give the server some time for that
+            sleep(1);
         }
+
+        // the server may need some time to send and receive messages: search again for a few seconds if the message
+        // isn't there yet (instead of waiting before each search)
+        $tries = 0;
+        do {
+            if ($tries > 0) {
+                sleep(1);
+            }
+            $result = $this->_getMessages($_folderName);
+
+            $message = [];
+            foreach ($result['results'] as $mail) {
+                if ($mail['subject'] == $_subject) {
+                    $message = $mail;
+                }
+            }
+        } while (empty($message) && $_doAssertions && ++$tries < 5);
+
         if ($_doAssertions) {
             $this->assertGreaterThan(0, $result['totalcount'], 'folder is empty');
             $this->assertTrue(!empty($message), 'Message not found');
