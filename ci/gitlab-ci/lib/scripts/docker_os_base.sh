@@ -38,13 +38,19 @@ docker_build_os_base() {
     docker_registry_login ${CI_REGISTRY} ${CI_REGISTRY_USER} ${CI_REGISTRY_PASSWORD}
 
     if docker pull ${image}; then
-        log "os-base image ${image}: checking for updates ..."
-        # exit code: 0 updates, 1 no updates (grep found no line), else the check failed (e.g. apt-get update)
+        log "os-base image ${image}: checking for updates (apt-get update ${APT_UPDATE_OPTIONS:-without options}) ..."
+        # exit code: 0 updates, 1 no updates (grep found no line), else the check failed (2: apt-mirror, apt-get update
+        # or apt list). apt-get update fails only with APT_UPDATE_OPTIONS=--error-on=any (release pipelines) if a
+        # package list can't be downloaded - else it only warns, and the check uses the lists it got.
         # NOTE: "|| check=$?" - the job script runs with errexit, a plain assignment with exit code 1 would end the job
         local updates
         local check=0
-        updates=$(docker run --rm -e APT_MIRROR="${APT_MIRROR}" -e APT_MIRROR_UNSUPPORTED_CODENAME="${APT_MIRROR_UNSUPPORTED_CODENAME}" ${image} sh -c \
-            'apt-mirror activate > /dev/null && apt-get update -qq > /dev/null && apt list --upgradable 2> /dev/null | grep -v "^Listing"') \
+        updates=$(docker run --rm -e APT_MIRROR="${APT_MIRROR}" -e APT_MIRROR_UNSUPPORTED_CODENAME="${APT_MIRROR_UNSUPPORTED_CODENAME}" \
+            -e APT_UPDATE_OPTIONS="${APT_UPDATE_OPTIONS}" ${image} sh -c \
+            'apt-mirror activate > /dev/null || exit 2
+             apt-get update -qq ${APT_UPDATE_OPTIONS} > /dev/null || exit 2
+             apt list --upgradable 2> /dev/null > /tmp/upgradable || exit 2
+             grep -v "^Listing" /tmp/upgradable') \
             || check=$?
         # the same command as the Dockerfile uses to find the latest version, run in the image (it has curl)
         local tika_latest=$(docker run --rm ${image} sh -c \
@@ -76,6 +82,7 @@ docker_build_os_base() {
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
         --build-arg APT_MIRROR=${APT_MIRROR} \
         --build-arg APT_MIRROR_UNSUPPORTED_CODENAME=${APT_MIRROR_UNSUPPORTED_CODENAME} \
+        --build-arg "APT_UPDATE_OPTIONS=${APT_UPDATE_OPTIONS}" \
         .
 
     log "os-base image ${image}: pushing ..."

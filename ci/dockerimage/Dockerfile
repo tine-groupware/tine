@@ -9,6 +9,9 @@ ARG BUILD_IMAGE=build
 ARG BUILT_IMAGE=built
 ARG PACKAGING_IMAGE=packaging
 ARG DOCKER_HUB_PROXY=""
+# APT_UPDATE_OPTIONS (ARG of the stages with apt-get update): options of apt-get update, --error-on=any in release
+# pipelines (.gitlab-ci.yml): then a package list that fails to download fails the build. Without it, apt-get update
+# only warns about it, and the build installs from the lists it got - without the updates of that source.
 
 
 
@@ -22,6 +25,7 @@ ARG DOCKER_HUB_PROXY=""
 # DOCKER_BUILDKIT=0 builds all stages before the target).
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:jammy AS php8.1
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
@@ -31,13 +35,13 @@ COPY ci/dockerimage/sources.list.d/jammy.list.save /etc/apt/sources.list.d/ubunt
 RUN if [ "${PHP_IMAGE}" != "php8.1" ]; then echo "php8.1 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
  && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.1 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.1 \
     php8.1-apcu \
@@ -69,6 +73,7 @@ RUN if [ "${PHP_IMAGE}" != "php8.1" ]; then echo "php8.1 not needed for PHP_IMAG
 
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.2
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
@@ -78,13 +83,13 @@ COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubunt
 RUN if [ "${PHP_IMAGE}" != "php8.2" ]; then echo "php8.2 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
  && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.2 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.2 \
     php8.2-apcu \
@@ -116,6 +121,7 @@ RUN if [ "${PHP_IMAGE}" != "php8.2" ]; then echo "php8.2 not needed for PHP_IMAG
 
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.3
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
@@ -125,13 +131,13 @@ COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubunt
 RUN if [ "${PHP_IMAGE}" != "php8.3" ]; then echo "php8.3 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
  && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.3 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.3 \
     php8.3-apcu \
@@ -165,6 +171,7 @@ FROM ${PHP_IMAGE} AS os-base
 ARG TINE20ROOT=/usr/share
 ENV TINE20ROOT=$TINE20ROOT
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 ARG OS_BASE_IMAGE
 # todo: install nginx brotli
 # dist-upgrade: the packages of the ubuntu image and of the PHP stage are updated too, so the update check of
@@ -173,7 +180,7 @@ ARG OS_BASE_IMAGE
 # of docker_build_os_base
 RUN if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "os-base is prebuilt: ${OS_BASE_IMAGE}, skipped"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive apt-get -y -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade \
  && apt-get install -y \
     busybox \
@@ -259,13 +266,14 @@ CMD ["/usr/local/bin/entrypoint"]
 
 FROM ${BASE_IMAGE} AS test
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # BUILD_TARGET (optional): the target of the build - the classic builder (DOCKER_BUILDKIT=0) builds all stages before
 # the target, also this one if no other stage needs it (e.g. for the target built)
 ARG BUILD_TARGET=""
 # todo: install coreutils and build-base
 RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "test" ]; then echo "test not needed for the target ${BUILD_TARGET}, skipped"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     rsync \
     composer \
@@ -285,12 +293,13 @@ COPY etc/php/30_opcache.ini /etc/php/conf.d/30_opcache.ini
 
 FROM ${BASE_IMAGE} AS dev
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # BUILD_TARGET (optional): the target of the build - the classic builder (DOCKER_BUILDKIT=0) builds all stages before
 # the target, also this one if no other stage needs it (e.g. for the target built)
 ARG BUILD_TARGET=""
 RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "dev" ]; then echo "dev not needed for the target ${BUILD_TARGET}, skipped"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     composer \
     $(cat /etc/php/container-php-package-name)-xdebug \
@@ -302,9 +311,10 @@ RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "dev" ]; then echo "de
 
 FROM ${BASE_IMAGE} AS dependency
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # todo: install coreutils and build-base
 RUN apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     composer \
  && rm -rf /var/lib/apt/lists/* \
@@ -393,10 +403,11 @@ FROM ${BUILD_IMAGE} AS build-copy
 
 FROM ${BASE_IMAGE} AS built
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 COPY --from=build-copy ${TINE20ROOT}/tine20 ${TINE20ROOT}/tine20
 RUN echo '*/1 * * * * sh -c "cd /usr/share/tine20; php tine20.php --method Tinebase.triggerAsyncEvents"' | /bin/crontab -u tine20 -
 RUN apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     vim \
  && rm -rf /var/lib/apt/lists/* \
@@ -410,9 +421,10 @@ FROM ${BUILT_IMAGE} AS test-built
 ARG TINE20ROOT=/usr/share
 ARG ALPINE_PHP_PACKAGE=php7
 ARG APT_MIRROR=""
+ARG APT_UPDATE_OPTIONS=""
 # todo: install coreutils and build-base
 RUN apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     rsync \
     composer \

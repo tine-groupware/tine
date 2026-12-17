@@ -48,22 +48,30 @@ workflow:
       when: never
     # Set PIPELINE_TYPE variable for tag pipelines
     # Overwriting pipeline types is ok here. PIPELINE_TYPE should be empty for pipelines where $CI_COMMIT_TAG != ""
+    # APT_UPDATE_OPTIONS of release pipelines: a package list that fails to download fails the image builds (default:
+    # apt-get update only warns, the build goes on without the updates of that source - ci/dockerimage/Dockerfile)
     - if: $CI_COMMIT_TAG =~ /^weekly-.*/
       variables:
         PIPELINE_TYPE: release, release-weekly
+        APT_UPDATE_OPTIONS: --error-on=any
     - if: $CI_COMMIT_TAG =~ /^main-.*/
       variables:
         PIPELINE_TYPE: release, release-monthly
+        APT_UPDATE_OPTIONS: --error-on=any
     - if: $CI_COMMIT_TAG =~ /^20..\.11\-.*/ && $BASE_MAJOR_COMMIT_REF_NAME == $TINE_VERSION_BETA && $CUSTOMER_MAJOR_COMMIT_REF_NAME == ""
       variables:
         PIPELINE_TYPE: release, release-beta
+        APT_UPDATE_OPTIONS: --error-on=any
     - if: $CI_COMMIT_TAG =~ /^20..\.11\..*/ && $BASE_MAJOR_COMMIT_REF_NAME == $TINE_VERSION_BE && $CUSTOMER_MAJOR_COMMIT_REF_NAME == ""
       variables:
         PIPELINE_TYPE: release, release-be
+        APT_UPDATE_OPTIONS: --error-on=any
     - if: $CI_COMMIT_TAG =~ /^20..\.11\..*/ && $CUSTOMER_MAJOR_COMMIT_REF_NAME == ""
       variables:
         PIPELINE_TYPE: release, release-lts
+        APT_UPDATE_OPTIONS: --error-on=any
     - if: $CI_COMMIT_TAG
       variables:
         PIPELINE_TYPE: release, release-customer
+        APT_UPDATE_OPTIONS: --error-on=any
     - when: always

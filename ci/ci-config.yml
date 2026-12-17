@@ -53,6 +53,10 @@ variables:
   # "Build zip packages, wenn packaging. (Tar packages are always build)"
   ZIP_PACKAGES: "false"
 
+  # Options of apt-get update in the image builds (ci/dockerimage/Dockerfile). Empty: a package list that fails to
+  # download is only a warning, the build goes on without it. Release pipelines set --error-on=any (.gitlab-ci.yml).
+  APT_UPDATE_OPTIONS: ""
+
   # "Rewrite composer lock to pull packages from cache."
   COMPOSER_LOCK_REWRITE: "true"
 

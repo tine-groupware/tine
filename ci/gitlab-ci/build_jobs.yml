@@ -82,7 +82,8 @@ docker-build-dev:
       --opt target=dev \
       --opt build-arg:PHP_IMAGE=php${PHP_VERSION} \
       --opt build-arg:DOCKER_HUB_PROXY=${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/ \
-      --opt build-arg:APT_MIRROR=${APT_MIRROR}
+      --opt build-arg:APT_MIRROR=${APT_MIRROR} \
+      --opt "build-arg:APT_UPDATE_OPTIONS=${APT_UPDATE_OPTIONS}"
   timeout: 2h
   # the arm64 images are built emulated (QEMU), where the ldconfig of ubuntu jammy (image php8.1) segfaults now and
   # then (https://gitlab.com/qemu-project/qemu/-/issues/1913) - the libc-bin trigger of apt-get fails if its retry
