@@ -145,6 +145,23 @@
     overflow-wrap: anywhere;
 }
 
+// the linked product (DocumentPosition/AbstractGridPanel.js): the header of its column with the product icon, and
+// while the column is hidden the icon in front of the title (opens the product)
+.sales-document-positiongrid .x-grid3-hd-product_id::before {
+    content: "";
+    display: inline-block;
+    width: 13px;
+    height: 13px;
+    margin-right: 4px;
+    vertical-align: -2px;
+    background: url(../../images/icon-set/icon_products.svg) no-repeat center / contain;
+}
+
+.sales-document-positiongrid-product {
+    display: inline-block;
+    vertical-align: -3px;
+}
+
 // inline editor of the title (DocumentPosition/AbstractGridPanel.js): a textarea as high as the title, the text wraps
 // like the title. NOTE: more specific than .ext-webkit .x-small-editor .x-form-field
 .x-grid-editor.sales-document-positiongrid-title-editor textarea.x-form-field {

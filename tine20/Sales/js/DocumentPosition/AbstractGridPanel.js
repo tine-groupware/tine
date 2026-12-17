@@ -138,6 +138,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             }
         }));
         const result = AbstractGridPanel.superclass.initComponent.call(this);
+        // NOTE: after the quickadd grid, it sets its own cls (the product icon of the product column, Sales.scss)
+        this.addClass('sales-document-positiongrid');
 
         // tab in the title goes to the description first (onTitleEditorKey)
         const sm = this.getSelectionModel();
@@ -657,6 +659,20 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         });
         // @TODO product_id picker nur sales produkte die noch aktiv
         Object.assign(this.columns.find((c) => c.dataIndex === 'title'),{ quickaddField: this.getProductPicker(), renderer: _.bind(this.titleRenderer, this) });
+        // the linked product isn't mixed up with the title ("Product / Service"): own headers in the grid, the product
+        // column with the product icon (Sales.scss). Without its column the product is an icon at the title
+        // (titleRenderer)
+        Object.assign(this.columns.find((c) => c.dataIndex === 'title'), {
+            header: i18n._('Designation'),
+            tooltip: i18n._('Designation of the position (product / service)')
+        });
+        const productCol = this.columns.find((c) => c.dataIndex === 'product_id');
+        if (productCol) {
+            Object.assign(productCol, {
+                header: i18n._('Sales Product'),
+                tooltip: i18n._('Linked product (Sales › Products)')
+            });
+        }
         // NOTE: the price columns have the labels of their fields (as in the position dialog)
 
         // headings, texts, page breaks show no quantity, unit and prices - also not the ones a position kept from a
@@ -696,6 +712,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         const colModel = AbstractGridPanel.superclass.getColumnModel.call(this);
         // NOTE: also a column moved by the user goes back - but not while the saved state is applied (see applyState)
         colModel.on('columnmoved', () => { if (!this.applyingState) this.keepActiveColumnFirst(); });
+        // the product icon at the titles shows only while the product column is hidden (titleRenderer)
+        colModel.on('hiddenchange', (cm, idx) => {
+            if (cm.getColumnId(idx) === 'product_id' && this.viewReady) this.getView().refresh();
+        });
 
         return colModel;
     },
@@ -879,7 +899,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             ? `<span class="sales-document-positiongrid-type sales-document-positiongrid-type-${type.toLowerCase()}">`
                 + Tine.Tinebase.widgets.keyfield.Renderer.get('Sales', 'documentPositionType', 'text')(type) + '</span>'
             : '';
-        let str = '<div class="sales-document-positiongrid-title">' + label + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
+        let str = '<div class="sales-document-positiongrid-title">' + label + this.getProductLink(record)
+            + Tine.Tinebase.EncodingHelper.encode(record.get('title')) + '</div>';
         // NOTE: also an empty description (hidden): the description editor is shown on top of it (tab in the title)
         // the description is markdown, with the line breaks of the description field
         this.descriptionRenderer = this.descriptionRenderer
@@ -889,6 +910,24 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             + (record.get('description') ? this.descriptionRenderer(record.get('description')) : '')
             + '</div>';
         return str;
+    },
+
+    /**
+     * the linked product as an icon in front of the title while the product column is hidden: a click opens the
+     * product, the tooltip shows its name
+     *
+     * @param {Tine.Sales.Model.DocumentPosition_Abstract} record
+     * @return {String} html
+     */
+    getProductLink(record) {
+        const product = record.get('product_id');
+        const productCol = this.colModel?.getColumnById?.('product_id');
+        if (!product?.id || (productCol && !productCol.hidden)) return '';
+
+        const productRecord = Tine.Tinebase.data.Record.setFromJson(product, Tine.Sales.Model.Product);
+        const link = Tine.widgets.grid.RendererManager.getRecordLink(productRecord, 'edit',
+            this.app.formatMessage('Linked product: {name}', { name: productRecord.getTitle() }));
+        return link ? `<span class="sales-document-positiongrid-product">${link}</span>` : '';
     },
 
     // @TODO have modelconfig type for this fields!

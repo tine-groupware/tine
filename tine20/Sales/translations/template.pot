@@ -2782,3 +2782,19 @@ msgstr ""
 
 msgid "Service Period"
 msgstr ""
+
+msgid "Designation"
+msgstr ""
+
+msgid "Designation of the position (product / service)"
+msgstr ""
+
+msgid "Sales Product"
+msgstr ""
+
+msgid "Linked product (Sales › Products)"
+msgstr ""
+
+#, python-brace-format
+msgid "Linked product: {name}"
+msgstr ""

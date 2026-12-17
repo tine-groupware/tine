@@ -1314,7 +1314,15 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
             SMDOffer::FLD_OFFER_STATUS => SMDOffer::STATUS_DRAFT,
         ]);
 
-        $this->_instance->saveDocument_Offer($document->toArray(true));
+        $document = $this->_instance->saveDocument_Offer($document->toArray(true));
+
+        // the product column of the positions grid shows the name of the product, not its id
+        $document = $this->_instance->getDocument_Offer($document['id']);
+        $positionProduct = $document[SMDOffer::FLD_POSITIONS][0][Sales_Model_DocumentPosition_Offer::FLD_PRODUCT_ID];
+        $this->assertIsArray($positionProduct);
+        $this->assertSame($product->getId(), $positionProduct['id']);
+        $this->assertNotEmpty($positionProduct[Sales_Model_Product::FLD_NAME]);
+        $this->assertIsArray($positionProduct[Sales_Model_Product::FLD_NAME][0]);
     }
 
     public function testOfferDocumentPositionTags(): void

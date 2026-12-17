@@ -53,9 +53,10 @@ Tine.widgets.grid.RendererManager = function() {
          * @param {Tine.Tinebase.data.Record} record
          * @param {String} [action] action of a click: 'edit' or 'list' - default: uiconfig recordLinkAction of the
          *                          model of the record, else 'edit'
+         * @param {String} [qtip] own tooltip (text) instead of the one of the action, e.g. with the title of the record
          * @return {String} html
          */
-        getRecordLink: function(record, action) {
+        getRecordLink: function(record, action, qtip) {
             let recordClass = record?.constructor;
             let recordId = record?.getId();
             // a copy of a record (e.g. the customer of a sales document): its original - icon, dialog and list
@@ -74,12 +75,14 @@ Tine.widgets.grid.RendererManager = function() {
             // the default action of a click: the edit dialog, or the list (uiconfig of the field or of the model)
             action = ['edit', 'list'].indexOf(action) >= 0 ? action
                 : (_.get(recordClass.getModelConfiguration(), 'uiconfig.recordLinkAction') === 'list' ? 'list' : 'edit');
-            const qtip = Tine.Tinebase.common.doubleEncode('list' === action
+            qtip = Tine.Tinebase.common.doubleEncode(qtip || ('list' === action
                 ? formatMessage('Show in list of {recordsName}', { recordsName: recordClass.getRecordsName() })
-                : formatMessage('Open {recordName}', { recordName: recordClass.getRecordName() }));
+                : formatMessage('Open {recordName}', { recordName: recordClass.getRecordName() })));
+            // NOTE: the qtip at the icon - the quick tips read it from the element under the mouse only, the icon fills
+            //       the link
             return `<a href="#" class="tine-record-link" data-record-class="${recordClass.getPhpClassName()}" `
-                + `data-record-id="${Ext.util.Format.htmlEncode(recordId)}" data-record-action="${action}" ext:qtip="${qtip}">`
-                + `<span class="tine-recordclass-gridicon ${recordClass.getIconCls()}">&nbsp;</span></a>`;
+                + `data-record-id="${Ext.util.Format.htmlEncode(recordId)}" data-record-action="${action}">`
+                + `<span class="tine-recordclass-gridicon ${recordClass.getIconCls()}" ext:qtip="${qtip}">&nbsp;</span></a>`;
         },
 
         /**
