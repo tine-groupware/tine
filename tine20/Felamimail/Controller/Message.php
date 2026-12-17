@@ -1682,7 +1682,9 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
             });
             if (count($messages) > 0) {
                 if ($keepLatest) {
-                    $messages = $messages->sort('received');
+                    // the message appended last has the highest uid in the (draft) folder - received (the IMAP
+                    // internal date) has seconds only: two drafts saved within the same second kept the old one
+                    $messages = $messages->sort('messageuid', 'ASC', 'asort', SORT_NUMERIC);
                     $messages->removeLast();
                 }
                 if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {

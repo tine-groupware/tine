@@ -3402,6 +3402,24 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
         $this->_assertDraftNotFound($draft);
     }
 
+    public function testSaveDraftKeepsTheDraftSavedLast()
+    {
+        $draft = $this->_saveDraft();
+
+        // the received date (IMAP internal date) has seconds only: drafts saved within the same second have the same
+        // date. Here the old draft even looks newer - the draft saved last has to be kept anyway.
+        $cachedDraft = $this->_searchForMessageBySubject($draft['subject'], $this->_account->drafts_folder);
+        Felamimail_Controller_Message::getInstance()->getBackend()->updateMultiple([$cachedDraft['id']], [
+            'received' => Tinebase_DateTime::now()->addHour(1)->toString(),
+        ]);
+
+        $updatedDraft = $draft;
+        $updatedDraft['subject'] = 'my updated draft';
+        $this->_json->saveDraft($updatedDraft);
+        $this->_searchForMessageBySubject($updatedDraft['subject'], $this->_account->drafts_folder);
+        $this->_assertDraftNotFound($draft);
+    }
+
     public function testCleanupAutoSavedDrafts()
     {
         Felamimail_Config::getInstance()->{Felamimail_Config::CLEAR_AUTO_SAVED_DRAFTS_BEFORE_MONTHS} = 0;
