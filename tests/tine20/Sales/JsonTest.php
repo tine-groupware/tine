@@ -1143,4 +1143,33 @@ class Sales_JsonTest extends Sales_Document_Abstract
             $invoiceUpdatedViaJsonFE[Sales_Model_Document_Invoice::FLD_REVERSED_STATUS],
             'reversal status should stay the same');
     }
+
+    /**
+     * a quota of 0 is kept, an empty one is none
+     */
+    public function testContractProductQuotaZero()
+    {
+        $product = Sales_Controller_Product::getInstance()->create($this->_getProduct());
+        $contract = $this->_instance->saveContract(['id' => null, 'number' => 1, 'title' => 'quota', 'products' => [[
+            'product_id' => $product->getId(),
+            'interval' => 1,
+            'billing_point' => 'begin',
+            Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER => '1',
+            Sales_Model_ProductAggregate::FLD_QUOTA => 0,
+        ]]]);
+        $this->assertSame(0.0, (float) $contract['products'][0][Sales_Model_ProductAggregate::FLD_QUOTA]);
+        $this->assertNotNull($contract['products'][0][Sales_Model_ProductAggregate::FLD_QUOTA]);
+
+        $contract['products'][0][Sales_Model_ProductAggregate::FLD_QUOTA] = '';
+        $contract = $this->_instance->saveContract($contract);
+        $this->assertNull($contract['products'][0][Sales_Model_ProductAggregate::FLD_QUOTA]);
+    }
+
+    public function testUnitConversionConfigInRegistry()
+    {
+        $config = $this->_instance->getRegistryData()['billableUnitConversion'];
+        $this->assertSame(['E34' => 1e9], array_intersect_key($config['unitOfMeasureGroups']['data'], ['E34' => 0]));
+        $this->assertSame(['4L', 1.0], $config['billableUnitsByModel']['WebAccounting_Model_StoragePath']['data volume']);
+        $this->assertSame('HUR', current($config['billableUnitPatterns']));
+    }
 }

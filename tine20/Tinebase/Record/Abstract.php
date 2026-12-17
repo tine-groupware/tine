@@ -1146,8 +1146,8 @@ abstract class Tinebase_Record_Abstract extends Tinebase_ModelConfiguration_Cons
                 } else {
                     $recordField = $recordField->getId();
                 }
-            } elseif ((($ownField === 0 || $ownField === '0') && $recordField !== 0 && $recordField !== '0') ||
-                    ($recordField === 0 || $recordField === '0') && $ownField !== 0 && $ownField !== '0') {
+            } elseif ((static::isZeroValue($ownField) && !static::isZeroValue($recordField)) ||
+                    (static::isZeroValue($recordField) && !static::isZeroValue($ownField))) {
                 // do nothing, we want to record this diff below
             } elseif ($ownField == $recordField) {
                 continue;

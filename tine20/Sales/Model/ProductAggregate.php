@@ -146,7 +146,10 @@ class Sales_Model_ProductAggregate extends Sales_Model_Accountable_Abstract
                 'type'         => 'float',
                 'nullable'     => true,
                 'validators'   => [Zend_Filter_Input::ALLOW_EMPTY => true],
-                'inputFilters' => ['Zend_Filter_Empty' => null],
+                // a quota of 0 is a quota (everything is billed), only an empty one is none
+                'inputFilters' => [
+                    Zend_Filter_Callback::class => [['callback' => [self::class, 'filterEmptyToNull']]],
+                ],
             ],
             'json_attributes'   => array(
                 'type'          => 'json',
@@ -398,5 +401,16 @@ class Sales_Model_ProductAggregate extends Sales_Model_Accountable_Abstract
      */
     public static function getBillableModelName() {
         return 'Sales_Model_ProductAggregate';
+    }
+
+    /**
+     * input filter: an empty value is null, 0 stays 0 (Zend_Filter_Empty makes null of 0 too)
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function filterEmptyToNull($value)
+    {
+        return null === $value || false === $value || '' === $value ? null : $value;
     }
 }

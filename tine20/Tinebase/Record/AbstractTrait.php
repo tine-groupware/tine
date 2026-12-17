@@ -242,8 +242,19 @@ trait Tinebase_Record_AbstractTrait
     }
 
     /**
+     * 0, 0.0 and '0' are values (not empty like null and '') for diff() and merge()
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    public static function isZeroValue($value): bool
+    {
+        return 0 === $value || 0.0 === $value || '0' === $value;
+    }
+
+    /**
      * merge given record into $this, only fills so far empty properties with new values from given record
-     * note that 0, '0' are not empty, while null, '' are empty
+     * note that 0, 0.0, '0' are not empty, while null, '' are empty
      *
      * @param Tinebase_Record_Interface $record
      * @param Tinebase_Record_Diff $diff
@@ -264,7 +275,7 @@ trait Tinebase_Record_AbstractTrait
         }
 
         foreach ($diff->diff as $field => $value) {
-            if (empty($this->{$field}) && $this->{$field} !== 0 && $this->{$field} !== '0') {
+            if (empty($this->{$field}) && !static::isZeroValue($this->{$field})) {
                 $this->{$field} = $value;
             }
         }
