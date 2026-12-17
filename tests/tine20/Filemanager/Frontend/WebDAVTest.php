@@ -1032,7 +1032,10 @@ EOS
         $_SERVER['REQUEST_METHOD'] = $request->getMethod();
         $_SERVER['REQUEST_URI']    = $request->getUri()->getPath();
         $_SERVER['HTTP_DEPTH']     = '0';
-        $_SERVER['CONTENT_LENGTH'] = strlen('<?xml version="1.0" encoding="utf-8" ?>
+        // NOTE: Sabre takes the Content-Length from CONTENT_LENGTH or HTTP_CONTENT_LENGTH (setUp: '8'), whichever
+        //       comes later in $_SERVER - a CONTENT_LENGTH key of an earlier test comes first, then the body is cut to
+        //       8 bytes. With the same value in both the order doesn't matter.
+        $_SERVER['HTTP_CONTENT_LENGTH'] = $_SERVER['CONTENT_LENGTH'] = strlen('<?xml version="1.0" encoding="utf-8" ?>
    <D:lockinfo xmlns:D=\'DAV:\'>
      <D:lockscope><D:exclusive/></D:lockscope>
      <D:locktype><D:write/></D:locktype>
