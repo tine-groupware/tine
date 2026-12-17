@@ -518,13 +518,33 @@ class Calendar_Model_Rrule extends Tinebase_Record_Abstract
         
         //compute recurset
         $candidates = $_events->filter('rrule', "/^FREQ.*/", TRUE);
-       
+        if (count($candidates) === 0) {
+            return;
+        }
+
+        // NOTE: the exceptions of a series have its uid. Group the events with a recurid by uid once: searching the
+        //       exceptions of each candidate in the whole (growing) event set is O(n²) and lets searches of long
+        //       periods with many recurring events run into the max execution time
+        $eventsWithRecurIdByUid = [];
+        foreach ($_events as $event) {
+            if ($event->recurid) {
+                $eventsWithRecurIdByUid[$event->uid][] = $event;
+            }
+        }
+
         foreach ($candidates as $candidate) {
             try {
-                $exceptions = self::getExceptionsByCandidate($_events, $candidate);
+                $eventsWithRecurId = new Tinebase_Record_RecordSet(
+                    Calendar_Model_Event::class,
+                    $eventsWithRecurIdByUid[$candidate->uid] ?? []
+                );
+                $exceptions = self::getExceptionsByCandidate($eventsWithRecurId, $candidate);
                 $recurSet = Calendar_Model_Rrule::computeRecurrenceSet($candidate, $exceptions, $_from, $_until);
                 foreach ($recurSet as $event) {
                     $_events->addRecord($event);
+                    // the recurrences have a recurid, too: a further candidate with the same uid gets them as
+                    // exceptions (as it did when they were searched in $_events)
+                    $eventsWithRecurIdByUid[$candidate->uid][] = $event;
                 }
                 
                 // check if candidate/baseEvent has an exception itself -> in this case remove baseEvent from set
