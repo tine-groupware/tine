@@ -347,6 +347,22 @@ class EventManager_Controller extends Tinebase_Controller_Event
         });
     }
 
+    /**
+     * an error of the person registering, shown to them (e.g. an expired link, missing input, an event or a
+     * registration that doesn't exist anymore or doesn't belong to them) - no error of tine: it is logged, but not
+     * sent to Sentry
+     *
+     * @param Tinebase_Exception|string $exception the exception, or the message of a Tinebase_Exception_SystemGeneric
+     */
+    public static function userError(Tinebase_Exception|string $exception): Tinebase_Exception
+    {
+        if (is_string($exception)) {
+            $exception = new Tinebase_Exception_SystemGeneric($exception);
+        }
+        $exception->setLogToSentry(false);
+        return $exception;
+    }
+
     public static function checkFileType(Tinebase_Model_TempFile $tempFile): bool
     {
         $fileType = '.' . pathinfo($tempFile->name, PATHINFO_EXTENSION);

@@ -1457,6 +1457,336 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
     }
 
+    /**
+     * the minor asked for the consent, but the guardian registers the minor with an own registration link: that
+     * completes the registration awaiting the consent - the minor isn't registered twice (the participant of the
+     * registration awaiting the consent has no contact yet, the duplicate check didn't find it)
+     */
+    public function testGuardianRegistrationCompletesPendingParentConsent()
+    {
+        [$event, $checkbox, $textInput] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $this->_getMinorContactDetails()
+        );
+
+        $body = $this->_getOnBehalfBody(
+            $event->getId(),
+            $parentEmail,
+            [$checkbox->getId() => 'true', $textInput->getId() => 'by the guardian']
+        );
+        // the same participant: the names don't depend on case and whitespace, the other fields may differ
+        $body['contactDetails']['n_given'] = 'kid';
+        $body['contactDetails']['n_family'] = ' PHPUNIT ';
+        $body['contactDetails']['adr_one_street'] = 'Teststrasse 1';
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame($pendingRegistrationId, $data['id']);
+        self::assertSame([$pendingRegistrationId], $this->_getRegistrationIdsOfEvent($event->getId()));
+        $registration = EventManager_Controller_Registration::getInstance()->get($pendingRegistrationId);
+        self::assertSame('1', (string) $registration->{EventManager_Model_Registration::FLD_STATUS});
+        self::assertTrue((bool) $registration->{EventManager_Model_Registration::FLD_REGISTRANT_IS_LEGAL_GUARDIAN});
+        self::assertSame('by the guardian', $this->_getTextReply($registration, $textInput));
+        $this->_assertCheckboxBookedPlaces($checkbox, 1);
+
+        // the registrant is the guardian with the data of the form (not only the email address entered by the minor)
+        $registrant = $this->_getRegisterContact($pendingRegistrationId, 'registrant');
+        self::assertSame('Parent', $registrant->n_given);
+        self::assertSame($parentEmail, strtolower(trim((string) $registrant->email)));
+        self::assertNotEmpty($registrant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+        self::assertNotEmpty($this->_getRegisterContact($pendingRegistrationId, 'participant')
+            ->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID});
+
+        // the consent link is used up
+        [$status, $data] = $this->_postParentConsentConfirm($token, $this->_getOnBehalfBody(
+            $event->getId(),
+            $parentEmail,
+            []
+        ));
+        self::assertSame(422, $status, print_r($data, true));
+        self::assertSame($this->_translate('This confirmation link is invalid or has expired.'), $data['error']);
+    }
+
+    /**
+     * the guardian registration doesn't complete the registration awaiting the consent of another participant (other
+     * name or birthday) or of another guardian
+     */
+    public function testGuardianRegistrationKeepsPendingParentConsentOfOthers()
+    {
+        [$event] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [, $otherBdayId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            ['bday' => $this->_getBday(10)] + $this->_getMinorContactDetails()
+        );
+        [, $otherGuardianId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $this->_getUniqueEmail('otherparent'),
+            $this->_getMinorContactDetails()
+        );
+
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $parentEmail, [])
+        );
+
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertNotContains($data['id'], [$otherBdayId, $otherGuardianId]);
+        $pendingIds = $this->_getPendingRegistrations($event->getId())->getArrayOfIds();
+        sort($pendingIds);
+        $expected = [$otherBdayId, $otherGuardianId];
+        sort($expected);
+        self::assertSame($expected, $pendingIds);
+    }
+
+    /**
+     * the minor asks for the consent of the same guardian again (e.g. no answer yet): the guardian gets a new link for
+     * the registration awaiting the consent - not a second registration. Its data stays: anyone with a verified email
+     * address who knows the participant could change it otherwise.
+     */
+    public function testRepeatedParentConsentRequestKeepsPendingRegistration()
+    {
+        [$event, , $textInput] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $this->_getMinorContactDetails(),
+            [$textInput->getId() => 'first request']
+        );
+
+        [$status, $data] = $this->_callPublicApi(
+            '/EventManager/registration/parentConsent/' . $event->getId(),
+            [
+                'token'          => $this->_getAccountToken($this->_getUniqueEmail('minor')),
+                'eventId'        => $event->getId(),
+                'parentEmail'    => strtoupper($parentEmail),
+                'contactDetails' => ['adr_one_locality' => 'Elsewhere'] + $this->_getMinorContactDetails(),
+                'replies'        => [$textInput->getId() => 'second request'],
+            ],
+            fn() => EventManager_Controller_Registration::getInstance()
+                ->publicApiPostParentConsentRequest($event->getId())
+        );
+
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame([$pendingRegistrationId], $this->_getRegistrationIdsOfEvent($event->getId()));
+        $registration = EventManager_Controller_Registration::getInstance()->get($pendingRegistrationId);
+        self::assertSame(
+            EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT,
+            (string) $registration->{EventManager_Model_Registration::FLD_STATUS}
+        );
+        self::assertSame('first request', $this->_getTextReply($registration, $textInput));
+        self::assertSame(
+            'Hamburg',
+            $this->_getRegisterContact($pendingRegistrationId, 'participant')->adr_one_locality
+        );
+
+        // the link of the first email still works
+        [$status, $data] = $this->_postParentConsentConfirm($token, $this->_getOnBehalfBody(
+            $event->getId(),
+            $parentEmail,
+            [$textInput->getId() => 'confirmed']
+        ));
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame($pendingRegistrationId, $data['id']);
+        self::assertCount(0, $this->_getPendingRegistrations($event->getId()));
+    }
+
+    /**
+     * the guardian registered the minor already, the minor asked for the consent anyway, and the guardian confirms:
+     * the registration awaiting the consent is replaced by the existing one, which gets the data of the form (before,
+     * the confirmation failed with "It is not possible to add the same participant multiple times")
+     */
+    public function testParentConsentConfirmOfRegisteredParticipantUpdatesExistingRegistration()
+    {
+        [$event, , $textInput] = $this->_createEventWithOptions();
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $parentEmail, [$textInput->getId() => 'by the guardian'])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        $registrationId = $data['id'];
+
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $parentEmail,
+            $this->_getMinorContactDetails(),
+            [$textInput->getId() => 'by the minor']
+        );
+        self::assertNotSame($registrationId, $pendingRegistrationId);
+
+        [$status, $data] = $this->_postParentConsentConfirm($token, $this->_getOnBehalfBody(
+            $event->getId(),
+            $parentEmail,
+            [$textInput->getId() => 'confirmed']
+        ));
+
+        self::assertSame(200, $status, print_r($data, true));
+        self::assertSame($registrationId, $data['id']);
+        self::assertSame([$registrationId], $this->_getRegistrationIdsOfEvent($event->getId()));
+        $registration = EventManager_Controller_Registration::getInstance()->get($registrationId);
+        self::assertSame('1', (string) $registration->{EventManager_Model_Registration::FLD_STATUS});
+        self::assertSame('confirmed', $this->_getTextReply($registration, $textInput));
+    }
+
+    /**
+     * someone else registered the participant already (same contact, here by the email of the participant): the
+     * confirmation of the other guardian doesn't touch that registration - and the error is no error of tine (Sentry)
+     */
+    public function testParentConsentConfirmOfParticipantRegisteredByOthersFails()
+    {
+        $this->_commitTestTransaction();
+
+        [$event] = $this->_createEventWithOptions();
+        $minorDetails = ['email' => $this->_getUniqueEmail('minor')] + $this->_getMinorContactDetails();
+        $body = $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('mother'), []);
+        $body['contactDetails'] = $minorDetails + ['registration_id' => ''];
+        [$status, $data] = $this->_postRegistration($event->getId(), $body);
+        self::assertSame(200, $status, print_r($data, true));
+        $registrationId = $data['id'];
+
+        $fatherEmail = $this->_getUniqueEmail('father');
+        [$token, $pendingRegistrationId] = $this->_createPendingParentConsent(
+            $event->getId(),
+            $fatherEmail,
+            $minorDetails
+        );
+        $body = $this->_getOnBehalfBody($event->getId(), $fatherEmail, []);
+        $body['contactDetails'] = $minorDetails;
+        [$status, $data] = $this->_postParentConsentConfirm($token, $body);
+
+        self::assertSame(422, $status, print_r($data, true));
+        self::assertSame(
+            $this->_translate('It is not possible to add the same participant multiple times'),
+            $data['error']
+        );
+        self::assertSame([$pendingRegistrationId], $this->_getPendingRegistrations($event->getId())->getArrayOfIds());
+        self::assertSame(
+            '1',
+            (string) EventManager_Controller_Registration::getInstance()->get($registrationId)
+                ->{EventManager_Model_Registration::FLD_STATUS}
+        );
+
+        // not sent to Sentry (linked like the confirmation does it)
+        $controller = EventManager_Controller_Registration::getInstance();
+        $participant = $this->_getRegisterContact($pendingRegistrationId, 'participant');
+        $participant->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID}
+            = $this->_getRegisterContact($registrationId, 'participant')
+                ->{EventManager_Model_Register_Contact::FLD_ORIGINAL_ID};
+        EventManager_Controller_Register_Contact::getInstance()->update($participant);
+        try {
+            $controller->update($controller->get($pendingRegistrationId));
+            self::fail('duplicate expected');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            self::assertFalse($tesg->logToSentry());
+        }
+    }
+
+    /**
+     * the consent link is valid as long as the registration awaits the consent (not only for the lifetime of the
+     * links of the email verification) - an invalid or expired link is no error of tine (Sentry)
+     */
+    public function testParentConsentLinkLifetime()
+    {
+        $this->_setConfig(EventManager_Config::JWT_TTL, 3600);
+        $days = (int) EventManager_Config::getInstance()->{EventManager_Config::PARENT_CONSENT_EXPIRY_DAYS};
+        $controller = EventManager_Controller_Registration::getInstance();
+
+        $createToken = new ReflectionMethod($controller, '_createParentConsentToken');
+        $token = $createToken->invoke($controller, 'event', 'parent@example.org', 'registration');
+        $decoded = JWT::decode(
+            $token,
+            new Key(EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256')
+        );
+        self::assertGreaterThanOrEqual(time() + $days * 86400 - 60, $decoded->exp);
+
+        $loadPending = new ReflectionMethod($controller, '_loadPendingParentConsent');
+        $expired = JWT::encode([
+            'eventId' => 'event', 'parentEmail' => 'parent@example.org', 'registrationId' => 'registration',
+            'exp' => time() - 60,
+        ], EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256');
+        try {
+            $loadPending->invoke($controller, $expired);
+            self::fail('expired link accepted');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            self::assertSame(
+                $this->_translate('This confirmation link is invalid or has expired.'),
+                $tesg->getMessage()
+            );
+            self::assertFalse($tesg->logToSentry());
+        }
+    }
+
+    /**
+     * errors of the person registering (expired links, unknown or draft events, registrations of others, missing
+     * input) are logged, but not sent to Sentry
+     */
+    public function testUserErrorsOfThePublicRegistrationAreNotSentToSentry()
+    {
+        $controller = EventManager_Controller_Registration::getInstance();
+        $assertUserError = function (callable $call, string $exceptionClass) {
+            try {
+                $call();
+                self::fail('exception expected');
+            } catch (Tinebase_Exception $e) {
+                self::assertInstanceOf($exceptionClass, $e, $e->getMessage());
+                self::assertFalse($e->logToSentry(), $e->getMessage());
+            }
+        };
+
+        // expired link of the email verification
+        $getEmailFromToken = new ReflectionMethod($controller, '_getEmailFromToken');
+        $expired = JWT::encode(
+            ['email' => 'someone@example.org', 'exp' => time() - 60],
+            EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET},
+            'HS256'
+        );
+        $assertUserError(
+            fn() => $getEmailFromToken->invoke($controller, $expired),
+            Tinebase_Exception_AccessDenied::class
+        );
+
+        // unknown and draft events
+        [$event] = $this->_createEventWithOptions();
+        $assertUserError(
+            fn() => EventManager_Controller_Event::getInstance()
+                ->getPublicEvent(Tinebase_Record_Abstract::generateUID()),
+            Tinebase_Exception_NotFound::class
+        );
+        $draft = $this->_setEventToDraft($this->_createEventWithOptions()[0]);
+        $assertUserError(
+            fn() => EventManager_Controller_Event::getInstance()->getPublicEvent($draft->getId()),
+            Tinebase_Exception_NotFound::class
+        );
+
+        // the registration of someone else
+        $parentEmail = $this->_getUniqueEmail('parent');
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            $this->_getOnBehalfBody($event->getId(), $parentEmail, [])
+        );
+        self::assertSame(200, $status, print_r($data, true));
+        $assertRegistrationAccess = new ReflectionMethod($controller, '_assertRegistrationAccess');
+        $assertUserError(
+            fn() => $assertRegistrationAccess->invoke($controller, $controller->get($data['id']), 'other@example.org'),
+            Tinebase_Exception_AccessDenied::class
+        );
+
+        // a minor, but not registered by a legal guardian (before anything is written)
+        $doProcessRegistration = new ReflectionMethod($controller, '_doProcessRegistration');
+        $body = $this->_getOnBehalfBody($event->getId(), $this->_getUniqueEmail('parent'), []);
+        $body['isLegalGuardian'] = false;
+        $assertUserError(
+            fn() => $doProcessRegistration->invoke($controller, $body, $event->getId(), false, 'other@example.org'),
+            Tinebase_Exception_SystemGeneric::class
+        );
+    }
+
     public function testPublicApiPostParentConsentConfirmWithInvalidToken()
     {
         // fails in _loadPendingParentConsent() before the registration transaction is started
@@ -2051,6 +2381,33 @@ class EventManager_PublicApiRegistrationTest extends TestCase
                     'value' => EventManager_Model_Registration::STATUS_AWAITING_PARENT_CONSENT],
             ])
         );
+    }
+
+    /**
+     * @return string[] the ids of all registrations of the event (not deleted)
+     */
+    protected function _getRegistrationIdsOfEvent(string $eventId): array
+    {
+        return EventManager_Controller_Registration::getInstance()->search(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                ['field' => 'event_id', 'operator' => 'equals', 'value' => $eventId],
+            ]),
+            null,
+            false,
+            true
+        );
+    }
+
+    protected function _getTextReply(
+        EventManager_Model_Registration $registration,
+        EventManager_Model_Option $textInput
+    ): ?string {
+        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
+            if ($this->_getId($bookedOption->{EventManager_Model_BookedOption::FLD_OPTION}) === $textInput->getId()) {
+                return $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}->response;
+            }
+        }
+        return null;
     }
 
     protected function _getOnBehalfBody(string $eventId, string $registrantEmail, array $replies): array

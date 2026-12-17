@@ -449,15 +449,17 @@ describe('registration of a minor with parent consent', () => {
     }, 180000);
 });
 
+// The consent link lives as long as the registration awaits the consent (parentConsentExpiryDays, at least a day), not
+// only jwtTtl: it can't expire during the test. Its lifetime and the new link an expired one offers are tested in
+// PublicApiRegistrationTest (testParentConsentLinkLifetime, testExpiredParentConsentLinkOffersNewLink).
 describe('expired links', () => {
-    // minimum lifetime of the links (EventManager config jwtTtl)
+    // lifetime of the links of the email verification (EventManager config jwtTtl, minimum 60 seconds)
     const TTL = 60;
     let configId = null;
     // registration link with the default lifetime (for the consent request)
     let registrationLink = null;
     // registration link with the lifetime TTL
     let expiredRegistrationLink = null;
-    let expiredConsentLink = null;
 
     afterAll(async () => {
         if (configId) {
@@ -465,7 +467,7 @@ describe('expired links', () => {
         }
     });
 
-    test('links expire after jwtTtl', async () => {
+    test('the links of the email verification expire after jwtTtl, the consent link does not', async () => {
         // the consent request with a link of the default lifetime: it doesn't race the short one (the mail delivery
         // takes a while)
         registrationLink = await requestRegistrationLink(kid2);
@@ -476,36 +478,22 @@ describe('expired links', () => {
             return config.id;
         }, TTL);
 
-        // created before the consent link: expired when the consent link is
+        // created before the consent link, both while jwtTtl is TTL
         expiredRegistrationLink = await requestRegistrationLink(kid2, [registrationLink]);
         await requestConsent(kid2, registrationLink);
-        expiredConsentLink = await getConsentLink(kid2);
+        const consentLink2 = await getConsentLink(kid2);
 
-        // wait until the consent link has expired
-        const deadline = Date.now() + (TTL + 30) * 1000;
-        let expired = false;
-        while (!expired && Date.now() < deadline) {
-            await new Promise((resolve) => setTimeout(resolve, 5000)); // the link lifetime has to pass
-            await publicPage.goto(expiredConsentLink, {waitUntil: 'networkidle2'});
-            expired = await publicPage.evaluate(() => document.body.innerText.includes('Dieser Bestätigungslink ist abgelaufen.'));
-        }
-        expect(expired).toBe(true);
+        // The lifetime TTL has to pass - nothing in the UI changes when it does. The consent link was created before
+        // its mail arrived: with the lifetime of the links of the email verification it would have expired by then,
+        // like the registration link created before it (see the next test).
+        await new Promise((resolve) => setTimeout(resolve, (TTL + 5) * 1000));
+
+        await publicPage.goto(consentLink2, {waitUntil: 'networkidle2'});
+        await waitForConsentForm(publicPage).catch(async (err) => {
+            const text = await publicPage.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 300));
+            throw new Error(`the consent link shows no consent form after jwtTtl: "${text}"`, {cause: err});
+        });
     }, 420000);
-
-    test('an expired consent link offers a new link', async () => {
-        // the page of the expired link (see above)
-        await Promise.all([
-            publicPage.waitForNavigation({waitUntil: 'networkidle2'}),
-            lib.clickOnElementWithLabel(publicPage, 'form button', 'Neuen Link senden'),
-        ]);
-        await publicPage.waitForFunction(() => document.body.innerText.includes('Wir haben Ihnen einen neuen Link gesendet.'),
-            {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
-
-        const newLink = await getConsentLink(kid2, [expiredConsentLink]);
-        expect(newLink).toEqual(expect.stringContaining('/EventManager/registration/parentConsent/confirm/'));
-        await publicPage.goto(newLink, {waitUntil: 'networkidle2'});
-        await waitForConsentForm(publicPage);
-    }, 180000);
 
     test('an expired link of the email verification offers a new link', async () => {
         // the link of the email verification with the expired token
