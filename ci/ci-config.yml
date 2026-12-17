@@ -109,3 +109,5 @@ variables:
   TEST_IMAGE_VERSION: "4"
   TEST_IMAGE_REGISTRY: ${CI_REGISTRY}/${CI_PROJECT_NAMESPACE}/tine20/test
   TEST_IMAGE: ${TEST_IMAGE_REGISTRY}:${BASE_MAJOR_COMMIT_REF_NAME}-${PHP_VERSION}-${TEST_IMAGE_VERSION}
+  # the os-base images (PHP + OS packages) of the test and built images, see ci/gitlab-ci/lib/scripts/docker_os_base.sh
+  OS_BASE_IMAGE_REGISTRY: ${CI_REGISTRY}/${CI_PROJECT_NAMESPACE}/tine20/os-base

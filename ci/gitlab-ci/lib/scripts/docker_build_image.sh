@@ -23,6 +23,7 @@ docker_build_image_test() {
     docker build \
         --target test \
         --build-arg BUILD_TARGET=test \
+        --build-arg OS_BASE_IMAGE=$(docker_os_base_image) \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
@@ -40,6 +41,7 @@ docker_build_image_built() {
     docker build \
         --target built \
         --build-arg BUILD_TARGET=built \
+        --build-arg OS_BASE_IMAGE=$(docker_os_base_image) \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \
@@ -67,6 +69,7 @@ docker_build_image_built_test() {
     docker build \
         --target test-built \
         --build-arg BUILD_TARGET=test-built \
+        --build-arg OS_BASE_IMAGE=$(docker_os_base_image) \
         --tag ${image} \
         --file ./ci/dockerimage/Dockerfile \
         --build-arg PHP_IMAGE=php${PHP_VERSION} \

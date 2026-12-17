@@ -1,4 +1,5 @@
 ARG PHP_IMAGE=php8.1
+ARG OS_BASE_IMAGE=os-base
 ARG BASE_IMAGE=base
 ARG DEPENDENCY_IMAGE=dependency
 ARG SOURCE_IMAGE=source
@@ -13,14 +14,22 @@ ARG DOCKER_HUB_PROXY=""
 
 
 
+# os-base stages: begin
+# The PHP stages and the stage os-base install the OS packages of all images - nothing from the repo but apt-mirror and
+# the sources lists. The CI builds the os-base image once and the other builds use it (job docker_build_os_base,
+# ci/gitlab-ci/lib/scripts/docker_os_base.sh): its tag has a hash of the lines between the "os-base stages" markers and
+# of these files. With --build-arg OS_BASE_IMAGE=<that image>, these stages skip their RUNs (the classic builder
+# DOCKER_BUILDKIT=0 builds all stages before the target).
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:jammy AS php8.1
 ARG APT_MIRROR=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/jammy.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.1" ]; then echo "php8.1 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.1 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
  && apt-get update \
  && apt-get -y install lsb-release ca-certificates curl \
@@ -63,9 +72,11 @@ ARG APT_MIRROR=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.2" ]; then echo "php8.2 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.2 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
  && apt-get update \
  && apt-get -y install lsb-release ca-certificates curl \
@@ -108,9 +119,11 @@ ARG APT_MIRROR=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.3" ]; then echo "php8.3 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.3 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
  && apt-get update \
  && apt-get -y install lsb-release ca-certificates curl \
@@ -148,14 +161,16 @@ RUN if [ "${PHP_IMAGE}" != "php8.3" ]; then echo "php8.3 not needed for PHP_IMAG
 
 
 
-FROM ${DOCKER_HUB_PROXY}hairyhenderson/gomplate:stable-alpine AS gomplate
-
-FROM ${PHP_IMAGE} AS base
+FROM ${PHP_IMAGE} AS os-base
 ARG TINE20ROOT=/usr/share
 ENV TINE20ROOT=$TINE20ROOT
 ARG APT_MIRROR=""
+ARG OS_BASE_IMAGE
 # todo: install nginx brotli
-RUN apt-mirror activate \
+# tika: the latest patch version of tika 3.2.* - its version goes to /usr/local/share/tika.version for the update check
+# of docker_build_os_base
+RUN if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "os-base is prebuilt: ${OS_BASE_IMAGE}, skipped"; exit 0; fi \
+ && apt-mirror activate \
  && apt-get update \
  && apt-get install -y \
     busybox \
@@ -172,41 +187,48 @@ RUN apt-mirror activate \
     tesseract-ocr \
     tesseract-ocr-deu \
  && rm -rf /var/lib/apt/lists/* \
- && apt-mirror deactivate
-COPY --from=gomplate /bin/gomplate /usr/bin/gomplate
-RUN mkdir /usr/local/busybox \
- && busybox --install /usr/local/busybox
-ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/busybox
-# install latest patch version of tika 3.2.*
-RUN tika_version=$(curl https://archive.apache.org/dist/tika/ | grep -oh '<a href="3.2.[0123456789]*/">' | sort | tail -n 1 | cut -d '"' -f 2 | cut -d / -f 1) \
+ && apt-mirror deactivate \
+ && mkdir /usr/local/busybox \
+ && busybox --install /usr/local/busybox \
+ && tika_version=$(curl https://archive.apache.org/dist/tika/ | grep -oh '<a href="3.2.[0123456789]*/">' | sort -V | tail -n 1 | cut -d '"' -f 2 | cut -d / -f 1) \
  && curl https://archive.apache.org/dist/tika/${tika_version}/tika-app-${tika_version}.jar --output /usr/local/bin/tika.jar \
- && echo $(curl https://archive.apache.org/dist/tika/${tika_version}/tika-app-${tika_version}.jar.sha512) /usr/local/bin/tika.jar | sha512sum -c
-RUN addgroup --system -gid 150 tine20 && \
-    adduser --system --no-create-home --disabled-password --shell /bin/bash --gecos "tine20 user" --ingroup tine20 --uid 150 tine20 && \
-    mkdir -p /etc/tine20/conf.d && \
-    mkdir -p /etc/gomplate && \
-    mkdir -p /etc/supervisor.d && \
-    mkdir -p /var/log/tine20 && \
-    mkdir -p /var/lib/tine20/files && \
-    mkdir -p /var/lib/tine20/tmp && \
-    mkdir -p /var/lib/tine20/caching && \
-    mkdir -p /var/lib/tine20/sessions && \
-    mkdir -p /var/run/tine20 && \
-    mkdir -p /run/nginx && \
-    # todo: use sites-enabled instead of http. # rm -r /etc/nginx/http.d && \
-    rm /etc/nginx/nginx.conf && \
-    mkdir -p /etc/nginx/conf.d/ && \
-    mkdir -p /etc/nginx/http.d/ && \
-    mkdir -p /etc/nginx/snippets/ && \
-    mkdir -p ${TINE20ROOT}/tine20 && \
-    touch /var/log/tine20/tine20.log && \
-    chown tine20:tine20 /var/log/tine20 && \
-    chown tine20:tine20 /var/lib/tine20/files && \
-    chown tine20:tine20 /var/lib/tine20/caching && \
-    chown tine20:tine20 /var/lib/tine20/sessions && \
-    chown tine20:tine20 /var/lib/tine20/tmp && \
-    chown tine20:tine20 /var/lib/nginx && \
-    chown tine20:tine20 /var/log/tine20/tine20.log
+ && echo $(curl https://archive.apache.org/dist/tika/${tika_version}/tika-app-${tika_version}.jar.sha512) /usr/local/bin/tika.jar | sha512sum -c \
+ && echo ${tika_version} > /usr/local/share/tika.version \
+ && addgroup --system -gid 150 tine20 \
+ && adduser --system --no-create-home --disabled-password --shell /bin/bash --gecos "tine20 user" --ingroup tine20 --uid 150 tine20 \
+ && mkdir -p /etc/tine20/conf.d \
+ && mkdir -p /etc/gomplate \
+ && mkdir -p /etc/supervisor.d \
+ && mkdir -p /var/log/tine20 \
+ && mkdir -p /var/lib/tine20/files \
+ && mkdir -p /var/lib/tine20/tmp \
+ && mkdir -p /var/lib/tine20/caching \
+ && mkdir -p /var/lib/tine20/sessions \
+ && mkdir -p /var/run/tine20 \
+ && mkdir -p /run/nginx \
+ # todo: use sites-enabled instead of http. # rm -r /etc/nginx/http.d \
+ && rm /etc/nginx/nginx.conf \
+ && mkdir -p /etc/nginx/conf.d/ \
+ && mkdir -p /etc/nginx/http.d/ \
+ && mkdir -p /etc/nginx/snippets/ \
+ && mkdir -p ${TINE20ROOT}/tine20 \
+ && touch /var/log/tine20/tine20.log \
+ && chown tine20:tine20 /var/log/tine20 \
+ && chown tine20:tine20 /var/lib/tine20/files \
+ && chown tine20:tine20 /var/lib/tine20/caching \
+ && chown tine20:tine20 /var/lib/tine20/sessions \
+ && chown tine20:tine20 /var/lib/tine20/tmp \
+ && chown tine20:tine20 /var/lib/nginx \
+ && chown tine20:tine20 /var/log/tine20/tine20.log
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/busybox
+# os-base stages: end
+
+FROM ${DOCKER_HUB_PROXY}hairyhenderson/gomplate:stable-alpine AS gomplate
+
+FROM ${OS_BASE_IMAGE} AS base
+ARG TINE20ROOT=/usr/share
+ENV TINE20ROOT=$TINE20ROOT
+COPY --from=gomplate /bin/gomplate /usr/bin/gomplate
 COPY ci/dockerimage/gomplate/config.yaml /etc/gomplate/config.yaml
 COPY ci/dockerimage/gomplate/templates/ /etc/gomplate/templates
 COPY etc/tine20/config.inc.php.mpl /etc/gomplate/templates/config.inc.php.tmpl
