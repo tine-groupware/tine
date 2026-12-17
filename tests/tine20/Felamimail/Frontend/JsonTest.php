@@ -3422,6 +3422,9 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
         self::assertEquals(2, count($result['results']), 'auto saved draft should be removed: '
             . print_r($result, true));
 
+        // the cleanup removes the auto saved drafts received before now (0 months), the received date has seconds
+        // precision: a draft received in the same second as the cleanup would be kept
+        sleep(1);
         Felamimail_Controller_Message::getInstance()->cleanupAutoSavedDrafts([$this->_account->getId()]);
         $result = $this->_json->searchMessages($filter, []);
         self::assertEquals(1, count($result['results']), 'auto saved draft should be removed: '
