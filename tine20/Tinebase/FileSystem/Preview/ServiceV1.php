@@ -25,9 +25,22 @@ class Tinebase_FileSystem_Preview_ServiceV1 implements Tinebase_FileSystem_Previ
      */
     public const ASYNC_REQUEST_TIMEOUT = 1200;
 
+    /**
+     * seconds between the tries of an asynchronous request
+     */
+    protected int $_retryDelay = 5;
+
     public function __construct()
     {
         $this->_url = Tinebase_Config::getInstance()->{Tinebase_Config::FILESYSTEM}->{Tinebase_Config::FILESYSTEM_PREVIEW_SERVICE_URL};
+    }
+
+    /**
+     * sets the seconds between the tries of an asynchronous request (e.g. 0 in tests)
+     */
+    public function setRetryDelay(int $seconds): void
+    {
+        $this->_retryDelay = $seconds;
     }
 
     /**
@@ -197,8 +210,8 @@ class Tinebase_FileSystem_Preview_ServiceV1 implements Tinebase_FileSystem_Previ
             }
 
             $run = time() - $lastRun;
-            if ($run < 5) {
-                sleep(5 - $run);
+            if ($run < $this->_retryDelay) {
+                sleep($this->_retryDelay - $run);
             }
         } while (++$tries < 4 && time() - $timeStarted < 180);
 

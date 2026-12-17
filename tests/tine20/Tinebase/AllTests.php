@@ -133,6 +133,6 @@ class Tinebase_AllTests
      */
     public static function estimatedRunTimeOfParts(): array
     {
-        return [1 => 345, 2 => 355];
+        return [1 => 345, 2 => 275];
     }
 }
