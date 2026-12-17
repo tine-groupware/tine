@@ -1758,11 +1758,23 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
     }
 
     /**
-     * lifetime of the tokens in the links of the public registration (email verification, parent consent) in seconds
+     * lifetime of the tokens in the links of the public registration (email verification, the registration form of
+     * the guardian link) in seconds
      */
     protected function _getPublicTokenTtl(): int
     {
         return max(60, (int) EventManager_Config::getInstance()->{EventManager_Config::JWT_TTL});
+    }
+
+    /**
+     * lifetime of the consent link for the guardian in seconds: as long as the registration awaits the consent (see
+     * deleteExpiredParentConsents()) - the guardian doesn't always read the email right away. The link is used up
+     * with the consent (see _loadPendingParentConsent()).
+     */
+    protected function _getParentConsentTokenTtl(): int
+    {
+        $days = max(1, (int) EventManager_Config::getInstance()->{EventManager_Config::PARENT_CONSENT_EXPIRY_DAYS});
+        return max($this->_getPublicTokenTtl(), $days * 86400);
     }
 
     public function publicApiGetParentConsentConfirm($token): \Laminas\Diactoros\Response
@@ -1917,7 +1929,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             'eventId' => $eventId,
             'parentEmail' => $parentEmail,
             'registrationId' => $registrationId,
-            'exp' => time() + $this->_getPublicTokenTtl(),
+            'exp' => time() + $this->_getParentConsentTokenTtl(),
         ], EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256');
     }
 

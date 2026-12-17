@@ -1673,6 +1673,25 @@ class EventManager_PublicApiRegistrationTest extends TestCase
         );
     }
 
+    /**
+     * the consent link is valid as long as the registration awaits the consent (not only for the lifetime of the
+     * links of the email verification)
+     */
+    public function testParentConsentLinkLifetime()
+    {
+        $this->_setConfig(EventManager_Config::JWT_TTL, 3600);
+        $days = (int) EventManager_Config::getInstance()->{EventManager_Config::PARENT_CONSENT_EXPIRY_DAYS};
+        $controller = EventManager_Controller_Registration::getInstance();
+
+        $createToken = new ReflectionMethod($controller, '_createParentConsentToken');
+        $token = $createToken->invoke($controller, 'event', 'parent@example.org', 'registration');
+        $decoded = JWT::decode(
+            $token,
+            new Key(EventManager_Config::getInstance()->{EventManager_Config::JWT_SECRET}, 'HS256')
+        );
+        self::assertGreaterThanOrEqual(time() + $days * 86400 - 60, $decoded->exp);
+    }
+
     public function testPublicApiPostParentConsentConfirmWithInvalidToken()
     {
         // fails in _loadPendingParentConsent() before the registration transaction is started
