@@ -124,6 +124,27 @@ const selectDispatchType = async (debitorDialog, type, configTitle) => {
     await waitForFieldValue(debitorDialog, 'edocument_dispatch_config', configTitle);
 };
 
+// picks a transport type in the dialog of a custom config: the selection adds its row to the grid at once
+// NOTE: the list opened right after the selection of the previous type collapses about 100 ms later (blur of
+//       blurOnSelect, see pickComboItem()). A click on an item in that moment reaches no item: nothing is selected and
+//       no row is added (CI: the grid showed the row of the first type only). The type is picked again then - only
+//       while its row is missing, as the grid refuses a type twice.
+const pickTransportType = async (customDialog, type, rowCount) => {
+    const deadline = Date.now() + lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+    for (;;) {
+        await pickComboItem(customDialog, 'dispatch_type', type);
+        try {
+            await customDialog.waitForFunction((count) => [...document.querySelectorAll('.x-grid3-row')].filter((row) => row.offsetParent).length === count,
+                {timeout: Math.max(Math.min(2000, deadline - Date.now()), 1)}, rowCount);
+            return;
+        } catch (err) {
+            if (Date.now() >= deadline) {
+                throw new Error(`no row for the transport type "${type}", rows: ${JSON.stringify(await getGridRows(customDialog))}`, {cause: err});
+            }
+        }
+    }
+};
+
 const getDebitor = () => global.page.evaluate(async (id) => Tine.Sales.getDebitor(id), customer.debitors[0].id);
 
 beforeAll(async () => {
@@ -190,9 +211,7 @@ describe('Dispatch config of debitors', () => {
         // pick two transports, each one gets a row
         const customDialog = await openConfig(debitorDialog, 'edocument_dispatch_config');
         for (const [index, type] of [TYPES.email, TYPES.manual].entries()) {
-            await pickComboItem(customDialog, 'dispatch_type', type);
-            await customDialog.waitForFunction((count) => [...document.querySelectorAll('.x-grid3-row')].filter((row) => row.offsetParent).length === count,
-                {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, index + 1);
+            await pickTransportType(customDialog, type, index + 1);
         }
         await expectRowsFit(customDialog);
 
