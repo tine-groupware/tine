@@ -164,12 +164,16 @@ Ext.ux.grid.QuickaddGridPanel = Ext.extend(Ext.grid.EditorGridPanel, {
                 this.relayEvents(column.quickaddField, ['change', 'select']);
             }
 
+            // the name of the column as shown: its header (translated, without markup) - the label of a column of the
+            // column manager is the untranslated one, columns of other grids have none ("undefined")
+            const label = Ext.util.Format.htmlDecode(Ext.util.Format.stripTags(String(column.header ?? '')))
+                .replace(/&nbsp;|&#160;| /g, ' ').trim() || column.label;
             const defaults = {
                 blurOnSelect: false,
                 allowBlank: true,
                 nullable: true,
                 selectOnFocus: true,
-                emptyText: formatMessage('Enter {label}...', column)
+                emptyText: label ? formatMessage('Enter {label}...', {label}) : ''
             };
 
             ['quickaddField', 'editor'].forEach((c) => {
