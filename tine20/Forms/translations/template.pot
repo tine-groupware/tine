@@ -22,7 +22,7 @@ msgstr ""
 msgid "Available Languages"
 msgstr ""
 
-msgid "List of the languages in which the texts of forms are available."
+msgid "List of the languages in which the texts of forms (and of the events they belong to) are available."
 msgstr ""
 
 msgid "Question Type"

@@ -23,8 +23,8 @@ msgstr "Dateiendungen, die als Antwort auf ein Formular der App Formulare hochge
 msgid "Available Languages"
 msgstr "Verfügbare Sprachen"
 
-msgid "List of the languages in which the texts of forms are available."
-msgstr "Liste der Sprachen, in denen die Texte der Formulare verfügbar sind."
+msgid "List of the languages in which the texts of forms (and of the events they belong to) are available."
+msgstr "Liste der Sprachen, in denen die Texte der Formulare (und der Veranstaltungen, zu denen sie gehören) verfügbar sind."
 
 msgid "Question Type"
 msgstr "Fragetyp"
@@ -751,6 +751,9 @@ msgstr "female"
 
 msgid "Operator"
 msgstr "Operator"
+
+#~ msgid "List of the languages in which the texts of forms are available."
+#~ msgstr "Liste der Sprachen, in denen die Texte der Formulare verfügbar sind."
 
 #~ msgid "Unsaved answers"
 #~ msgstr "Ungespeicherte Antworten"
