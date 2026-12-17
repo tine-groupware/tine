@@ -110,6 +110,8 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
                 this.priceTypeColumnsState[this.documentPriceType] = this.getPriceTypeColumnsState();
             }
             state.priceTypeColumnsState = this.priceTypeColumnsState;
+            // the shy columns are hidden by default (see hideShyColumnsOfState)
+            state.shyColumnsHidden = true;
         });
 
         // back to the standard numbering (1, 2, 3 ... per group), e.g. after numbering by hand
@@ -582,14 +584,32 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
      * the saved state of the grid (columns, order) has no column active yet (feature switched on later), or it
      * was moved: it is always the first column
      */
-    applyState(state) {
+    applyState(state, ...args) {
         this.applyingState = true;
         try {
-            AbstractGridPanel.superclass.applyState.apply(this, arguments);
+            AbstractGridPanel.superclass.applyState.call(this, this.hideShyColumnsOfState(state), ...args);
         } finally {
             this.applyingState = false;
         }
         this.keepActiveColumnFirst();
+    },
+
+    /**
+     * saved states of 2026.11 show the shy columns (e.g. the product, the creator), the column manager didn't hide
+     * them: hides them once - the state is saved with shyColumnsHidden then (see initComponent), a column the user
+     * shows again stays. The columns of the totals follow the price type (priceTypeColumnsState).
+     *
+     * @param {Object} state
+     * @return {Object}
+     */
+    hideShyColumnsOfState(state) {
+        if (!state?.columns || state.shyColumnsHidden) {
+            return state;
+        }
+        const fields = this.recordClass.getModelConfiguration().fields;
+        const columns = state.columns.map((col) => fields[col.id]?.shy && !this.priceTypeColumns.net.hasOwnProperty(col.id)
+            ? Object.assign({}, col, { hidden: true }) : col);
+        return Object.assign({}, state, { columns, shyColumnsHidden: true });
     },
 
     keepActiveColumnFirst() {

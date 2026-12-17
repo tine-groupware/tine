@@ -6,8 +6,9 @@ import lib from '../../lib/browser.js';
 // NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Positions Scroll ${suffix}`;
-// a dialog this wide shows more columns in the positions grid than fit into it
-const POPUP_WIDTH = 1400;
+// a dialog this narrow shows more columns in the positions grid than fit into it (the default columns: number,
+// title, quantity, unit, prices, totals, tax rate)
+const POPUP_WIDTH = 560;
 const POPUP_HEIGHT = 900;
 
 let ids = null;
