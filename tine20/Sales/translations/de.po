@@ -2797,6 +2797,22 @@ msgstr "Der eDokument Typ wird nicht unterstützt"
 msgid "Service disruption of view service"
 msgstr "Störung des anzeige Services"
 
+msgid "Designation"
+msgstr "Bezeichnung"
+
+msgid "Designation of the position (product / service)"
+msgstr "Bezeichnung der Position (Produkt / Service)"
+
+msgid "Sales Product"
+msgstr "Sales-Produkt"
+
+msgid "Linked product (Sales › Products)"
+msgstr "Verknüpftes Produkt (Sales › Produkte)"
+
+#, python-brace-format
+msgid "Linked product: {name}"
+msgstr "Verknüpftes Produkt: {name}"
+
 #~ msgid "Manage Products"
 #~ msgstr "Produkte verwalten"
 

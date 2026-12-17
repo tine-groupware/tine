@@ -2765,3 +2765,19 @@ msgstr "eDocument type is not supported"
 
 msgid "Service disruption of view service"
 msgstr "Service disruption of view service"
+
+msgid "Designation"
+msgstr "Designation"
+
+msgid "Designation of the position (product / service)"
+msgstr "Designation of the position (product / service)"
+
+msgid "Sales Product"
+msgstr "Sales Product"
+
+msgid "Linked product (Sales › Products)"
+msgstr "Linked product (Sales › Products)"
+
+#, python-brace-format
+msgid "Linked product: {name}"
+msgstr "Linked product: {name}"
