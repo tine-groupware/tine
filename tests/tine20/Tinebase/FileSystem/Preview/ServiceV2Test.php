@@ -24,6 +24,8 @@ class Tinebase_FileSystem_Preview_ServiceV2Test extends TestCase
 {
         $this->_networkAdapter = new Tinebase_FileSystem_Preview_TestNetworkAdapter();
         $this->_previewService = new Tinebase_FileSystem_Preview_ServiceV2($this->_networkAdapter);
+        // a failing asynchronous request is tried 4 times - the test doesn't wait between the tries
+        $this->_previewService->setRetryDelay(0);
     }
 
     protected function getPreviewsForFile($synchronous = false)
@@ -46,7 +48,7 @@ class Tinebase_FileSystem_Preview_ServiceV2Test extends TestCase
         );
 
         if ($synchronous) {
-            array_merge($config, array("synchronRequest" => true));
+            $config = array_merge($config, array("synchronRequest" => true));
         }
 
         return $this->_previewService->getPreviewsForFile("Tinebase/files/fulltext/test.doc", $config);
