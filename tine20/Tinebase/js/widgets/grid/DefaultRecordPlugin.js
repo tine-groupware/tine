@@ -190,6 +190,21 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
         view.on('rowsinserted', fit);
         this.grid.on('resize', fit);
         this.grid.on('columnresize', fit);
+        // NOTE: also a layout without these events changes the width of a value (e.g. the columns fitted to the width
+        //       of the grid after it got its size): the width of each value is observed (fitValueMarks), the fit is
+        //       deferred to the next frame - no loop of the observer
+        if (window.ResizeObserver) {
+            this.observedValues = new Set();
+            this.valueObserver = new ResizeObserver(() => {
+                cancelAnimationFrame(this.fitFrame);
+                this.fitFrame = requestAnimationFrame(fit);
+            });
+            this.grid.on('destroy', () => {
+                cancelAnimationFrame(this.fitFrame);
+                this.valueObserver.disconnect();
+                this.observedValues.clear();
+            });
+        }
     },
 
     /**
@@ -211,11 +226,22 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
     fitValueMarks: function() {
         const el = this.grid.getView()?.mainBody?.dom;
         if (!el) return;
+        // the values rendered again are new elements: the old ones aren't observed anymore
+        this.observedValues?.forEach((text) => {
+            if (!text.isConnected) {
+                this.valueObserver.unobserve(text);
+                this.observedValues.delete(text);
+            }
+        });
         el.querySelectorAll('.tb-default-record-value').forEach((mark) => {
             mark.classList.remove('tb-default-record-value-narrow');
             const text = mark.querySelector('.tb-default-record-value-text');
             if (text && text.scrollWidth > text.clientWidth) {
                 mark.classList.add('tb-default-record-value-narrow');
+            }
+            if (text && this.valueObserver && !this.observedValues.has(text)) {
+                this.valueObserver.observe(text);
+                this.observedValues.add(text);
             }
         });
     },
