@@ -40,11 +40,12 @@ const waitForRows = async (dialog, expected) => {
     }
 };
 
-// selects the row of a position: a click on its type cell (no inline editor there)
+// selects the row of a position: a click on its number cell - the inline editor it starts (delayed) ends with the next
+// click on the toolbar
 const selectPosition = async (dialog, title) => {
     const cell = await dialog.evaluateHandle((title) => [...document.querySelectorAll('.x-grid3-row')]
         .find((row) => row.offsetParent && row.querySelector('.x-grid3-col-title')?.textContent.trim() === title)
-        ?.querySelector('.x-grid3-td-type'), title);
+        ?.querySelector('.x-grid3-td-pos_number'), title);
     await cell.click();
     await dialog.waitForFunction((title) => [...document.querySelectorAll('.x-grid3-row-selected')]
         .some((row) => row.querySelector('.x-grid3-col-title')?.textContent.trim() === title),

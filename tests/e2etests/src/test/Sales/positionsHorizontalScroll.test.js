@@ -6,8 +6,10 @@ import lib from '../../lib/browser.js';
 // NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Positions Scroll ${suffix}`;
-// a dialog this wide shows more columns in the positions grid than fit into it
-const POPUP_WIDTH = 1400;
+// a dialog this wide shows more columns in the positions grid than fit into it: the layout "big" of the grid (wider than
+// 1000 px, the dialog from about 1260 px) with the title at its minimum width needs about 1100 px for its columns, the
+// grid has about 1040 px here (it fit into the grid of a dialog 1400 px wide without the type column)
+const POPUP_WIDTH = 1320;
 const POPUP_HEIGHT = 900;
 
 let ids = null;

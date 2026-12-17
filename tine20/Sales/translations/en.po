@@ -2770,3 +2770,9 @@ msgstr "Convert Prices?"
 
 msgid "The positions of the documents of the debitor show net or gross prices (e.g. business or private customers)."
 msgstr "The positions of the documents of the debitor show net or gross prices (e.g. business or private customers)."
+
+msgid "Buyer Reference / Routing ID"
+msgstr "Buyer Reference / Routing ID"
+
+msgid "Service Period"
+msgstr "Service Period"

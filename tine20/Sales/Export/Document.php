@@ -13,6 +13,9 @@
  */
 class Sales_Export_Document extends Tinebase_Export_DocV2
 {
+    // labels of the templates (translate() in Export/templates/*.docx) without a field of the same label - for the
+    // translation tools: _('Buyer Reference') (the field label is "Buyer Reference / Routing ID"), _('Service Period')
+
     // we need to set locale etc before loading twig, so we overwrite _loadTwig
     protected function _loadTwig()
     {

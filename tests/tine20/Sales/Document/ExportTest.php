@@ -377,7 +377,8 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         $references = [
             Sales_Model_Document_Abstract::FLD_PURCHASE_ORDER_REFERENCE => ['Bestellnummer:', 'PO-4711'],
             Sales_Model_Document_Abstract::FLD_BUYER_REFERENCE =>
-                ['Kundenreferenz / Leitweg-ID:', '04011000-1234512345-06'],
+                // the export has its own short label, the field is "Kundenreferenz / Leitweg-ID"
+                ['Kundenreferenz:', '04011000-1234512345-06'],
             Sales_Model_Document_Abstract::FLD_PROJECT_REFERENCE => ['Projektkennung:', 'PRJ-0815'],
             Sales_Model_Document_Abstract::FLD_CONTRACT_NUMBER => ['Vertragsnummer:', 'V-2026-1'],
         ];
@@ -411,9 +412,18 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
             } finally {
                 @unlink($tempfile);
             }
-            // the header: the first table
+            // the header: the first table, with the nested table of the references
             $start = strpos($xml, '<w:tbl>');
-            return substr($xml, $start, strpos($xml, '</w:tbl>', $start) + 8 - $start);
+            $depth = 0;
+            $pos = $start;
+            while (preg_match('#<w:tbl>|</w:tbl>#', $xml, $m, PREG_OFFSET_CAPTURE, $pos)) {
+                $depth += $m[0][0] === '<w:tbl>' ? 1 : -1;
+                $pos = $m[0][1] + strlen($m[0][0]);
+                if ($depth === 0) {
+                    break;
+                }
+            }
+            return substr($xml, $start, $pos - $start);
         };
 
         $withAll = $export(array_map(fn($ref) => $ref[1], $references));
@@ -444,8 +454,9 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
         $this->assertStringNotContainsString('Bestellnummer:', $text);
         $this->assertSame($rows($withNone) + 1, $rows($withProject));
 
-        // the address is one cell next to all rows of the header
-        $this->assertSame(1, substr_count($withAll, '<w:vMerge w:val="restart"/>'), $withAll);
+        // the references are a nested table next to the address: as wide as their content, at most the right column
+        $this->assertSame(2, substr_count($withAll, '<w:tbl>'), $withAll);
+        $this->assertStringContainsString('<w:tblW w:w="5000" w:type="pct"/>', $withAll);
     }
 
     public function testExportSimpleDocumentPdf()

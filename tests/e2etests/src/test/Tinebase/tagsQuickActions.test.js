@@ -709,11 +709,12 @@ describe('Position dialog (a record of a record field, not saved by the dialog)'
     let popup = null;
     const gridSelector = '.x-grid-panel.x-grid3-quickadd';
 
-    // opens the position dialog with a double click on the (not editable) type cell of the position
+    // opens the position dialog with a double click on the number cell of the position (the grid has no type cell, the
+    // inline editor of the first click is started delayed - the double click cancels it)
     const openPosition = async (title) => {
         const rowSelector = await getRowSelector(popup, title, gridSelector);
         const positionDialogPromise = lib.getNewWindow();
-        await lib.clickOnElement(popup, `${rowSelector} .x-grid3-td-type`, {clickCount: 2});
+        await lib.clickOnElement(popup, `${rowSelector} .x-grid3-td-pos_number`, {clickCount: 2});
         const positionDialog = await positionDialogPromise;
         await lib.waitForAppReady(positionDialog);
         return positionDialog;
