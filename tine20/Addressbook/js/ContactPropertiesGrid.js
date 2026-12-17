@@ -88,15 +88,17 @@ export default (config) => {
     // config.setValue = Ext.emptyFn;
     // config.validate = function() { return this.isValid(); };
 
-    // the preferred e-mail looks like the default record of other grids: the name in bold, a star and the label at the end
-    // of the value (DefaultRecordPlugin). It is a field of the contact that names one of the rows (preferred_email), set
-    // with the menu of the row
+    // the preferred e-mail and the preferred phone number look like the default record of other grids: the name in bold,
+    // a star and the label at the end of the value (DefaultRecordPlugin). Each is a field of the contact that names one
+    // of the rows (preferred_email, preferred_phone), set with the menu of the row
     const fieldNameOf = (record) => String(record?.get('name') ?? '').replace(/^\d{3}_/, '');
     const getEditDialog = () => editDialog || propertyGrid.findParentBy((c) => c instanceof Tine.widgets.dialog.EditDialog);
     const fieldsOf = (specialType) => _.filter(config.recordClass.getModelConfiguration().fields,
         (field) => field?.specialType === specialType && !field.disabled).map((field) => field.fieldName);
+    const isPhoneField = (fieldName) => fieldsOf('Addressbook_Model_ContactProperties_Phone').includes(fieldName);
     const preferredFieldOf = (fieldName) => {
-        return fieldsOf('Addressbook_Model_ContactProperties_Email').includes(fieldName) ? 'preferred_email' : null;
+        if (fieldsOf('Addressbook_Model_ContactProperties_Email').includes(fieldName)) return 'preferred_email';
+        return isPhoneField(fieldName) ? 'preferred_phone' : null;
     };
     const defaultRecordPlugin = Ext.ComponentMgr.createPlugin({
         ptype: 'tb-grid-default-record',
@@ -129,8 +131,8 @@ export default (config) => {
         });
         editDialog.on('load', onRecordLoad);
         editDialog.on('recordUpdate', onRecordUpdate);
-        // the menu of an e-mail with a value: right click on its name or value, click on its name, and a
-        // click on its value instead of the editor (the menu has "Edit")
+        // the menu of an e-mail or a phone number with a value: right click on its name or value, click on its name, and
+        // a click on its value instead of the editor (the menu has "Edit")
         propertyGrid.on('cellmousedown', (grid, row, col) => {
             menuOnClick = col === 1 && hasMenu(propertyGrid.store.getAt(row));
         });
@@ -197,14 +199,31 @@ export default (config) => {
         if (!hasMenu(record)) return;
         const value = String(record.get('value'));
         const readOnly = !!getEditDialog()?.readOnly;
+        const fieldName = fieldNameOf(record);
+        const isPhone = isPhoneField(fieldName);
 
         const items = [new Ext.Action({
-            text: app.i18n._('Set as preferred E-Mail'),
+            text: isPhone ? app.i18n._('Set as preferred Phone') : app.i18n._('Set as preferred E-Mail'),
             iconCls: 'action_default_record',
             disabled: readOnly || defaultRecordPlugin.isDefault(record),
             handler: () => defaultRecordPlugin.setDefault(record),
         })];
-        if (Tine.Tinebase.appMgr.isEnabled('Felamimail')) {
+        if (isPhone) {
+            items.push(new Ext.Action({
+                text: app.i18n._('Call'),
+                iconCls: 'action_call_phone',
+                handler: () => {
+                    // the normalized number as the tel: links of the phone renderer - not for a number changed in the
+                    // dialog (normalized when saved)
+                    const contact = getEditDialog()?.record;
+                    const normalized = contact?.get(fieldName) === record.get('value')
+                        ? contact?.get(`${fieldName}_normalized`) : null;
+                    const link = document.createElement('a');
+                    link.href = `tel:${normalized || value.replace(/\s+/g, '')}`;
+                    link.click();
+                },
+            }));
+        } else if (Tine.Tinebase.appMgr.isEnabled('Felamimail')) {
             items.push(new Ext.Action({
                 text: i18n._('Compose Message To'),
                 iconCls: 'action_composeEmail',

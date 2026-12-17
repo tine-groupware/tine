@@ -99,6 +99,8 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
         }
 
         $data = $this->_emptyArray;
+        // the phone field of the number marked as preferred (the first one)
+        $preferredTelField = null;
 
         /** @var \Sabre\VObject\Property $property */
         foreach ($vcard->children() as $property) {
@@ -290,7 +292,19 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
                     break;
 
                 case 'TEL':
+                    // NOTE: before the parsing - it removes the type pref
+                    $isPreferred = $preferredTelField === null && $this->_isPreferredProperty($property);
+                    $dataBefore = $data;
                     $this->_toTine20ModelParseTel($data, $property);
+                    if ($isPreferred) {
+                        // the field the number went into
+                        foreach ($data as $field => $value) {
+                            if ($value === $property->getValue() && ($dataBefore[$field] ?? null) !== $value) {
+                                $preferredTelField = $field;
+                                break;
+                            }
+                        }
+                    }
                     break;
 
                 case 'URL':
@@ -319,6 +333,8 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
                     break;
             }
         }
+
+        $this->_toTine20ModelSetPreferredPhone($data, $preferredTelField);
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
             Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' data '
@@ -583,6 +599,114 @@ abstract class Addressbook_Convert_Contact_VCard_Abstract implements Tinebase_Co
                     Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' ' . $e->getTraceAsString());
                 }
             }
+        }
+    }
+
+    /**
+     * the preferred phone number of the contact (preferred_phone) is the one with TYPE=PREF - also for the clients a
+     * converter marked a number of its own for (e.g. the mobile for iOS). Without a preferred phone number no number is
+     * marked. A number with the type PREF only (Evolution: the number of its own tel_prefer) keeps it.
+     *
+     * @param Addressbook_Model_Contact $record
+     * @param \Sabre\VObject\Component  $card
+     */
+    protected function _fromTine20ModelMarkPreferredPhone(
+        Addressbook_Model_Contact $record,
+        \Sabre\VObject\Component $card
+    ): void {
+        $preferredField = $record->preferred_phone;
+        $number = $preferredField && isset($this->_getPhoneFields()[$preferredField])
+            ? (string)$record->{$preferredField} : '';
+        $marked = false;
+        /** @var \Sabre\VObject\Property $tel */
+        foreach ($card->select('TEL') as $tel) {
+            $typeParameter = $tel['TYPE'];
+            $types = $typeParameter instanceof \Sabre\VObject\Parameter ? $typeParameter->getParts() : [];
+            $otherTypes = array_values(array_filter($types, fn($type) => strtolower((string)$type) !== 'pref'));
+            if (!empty($types) && empty($otherTypes)) {
+                continue;
+            }
+            $isPreferred = !$marked && '' !== $number && (string)$tel->getValue() === $number;
+            $marked = $marked || $isPreferred;
+            $newTypes = $isPreferred ? array_merge($otherTypes, ['PREF']) : $otherTypes;
+            if ($newTypes === $types) {
+                continue;
+            }
+            if (empty($newTypes)) {
+                unset($tel['TYPE']);
+            } else {
+                $tel['TYPE'] = $newTypes;
+            }
+        }
+    }
+
+    /**
+     * is the number the preferred one: TYPE=pref (vCard 3), PREF=1 (vCard 4: 1 is the most preferred)
+     *
+     * @param \Sabre\VObject\Property $property
+     * @return bool
+     */
+    protected function _isPreferredProperty(\Sabre\VObject\Property $property): bool
+    {
+        $prefParameter = $property['PREF'];
+        if ($prefParameter instanceof \Sabre\VObject\Parameter && (int)$prefParameter->getValue() === 1) {
+            return true;
+        }
+        $typeParameter = $property['TYPE'];
+        return $typeParameter instanceof \Sabre\VObject\Parameter
+            && in_array('pref', array_map('strtolower', $typeParameter->getParts()));
+    }
+
+    /**
+     * the phone fields of the contact: the contact properties of the model phone with a field of their own (inline)
+     *
+     * @return array<string, string> name => name
+     */
+    protected function _getPhoneFields(): array
+    {
+        $phoneFields = [];
+        $phoneDefs = $this->_cpDefs->filter(
+            Addressbook_Model_ContactProperties_Definition::FLD_MODEL,
+            Addressbook_Model_ContactProperties_Phone::class
+        );
+        foreach ($phoneDefs as $cpDef) {
+            $isInline = $cpDef->{Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE}
+                === Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE;
+            if ($isInline) {
+                $name = $cpDef->{Addressbook_Model_ContactProperties_Definition::FLD_NAME};
+                $phoneFields[$name] = $name;
+            }
+        }
+        return $phoneFields;
+    }
+
+    /**
+     * the preferred phone of the contact: the phone field the preferred number (_isPreferredProperty) went into - or,
+     * if that is no phone field of the contact (e.g. TYPE=pref only, Evolution: tel_prefer), the phone field with the
+     * same number
+     *
+     * @param array       $data
+     * @param string|null $preferredField
+     */
+    protected function _toTine20ModelSetPreferredPhone(array &$data, ?string $preferredField): void
+    {
+        if (null === $preferredField) {
+            return;
+        }
+        $telFields = $this->_getPhoneFields();
+        if (!isset($telFields[$preferredField]) || $preferredField === 'tel_prefer') {
+            $number = $data[$preferredField] ?? null;
+            // a field of its own (tel_prefer, where its row is shown) only if no other field has the number
+            $preferredField = isset($telFields[$preferredField]) ? $preferredField : null;
+            foreach ($telFields as $telField) {
+                if ($telField !== 'tel_prefer' && !empty($data[$telField]) && $data[$telField] === $number) {
+                    $preferredField = $telField;
+                    break;
+                }
+            }
+        }
+        if (null !== $preferredField) {
+            $data['preferred_phone'] = $preferredField;
         }
     }
 

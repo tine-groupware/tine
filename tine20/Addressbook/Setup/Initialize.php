@@ -523,17 +523,8 @@ class Addressbook_Setup_Initialize extends Setup_Initialize
             Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE => Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE,
             Addressbook_Model_ContactProperties_Definition::FLD_VCARD_MAP => ['TYPE' => ['X-EVOLUTION-CALLBACK']],
         ]));
-        
-        $ctrl->create(new Addressbook_Model_ContactProperties_Definition([
-            Addressbook_Model_ContactProperties_Definition::FLD_IS_SYSTEM => true,
-            Addressbook_Model_ContactProperties_Definition::FLD_NAME => 'tel_prefer',
-            Addressbook_Model_ContactProperties_Definition::FLD_LABEL => 'Prefer', // _('Prefer')
-            Addressbook_Model_ContactProperties_Definition::FLD_GROUPING => 'Contact Information', // _('Contact Information')
-            Addressbook_Model_ContactProperties_Definition::FLD_SORTING => 80,
-            Addressbook_Model_ContactProperties_Definition::FLD_MODEL => Addressbook_Model_ContactProperties_Phone::class,
-            Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE => Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE,
-            Addressbook_Model_ContactProperties_Definition::FLD_VCARD_MAP => ['TYPE' => ['PREF']],
-        ]));
+        // NOTE: no phone field "Prefer" (tel_prefer) - the preferred phone number is one of the phone fields
+        //       (preferred_phone), marked with TYPE=PREF in vCards
 
         unset($raii);
     }

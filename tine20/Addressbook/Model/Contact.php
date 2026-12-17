@@ -90,6 +90,7 @@ use Tinebase_ModelConfiguration_Const as TMCC;
  * @property    string $url_home                   private url of the contact
  * @property    string $preferred_address          defines which is the preferred address of a contact
  * @property    string $preferred_email            defines which is the preferred email of a contact
+ * @property    string $preferred_phone            defines which is the preferred phone number of a contact (none: null)
  */
 class Addressbook_Model_Contact extends Tinebase_Record_NewAbstract
 {
@@ -152,7 +153,7 @@ class Addressbook_Model_Contact extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION       => 28,
+        self::VERSION       => 29,
         'containerName'     => 'Addressbook', // gettext('GENDER_Addressbook')
         'containersName'    => 'Addressbooks', // ngettext('Addressbook', 'Addressbooks', n)
         'recordName'        => self::MODEL_NAME_PART, // gettext('GENDER_Contact')
@@ -778,6 +779,17 @@ class Addressbook_Model_Contact extends Tinebase_Record_NewAbstract
                     Zend_Filter_Input::DEFAULT_VALUE    => 'email',
                 ],
                 self::INPUT_FILTERS         => [Zend_Filter_Empty::class => 'email'],
+                self::UI_CONFIG                 => [
+                    'omitDuplicateResolving'        => true,
+                ],
+            ],
+            // the phone field (e.g. tel_cell) with the preferred number of the contact, none by default
+            'preferred_phone'             => [
+                self::TYPE                      => self::TYPE_STRING,
+                self::LENGTH                    => 255,
+                self::NULLABLE                  => true,
+                self::LABEL                     => 'Preferred Phone', // _('Preferred Phone')
+                self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],
                 self::UI_CONFIG                 => [
                     'omitDuplicateResolving'        => true,
                 ],

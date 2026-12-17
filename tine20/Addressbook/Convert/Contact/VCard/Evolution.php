@@ -130,6 +130,7 @@ class Addressbook_Convert_Contact_VCard_Evolution extends Addressbook_Convert_Co
         $this->_fromTine20ModelAddBirthday($_record, $card);
         
         $this->_fromTine20ModelAddPhoto($_record, $card);
+        $this->_fromTine20ModelMarkPreferredPhone($_record, $card);
         
         $this->_fromTine20ModelAddGeoData($_record, $card);
         

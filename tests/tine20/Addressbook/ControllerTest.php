@@ -1238,4 +1238,98 @@ class Addressbook_ControllerTest extends TestCase
         ]));
         static::assertSame(0, $result->count(), 'broken search should never find anything');
     }
+
+    /**
+     * the preferred phone number names a phone field with a number: with its number removed it moves to the next phone
+     * field with a number, without numbers there is none - and none by default
+     */
+    public function testPreferredPhone(): void
+    {
+        $contact = $this->_instance->create(new Addressbook_Model_Contact([
+            'n_family'          => 'preferred phone ' . Tinebase_Record_Abstract::generateUID(8),
+            'container_id'      => $this->_container->getId(),
+            'tel_work'          => '+49 40 1111',
+            'tel_cell'          => '+49 171 2222',
+            'preferred_phone'   => 'tel_cell',
+        ]));
+        $this->assertSame('tel_cell', $contact->preferred_phone);
+
+        $contact->tel_cell = '';
+        $contact = $this->_instance->update($contact);
+        $this->assertSame('tel_work', $contact->preferred_phone, 'the next phone field with a number');
+
+        $contact->tel_work = '';
+        $contact = $this->_instance->update($contact);
+        $this->assertEmpty($contact->preferred_phone, 'no phone field with a number');
+
+        $contact = $this->_instance->create(new Addressbook_Model_Contact([
+            'n_family'          => 'no preferred phone ' . Tinebase_Record_Abstract::generateUID(8),
+            'container_id'      => $this->_container->getId(),
+            'tel_work'          => '+49 40 1111',
+        ]));
+        $this->assertEmpty($contact->preferred_phone, 'none by default');
+    }
+
+    /**
+     * update 20.2: the number of the phone field "Prefer" (tel_prefer) becomes the preferred phone number - the phone
+     * field with the same number, else the field "Other" if it is empty. The field "Prefer" is removed once no contact
+     * has a number there.
+     */
+    public function testUpdateTelPreferToPreferredPhone(): void
+    {
+        $db = Tinebase_Core::getDb();
+        $table = SQL_TABLE_PREFIX . Addressbook_Model_Contact::TABLE_NAME;
+        $definitionTable = SQL_TABLE_PREFIX . Addressbook_Model_ContactProperties_Definition::TABLE_NAME;
+        $definitionId = fn() => $db->fetchOne($db->select()->from($definitionTable, ['id'])
+            ->where('name = ?', 'tel_prefer'));
+        // the phone field "Prefer" of the installations since 2024.11 (not created anymore)
+        if (!$definitionId()) {
+            $db->insert($definitionTable, [
+                'id'            => Tinebase_Record_Abstract::generateUID(),
+                'name'          => 'tel_prefer',
+                'label'         => 'Prefer',
+                'grouping'      => 'Contact Information',
+                'sorting'       => 80,
+                'is_system'     => 1,
+                'is_applied'    => 1,
+                'model'         => Addressbook_Model_ContactProperties_Phone::class,
+                'link_type'     => Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE,
+                'vcard_map'     => '{"TYPE":["PREF"]}',
+                'creation_time' => Tinebase_DateTime::now()->toString(),
+                'seq'           => 1,
+                'is_deleted'    => 0,
+            ]);
+        }
+
+        $create = fn(array $data) => $this->_instance->create(new Addressbook_Model_Contact(array_merge([
+            'n_family'      => 'tel prefer ' . Tinebase_Record_Abstract::generateUID(8),
+            'container_id'  => $this->_container->getId(),
+        ], $data)));
+        $sameNumber = $create(['tel_work' => '+49 40 1111', 'tel_cell' => '+49 171 2222']);
+        $ownNumber = $create(['tel_work' => '+49 40 3333']);
+        $otherTaken = $create(['tel_work' => '+49 40 5555', 'tel_other' => '+49 40 6666']);
+        // the numbers of the field "Prefer" (written by the backend, like before the update)
+        foreach ([[$sameNumber, '+49 171 2222'], [$ownNumber, '+49 40 4444'], [$otherTaken, '+49 40 7777']] as
+                 [$contact, $number]) {
+            $db->update($table, ['tel_prefer' => $number], $db->quoteInto('id = ?', $contact->getId()));
+        }
+
+        // NOTE: the migration of update002 - the update itself leaves the transaction (of the test)
+        $update = fn() => Addressbook_Setup_Update_20::migrateTelPreferToPreferredPhone($db);
+        $row = fn(Addressbook_Model_Contact $contact) => $db->fetchRow($db->select()
+            ->from($table, ['tel_prefer', 'tel_other', 'preferred_phone'])->where('id = ?', $contact->getId()));
+
+        $this->assertFalse($update(), 'a number is left in "Prefer"');
+        $this->assertEquals(['tel_prefer' => null, 'tel_other' => null, 'preferred_phone' => 'tel_cell'],
+            $row($sameNumber), 'the phone field with the same number');
+        $this->assertEquals(['tel_prefer' => null, 'tel_other' => '+49 40 4444', 'preferred_phone' => 'tel_other'],
+            $row($ownNumber), 'moved to the empty field "Other"');
+        $this->assertEquals(['tel_prefer' => '+49 40 7777', 'tel_other' => '+49 40 6666', 'preferred_phone' => null],
+            $row($otherTaken), '"Other" has a number already: stays');
+        $this->assertNotEmpty($definitionId(), 'the field "Prefer" stays while a contact has a number there');
+
+        $db->update($table, ['tel_prefer' => null], $db->quoteInto('id = ?', $otherTaken->getId()));
+        $this->assertTrue($update(), 'no number left in "Prefer"');
+        $this->assertEmpty($definitionId(), 'the field "Prefer" is removed');
+    }
 }

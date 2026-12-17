@@ -132,6 +132,7 @@ class Addressbook_Convert_Contact_VCard_DavDroid extends Addressbook_Convert_Con
         
         $this->_fromTine20ModelAddBirthday($_record, $card);
         $this->_fromTine20ModelAddPhoto($_record, $card);
+        $this->_fromTine20ModelMarkPreferredPhone($_record, $card);
         $this->_fromTine20ModelAddGeoData($_record, $card);
         $this->_fromTine20ModelAddCategories($_record, $card);
         
