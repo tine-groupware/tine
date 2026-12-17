@@ -92,6 +92,7 @@ class CrewScheduling_Model_AttendeeRole extends Tinebase_Record_NewAbstract
                 self::CONFIG            => [
                     self::APP_NAME          => Calendar_Config::APP_NAME,
                     self::MODEL_NAME        => Calendar_Model_Attender::MODEL_NAME_PART,
+                    self::IS_PARENT         => true,
                 ],
                 self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => false, 'presence' => 'required'],
                 self::LABEL             => 'Attendee', // _('Attendee')

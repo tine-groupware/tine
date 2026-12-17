@@ -102,6 +102,7 @@ class Addressbook_Model_ContactSite extends Tinebase_Record_NewAbstract
                 self::CONFIG            => [
                     self::APP_NAME          => Addressbook_Config::APP_NAME,
                     self::MODEL_NAME        => 'Contact',
+                    self::IS_PARENT         => true,
                 ],
                 self::VALIDATORS        => [Zend_Filter_Input::ALLOW_EMPTY => false, 'presence' => 'required'],
                 self::LABEL             => 'Contact', // _('Contact')
