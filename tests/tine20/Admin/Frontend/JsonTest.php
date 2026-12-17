@@ -1107,8 +1107,11 @@ class Admin_Frontend_JsonTest extends Admin_Frontend_TestCase
         $containerUpdated = $this->_json->saveContainer($container);
         
         $userArray = $this->_createTestUser();
-        Tinebase_Group::getInstance()->setGroupMembers($adminGroup->getId(), array($userArray['accountId']));
-        
+        // add the user, don't replace the members: with a sync backend (LDAP) the members of the admin group are
+        // changed there as well, and the rollback of the test transaction doesn't restore them - the admin user would
+        // lose the admin group with its next login (Tinebase_User::syncUser())
+        Tinebase_Group::getInstance()->addGroupMember($adminGroup->getId(), $userArray['accountId']);
+
         $containers = Tinebase_Container::getInstance()->getContainerByACL($userArray['accountId'], Addressbook_Model_Contact::class, Tinebase_Model_Grants::GRANT_ADD);
         $this->assertTrue(count($containers->filter('name', 'testcontainer')) === 1, 'testcontainer ' . print_r($containerUpdated, TRUE) . ' not found: ' . print_r($containers->toArray(), TRUE));
     }
