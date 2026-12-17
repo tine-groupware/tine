@@ -617,16 +617,7 @@ class SSO_PublicAPITest extends TestCase
     public function testOAuthIdTokenOfLoginWithPin(): void
     {
         $relyingParty = $this->_createConfidentialOAuthRelyingParty();
-        $this->_createAreaLockConfig();
-        $this->_originalTestUser->mfa_configs = new Tinebase_Record_RecordSet(Tinebase_Model_MFA_UserConfig::class, [[
-            Tinebase_Model_MFA_UserConfig::FLD_ID => 'userpin',
-            Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID => 'pin',
-            Tinebase_Model_MFA_UserConfig::FLD_CONFIG_CLASS => Tinebase_Model_MFA_PinUserConfig::class,
-            Tinebase_Model_MFA_UserConfig::FLD_CONFIG => new Tinebase_Model_MFA_PinUserConfig([
-                Tinebase_Model_MFA_PinUserConfig::FLD_PIN => '123456',
-            ]),
-        ]]);
-        $this->_originalTestUser = Tinebase_User::getInstance()->updateUser($this->_originalTestUser);
+        $this->_prepPinLogin();
         $credentials = TestServer::getInstance()->getTestCredentials();
 
         $idToken = $this->_getIdTokenOfCodeFlow($relyingParty, [
@@ -640,6 +631,66 @@ class SSO_PublicAPITest extends TestCase
         $this->assertArrayNotHasKey('acr', $idToken['claims']);
     }
 
+    /**
+     * prompt=login (OIDC Core 1.0, 3.1.2.1): the session of an earlier login doesn't count, the user logs in again,
+     * also with the second factor. Until that is done, the session keeps its user, its login and its unlocked login
+     * area (the other tabs of the session go on working if the user cancels).
+     */
+    public function testOAuthPromptLogin(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $authTime = $this->_prepPinSession();
+        $credentials = TestServer::getInstance()->getTestCredentials();
+        $query = ['prompt' => 'login'];
+
+        $this->_assertLoginPage($this->_authorize($relyingParty, query: $query));
+
+        $login = ['username' => $credentials['username'], 'password' => $credentials['password']];
+        $this->_assertLoginFailure(630, $this->_authorize($relyingParty, $login, $query, true),
+            'the second factor must be asked again');
+        $this->_assertSessionUnchanged($authTime);
+
+        $login += ['MFAUserConfigId' => 'userpin'];
+        $this->_assertLoginFailure(631, $this->_authorize($relyingParty, $login + ['MFAPassword' => '654321'],
+            $query, true), 'a wrong PIN must not be answered with the unlocked login area of the session');
+        $this->_assertSessionUnchanged($authTime);
+
+        $loginTime = time();
+        $idToken = $this->_getIdTokenOfCode($relyingParty,
+            $this->_authorize($relyingParty, $login + ['MFAPassword' => '123456'], $query, true));
+        $this->assertGreaterThanOrEqual($loginTime, $idToken['claims']['auth_time'], 'auth_time of the re-login');
+        $this->assertSame(['pwd', 'pin'], $idToken['claims']['amr']);
+        $this->assertFalse(Tinebase_AreaLock::getInstance()->isLocked(Tinebase_Model_AreaLockConfig::AREA_LOGIN));
+
+        // the next authorization request with prompt=login (a few seconds later) asks again
+        // NOTE: a wrong password blocks the test user for the following logins, so it comes last
+        $context = Tinebase_Controller::getLoginContext();
+        $context['auth_time'] -= 10;
+        Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} = $context;
+        $query['state'] = 'next';
+        $this->_assertLoginPage($this->_authorize($relyingParty, query: $query));
+        $this->_assertLoginFailure(651, $this->_authorize($relyingParty,
+            ['username' => $credentials['username'], 'password' => 'wrong'], $query, true),
+            'a wrong password must not be answered with the user of the session');
+        $this->_assertSessionUnchanged($context['auth_time']);
+    }
+
+    /**
+     * max_age (OIDC Core 1.0, 3.1.2.1): a login older than max_age doesn't count
+     */
+    public function testOAuthMaxAge(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $authTime = $this->_prepPinSession();
+
+        $idToken = $this->_getIdTokenOfCode($relyingParty,
+            $this->_authorize($relyingParty, query: ['max_age' => 3600]));
+        $this->assertSame($authTime, $idToken['claims']['auth_time']);
+
+        $this->_assertLoginPage($this->_authorize($relyingParty, query: ['max_age' => 60]));
+        $this->_assertSessionUnchanged($authTime);
+    }
+
     public function testWellKnownOpenIdConfiguration(): void
     {
         $response = SSO_Controller::publicGetWellKnownOpenIdConfiguration();
@@ -647,6 +698,7 @@ class SSO_PublicAPITest extends TestCase
         $config = json_decode((string)$response->getBody(), true);
 
         $this->assertContains('S256', $config['code_challenge_methods_supported']);
+        $this->assertSame(['login'], $config['prompt_values_supported']);
         $this->assertSame([SSO_Controller::OIDC_ACR_MFA], $config['acr_values_supported']);
         foreach (['sub', 'auth_time', 'amr', 'acr', 'email', 'email_verified'] as $claim) {
             $this->assertContains($claim, $config['claims_supported']);
@@ -667,6 +719,99 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
+     * the user has a PIN as second factor of the login area
+     */
+    protected function _prepPinLogin(): void
+    {
+        $this->_createAreaLockConfig();
+        $this->_originalTestUser->mfa_configs = new Tinebase_Record_RecordSet(Tinebase_Model_MFA_UserConfig::class, [[
+            Tinebase_Model_MFA_UserConfig::FLD_ID => 'userpin',
+            Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID => 'pin',
+            Tinebase_Model_MFA_UserConfig::FLD_CONFIG_CLASS => Tinebase_Model_MFA_PinUserConfig::class,
+            Tinebase_Model_MFA_UserConfig::FLD_CONFIG => new Tinebase_Model_MFA_PinUserConfig([
+                Tinebase_Model_MFA_PinUserConfig::FLD_PIN => '123456',
+            ]),
+        ]]);
+        $this->_originalTestUser = Tinebase_User::getInstance()->updateUser($this->_originalTestUser);
+    }
+
+    /**
+     * session of a login with password and PIN 5 minutes ago: its login area is unlocked
+     *
+     * @return int auth_time of the login
+     */
+    protected function _prepPinSession(): int
+    {
+        $this->_prepPinLogin();
+        Tinebase_AreaLock::getInstance()->forceUnlock(Tinebase_Model_AreaLockConfig::AREA_LOGIN);
+        $authTime = time() - 300;
+        Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} = [
+            'auth_time' => $authTime,
+            'amr' => ['pwd', 'pin'],
+            'mfa' => false,
+        ];
+        return $authTime;
+    }
+
+    protected function _assertSessionUnchanged(int $authTime): void
+    {
+        $this->assertSame($this->_originalTestUser->getId(), Tinebase_Core::getUser()?->getId(), 'user of the session');
+        $this->assertSame($authTime, Tinebase_Controller::getLoginContext()['auth_time'], 'login of the session');
+        $this->assertFalse(Tinebase_AreaLock::getInstance()->isLocked(Tinebase_Model_AreaLockConfig::AREA_LOGIN),
+            'the login area of the session must stay unlocked');
+    }
+
+    /**
+     * NOTE: the html of the login page needs the client build (see the tests of the group needsbuild, e.g.
+     *       testOAuthGetLoginMask) - without it the body is an error message, so only the answer itself is checked
+     */
+    protected function _assertLoginPage(\Psr\Http\Message\ResponseInterface $response): void
+    {
+        $this->assertSame(200, $response->getStatusCode(), 'login page expected');
+        $this->assertFalse($response->hasHeader('Location'), 'login page expected, not the redirect with the code');
+    }
+
+    protected function _assertLoginFailure(int $code, \Psr\Http\Message\ResponseInterface $response,
+                                           string $message): void
+    {
+        $body = (string)$response->getBody();
+        $this->assertSame($code, json_decode($body, true)['error']['data']['code'] ?? null, $message . ': ' . $body);
+    }
+
+    /**
+     * authorization request of the code flow (scope openid profile email) - with the login data as POST body (login of
+     * the SSO login page) or with the existing session
+     *
+     * @param bool $keepSession login data: the session keeps its user (re-login), else the login page of a new session
+     */
+    protected function _authorize(SSO_Model_RelyingParty $relyingParty, ?array $loginData = null, array $query = [],
+                                  bool $keepSession = false): \Psr\Http\Message\ResponseInterface
+    {
+        $query = array_merge([
+            'response_type' => 'code',
+            'scope' => 'openid profile email',
+            'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
+            'state' => 'af0ifjsldkj',
+            'nonce' => 'nonce',
+            'redirect_uri' => $relyingParty->{SSO_Model_RelyingParty::FLD_CONFIG}
+                ->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS}[0],
+        ], $query);
+        $request = (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala?' . http_build_query($query),
+            $loginData ? 'POST' : 'GET'))->withQueryParams($query);
+        if ($loginData) {
+            $request = $request->withParsedBody($loginData);
+            Tinebase_Auth::getInstance()->setBackend();
+            if (!$keepSession) {
+                Tinebase_Core::unsetUser();
+                unset(Tinebase_Session::getSessionNamespace()->currentAccount);
+            }
+        }
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class, $request);
+
+        return SSO_Controller::publicAuthorize();
+    }
+
+    /**
      * authorization code flow (scope openid profile email): authorization request - with the login data as POST body
      * (login of the SSO login page) or with the existing session -, then the token request
      *
@@ -674,27 +819,19 @@ class SSO_PublicAPITest extends TestCase
      */
     protected function _getIdTokenOfCodeFlow(SSO_Model_RelyingParty $relyingParty, ?array $loginData = null): array
     {
+        return $this->_getIdTokenOfCode($relyingParty, $this->_authorize($relyingParty, $loginData));
+    }
+
+    /**
+     * token request with the code of the answer of the authorization request
+     *
+     * @return array{header: array, claims: array} the ID token
+     */
+    protected function _getIdTokenOfCode(SSO_Model_RelyingParty $relyingParty,
+                                         \Psr\Http\Message\ResponseInterface $response): array
+    {
         $redirectUri = $relyingParty->{SSO_Model_RelyingParty::FLD_CONFIG}
             ->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS}[0];
-        $query = [
-            'response_type' => 'code',
-            'scope' => 'openid profile email',
-            'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
-            'state' => 'af0ifjsldkj',
-            'nonce' => 'nonce',
-            'redirect_uri' => $redirectUri,
-        ];
-        $request = (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala?' . http_build_query($query),
-            $loginData ? 'POST' : 'GET'))->withQueryParams($query);
-        if ($loginData) {
-            $request = $request->withParsedBody($loginData);
-            Tinebase_Auth::getInstance()->setBackend();
-            Tinebase_Core::unsetUser();
-            unset(Tinebase_Session::getSessionNamespace()->currentAccount);
-        }
-        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class, $request);
-
-        $response = SSO_Controller::publicAuthorize();
         $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
         $this->assertTrue((bool)preg_match('/code=([^&]+)/', $response->getHeader('Location')[0], $m),
             'no code in the redirect url');
