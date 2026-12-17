@@ -1161,6 +1161,14 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
         $refl = new ReflectionMethod(OnlyOfficeIntegrator_Frontend_Json::class, 'waitForTokenRequired');
         static::assertTrue($refl->invoke($this->_uit, null, $config['document']['key']));
 
+        // getEditorConfigForTempFileId() waits until the token wasn't seen for 30 s. The token was seen just now - move
+        // that 20 s back, so the test waits ~10 s instead of 30 s (it only checks that there was a wait of a few secs)
+        $db = Tinebase_Core::getDb();
+        $db->update(SQL_TABLE_PREFIX . OnlyOfficeIntegrator_Model_AccessToken::TABLE_NAME, [
+            OnlyOfficeIntegrator_Model_AccessToken::FLDS_LAST_SEEN => (string)Tinebase_DateTime::now()->subSecond(20),
+        ], $db->quoteInto($db->quoteIdentifier(OnlyOfficeIntegrator_Model_AccessToken::FLDS_KEY) . ' = ?',
+            $config['document']['key']));
+
         $httpTestClient = new Zend_Http_Client_Adapter_Test();
         $httpTestClient->setResponse(new Zend_Http_Response(200, [], '{"error":0}'));
         OnlyOfficeIntegrator_Controller::getInstance()->setCmdServiceClientAdapter($httpTestClient);
