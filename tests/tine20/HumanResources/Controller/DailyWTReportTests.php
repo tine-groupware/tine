@@ -128,7 +128,10 @@ class HumanResources_Controller_DailyWTReportTests extends HumanResources_TestCa
         HumanResources_Config::getInstance()->{Tinebase_Config::ENABLED_FEATURES}
             ->{HumanResources_Config::FEATURE_CALCULATE_DAILY_REPORTS} = true;
 
-        $this->_createBasicData();
+        // calculateAllReports() creates a daily report for every day from the start of the contract until today. With
+        // the fixed contract start of the other tests (2018-07-01) these were more than 3000 reports, and the test got
+        // slower every day. A contract from the first day of the last month covers two monthly reports.
+        $this->_createBasicData(null, Tinebase_DateTime::today()->modify('first day of last month'));
 
         $this->_createTimesheets();
 

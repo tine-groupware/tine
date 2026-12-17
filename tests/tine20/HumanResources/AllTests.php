@@ -44,6 +44,6 @@ class HumanResources_AllTests
 
     public static function estimatedRunTime()
     {
-        return 250;
+        return 140;
     }
 }
