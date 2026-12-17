@@ -62,7 +62,14 @@ Tine.Felamimail.Application = Ext.extend(Tine.Tinebase.Application, {
      * @type Number
      */
     updateInterval: null,
-    
+
+    /**
+     * @property lockedFolderRetryDelay delay (milliseconds) of the next mail check after the server answered that
+     *   another request updates the message cache of the folder (cache_status "updating"), doubled with each such answer
+     * @type Number
+     */
+    lockedFolderRetryDelay: null,
+
     /**
      * transaction id of current update message cache request
      * @type Number
@@ -468,9 +475,15 @@ Tine.Felamimail.Application = Ext.extend(Tine.Tinebase.Application, {
                     this.getFolderStore().updateFolder(folder);
                     
                     if (folder.get('cache_status') === 'updating') {
-                        Tine.log.debug('updating message cache for folder "' + folder.get('localname') + '" is in progress on the server (folder is locked)');
-                        return this.checkMailsDelayedTask.delay(this.updateInterval);
+                        // another request (e.g. of a second browser tab of the user) updates the message cache of the
+                        // folder: check again soon, it is done in seconds mostly - after the whole update interval, new
+                        // messages would show up minutes late (also after a refresh by the user)
+                        this.lockedFolderRetryDelay = Math.min((this.lockedFolderRetryDelay || 2500) * 2,
+                            this.updateInterval || 300000);
+                        Tine.log.debug('updating message cache for folder "' + folder.get('localname') + '" is in progress on the server (folder is locked) -> check again in ' + this.lockedFolderRetryDelay/1000 + ' seconds');
+                        return this.checkMailsDelayedTask.delay(this.lockedFolderRetryDelay);
                     }
+                    this.lockedFolderRetryDelay = null;
                     this.checkMailsDelayedTask.delay(0);
                 }
             });
