@@ -1100,6 +1100,15 @@ msgstr "Anzeigename - Firma/Organisation"
 msgid "Salutation Title Last Name (Company / Organisation)"
 msgstr ""
 
+msgid "Preferred Phone"
+msgstr "Bevorzugte Telefonnummer"
+
+msgid "Set as preferred Phone"
+msgstr "Als bevorzugte Telefonnummer setzen"
+
+msgid "Call"
+msgstr "Anrufen"
+
 #~ msgid "Internal Contacts"
 #~ msgstr "Interne Kontakte"
 

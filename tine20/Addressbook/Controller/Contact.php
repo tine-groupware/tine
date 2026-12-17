@@ -787,6 +787,32 @@ class Addressbook_Controller_Contact extends Tinebase_Controller_Record_Abstract
                 }
             }
         }
+        $this->_resolvePreferredPhone($_record);
+    }
+
+    /**
+     * a preferred phone field without number (removed, or no phone field): the next phone field with a number, else
+     * none
+     *
+     * @param Addressbook_Model_Contact $_record
+     */
+    protected function _resolvePreferredPhone(Addressbook_Model_Contact $_record): void
+    {
+        $preferred = $_record->preferred_phone;
+        if (empty($preferred)) {
+            return;
+        }
+        $telFields = array_keys(Addressbook_Model_Contact::getTelefoneFields());
+        if (empty($telFields) || (in_array($preferred, $telFields) && !empty($_record->{$preferred}))) {
+            return;
+        }
+        $_record->preferred_phone = null;
+        foreach ($telFields as $telField) {
+            if (!empty($_record->{$telField})) {
+                $_record->preferred_phone = $telField;
+                break;
+            }
+        }
     }
 
     /**

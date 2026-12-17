@@ -245,4 +245,46 @@ END:VCARD";
 
         $this->assertStringContainsString('Deutschland', $vcardOut);
     }
+
+    /**
+     * the preferred phone number (preferred_phone) is the number with TYPE=PREF - no other number has it
+     */
+    public function testConvertToVCardPreferredPhone()
+    {
+        $contact = $this->testConvertToTine20Model();
+        $contact->preferred_phone = 'tel_work';
+
+        $converter = Addressbook_Convert_Contact_VCard_Factory::factory(Addressbook_Convert_Contact_VCard_Factory::CLIENT_GENERIC);
+        $vcard = $converter->fromTine20Model($contact)->serialize();
+
+        $this->assertStringContainsString('TEL;TYPE=WORK,PREF:+49 BUSINESS', $vcard, $vcard);
+        $this->assertStringContainsString('TEL;TYPE=CELL,WORK:+49 MOBIL', $vcard, $vcard);
+        // NOTE: a number with the type PREF only (the field "Prefer" of older installations) isn't touched
+        $this->assertSame(1, substr_count($vcard, ',PREF'), $vcard);
+
+        $contact->preferred_phone = null;
+        $vcard = $converter->fromTine20Model($contact)->serialize();
+        $this->assertSame(0, substr_count($vcard, ',PREF'), 'no preferred phone number: ' . $vcard);
+    }
+
+    /**
+     * the number marked as preferred is the preferred phone number: TYPE=pref (vCard 3), PREF=1 (vCard 4)
+     */
+    public function testConvertToTine20ModelPreferredPhone()
+    {
+        $converter = Addressbook_Convert_Contact_VCard_Factory::factory(Addressbook_Convert_Contact_VCard_Factory::CLIENT_GENERIC);
+
+        $contact = $converter->toTine20Model("BEGIN:VCARD\r\nVERSION:3.0\r\nN:Phone;Preferred\r\nFN:Preferred Phone\r\n"
+            . "TEL;TYPE=WORK:+49 40 1111\r\nTEL;TYPE=CELL;TYPE=pref:+49 171 2222\r\nEND:VCARD\r\n");
+        $this->assertSame('+49 171 2222', $contact->tel_cell);
+        $this->assertSame('tel_cell', $contact->preferred_phone);
+
+        $contact = $converter->toTine20Model("BEGIN:VCARD\r\nVERSION:4.0\r\nN:Phone;Preferred\r\nFN:Preferred Phone\r\n"
+            . "TEL;TYPE=work;PREF=1:+49 40 1111\r\nTEL;TYPE=cell:+49 171 2222\r\nEND:VCARD\r\n");
+        $this->assertSame('tel_work', $contact->preferred_phone);
+
+        $contact = $converter->toTine20Model("BEGIN:VCARD\r\nVERSION:3.0\r\nN:Phone;Preferred\r\nFN:Preferred Phone\r\n"
+            . "TEL;TYPE=WORK:+49 40 1111\r\nEND:VCARD\r\n");
+        $this->assertEmpty($contact->preferred_phone, 'no number marked');
+    }
 }

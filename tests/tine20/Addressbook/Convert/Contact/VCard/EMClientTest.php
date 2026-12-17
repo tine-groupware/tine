@@ -128,6 +128,7 @@ class Addressbook_Convert_Contact_VCard_EMClientTest extends \PHPUnit\Framework\
         $this->assertStringContainsString('TEL;TYPE=FAX,WORK:+49 FAX', $vcard, $vcard);
         $this->assertStringContainsString('TEL;TYPE=HOME,VOICE:+49 PRIVAT', $vcard, $vcard);
         $this->assertStringContainsString('TEL;TYPE=OTHER:+49 MOBIL2', $vcard, $vcard);
-        $this->assertStringContainsString('TEL;TYPE=WORK,VOICE:+49 BUSINESS', $vcard, $vcard);
+        // the preferred number of the vCard (TYPE=PREF) stays the preferred one
+        $this->assertStringContainsString('TEL;TYPE=WORK,VOICE,PREF:+49 BUSINESS', $vcard, $vcard);
     }
 }

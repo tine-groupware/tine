@@ -137,6 +137,7 @@ class Addressbook_Convert_Contact_VCard_Sogo extends Addressbook_Convert_Contact
         $this->_fromTine20ModelAddBirthday($_record, $card);
         
         $this->_fromTine20ModelAddPhoto($_record, $card);
+        $this->_fromTine20ModelMarkPreferredPhone($_record, $card);
         
         $this->_fromTine20ModelAddGeoData($_record, $card);
         

@@ -228,6 +228,7 @@ class Addressbook_Convert_Contact_VCard_CalDAVSynchronizer extends Addressbook_C
         $this->_fromTine20ModelAddBirthday($_record, $card);
 
         $this->_fromTine20ModelAddPhoto($_record, $card);
+        $this->_fromTine20ModelMarkPreferredPhone($_record, $card);
 
         // CarDAVSynchronizer does not sync geo data
         //$this->_fromTine20ModelAddGeoData($_record, $card);

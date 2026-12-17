@@ -1082,3 +1082,12 @@ msgstr ""
 
 msgid "Salutation Title Last Name (Company / Organisation)"
 msgstr ""
+
+msgid "Preferred Phone"
+msgstr ""
+
+msgid "Set as preferred Phone"
+msgstr ""
+
+msgid "Call"
+msgstr ""

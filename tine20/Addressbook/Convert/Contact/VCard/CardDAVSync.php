@@ -198,6 +198,7 @@ class Addressbook_Convert_Contact_VCard_CardDAVSync extends Addressbook_Convert_
         $this->_fromTine20ModelAddBirthday($_record, $card);
         
         $this->_fromTine20ModelAddPhoto($_record, $card);
+        $this->_fromTine20ModelMarkPreferredPhone($_record, $card);
         
         $this->_fromTine20ModelAddGeoData($_record, $card);
         

@@ -98,6 +98,7 @@ class Addressbook_Convert_Contact_VCard_IOSTest extends \PHPUnit\Framework\TestC
         $this->assertEquals('+49 PRIVAT',              $contact->tel_home);
         $this->assertEquals('+49 PAGER',               $contact->tel_pager);
         $this->assertEquals('+49 BUSINESS',            $contact->tel_work);
+        $this->assertEquals('tel_cell',                $contact->preferred_phone, 'TEL;type=pref');
         $this->assertEquals('Team Leader',             $contact->title);
         $this->assertEquals('www.work.de',             $contact->url);
         $this->assertEquals('www.private.de',          $contact->url_home);
