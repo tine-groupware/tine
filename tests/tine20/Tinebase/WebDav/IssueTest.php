@@ -24,6 +24,12 @@ class Tinebase_WebDav_IssueTest extends TestCase
     {
         $this->_skipIfLDAPBackend('FIXME: auth has a problem with LDAP backend');
         parent::setUp();
+
+        // the tests set $_SERVER (e.g. CONTENT_LENGTH) for the WebDAV requests - later tests must not get it
+        $server = $_SERVER;
+        $this->_addCleanup(function () use ($server) {
+            $_SERVER = $server;
+        });
     }
 
     /**
