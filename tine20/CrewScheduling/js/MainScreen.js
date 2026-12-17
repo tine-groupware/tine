@@ -52,6 +52,10 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
      */
     periodPicker: null,
     /**
+     * @property {String} periodStateId the period chosen last (state of the user)
+     */
+    periodStateId: 'CrewScheduling-MainScreen-period',
+    /**
      * @property {Tine.Tinebase.data.RecordStore} eventStore
      */
     eventStore: null,
@@ -178,6 +182,9 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
         this.membersGrid.on('updateMemberCount', this.onUpdateMemberCount, this);
         this.membersGrid.getSelectionModel().on('selectionchange', this.onMemberGridSelectionChange, this, {buffer: 50});
         this.membersGrid.getColumnModel().on('configchange', this.onMemberGridSelectionChange, this, {buffer: 200});
+
+        // the period chosen last - before the first load
+        this.restorePeriodState();
 
         this.initialLoad = this.showLoadMask()
             .then(_.bind(me.loadCSRoles, me))
@@ -439,6 +446,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             .then(_.bind(me.showLoadMask, me))
             .then(_.bind(function() {
                 me.periodPicker.originalValue = me.periodPicker.getValue();
+                me.savePeriodState();
             }), me)
             .then(_.bind(me.loadRuntimeData, me))
             .then(_.bind(me.hideLoadMask, me))
@@ -466,6 +474,45 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             }
         })
 
+    },
+
+    /**
+     * shows the period chosen last (see savePeriodState)
+     */
+    restorePeriodState: function() {
+        const state = Ext.state.Manager.get(this.periodStateId);
+        if (! state?.from || ! state?.until) return;
+
+        const apply = () => {
+            this.periodPicker.suspendEvents();
+            this.periodPicker.setValue({ from: state.from, until: state.until }, state.range);
+            this.periodPicker.resumeEvents();
+            this.periodPicker.originalValue = this.periodPicker.getValue();
+        };
+        if (this.periodPicker.rendered) {
+            apply();
+        } else {
+            // NOTE: the value of the first load - the period picker shows it (with its range) when it is rendered,
+            //       without a change event (startValue)
+            const value = {
+                from: Date.parseDate(state.from, Date.patterns.ISO8601Long),
+                until: Date.parseDate(state.until, Date.patterns.ISO8601Long)
+            };
+            Object.assign(this.periodPicker, { value, startValue: value, startDate: value.from });
+            this.periodPicker.on('render', apply, this, { single: true });
+        }
+    },
+
+    /**
+     * remembers the period shown (restored in afterRender)
+     */
+    savePeriodState: function() {
+        const value = this.periodPicker.getValue();
+        Ext.state.Manager.set(this.periodStateId, {
+            range: this.periodPicker.range,
+            from: value.from.format(Date.patterns.ISO8601Long),
+            until: value.until.format(Date.patterns.ISO8601Long)
+        });
     },
 
     onButtonPolls: function() {
@@ -546,6 +593,15 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             this.periodPicker.setValue(Ext.ux.form.PeriodPicker.getCustomPeriod(from, until, false));
             this.periodPicker.resumeEvents();
             this.periodPicker.originalValue = this.periodPicker.getValue();
+            this.savePeriodState();
+
+            // only the column of the scheduling role of the poll (the column menu shows the others again)
+            const roleKey = _.get(poll, 'scheduling_role.key');
+            if (roleKey && this.csRolesStore.findExact('key', roleKey) >= 0) {
+                this.membersGrid.rolesVisible = [roleKey];
+                this.membersGrid.saveState();
+                this.membersGrid.configureColumns();
+            }
 
             // NOTE: filters like the event filter dialog creates them ("site is one of", "event type is one of")
             const oneOf = 'definedBy?condition=and&setOperator=oneOf';

@@ -645,3 +645,21 @@ msgstr ""
 
 msgid "See results"
 msgstr ""
+
+msgid "New Poll"
+msgstr ""
+
+msgid "Take the data of the crew scheduling for the new poll?"
+msgstr ""
+
+msgid "Take period ({ period }), sites and event types of the crew scheduling"
+msgstr ""
+
+msgid "Start an empty poll"
+msgstr ""
+
+msgid "Create Poll for Next Period"
+msgstr ""
+
+msgid "New poll like the selected one, for the period after it"
+msgstr ""
