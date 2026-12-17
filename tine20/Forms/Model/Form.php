@@ -132,6 +132,9 @@ class Forms_Model_Form extends Tinebase_Record_NewAbstract
                     self::REF_MODEL_FIELD           => self::FLD_OWNER_MODEL,
                     // the id of the owner record (the owner references its form with REF_ID_FIELD owner_id)
                     self::PERSISTENT                => Tinebase_Model_Converter_DynamicRecord::REFID,
+                    // the parent of the form as dependent record of its owner (the refId guard of Tinebase) - the
+                    // owner never changes, Forms_Controller_Form::_updateACLCheck() keeps it
+                    self::IS_PARENT                 => true,
                 ],
                 self::FILTER_DEFINITION         => [self::FILTER => Tinebase_Model_Filter_Id::class],
                 self::NULLABLE                  => true,
