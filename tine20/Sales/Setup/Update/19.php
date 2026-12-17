@@ -31,6 +31,8 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE013 = __CLASS__ . '::update013';
     protected const RELEASE019_UPDATE014 = __CLASS__ . '::update014';
     protected const RELEASE019_UPDATE015 = __CLASS__ . '::update015';
+    protected const RELEASE019_UPDATE016 = __CLASS__ . '::update016';
+    protected const RELEASE019_UPDATE017 = __CLASS__ . '::update017';
 
     static protected $_allUpdates = [
         self::PRIO_TINEBASE_STRUCTURE       => [
@@ -72,6 +74,10 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update015',
             ],
+            self::RELEASE019_UPDATE016          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update016',
+            ],
         ],
         self::PRIO_NORMAL_APP_UPDATE        => [
             self::RELEASE019_UPDATE000          => [
@@ -101,6 +107,10 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE012          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update012',
+            ],
+            self::RELEASE019_UPDATE017          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update017',
             ],
         ],
     ];
@@ -476,5 +486,100 @@ class Sales_Setup_Update_19 extends Setup_Update_Abstract
         }
 
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.15', self::RELEASE019_UPDATE015);
+    }
+
+    /**
+     * contracts: the number is a numberable (numbering range "Sales_Model_Contract number", created by the schema
+     * update with the defaults of the model: prefix "V-", zerofill 5)
+     */
+    public function update016(): void
+    {
+        Setup_SchemaTool::updateSchema([
+            Sales_Model_Contract::class,
+        ]);
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.16', self::RELEASE019_UPDATE016);
+    }
+
+    /**
+     * contracts: move the numbers from the old counter (sales_numbers) to the numbering range
+     *
+     * - the old settings become settings of the numbering range: "Contract Number Creation" = manually -> the
+     *   numbers are editable, "Contract Number Validation" = number (only possible with manual numbers) -> no prefix
+     * - the numbers of the existing (not deleted) contracts are taken into the numbering range: the next contract
+     *   gets the highest number + 1. Numbers that don't match the range (other prefix, no number) stay as they are
+     * - the old settings and the old counter are removed
+     */
+    public function update017(): void
+    {
+        $db = $this->_db;
+        $salesAppId = Tinebase_Application::getInstance()->getApplicationByName(Sales_Config::APP_NAME)->getId();
+        $configTable = SQL_TABLE_PREFIX . 'config';
+        $oldSettingsWhere = [
+            $db->quoteIdentifier('application_id') . ' = ?' => $salesAppId,
+            $db->quoteIdentifier('name') . ' IN (?)' => ['contractNumberGeneration', 'contractNumberValidation'],
+        ];
+        $select = $db->select()->from($configTable, ['name', 'value']);
+        foreach ($oldSettingsWhere as $cond => $value) {
+            $select->where($cond, $value);
+        }
+        $oldSettings = [];
+        foreach ($db->fetchAll($select) as $row) {
+            $oldSettings[$row['name']] = json_decode((string)$row['value'], true);
+        }
+
+        $fieldDef = null;
+        foreach (Sales_Model_Contract::getConfiguration()->getAutoincrementFields() as $autoincrementField) {
+            if ('number' === $autoincrementField['fieldName']) {
+                $fieldDef = $autoincrementField;
+            }
+        }
+        $numberableCfg = Tinebase_Numberable::getCreateUpdateNumberableConfig(
+            Sales_Model_Contract::class,
+            'number',
+            $fieldDef
+        );
+
+        if ('manual' === ($oldSettings['contractNumberGeneration'] ?? 'auto')) {
+            $numberableCfg->{Tinebase_Model_NumberableConfig::FLD_EDITABLE} = true;
+            if ('integer' === ($oldSettings['contractNumberValidation'] ?? 'string')) {
+                $numberableCfg->{Tinebase_Model_NumberableConfig::FLD_PREFIX} = '';
+                $numberableCfg->{Tinebase_Model_NumberableConfig::FLD_ZEROFILL} = 0;
+            }
+            $raii = new Tinebase_RAII(Tinebase_Controller_NumberableConfig::getInstance()->assertPublicUsage());
+            $numberableCfg = Tinebase_Controller_NumberableConfig::getInstance()->update($numberableCfg);
+            unset($raii);
+        }
+
+        Tinebase_Numberable::clearCache();
+        $contract = new Sales_Model_Contract([], true);
+        $numberable = Tinebase_Numberable::getNumberable($contract, Sales_Model_Contract::class, 'number', $fieldDef);
+        $select = $db->select()
+            ->from(SQL_TABLE_PREFIX . Sales_Model_Contract::TABLE_NAME, ['number'])
+            ->where($db->quoteIdentifier('is_deleted') . ' = 0');
+        $skipped = [];
+        foreach ($db->fetchCol($select) as $number) {
+            if ('' === (string)$number) {
+                continue;
+            }
+            try {
+                // INSERT IGNORE: a number used twice is taken once
+                $numberable->insert($number);
+            } catch (Tinebase_Exception_UnexpectedValue) {
+                $skipped[] = $number;
+            }
+        }
+        if ($skipped) {
+            $prefix = $numberableCfg->{Tinebase_Model_NumberableConfig::FLD_PREFIX};
+            Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' ' . count($skipped)
+                . ' contract numbers don\'t match the numbering range (prefix "' . $prefix
+                . '") and stay as they are: ' . implode(', ', array_slice($skipped, 0, 100)));
+        }
+
+        $db->delete($configTable, $oldSettingsWhere);
+        $db->delete(SQL_TABLE_PREFIX . 'sales_numbers', [
+            $db->quoteIdentifier('model') . ' = ?' => Sales_Model_Contract::class,
+        ]);
+
+        $this->addApplicationUpdate(Sales_Config::APP_NAME, '19.17', self::RELEASE019_UPDATE017);
     }
 }

@@ -42,9 +42,6 @@ abstract class Timetracker_AbstractTest extends TestCase
         $this->_deleteTimeSheets = array();
         $this->_deletePersistentFilters = array();
         $this->_json = new Timetracker_Frontend_Json();
-        
-        Sales_Controller_Contract::getInstance()->setNumberPrefix();
-        Sales_Controller_Contract::getInstance()->setNumberZerofill();
     }
 
     /**
