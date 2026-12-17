@@ -84,16 +84,37 @@ class Sales_Controller_Product extends Sales_Controller_NumberableAbstract
      */
     public function create(Tinebase_Record_Interface $_record, $_duplicateCheck = true)
     {
-        if (Sales_Config::getInstance()->get(Sales_Config::PRODUCT_NUMBER_GENERATION)
-            === Sales_Config::PRODUCT_NUMBER_GENERATION_AUTO)
-        {
-            $this->_addNextNumber($_record);
-        } else {
+        if (! $this->_isNumberGenerationAuto()) {
             $this->_checkNumberUniqueness($_record, false);
+            $this->_checkNumberType($_record);
         }
-        $this->_checkNumberType($_record);
-        
+
         return parent::create($_record, $_duplicateCheck);
+    }
+
+    /**
+     * adds the next number if configured auto
+     *
+     * the number is taken here, inside the transaction of the create: if the create fails, the increment of the
+     * number is rolled back - the number is not used up and there is no gap in the product numbers
+     *
+     * @param   Tinebase_Record_Interface $_record
+     * @return  void
+     */
+    protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
+    {
+        parent::_inspectBeforeCreate($_record);
+
+        if ($this->_isNumberGenerationAuto()) {
+            $this->_addNextNumber($_record);
+            $this->_checkNumberType($_record);
+        }
+    }
+
+    protected function _isNumberGenerationAuto(): bool
+    {
+        return Sales_Config::getInstance()->get(Sales_Config::PRODUCT_NUMBER_GENERATION)
+            === Sales_Config::PRODUCT_NUMBER_GENERATION_AUTO;
     }
     
     /**

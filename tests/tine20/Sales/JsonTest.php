@@ -93,6 +93,42 @@ class Sales_JsonTest extends Sales_Document_Abstract
     }
 
     /**
+     * a contract save that fails must not use up a contract number - else the contract numbers have gaps
+     */
+    public function testFailedContractCreateDoesNotUseUpNumber()
+    {
+        // the rollback of the failed create frees the number: it needs a real transaction, not the one of the test.
+        // commit the (still empty) test transaction and start a new one afterwards for the tearDown
+        Tinebase_TransactionManager::getInstance()->commitTransaction($this->_transactionId);
+
+        $numberBackend = new Sales_Backend_Number();
+        $numberBefore = $numberBackend->getCurrent(Sales_Model_Contract::class);
+
+        // a contract has max one customer
+        $contract = $this->_getContract('contract with two customers')->toArray();
+        foreach (['sclever', 'pwulf'] as $persona) {
+            $contract['relations'][] = [
+                'related_degree' => Tinebase_Model_Relation::DEGREE_SIBLING,
+                'related_model' => Addressbook_Model_Contact::class,
+                'related_backend' => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+                'related_id' => $this->_personas[$persona]->contact_id,
+                'type' => 'CUSTOMER',
+            ];
+        }
+        try {
+            $this->_instance->saveContract($contract);
+            self::fail('the contract with two customers must not be saved');
+        } catch (Tinebase_Exception_InvalidRelationConstraints) {
+        } finally {
+            $this->_transactionId = Tinebase_TransactionManager::getInstance()
+                ->startTransaction(Tinebase_Core::getDb());
+        }
+
+        self::assertEquals($numberBefore, $numberBackend->getCurrent(Sales_Model_Contract::class),
+            'the failed save used up a contract number');
+    }
+
+    /**
      * Tests multiple update with relations
      */
     public function testUpdateMultipleWithRelations()
@@ -539,6 +575,37 @@ class Sales_JsonTest extends Sales_Document_Abstract
         $this->testAddGetSearchDeleteProduct(false);
         Sales_Config::getInstance()->set(Sales_Config::PRODUCT_NUMBER_GENERATION,
             Sales_Config::PRODUCT_NUMBER_GENERATION_AUTO);
+    }
+
+    /**
+     * a product save that fails must not use up a product number - else the product numbers have gaps
+     */
+    public function testFailedProductCreateDoesNotUseUpNumber()
+    {
+        // the rollback of the failed create frees the number: it needs a real transaction, not the one of the test.
+        // commit the (still empty) test transaction and start a new one afterwards for the tearDown
+        Tinebase_TransactionManager::getInstance()->commitTransaction($this->_transactionId);
+
+        $numberBackend = new Sales_Backend_Number();
+        $numberBefore = $numberBackend->getCurrent(Sales_Model_Product::class);
+
+        // a sub product mapping needs a product
+        $product = $this->_getProduct()->toArray();
+        $product[Sales_Model_Product::FLD_SUBPRODUCTS] = [[
+            Sales_Model_SubProductMapping::FLD_SHORTCUT => 'shoo',
+            Sales_Model_SubProductMapping::FLD_QUANTITY => 1,
+        ]];
+        try {
+            $this->_instance->saveProduct($product);
+            self::fail('the product with an invalid sub product must not be saved');
+        } catch (Tinebase_Exception_Record_Validation) {
+        } finally {
+            $this->_transactionId = Tinebase_TransactionManager::getInstance()
+                ->startTransaction(Tinebase_Core::getDb());
+        }
+
+        self::assertEquals($numberBefore, $numberBackend->getCurrent(Sales_Model_Product::class),
+            'the failed save used up a product number');
     }
 
     /**
