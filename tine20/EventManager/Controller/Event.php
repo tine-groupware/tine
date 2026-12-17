@@ -801,9 +801,14 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
      */
     public function getPublicEvent(string $eventId, bool $allowDraft = false): EventManager_Model_Event
     {
-        $event = $this->get($eventId);
+        // the id comes from a link or the address of the page: e.g. a deleted event - no error of tine
+        try {
+            $event = $this->get($eventId);
+        } catch (Tinebase_Exception_NotFound $tenf) {
+            throw EventManager_Controller::userError($tenf);
+        }
         if (!$allowDraft && $event->getIdFromProperty(EventManager_Model_Event::FLD_STATUS) === '2') {
-            throw new Tinebase_Exception_NotFound('Event not found');
+            throw EventManager_Controller::userError(new Tinebase_Exception_NotFound('Event not found'));
         }
         return $event;
     }
