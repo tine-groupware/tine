@@ -80,7 +80,11 @@ class HumanResources_TestCase extends TestCase
     }
 
 
-    protected function _createBasicData($account = null)
+    /**
+     * @param string|null $account login name of the employee's account, default: the current user
+     * @param Tinebase_DateTime|string $contractStart start date of the employee's contract
+     */
+    protected function _createBasicData($account = null, $contractStart = '2018-07-01 00:00:00')
     {
         // create employee & contract
         $this->employee = $this->_getEmployee($account ?: Tinebase_Core::getUser()->accountLoginName);
@@ -89,7 +93,7 @@ class HumanResources_TestCase extends TestCase
         $contractController = HumanResources_Controller_Contract::getInstance();
         $employeeController = HumanResources_Controller_Employee::getInstance();
         $this->employee = $employeeController->create($this->employee, false);
-        $contract = $this->_getContract('2018-07-01 00:00:00');
+        $contract = $this->_getContract($contractStart);
         $contract->employee_id = $this->employee->getId();
         //  @todo add more contract properties ?
         $contract = $contractController->create($contract);
