@@ -1372,9 +1372,25 @@ Tine.Admin.UserEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             ref: '../../../../../contactRecordPicker',
             listeners: {
                 scope: scope,
+                // a contact is picked from the list (every pick runs a query) -> it's not the result of the contact
+                // dialog of the edit plugin (e.g. that dialog was cancelled)
+                beforequery: (qe) => {
+                    delete qe.combo.contactEditPending;
+                },
                 beforeselect: (combo, status, index) => {
                     const addressbookContainerCombo = scope.getForm().findField('container_id');
                     const selectedContainer = addressbookContainerCombo.selectedRecord;
+
+                    // the contact was edited via the edit plugin -> save the changes with the user
+                    const editPending = combo.contactEditPending;
+                    delete combo.contactEditPending;
+                    if (editPending && (editPending === status.id || !status.get('creation_time'))) {
+                        // the record from the contact dialog stays the selected record, a contact picked from the
+                        // list is a new record (without the mark)
+                        status.contactEditedLocally = true;
+                        scope.forceUpdateContact = true;
+                        return true;
+                    }
 
                     if (status.get('creation_time')) {
                         let msg = scope.app.i18n._('The selected contact will be updated') + ` : <br><br><b>${status.data.n_fileas}</b><br>`
@@ -1399,6 +1415,17 @@ Tine.Admin.UserEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
             },
             recordEditPluginConfig: {
                 editDialogMode: 'local',
+                onTriggerClick: async function () {
+                    const contact = this.field.selectedRecord;
+                    // the contact of the user is not resolved like in the addressbook (no groups, relations,
+                    // image url, ...) -> load an existing contact completely, the changes are saved with the user.
+                    // once edited here, the local copy has to be kept (it contains the changes)
+                    this.editDialogMode = contact && !contact.phantom && contact.id && !contact.contactEditedLocally
+                        ? 'load(remote):save(local)'
+                        : 'local';
+                    this.field.contactEditPending = contact?.id || true;
+                    return Object.getPrototypeOf(this).onTriggerClick.apply(this, arguments);
+                },
                 editDialogConfig: {
                     fixedFields: {
                         n_family: "###CURRENT###",
