@@ -168,8 +168,12 @@ test_phpunit() {
         cmd="${cmd} --group ${ARG_GROUP}"
     fi
 
-    mkdir -p ${CI_PROJECT_DIR}/coverage    
-    cmd="${cmd} --coverage-cobertura=${CI_PROJECT_DIR}/phpunit-coverage.xml --coverage-html=${CI_PROJECT_DIR}/coverage"
+    mkdir -p ${CI_PROJECT_DIR}/coverage
+    cmd="${cmd} --coverage-cobertura=${CI_PROJECT_DIR}/phpunit-coverage.xml"
+    # the html report takes ~15 s - only for the job that uploads it (php-unit-all-tests-source-sequential)
+    if [ "${ARG_COVERAGE_HTML}" == "true" ]; then
+        cmd="${cmd} --coverage-html=${CI_PROJECT_DIR}/coverage"
+    fi
 
     cmd="${cmd} ${ARG_TEST}";
 
