@@ -15,9 +15,13 @@ ARG DOCKER_HUB_PROXY=""
 
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:jammy AS php8.1
 ARG APT_MIRROR=""
+# PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
+# not needed - their packages are only installed for the PHP_IMAGE of the build
+ARG PHP_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/jammy.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
-RUN apt-mirror activate \
+RUN if [ "${PHP_IMAGE}" != "php8.1" ]; then echo "php8.1 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && apt-mirror activate \
  && apt-get update \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
@@ -56,9 +60,13 @@ RUN apt-mirror activate \
 
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.2
 ARG APT_MIRROR=""
+# PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
+# not needed - their packages are only installed for the PHP_IMAGE of the build
+ARG PHP_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
-RUN apt-mirror activate \
+RUN if [ "${PHP_IMAGE}" != "php8.2" ]; then echo "php8.2 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && apt-mirror activate \
  && apt-get update \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
@@ -97,9 +105,13 @@ RUN apt-mirror activate \
 
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.3
 ARG APT_MIRROR=""
+# PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
+# not needed - their packages are only installed for the PHP_IMAGE of the build
+ARG PHP_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
-RUN apt-mirror activate \
+RUN if [ "${PHP_IMAGE}" != "php8.3" ]; then echo "php8.3 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && apt-mirror activate \
  && apt-get update \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
@@ -222,8 +234,12 @@ CMD ["/usr/local/bin/entrypoint"]
 
 FROM ${BASE_IMAGE} AS test
 ARG APT_MIRROR=""
+# BUILD_TARGET (optional): the target of the build - the classic builder (DOCKER_BUILDKIT=0) builds all stages before
+# the target, also this one if no other stage needs it (e.g. for the target built)
+ARG BUILD_TARGET=""
 # todo: install coreutils and build-base
-RUN apt-mirror activate \
+RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "test" ]; then echo "test not needed for the target ${BUILD_TARGET}, skipped"; exit 0; fi \
+ && apt-mirror activate \
  && apt-get update \
  && apt-get install -y \
     rsync \
@@ -244,7 +260,11 @@ COPY etc/php/30_opcache.ini /etc/php/conf.d/30_opcache.ini
 
 FROM ${BASE_IMAGE} AS dev
 ARG APT_MIRROR=""
-RUN apt-mirror activate \
+# BUILD_TARGET (optional): the target of the build - the classic builder (DOCKER_BUILDKIT=0) builds all stages before
+# the target, also this one if no other stage needs it (e.g. for the target built)
+ARG BUILD_TARGET=""
+RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "dev" ]; then echo "dev not needed for the target ${BUILD_TARGET}, skipped"; exit 0; fi \
+ && apt-mirror activate \
  && apt-get update \
  && apt-get install -y \
     composer \
