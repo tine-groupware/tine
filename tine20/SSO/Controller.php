@@ -36,6 +36,11 @@ class SSO_Controller extends Tinebase_Controller_Event
     public const OIDC_AUTH_REQUEST_TYPE = 'oidc_auth';
     public const OIDC_AUTH_CLIENT_REQUEST_TYPE = 'oidc_auth_client';
 
+    /**
+     * acr (authentication context class reference) of ID tokens of logins with a second factor: REFEDS MFA profile
+     */
+    public const OIDC_ACR_MFA = 'https://refeds.org/profile/mfa';
+
     protected $_applicationName = SSO_Config::APP_NAME;
 
     protected static $_logoutHandlerRecursion = false;
@@ -313,6 +318,16 @@ class SSO_Controller extends Tinebase_Controller_Event
 
         $authRequest->setUser(new SSO_Facade_OAuth2_UserEntity($user));
         $authRequest->setAuthorizationApproved(true);
+        if (
+            $authRequest instanceof \Idaas\OpenID\RequestTypes\AuthenticationRequest
+            && null !== ($loginContext = Tinebase_Controller::getLoginContext())
+        ) {
+            // how the user logged in (amr / acr of the ID token): the token request has no session of the user, so it
+            // travels in the auth code
+            $authRequest->setSessionInformation((new \Idaas\OpenID\SessionInformation())
+                ->setAmr($loginContext['amr'] ?: null)
+                ->setAcr($loginContext['mfa'] ? self::OIDC_ACR_MFA : null));
+        }
         $response = $server->completeAuthorizationRequest($authRequest, new \Laminas\Diactoros\Response());
 
         if (Tinebase_Core::isRegistered(Tinebase_Core::USERCREDENTIALCACHE)) {
@@ -570,6 +585,10 @@ class SSO_Controller extends Tinebase_Controller_Event
             'id_token_signing_alg_values_supported' => [
                 'RS256',
             ],
+            'code_challenge_methods_supported' => ['S256', 'plain'],
+            'acr_values_supported' => [self::OIDC_ACR_MFA],
+            'claims_supported' => ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'azp', 'amr', 'acr',
+                'email', 'email_verified', 'name', 'given_name', 'family_name', 'preferred_username', 'groups'],
         ];
 
         $response->getBody()->write(json_encode($config));

@@ -42,8 +42,29 @@ class SSO_Facade_OpenIdConnect_AuthCodeGrant extends AuthCodeGrant
         $idToken = $result->getIdToken();
         $idToken->setIdentifier($accessToken->getIdentifier());
 
+        // Idaas\OpenID\SessionInformation::fromJSON() (v0.4.3pl1) drops amr - take it from the auth code
+        $authCodePayload = json_decode(
+            (string)$this->decrypt((string)$this->getRequestParameter('code', $request)),
+            true
+        );
+        $sessionInformation = json_decode((string)($authCodePayload['sessionInformation'] ?? ''), true);
+        if (!empty($sessionInformation['amr'])) {
+            $idToken->setAmr($sessionInformation['amr']);
+        }
+
+        $claims = $accessToken->getClaims();
+        // the email address also in the ID token, not only from the userinfo endpoint: relying parties link
+        // existing accounts by the (verified) email address
+        foreach ($accessToken->getScopes() as $scope) {
+            if ('email' === $scope->getIdentifier()) {
+                $claims[] = 'email';
+            }
+        }
+
         $userEntity = $this->userRepository->getUserByIdentifier($accessToken->getUserIdentifier());
-        foreach ($this->userRepository->getAttributes($userEntity, $accessToken->getClaims(), $accessToken->getScopes()) as $claim => $value) {
+        $attributes = $this->userRepository
+            ->getAttributes($userEntity, array_unique($claims), $accessToken->getScopes());
+        foreach ($attributes as $claim => $value) {
             $idToken->addExtra($claim, $value);
         }
 
