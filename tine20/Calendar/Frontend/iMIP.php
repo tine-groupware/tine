@@ -310,6 +310,18 @@ class Calendar_Frontend_iMIP
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
             . ' Checking REQUEST preconditions of iMIP ...');
 
+        if ($this->_isThisAndFuture($_event)) {
+            // the change applies to this and all following occurrences - this would need a split of the series that
+            // keeps the UID of the organizer. Applying it to this occurrence only would show the wrong times for the
+            // following ones without any notice
+            $_iMIP->addFailedPrecondition(
+                $_event->getRecurIdOrUid(),
+                Calendar_Model_iMIP::PRECONDITION_SUPPORTED,
+                'RECURRENCE-ID;RANGE=THISANDFUTURE is not supported'
+            );
+            return false;
+        }
+
         $existingEvent = $_iMIP->getExistingEvent($_event, _getDeleted: true);
         $ownAttender = Calendar_Model_Attender::getOwnAttender($existingEvent ? $existingEvent->attendee : $_event->attendee);
         if ($_status instanceof Calendar_Model_Attender && (!$ownAttender || $ownAttender->user_id !== $ownAttender->user_id)) {
@@ -478,6 +490,7 @@ class Calendar_Frontend_iMIP
                     $mergeIntoExistingSeries($_event);
                     $_event = Calendar_Controller_MSEventFacade::getInstance()->update($_event);
                     $collectExistingExceptions($_event);
+                    $this->_deleteExceptionsAfterSeriesEnd($_event);
                 } else {
                     // event is current
                     $_event = $existingEvent;
@@ -678,6 +691,16 @@ class Calendar_Frontend_iMIP
         $existingEvent = $_iMIP->getExistingEvent($_event, _getDeleted: true);
         $result = true;
 
+        if ($this->_isThisAndFuture($_event) && Calendar_Model_Event::STATUS_CANCELED !== $_event->status) {
+            // the organizer uninvites attendees from this and all following occurrences
+            $_iMIP->addFailedPrecondition(
+                $_event->getRecurIdOrUid(),
+                Calendar_Model_iMIP::PRECONDITION_SUPPORTED,
+                'RECURRENCE-ID;RANGE=THISANDFUTURE is only supported for cancelled occurrences'
+            );
+            return false;
+        }
+
         if ($existingEvent) {
             if (Calendar_Model_Event::STATUS_CANCELED === $_event->status) {
                 if ($existingEvent->is_deleted) {
@@ -717,6 +740,10 @@ class Calendar_Frontend_iMIP
 
         $sendNotifications = Calendar_Controller_Event::getInstance()->sendNotifications(FALSE);
         $notificationRaii = new Tinebase_RAII(fn() => Calendar_Controller_Event::getInstance()->sendNotifications($sendNotifications));
+        if ($this->_isThisAndFuture($_event) && $this->_cancelThisAndFuture($_iMIP, $_event)) {
+            unset($notificationRaii);
+            return;
+        }
         if (!$existingEvent) {
             // create a [to be] cancelled event
             if ($_event->isRecurException()) {
@@ -757,7 +784,103 @@ class Calendar_Frontend_iMIP
 
         unset($notificationRaii);
     }
-    
+
+    /**
+     * RECURRENCE-ID;RANGE=THISANDFUTURE (RFC 5545 3.2.13): the event applies to the occurrence and all following ones
+     */
+    protected function _isThisAndFuture(Calendar_Model_Event $_event): bool
+    {
+        $recurrenceId = $_event->xprops()[Calendar_Model_Event::XPROPS_IMIP_PROPERTIES]['RECURRENCE-ID'] ?? null;
+
+        return $_event->isRecurException() && is_string($recurrenceId) && preg_match(
+            '/^RECURRENCE-ID;([^:]*;)?RANGE=THISANDFUTURE[;:]/i',
+            preg_replace('/\r?\n[ \t]/', '', $recurrenceId)
+        );
+    }
+
+    /**
+     * CANCEL of this and all following occurrences of the series of an external organizer: the series ends before
+     * the occurrence - or is cancelled, if the occurrence is the first one
+     *
+     * @return bool false if there is no such series
+     */
+    protected function _cancelThisAndFuture(Calendar_Model_iMIP $_iMIP, Calendar_Model_Event $_event): bool
+    {
+        $baseEvent = clone $_event;
+        $baseEvent->recurid = null;
+        $existingBaseEvent = $_iMIP->getExistingEvent($baseEvent);
+        if (
+            null === $existingBaseEvent || empty($existingBaseEvent->rrule)
+            || ! $existingBaseEvent->hasExternalOrganizer()
+        ) {
+            return false;
+        }
+
+        $calCtrl = Calendar_Controller_Event::getInstance();
+        $series = $calCtrl->get($existingBaseEvent->getId());
+        $from = $_event->getOriginalDtStart();
+        // the user may only decline events in the invitation container, the organizer cancels them
+        $oldAclChecks = $calCtrl->doContainerACLChecks(false);
+        // the remaining occurrences don't change: the attendees don't need to answer again
+        $oldKeepAttenderStatus = $calCtrl->keepAttenderStatus(true);
+        try {
+            if ($from->isLater($series->dtstart)) {
+                $rrule = Calendar_Model_Rrule::getRruleFromString((string)$series->rrule);
+                $rrule->count = null;
+                $rrule->until = $from->getClone()->subSecond(1);
+                $series->rrule = (string)$rrule;
+                $this->_deleteExceptionsAfterSeriesEnd($calCtrl->update($series));
+            } elseif (Calendar_Model_Event::STATUS_CANCELED !== $series->status) {
+                $series->status = Calendar_Model_Event::STATUS_CANCELED;
+                $calCtrl->update($series);
+            }
+        } finally {
+            $calCtrl->keepAttenderStatus($oldKeepAttenderStatus);
+            $calCtrl->doContainerACLChecks($oldAclChecks);
+        }
+
+        return true;
+    }
+
+    /**
+     * deletes the exceptions of the series of an external organizer after the end of the series: the organizer
+     * shortened it (e.g. when splitting the series: the old one ends before the split, the new one has a new UID).
+     * The user may not delete events in the invitation container - the delete only declines them for the user, so the
+     * exceptions would stay as duplicates of the occurrences of the new series
+     */
+    protected function _deleteExceptionsAfterSeriesEnd(Calendar_Model_Event $_baseEvent): void
+    {
+        if (
+            $_baseEvent->isRecurException() || empty($_baseEvent->rrule) || ! $_baseEvent->rrule_until
+            || ! $_baseEvent->hasExternalOrganizer()
+        ) {
+            return;
+        }
+
+        $calCtrl = Calendar_Controller_Event::getInstance();
+        $toDelete = [];
+        /** @var Calendar_Model_Event $exception */
+        foreach ($calCtrl->getRecurExceptions($_baseEvent) as $exception) {
+            if ($exception->getOriginalDtStart()->isLater($_baseEvent->rrule_until)) {
+                $toDelete[] = $exception->getId();
+            }
+        }
+        if (empty($toDelete)) {
+            return;
+        }
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Deleting ' . count($toDelete)
+                . ' exceptions after the end of the series ' . $_baseEvent->uid);
+        }
+        $oldAclChecks = $calCtrl->doContainerACLChecks(false);
+        try {
+            $calCtrl->delete($toDelete);
+        } finally {
+            $calCtrl->doContainerACLChecks($oldAclChecks);
+        }
+    }
+
     /**
     * refresh precondition
     *
