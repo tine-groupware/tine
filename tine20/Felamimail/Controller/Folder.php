@@ -123,16 +123,11 @@ class Felamimail_Controller_Folder extends Tinebase_Controller_Abstract implemen
 
         Felamimail_Controller_Account::getInstance()->checkAccountAcl($filterValues['account_id']);
         
-        // get folders from db
-        $filter = new Felamimail_Model_FolderFilter(array(
-            array('field' => 'parent',      'operator' => 'equals', 'value' => $filterValues['globalname']),
-            array('field' => 'account_id',  'operator' => 'equals', 'value' => $filterValues['account_id'])
-        ));
-        $result = $this->_backend->search($filter);
-        if (count($result) == 0) {
-            // try to get folders from imap server
-            $result = $this->_cacheController->update($filterValues['account_id'], $filterValues['globalname']);
-        }
+        // get folders from db (from the imap server if the level is not in the cache yet)
+        $result = $this->_cacheController->getFolders(
+            $filterValues['account_id'],
+            (string) $filterValues['globalname']
+        );
         
         $this->_lastSearchCount[Tinebase_Core::getUser()->getId()][$filterValues['account_id']] = count($result);
         

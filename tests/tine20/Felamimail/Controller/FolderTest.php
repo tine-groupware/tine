@@ -97,6 +97,127 @@ class Felamimail_Controller_FolderTest extends \PHPUnit\Framework\TestCase
     }
     
     /**
+     * the cache update of a folder level waits while another process updates the same level - before, both created
+     * the folders missing in the cache and removed the ones of the other process afterwards: the INBOX could be missing
+     * in the cache then (e.g. after the first folder requests of two clients of the user at the same time)
+     */
+    public function testCacheUpdateWaitsForAnotherProcess()
+    {
+        Felamimail_Controller_Cache_Folder::getInstance()->clear($this->_account);
+
+        $otherProcessLock = $this->_lockRootLevelByAnotherProcess();
+        $cacheController = $this->_getCacheControllerWaitingForAnotherProcess(function () use ($otherProcessLock) {
+            $otherProcessLock->release();
+        });
+        try {
+            $result = $cacheController->update($this->_account);
+        } finally {
+            if ($otherProcessLock->isLocked()) {
+                $otherProcessLock->release();
+            }
+        }
+
+        $this->assertGreaterThan(0, $cacheController->waited, 'the update did not wait for the other process');
+        $this->assertContains('INBOX', $result->globalname);
+        $cachedFolders = $this->_getCachedRootFolders();
+        $imapFolders = $result->globalname;
+        sort($imapFolders);
+        $this->assertSame($imapFolders, $cachedFolders, 'each folder of the root level once in the cache');
+
+        // the update released its lock
+        $this->assertTrue($otherProcessLock->tryAcquire(0), 'the update did not release its lock');
+        $otherProcessLock->release();
+    }
+
+    /**
+     * the folders of a level are read after the update of another process that fills the level at the moment - before,
+     * the result missed the folders the other process didn't add yet (e.g. the INBOX) and the client never asked again
+     */
+    public function testGetFoldersWaitsForTheUpdateOfAnotherProcess()
+    {
+        // another process fills the root level at the moment: the INBOX is not in the cache yet
+        Felamimail_Controller_Cache_Folder::getInstance()->clear($this->_account);
+        Felamimail_Controller_Cache_Folder::getInstance()->update($this->_account);
+        (new Felamimail_Backend_Folder())->delete(
+            $this->_controller->getByBackendAndGlobalName($this->_account->getId(), 'INBOX')->getId()
+        );
+        $this->assertNotContains('INBOX', $this->_getCachedRootFolders());
+
+        $otherProcessLock = $this->_lockRootLevelByAnotherProcess();
+        $cacheController = $this->_getCacheControllerWaitingForAnotherProcess(function () use ($otherProcessLock) {
+            // the other process adds the INBOX and finishes
+            $otherProcessLock->release();
+            Felamimail_Controller_Cache_Folder::getInstance()->update($this->_account);
+        });
+        try {
+            $result = $cacheController->getFolders($this->_account->getId());
+        } finally {
+            if ($otherProcessLock->isLocked()) {
+                $otherProcessLock->release();
+            }
+        }
+
+        $this->assertGreaterThan(0, $cacheController->waited, 'the folders were read during the update');
+        $this->assertContains('INBOX', $result->globalname);
+    }
+
+    /**
+     * the lock of the cache update of the root level, held by "another process": a second lock object with its id
+     *
+     * @return Tinebase_Lock_Mysql
+     */
+    protected function _lockRootLevelByAnotherProcess(): Tinebase_Lock_Mysql
+    {
+        $lockId = Felamimail_Controller_Cache_Folder::getUpdateLockId($this->_account->getId(), '')
+            . '::' . Tinebase_Core::getTinebaseId();
+        $lock = new Tinebase_Lock_Mysql(Tinebase_Lock::preFixId($lockId));
+        $this->assertTrue($lock->tryAcquire(0), 'could not acquire the lock of the root level');
+
+        return $lock;
+    }
+
+    /**
+     * a folder cache controller whose first wait for the lock of another process runs $otherProcess - it has to release
+     * the lock of the other process (counts the waits in the property "waited")
+     *
+     * @param Closure $otherProcess
+     * @return Felamimail_Controller_Cache_Folder
+     */
+    protected function _getCacheControllerWaitingForAnotherProcess(
+        Closure $otherProcess
+    ): Felamimail_Controller_Cache_Folder {
+        return new class ($otherProcess) extends Felamimail_Controller_Cache_Folder {
+            public int $waited = 0;
+
+            public function __construct(protected Closure $_otherProcess)
+            {
+                $this->_backend = new Felamimail_Backend_Folder();
+            }
+
+            protected function _waitForUpdateLock(): void
+            {
+                if (0 === $this->waited++) {
+                    ($this->_otherProcess)();
+                }
+            }
+        };
+    }
+
+    /**
+     * @return array the sorted global names of the cached folders of the root level
+     */
+    protected function _getCachedRootFolders(): array
+    {
+        $folders = (new Felamimail_Backend_Folder())->search(new Felamimail_Model_FolderFilter([
+            ['field' => 'account_id', 'operator' => 'equals', 'value' => $this->_account->getId()],
+            ['field' => 'parent', 'operator' => 'equals', 'value' => ''],
+        ]))->globalname;
+        sort($folders);
+
+        return $folders;
+    }
+
+    /**
      * returns inbox
      * 
      * @return Felamimail_Model_Folder
