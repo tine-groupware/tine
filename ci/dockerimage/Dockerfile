@@ -20,8 +20,8 @@ ARG DOCKER_HUB_PROXY=""
 # os-base stages: begin
 # The PHP stages and the stage os-base install the OS packages of all images - nothing from the repo but apt-mirror and
 # the sources lists. The CI builds the os-base image once and the other builds use it (job docker_build_os_base,
-# ci/gitlab-ci/lib/scripts/docker_os_base.sh): its tag has a hash of the lines between the "os-base stages" markers and
-# of these files. With --build-arg OS_BASE_IMAGE=<that image>, these stages skip their RUNs (the classic builder
+# ci/gitlab-ci/lib/scripts/docker_os_base.sh): its tag has a hash of the PHP stage of the image, the stage os-base and
+# the files they copy. With --build-arg OS_BASE_IMAGE=<that image>, these stages skip their RUNs (the classic builder
 # DOCKER_BUILDKIT=0 builds all stages before the target).
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.2
 ARG APT_MIRROR=""
