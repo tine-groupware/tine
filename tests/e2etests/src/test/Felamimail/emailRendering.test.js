@@ -5,8 +5,10 @@ let subject
 
 beforeAll(async () => {
   await lib.getBrowser('E-Mail')
-  await page.waitForSelector('a span',{text: "Posteingang"})
-  await expect(page).toClick('a span',{text: "Posteingang"})
+  // the folders of the account come from the mail server after the app is opened - the inbox may take longer than
+  // the default timeout of expect-puppeteer (e.g. the first mail access of a pipeline). NOTE: page.waitForSelector has
+  // no text option - it matched any folder, not the inbox
+  await expect(page).toClick('.t-app-felamimail .x-tree-node a span', {text: 'Posteingang', timeout: 20000})
   await page.waitForTimeout(2000)
 })
 
@@ -27,9 +29,10 @@ describe('test email rendering', () => {
         await page.waitForSelector('button.vue-button.ok-button', {timeout: 2000})
         await expect(page.toClick('button.vue-button.ok-button'))
       } catch (e) {}
-      await page.waitForSelector('.x-grid3-col-subject', {text: 'Test '+i})
+      await waitForMessageInGrid('Test ' + i)
     }
-  })
+    // up to 3 mail checks of 10 s per message (waitForMessageInGrid) - more than the default test timeout
+  }, 180000)
 
   for (let i=1; i<=4; i++) {
     test('light/dark mode email '+i, async () => {
@@ -47,13 +50,11 @@ describe('test email rendering', () => {
   test('delete emails', async  () => {
     for (let i=1; i<=4; i++) {
       let title = 'Test ' + i
-      await page.waitForSelector('.x-grid3-col-subject', {text: title})
-      expect(page).toClick('.x-grid3-col-subject', {text: title})
+      await clickMessageInGrid(title)
 
       await waitForLoadmask(page)
 
-      await page.waitForSelector('.x-btn-text', {text: 'Löschen'})
-      await expect(page).toClick('.x-btn-text', {text: 'Löschen'});
+      await expect(page).toClick('.t-app-felamimail .x-btn-text', {text: 'Löschen', timeout: 10000});
 
       await waitForLoadmask(page)
     }
@@ -64,9 +65,46 @@ afterAll(async () => {
   browser.close()
 });
 
+/**
+ * Waits until the grid shows the message with the given subject. If it doesn't, the refresh button checks the mails
+ * again.
+ *
+ * The import reloads the grid only if the mail check after it finds the new message. The other test files run at the
+ * same time with the same user, and their browsers check the mails of the same INBOX in the background. If one of them
+ * updates the message cache of the INBOX at that moment, the INBOX is locked: the mail check after the import returns
+ * without the new message (the INBOX comes back with cache_status "updating"), and the next check is only after the
+ * update interval of the user (5 minutes).
+ */
+async function waitForMessageInGrid (subject) {
+  const maxChecks = 3
+  for (let check = 1; ; check++) {
+    try {
+      await page.waitForFunction(
+        (text) => Array.from(document.querySelectorAll('.t-app-felamimail .x-grid3-col-subject'))
+          .some((el) => el.textContent.replace(/\s+/g, ' ').trim() === text),
+        {timeout: 10000},
+        subject
+      )
+      return
+    } catch (e) {
+      if (check === maxChecks) {
+        throw new Error(`message "${subject}" is not in the grid after ${maxChecks} mail checks: ${e.message}`)
+      }
+    }
+    await expect(page).toClick('.t-app-felamimail .x-btn-image.x-tbar-loading')
+  }
+}
+
+/**
+ * clicks the message with the given subject in the grid - after deleting a message the grid reloads, so the click waits
+ * for the message (the clicks of the test weren't awaited before)
+ */
+async function clickMessageInGrid (subject) {
+  await expect(page).toClick('.t-app-felamimail .x-grid3-col-subject', {text: subject, timeout: 10000})
+}
+
 async function openEmailPreview (title){
-  await page.waitForSelector('.x-grid3-col-subject', {text: title})
-  expect(page).toClick('.x-grid3-col-subject', {text: title})
+  await clickMessageInGrid(title)
 
   await waitForLoadmask(page)
 
@@ -75,8 +113,7 @@ async function openEmailPreview (title){
 }
 
 async function openEmailResponse (title, filename){
-  await page.waitForSelector('.x-grid3-col-subject', {text: title})
-  expect(page).toClick('.x-grid3-col-subject', {text: title})
+  await clickMessageInGrid(title)
   let newPage = await lib.getEditDialog('Antworten')
 
   await waitForLoadmask(newPage)
