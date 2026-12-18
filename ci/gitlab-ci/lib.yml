@@ -258,15 +258,37 @@
       # lib/scripts/docker_os_base.sh
       # os-base image: the PHP stage of PHP_VERSION and the OS packages of all images (stages php8.x and os-base of
       # ci/dockerimage/Dockerfile, between the "os-base stages" markers). It needs nothing from the repo but these stages and
-      # the files they copy, so it is built once and used by the test and built images of all branches with the same
-      # stages. Its tag contains a hash of these inputs: a change of them (e.g. in an MR) gives another image.
+      # the files they copy, so it is built once and used by the test and built images of all branches with the same stage
+      # of that PHP version and the same stage os-base. Its tag contains a hash of these inputs: a change of them (e.g. in an
+      # MR) gives another image.
       
-      # hash of the inputs of the os-base image
+      # the inputs of the os-base image of PHP_VERSION: the stages php${PHP_VERSION} and os-base of the Dockerfile (up to the
+      # "os-base stages: end" marker, without empty lines) and the files of the repo they copy. The other PHP stages are no
+      # input: branches with other PHP versions (e.g. 2026.11 with php8.2, main without) share the images of the PHP
+      # versions whose stages are the same.
+      docker_os_base_inputs() {
+          local stages
+          stages=$(awk -v php="php${PHP_VERSION}" '
+              /^# os-base stages: end/ { exit }
+              /^FROM / { in_stage = ($(NF - 1) == "AS" && ($NF == php || $NF == "os-base")) }
+              in_stage && $0 != ""' ./ci/dockerimage/Dockerfile)
+          if ! printf '%s\n' "${stages}" | grep -q "^FROM .* AS php${PHP_VERSION}\$"; then
+              echo "docker_os_base_inputs: no stage php${PHP_VERSION} in ci/dockerimage/Dockerfile" >&2
+              return 1
+          fi
+          printf '%s\n' "${stages}"
+          # the files of the repo the stages copy (COPY without --from)
+          local file
+          for file in $(printf '%s\n' "${stages}" | awk '$1 == "COPY" && $2 !~ /^--/ { print $2 }'); do
+              cat "./${file}" || return 1
+          done
+      }
+      
+      # hash of the inputs of the os-base image of PHP_VERSION
       docker_os_base_hash() {
-          {
-              sed -n '/^# os-base stages: begin/,/^# os-base stages: end/p' ./ci/dockerimage/Dockerfile
-              cat ./ci/dockerimage/scripts/apt-mirror ./ci/dockerimage/sources.list.d/*
-          } | sha256sum | cut -c1-16
+          local inputs
+          inputs=$(docker_os_base_inputs) || return 1
+          printf '%s\n' "${inputs}" | sha256sum | cut -c1-16
       }
       
       # name of the os-base image of PHP_VERSION and the current inputs
@@ -2033,15 +2055,37 @@
         # lib/scripts/docker_os_base.sh
         # os-base image: the PHP stage of PHP_VERSION and the OS packages of all images (stages php8.x and os-base of
         # ci/dockerimage/Dockerfile, between the "os-base stages" markers). It needs nothing from the repo but these stages and
-        # the files they copy, so it is built once and used by the test and built images of all branches with the same
-        # stages. Its tag contains a hash of these inputs: a change of them (e.g. in an MR) gives another image.
+        # the files they copy, so it is built once and used by the test and built images of all branches with the same stage
+        # of that PHP version and the same stage os-base. Its tag contains a hash of these inputs: a change of them (e.g. in an
+        # MR) gives another image.
         
-        # hash of the inputs of the os-base image
+        # the inputs of the os-base image of PHP_VERSION: the stages php${PHP_VERSION} and os-base of the Dockerfile (up to the
+        # "os-base stages: end" marker, without empty lines) and the files of the repo they copy. The other PHP stages are no
+        # input: branches with other PHP versions (e.g. 2026.11 with php8.2, main without) share the images of the PHP
+        # versions whose stages are the same.
+        docker_os_base_inputs() {
+            local stages
+            stages=$(awk -v php="php${PHP_VERSION}" '
+                /^# os-base stages: end/ { exit }
+                /^FROM / { in_stage = ($(NF - 1) == "AS" && ($NF == php || $NF == "os-base")) }
+                in_stage && $0 != ""' ./ci/dockerimage/Dockerfile)
+            if ! printf '%s\n' "${stages}" | grep -q "^FROM .* AS php${PHP_VERSION}\$"; then
+                echo "docker_os_base_inputs: no stage php${PHP_VERSION} in ci/dockerimage/Dockerfile" >&2
+                return 1
+            fi
+            printf '%s\n' "${stages}"
+            # the files of the repo the stages copy (COPY without --from)
+            local file
+            for file in $(printf '%s\n' "${stages}" | awk '$1 == "COPY" && $2 !~ /^--/ { print $2 }'); do
+                cat "./${file}" || return 1
+            done
+        }
+        
+        # hash of the inputs of the os-base image of PHP_VERSION
         docker_os_base_hash() {
-            {
-                sed -n '/^# os-base stages: begin/,/^# os-base stages: end/p' ./ci/dockerimage/Dockerfile
-                cat ./ci/dockerimage/scripts/apt-mirror ./ci/dockerimage/sources.list.d/*
-            } | sha256sum | cut -c1-16
+            local inputs
+            inputs=$(docker_os_base_inputs) || return 1
+            printf '%s\n' "${inputs}" | sha256sum | cut -c1-16
         }
         
         # name of the os-base image of PHP_VERSION and the current inputs
@@ -3800,15 +3844,37 @@
         # lib/scripts/docker_os_base.sh
         # os-base image: the PHP stage of PHP_VERSION and the OS packages of all images (stages php8.x and os-base of
         # ci/dockerimage/Dockerfile, between the "os-base stages" markers). It needs nothing from the repo but these stages and
-        # the files they copy, so it is built once and used by the test and built images of all branches with the same
-        # stages. Its tag contains a hash of these inputs: a change of them (e.g. in an MR) gives another image.
+        # the files they copy, so it is built once and used by the test and built images of all branches with the same stage
+        # of that PHP version and the same stage os-base. Its tag contains a hash of these inputs: a change of them (e.g. in an
+        # MR) gives another image.
         
-        # hash of the inputs of the os-base image
+        # the inputs of the os-base image of PHP_VERSION: the stages php${PHP_VERSION} and os-base of the Dockerfile (up to the
+        # "os-base stages: end" marker, without empty lines) and the files of the repo they copy. The other PHP stages are no
+        # input: branches with other PHP versions (e.g. 2026.11 with php8.2, main without) share the images of the PHP
+        # versions whose stages are the same.
+        docker_os_base_inputs() {
+            local stages
+            stages=$(awk -v php="php${PHP_VERSION}" '
+                /^# os-base stages: end/ { exit }
+                /^FROM / { in_stage = ($(NF - 1) == "AS" && ($NF == php || $NF == "os-base")) }
+                in_stage && $0 != ""' ./ci/dockerimage/Dockerfile)
+            if ! printf '%s\n' "${stages}" | grep -q "^FROM .* AS php${PHP_VERSION}\$"; then
+                echo "docker_os_base_inputs: no stage php${PHP_VERSION} in ci/dockerimage/Dockerfile" >&2
+                return 1
+            fi
+            printf '%s\n' "${stages}"
+            # the files of the repo the stages copy (COPY without --from)
+            local file
+            for file in $(printf '%s\n' "${stages}" | awk '$1 == "COPY" && $2 !~ /^--/ { print $2 }'); do
+                cat "./${file}" || return 1
+            done
+        }
+        
+        # hash of the inputs of the os-base image of PHP_VERSION
         docker_os_base_hash() {
-            {
-                sed -n '/^# os-base stages: begin/,/^# os-base stages: end/p' ./ci/dockerimage/Dockerfile
-                cat ./ci/dockerimage/scripts/apt-mirror ./ci/dockerimage/sources.list.d/*
-            } | sha256sum | cut -c1-16
+            local inputs
+            inputs=$(docker_os_base_inputs) || return 1
+            printf '%s\n' "${inputs}" | sha256sum | cut -c1-16
         }
         
         # name of the os-base image of PHP_VERSION and the current inputs
@@ -5606,15 +5672,37 @@
         # lib/scripts/docker_os_base.sh
         # os-base image: the PHP stage of PHP_VERSION and the OS packages of all images (stages php8.x and os-base of
         # ci/dockerimage/Dockerfile, between the "os-base stages" markers). It needs nothing from the repo but these stages and
-        # the files they copy, so it is built once and used by the test and built images of all branches with the same
-        # stages. Its tag contains a hash of these inputs: a change of them (e.g. in an MR) gives another image.
+        # the files they copy, so it is built once and used by the test and built images of all branches with the same stage
+        # of that PHP version and the same stage os-base. Its tag contains a hash of these inputs: a change of them (e.g. in an
+        # MR) gives another image.
         
-        # hash of the inputs of the os-base image
+        # the inputs of the os-base image of PHP_VERSION: the stages php${PHP_VERSION} and os-base of the Dockerfile (up to the
+        # "os-base stages: end" marker, without empty lines) and the files of the repo they copy. The other PHP stages are no
+        # input: branches with other PHP versions (e.g. 2026.11 with php8.2, main without) share the images of the PHP
+        # versions whose stages are the same.
+        docker_os_base_inputs() {
+            local stages
+            stages=$(awk -v php="php${PHP_VERSION}" '
+                /^# os-base stages: end/ { exit }
+                /^FROM / { in_stage = ($(NF - 1) == "AS" && ($NF == php || $NF == "os-base")) }
+                in_stage && $0 != ""' ./ci/dockerimage/Dockerfile)
+            if ! printf '%s\n' "${stages}" | grep -q "^FROM .* AS php${PHP_VERSION}\$"; then
+                echo "docker_os_base_inputs: no stage php${PHP_VERSION} in ci/dockerimage/Dockerfile" >&2
+                return 1
+            fi
+            printf '%s\n' "${stages}"
+            # the files of the repo the stages copy (COPY without --from)
+            local file
+            for file in $(printf '%s\n' "${stages}" | awk '$1 == "COPY" && $2 !~ /^--/ { print $2 }'); do
+                cat "./${file}" || return 1
+            done
+        }
+        
+        # hash of the inputs of the os-base image of PHP_VERSION
         docker_os_base_hash() {
-            {
-                sed -n '/^# os-base stages: begin/,/^# os-base stages: end/p' ./ci/dockerimage/Dockerfile
-                cat ./ci/dockerimage/scripts/apt-mirror ./ci/dockerimage/sources.list.d/*
-            } | sha256sum | cut -c1-16
+            local inputs
+            inputs=$(docker_os_base_inputs) || return 1
+            printf '%s\n' "${inputs}" | sha256sum | cut -c1-16
         }
         
         # name of the os-base image of PHP_VERSION and the current inputs
