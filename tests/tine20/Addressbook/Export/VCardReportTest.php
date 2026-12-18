@@ -14,7 +14,46 @@
  */
 class Addressbook_Export_VCardReportTest extends Calendar_TestCase
 {
+    protected const EXPORT_FOLDER = '/Filemanager/folders/shared/unittestexport';
+
     protected $_testContainer = null;
+
+    public function tearDown(): void
+    {
+        $this->_deleteCommittedTestData();
+
+        parent::tearDown();
+    }
+
+    /**
+     * the test commits its data (_testNeedsTransaction()), so the rollback of the tearDown doesn't remove it: purge the
+     * contacts of the test address book, delete the address book and the export folder. Otherwise they stay for all
+     * later tests of the PHPUnit process - e.g. Calendar_TestCase::tearDown() purges the containers marked as deleted
+     * and fails on the foreign key of the contacts if something marks this address book as deleted
+     */
+    protected function _deleteCommittedTestData(): void
+    {
+        if (null !== $this->_testContainer) {
+            $contactController = Addressbook_Controller_Contact::getInstance();
+            $contactIds = $contactController->search(new Addressbook_Model_ContactFilter([
+                ['field' => 'container_id', 'operator' => 'equals', 'value' => $this->_testContainer->getId()],
+            ]), null, false, true);
+            $oldPurgeRecords = $contactController->purgeRecords(true);
+            try {
+                $contactController->delete($contactIds);
+            } finally {
+                $contactController->purgeRecords($oldPurgeRecords);
+            }
+            // marks the address book as deleted - Calendar_TestCase::tearDown() purges it
+            Tinebase_Container::getInstance()->deleteContainer($this->_testContainer, true);
+            $this->_testContainer = null;
+        }
+
+        $fileSystem = Tinebase_FileSystem::getInstance();
+        if ($fileSystem->isDir(self::EXPORT_FOLDER)) {
+            $fileSystem->rmdir(self::EXPORT_FOLDER, true);
+        }
+    }
 
     public function testExportContainerToFilemanager()
     {
@@ -31,7 +70,7 @@ class Addressbook_Export_VCardReportTest extends Calendar_TestCase
 
         // export container to filemanager path
         $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('adb_default_vcard_report');
-        Tinebase_FileSystem::getInstance()->mkdir('/Filemanager/folders/shared/unittestexport');
+        Tinebase_FileSystem::getInstance()->mkdir(self::EXPORT_FOLDER);
         $fileLocation = new Tinebase_Model_Tree_FileLocation([
             Tinebase_Model_Tree_FileLocation::FLD_TYPE      => Tinebase_Model_Tree_FileLocation::TYPE_FM_NODE,
             Tinebase_Model_Tree_FileLocation::FLD_FM_PATH   => '/shared/unittestexport/',
