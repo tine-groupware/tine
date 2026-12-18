@@ -571,12 +571,22 @@ const helpers = {
      * "height": 720}, "mobile": {"width": 393, "height": 852}}) takes each of them in these sizes too, into
      * screenshots/<name>/... (e.g. screenshots/mobile/Adressbuch/1_adressbuch_light.png): the page gets the size of the
      * screenshot, then its size of before again - one run of the tests for the screenshots of all sizes.
+     * A screenshot of a part of the page (clip, clipTo) or with an open menu / list / tooltip is taken in the current
+     * size only (see below), and copied into the folders of the other sizes: the manual has a picture in each size.
      *
      * @param {puppeteer.Page} page
-     * @param options - The options for taking the screenshot, including the path where the screenshot should be saved.
+     * @param options - The options of page.screenshot(), including the path where the screenshot should be saved, and:
+     * @param {string|string[]} [options.clipTo] - Only the part of the page with the visible elements of these
+     *   selectors (the box around them, with clipPadding px around it), e.g. '.t-app-sales .x-tree' - instead of a
+     *   clip with fixed coordinates, which fit one size of the page only.
+     * @param {number} [options.clipPadding=8]
      * @returns {Promise<void>} A promise that resolves when the screenshot(s) have been taken and saved.
      */
     makeScreenshot: async function (page, options) {
+        if (options.clipTo) {
+            const {clipTo, clipPadding, ...screenshotOptions} = options;
+            options = {...screenshotOptions, clip: await internal.getClip(page, clipTo, clipPadding)};
+        }
         if (helpers.getEnvBool('TEST_ALL_SCREENSHOT') && !options.onlySingleScreenshot) {
             if (!options.path) {
                 throw new Error('makeScreenshot: missing path for saving a screenshot');
@@ -587,15 +597,19 @@ const helpers = {
                 await internal.makeModeScreenshots(page, options, null);
                 return;
             }
-            // only one screenshot, in the current size, into the folder of the first size:
+            // only one screenshot, in the current size, into the folder of the first size - and copied into the
+            // folders of the other sizes (the manual shows the picture of the size of the screen, and has no fallback):
             // - an open menu, combo list or tooltip closes when the window is resized (e.g. Ext.menu.Menu hides on the
             //   window resize) and is placed for the size of before - the test goes on with its menu
             // - a clip has the coordinates of the current size
             if (options.clip || await internal.hasOpenOverlay(page)) {
                 console.warn(`makeScreenshot: ${options.path} only in the current size (${options.clip ? 'clip'
-                    : 'an open menu / list / tip'})`);
-                await internal.makeModeScreenshots(page,
-                    {...options, path: internal.getResolutionPath(options.path, resolutions[0][0])}, page.viewport());
+                    : 'an open menu / list / tip'}), copied for the other sizes`);
+                const firstPath = internal.getResolutionPath(options.path, resolutions[0][0]);
+                await internal.makeModeScreenshots(page, {...options, path: firstPath}, page.viewport());
+                for (const [name] of resolutions.slice(1)) {
+                    await internal.copyModeScreenshots(firstPath, internal.getResolutionPath(options.path, name));
+                }
                 return;
             }
 
@@ -1470,6 +1484,55 @@ const internal = {
     getResolutionPath: function (basePath, name) {
         const match = basePath.match(/^(.*?screenshots[\\/])(.*)$/);
         return match ? `${match[1]}${name}/${match[2]}` : path.join(path.dirname(basePath), name, path.basename(basePath));
+    },
+
+    /**
+     * Copies the screenshots of makeModeScreenshots() (<path>_<mode>.png) to another path.
+     *
+     * @param {string} fromPath - path given to makeModeScreenshots()
+     * @param {string} toPath
+     * @returns {Promise<void>}
+     */
+    copyModeScreenshots: async function (fromPath, toPath) {
+        await mkdirp(path.dirname(toPath));
+        for (const mode of modes) {
+            const withMode = (p) => p.replace(/(\.\w+)$/, `_${mode}$1`);
+            await fs.promises.copyFile(withMode(fromPath), withMode(toPath));
+        }
+    },
+
+    /**
+     * The clip of page.screenshot() around the visible elements of the selectors (makeScreenshot() clipTo): the box
+     * around all of them plus a padding, within the viewport.
+     *
+     * @param {puppeteer.Page} page
+     * @param {string|string[]} selectors
+     * @param {number} [padding=8]
+     * @returns {Promise<{x: number, y: number, width: number, height: number}>}
+     */
+    getClip: async function (page, selectors, padding = 8) {
+        const clip = await page.evaluate((selectors, padding) => {
+            const boxes = selectors.flatMap((selector) => Array.from(document.querySelectorAll(selector)))
+                .filter((el) => {
+                    const style = getComputedStyle(el);
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+                        && style.visibility !== 'hidden' && style.display !== 'none';
+                })
+                .map((el) => el.getBoundingClientRect());
+            if (!boxes.length) {
+                return null;
+            }
+            const left = Math.max(0, Math.min(...boxes.map((box) => box.left)) - padding);
+            const top = Math.max(0, Math.min(...boxes.map((box) => box.top)) - padding);
+            const right = Math.min(window.innerWidth, Math.max(...boxes.map((box) => box.right)) + padding);
+            const bottom = Math.min(window.innerHeight, Math.max(...boxes.map((box) => box.bottom)) + padding);
+            return {x: left, y: top, width: right - left, height: bottom - top};
+        }, [].concat(selectors), padding);
+        if (!clip) {
+            throw new Error(`makeScreenshot: no visible element for clipTo ${JSON.stringify(selectors)}`);
+        }
+        return clip;
     },
 
     /**

@@ -116,7 +116,7 @@ E2E tests run against a live tine instance (e.g. the tine-dev Docker stack) and 
 | `TEST_DIR` | Test directory for Jest's `testMatch` (required, `.env`: `src`) |
 | `TEST_RESOLUTION` | Viewport size as JSON, e.g. `{"width": 1920, "height": 1020}` (ignored with `TEST_BROWSER_URL`) |
 | `TEST_ALL_SCREENSHOT` | `true`: `makeScreenshot()` captures both light and dark mode |
-| `TEST_SCREENSHOT_RESOLUTIONS` | JSON, size name => viewport, e.g. `{"desktop": {"width": 1280, "height": 720}, "mobile": {"width": 393, "height": 852}}`: `makeScreenshot()` takes each screenshot in all these sizes, into `screenshots/<size>/...` (the CI job `js-e2e-tests-source-save-screenshots`). Not with an open menu / list / tooltip or a `clip`: they would not fit the other sizes - one screenshot in the current size, into the folder of the first size |
+| `TEST_SCREENSHOT_RESOLUTIONS` | JSON, size name => viewport, e.g. `{"desktop": {"width": 1280, "height": 720}, "mobile": {"width": 393, "height": 852}}`: `makeScreenshot()` takes each screenshot in all these sizes, into `screenshots/<size>/...` (the CI job `js-e2e-tests-source-save-screenshots`). Not with an open menu / list / tooltip or a `clip` / `clipTo`: they would not fit the other sizes - one screenshot in the current size, into the folder of the first size and copied into the folders of the other sizes (the manual has no fallback for a missing size) |
 | `TEST_BYPASS_INPUT_EXTJS_VALIDATION` | `true`: `formFillInputField()` sets the DOM value directly instead of typing (bypasses ExtJS validation) |
 | `LOGLEVEL` | 0-8, filters the proxied browser console output (default `6` = informational) |
 | `TEST_THROW_ON_PAGE_ERROR` | `true`: a test fails if an uncaught page error occurs during it, see [Page Error Handling](#page-error-handling) |
@@ -422,7 +422,7 @@ Adding a helper to `browser.helpers.js`:
 | `formFillInputField(page, {selector, value, expectedValue, typingDelay})` | Type into an `<input>`/`<textarea>` with a human-like delay and wait until the field shows the expected value. |
 | `formFillComboField(page, {selector, inputValue, itemValue, expectedValue, typingDelay})` | Type into a combo field, click the matching dropdown item, and wait until the field shows the expected value. |
 | `assertFormInputValue(page, selector, expectedValue, {timeout})` | Wait until an `<input>`/`<textarea>` shows exactly the expected string (trimmed), fail with the actual value otherwise. |
-| `makeScreenshot(page, {path, ...})` | Take a screenshot; with `TEST_ALL_SCREENSHOT=true` both light and dark mode are captured, with `TEST_SCREENSHOT_RESOLUTIONS` in several sizes. |
+| `makeScreenshot(page, {path, ...})` | Take a screenshot; with `TEST_ALL_SCREENSHOT=true` both light and dark mode are captured, with `TEST_SCREENSHOT_RESOLUTIONS` in several sizes. A part of the page: `clipTo` (selector or list of selectors, the box around their visible elements, `clipPadding` px around it, default 8) instead of a `clip` with fixed coordinates, which fit one size of the page only. |
 
 Notes:
 
