@@ -612,6 +612,42 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
+     * a client in a network of mfa_bypass_netmasks logs in without the second factor of the login area: only pwd,
+     * no acr
+     */
+    public function testOAuthIdTokenOfLoginWithMFABypass(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $this->_prepTOTP();
+        $credentials = TestServer::getInstance()->getTestCredentials();
+        $loginData = [
+            'username' => $credentials['username'],
+            'password' => $credentials['password'],
+        ];
+
+        $oldRealIp = $_SERVER['HTTP_X_REAL_IP'] ?? null;
+        $_SERVER['HTTP_X_REAL_IP'] = '192.0.2.10';
+        try {
+            // outside of the bypass network the login area needs the second factor: no code
+            $response = $this->_authorize($relyingParty, $loginData);
+            $this->assertFalse($response->hasHeader('Location'), 'no code without the second factor');
+
+            Tinebase_Config::getInstance()->set(Tinebase_Config::MFA_BYPASS_NETMASKS, ['192.0.2.0/24']);
+            $idToken = $this->_getIdTokenOfCode($relyingParty, $this->_authorize($relyingParty, $loginData));
+        } finally {
+            Tinebase_Config::getInstance()->delete(Tinebase_Config::MFA_BYPASS_NETMASKS);
+            if (null === $oldRealIp) {
+                unset($_SERVER['HTTP_X_REAL_IP']);
+            } else {
+                $_SERVER['HTTP_X_REAL_IP'] = $oldRealIp;
+            }
+        }
+
+        $this->assertSame(['pwd'], $idToken['claims']['amr']);
+        $this->assertArrayNotHasKey('acr', $idToken['claims']);
+    }
+
+    /**
      * a PIN is a second knowledge factor: no mfa
      */
     public function testOAuthIdTokenOfLoginWithPin(): void
