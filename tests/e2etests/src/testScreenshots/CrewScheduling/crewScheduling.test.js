@@ -270,6 +270,11 @@ describe('settings of crew scheduling', () => {
 
     test('a contact: favorite days and partners', async () => {
         await openApp('Adressbuch');
+        // the app renders its main screen after the click - the quick filter is there only then
+        await global.page.waitForFunction(() => [...document.querySelectorAll('.t-app-addressbook input.x-form-search-trigger')]
+            .some((el) => { const rect = el.getBoundingClientRect(); return rect.width > 0 && rect.right > 0 && rect.bottom > 0; }),
+        {timeout: timeout()});
+        await lib.waitForAppReady(global.page);
         await lib.setQuickFilter(global.page, '.t-app-addressbook', 'Krüger');
         const dialog = await lib.getEditDialog('Krüger, Dennis', global.page, {selector: '.t-app-addressbook .x-grid3-row .x-grid3-cell-inner', clickCount: 2});
         await setWindowSize(dialog, 1920, 1080);
