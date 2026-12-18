@@ -651,24 +651,6 @@ msgstr "Die Dienstplanungs-Umfrage für die Planungsrolle { roleName } ist beend
 msgid "See results"
 msgstr "Ergebnisse ansehen"
 
-#~ msgid "Location of the event."
-#~ msgstr "Terminort"
-
-#~ msgid "For {events} between {from} and {until}"
-#~ msgstr "Für {events} zwischen {from} und {until}"
-
-#~ msgid "events"
-#~ msgstr "Veranstaltungen"
-
-#~ msgid "This poll is closed already"
-#~ msgstr "Diese Umfrage ist bereits abgeschlossen"
-
-#~ msgid "Edit Event Types"
-#~ msgstr "Terminarten bearbeiten"
-
-#~ msgid "Refresh all data"
-#~ msgstr "Alle Daten aktualisieren"
-
 msgid "Poll page for participants"
 msgstr "Umfrageseite für Teilnehmende"
 
@@ -680,3 +662,27 @@ msgstr "Umfrage mit ihren Terminen für eine teilnehmende Person"
 
 msgid "Saves the replies of a poll participant"
 msgstr "Speichert die Antworten einer teilnehmenden Person"
+
+msgid "Show in Crew Scheduling"
+msgstr "In Dienstplanung anzeigen"
+
+msgid "Show period, sites and event types of the poll in the crew scheduling"
+msgstr "Zeitraum, Standorte und Terminarten der Umfrage in der Dienstplanung anzeigen"
+
+msgid "New Poll"
+msgstr "Neue Umfrage"
+
+msgid "Take the data of the crew scheduling for the new poll?"
+msgstr "Daten der Dienstplanung für die neue Umfrage übernehmen?"
+
+msgid "Take period ({ period }), sites and event types of the crew scheduling"
+msgstr "Zeitraum ({ period }), Standorte und Terminarten der Dienstplanung übernehmen"
+
+msgid "Start an empty poll"
+msgstr "Leere Umfrage beginnen"
+
+msgid "Create Poll for Next Period"
+msgstr "Umfrage für Folgezeitraum erstellen"
+
+msgid "New poll like the selected one, for the period after it"
+msgstr "Neue Umfrage wie die ausgewählte, für den Zeitraum danach"

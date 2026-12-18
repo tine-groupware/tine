@@ -10,7 +10,9 @@
     background-image: url(../images/icon_magic_wand.svg) !important;
 }
 
-.cs_poll {
+// the poll: the button "Umfragen" and the model icon (Record.getIconCls(): after .CrewSchedulingIconCls)
+.cs_poll,
+.CrewSchedulingPoll {
     background-image:url(Tinebase/js/node_modules/@tabler/icons/icons/outline/calendar-question.svg) !important;
 }
 

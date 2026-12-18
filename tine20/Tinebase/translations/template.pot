@@ -5095,3 +5095,15 @@ msgstr ""
 
 msgid "Remove default"
 msgstr ""
+
+msgid "Half Year"
+msgstr ""
+
+msgid "Custom Period"
+msgstr ""
+
+msgid "First Day"
+msgstr ""
+
+msgid "Last Day"
+msgstr ""

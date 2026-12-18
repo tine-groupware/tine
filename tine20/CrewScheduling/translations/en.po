@@ -6,7 +6,7 @@ msgstr ""
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=ASCII\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Poedit-Language: en\n"
 "X-Poedit-Country: GB\n"
@@ -648,3 +648,27 @@ msgstr "The Crew Scheduling poll for the scheduling role { roleName } is closed.
 
 msgid "See results"
 msgstr "See results"
+
+msgid "Show in Crew Scheduling"
+msgstr "Show in Crew Scheduling"
+
+msgid "Show period, sites and event types of the poll in the crew scheduling"
+msgstr "Show period, sites and event types of the poll in the crew scheduling"
+
+msgid "New Poll"
+msgstr "New Poll"
+
+msgid "Take the data of the crew scheduling for the new poll?"
+msgstr "Take the data of the crew scheduling for the new poll?"
+
+msgid "Take period ({ period }), sites and event types of the crew scheduling"
+msgstr "Take period ({ period }), sites and event types of the crew scheduling"
+
+msgid "Start an empty poll"
+msgstr "Start an empty poll"
+
+msgid "Create Poll for Next Period"
+msgstr "Create Poll for Next Period"
+
+msgid "New poll like the selected one, for the period after it"
+msgstr "New poll like the selected one, for the period after it"

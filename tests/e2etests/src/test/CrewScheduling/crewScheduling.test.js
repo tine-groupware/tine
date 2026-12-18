@@ -21,14 +21,20 @@ const GRID = `${APP} .cs-event-member-grid`;
 const PANEL = `${APP} .cs-member-selection-panel`;
 const FILTER_FIELD = `${APP} input.cs-member-filter`;
 const BUTTON = `${APP} .x-btn-text`;
+// the action of the dialog of the polls for a new poll like the selected one
+const NEXT_PERIOD = 'Umfrage für Folgezeitraum erstellen';
 
 // NOTE: the grid stores the visible roles (keys) when a role column is toggled - roles not in there are hidden, so
 //       the roles of the next run (other keys) would be hidden if the state stayed
 const GRID_STATE_ID = 'CrewScheduling-EventMembersGrid';
+// NOTE: crew scheduling starts with the period chosen last - the events of the test are in the current month (the
+//       period without a state)
+const PERIOD_STATE_ID = 'CrewScheduling-MainScreen-period';
 // NOTE: waits for the clear on the server - Ext.state.Manager.clear() doesn't return the promise of the provider in
 //       all branches. The client reloads after it (beforeAll): a request still running then got no end in the CI,
 //       the network of the page didn't get idle ("pending requests: Tinebase.clearState").
-const clearGridState = () => global.page.evaluate((stateId) => Ext.state.Manager.getProvider().clear(stateId), GRID_STATE_ID);
+const clearGridState = () => global.page.evaluate((stateIds) => Promise.all(stateIds.map((stateId) =>
+    Ext.state.Manager.getProvider().clear(stateId))), [GRID_STATE_ID, PERIOD_STATE_ID]);
 
 let data = null;
 
@@ -48,6 +54,9 @@ const deleteDemoData = async (prefix) => {
 
     const types = ids(await Tine.Calendar.searchEventTypes([{field: 'name', operator: 'startswith', value: prefix}], {}));
     if (types.length) await Tine.Calendar.deleteEventTypes(types);
+
+    const polls = ids(await Tine.CrewScheduling.searchPolls([{field: 'description', operator: 'startswith', value: prefix}], {}));
+    if (polls.length) await Tine.CrewScheduling.deletePolls(polls);
 
     const roles = ids(await Tine.CrewScheduling.searchSchedulingRoles([{field: 'name', operator: 'startswith', value: prefix}], {}));
     if (roles.length) await Tine.CrewScheduling.deleteSchedulingRoles(roles);
@@ -393,6 +402,140 @@ const toggleRoleColumn = async (role) => {
     await lib.waitForElement(global.page, '.x-menu', {hidden: true});
 };
 
+const PERIOD_TEXT = `${APP} .ux-pp-period`;
+
+/**
+ * picks a range (e.g. 'Monat', 'Individuell') in the range combo of the period picker
+ * NOTE: the combo list is rendered into the body (not into the app), so only visible items are considered
+ */
+const chooseRange = async (name) => {
+    // NOTE: the combo is not editable, a click into it opens the list (the trigger is hidden)
+    await lib.clickOnElement(global.page, `${APP} .ux-pp-range input`);
+    const item = await global.page.waitForFunction((name) => {
+        return Array.from(document.querySelectorAll('.x-combo-list-item'))
+            .find((el) => el.offsetParent !== null && el.textContent.trim() === name) || null;
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, name);
+    await item.asElement().click();
+};
+
+/**
+ * the date of a day of the current month as the period picker shows it, e.g. "16.12.26"
+ */
+const dateOfDay = (day) => {
+    const date = new Date();
+    date.setDate(day);
+    return [date.getDate(), date.getMonth() + 1, date.getFullYear() % 100].map((n) => String(n).padStart(2, '0')).join('.');
+};
+
+/**
+ * the date of a day of the current month (days after its end: in the next month) as the date fields of the poll
+ * dialog show it, e.g. "16.12.2026"
+ */
+const fieldDateOfDay = (day) => {
+    const date = new Date();
+    date.setDate(day);
+    return [date.getDate(), date.getMonth() + 1, date.getFullYear()].map((n) => String(n).padStart(2, '0')).join('.');
+};
+
+/**
+ * waits until the poll dialog shows the dates (from, until, deadline - empty string: empty field), reports the dates
+ * shown instead of a timeout
+ */
+const waitForPollDates = async (dialog, dates) => {
+    const shown = () => dialog.evaluate((names) => names.map((name) => document.querySelector(`input[name="${name}"]`)?.value),
+        Object.keys(dates));
+    try {
+        await dialog.waitForFunction((dates) => Object.entries(dates)
+            .every(([name, value]) => document.querySelector(`input[name="${name}"]`)?.value === value),
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, dates);
+    } catch (err) {
+        expect(await shown()).toEqual(Object.values(dates));
+        throw err;
+    }
+};
+
+/**
+ * opens the dialog of the polls
+ * NOTE: the toolbar of the narrow left panel may show the button in its overflow menu
+ */
+const openPollsDialog = async () => {
+    const inToolbar = await global.page.evaluate((app) => Array.from(document.querySelectorAll(`${app} .x-btn-text`))
+        .some((el) => el.offsetParent !== null && el.textContent.trim() === 'Umfragen'), APP);
+    if (inToolbar) {
+        return lib.getEditDialog('Umfragen', global.page, {selector: BUTTON});
+    }
+    await lib.clickOnElement(global.page, `${APP} .x-toolbar-more .x-btn-text`);
+    return lib.getEditDialog('Umfragen', global.page, {selector: '.x-menu-item-text'});
+};
+
+/**
+ * sets the outer size of a dialog window: the windows of headless Chrome are 640 x 402 px outside (whatever their
+ * viewport), the grids take that for a small screen (isSmallLayout()) - a click on a row shows its details in the full
+ * window instead of selecting it. The dialog of the polls opens with 1200 x 600 px.
+ * NOTE: browsers without CDP (Firefox) keep their window
+ */
+const setWindowSize = async (popup, width, height) => {
+    try {
+        const session = await popup.createCDPSession();
+        const {windowId} = await session.send('Browser.getWindowForTarget');
+        await session.send('Browser.setWindowBounds', {windowId, bounds: {width, height}});
+        await session.detach();
+    } catch (err) {
+        // no CDP
+    }
+};
+
+/**
+ * the row of the poll of a role in the dialog of the polls
+ */
+const waitForPollRow = async (popup, role) => (await popup.waitForFunction((name) => Array.from(document.querySelectorAll('.x-grid3-row'))
+    .find((r) => r.offsetParent !== null && r.textContent.includes(name)) || null,
+{timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}, role.name)).asElement();
+
+/**
+ * waits until the button of the toolbar of a dialog with the text is disabled / enabled
+ */
+const waitForButtonDisabled = async (page, text, disabled) => page.waitForFunction((text, disabled) => {
+    const btn = Array.from(document.querySelectorAll('.x-toolbar table.x-btn'))
+        .find((b) => b.offsetParent !== null && b.querySelector('.x-btn-text')?.textContent.trim() === text);
+    return btn && btn.classList.contains('x-item-disabled') === disabled;
+}, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, text, disabled);
+
+/**
+ * "Umfrage hinzufügen" in the dialog of the polls opened from crew scheduling: chooses the option (the start of its
+ * text) of the question whether the new poll takes the data of crew scheduling, returns the dialog of the new poll
+ */
+const addPoll = async (popup, option) => {
+    await lib.clickOnElementWithLabel(popup, '.x-toolbar .x-btn-text', 'Umfrage hinzufügen');
+    const label = await popup.waitForFunction((option) => Array.from(document.querySelectorAll('.modal.bootstrap-scope .form-check-label'))
+        .find((el) => el.offsetParent !== null && el.textContent.trim().startsWith(option)) || null,
+    {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, option);
+    await label.asElement().click();
+    return lib.getEditDialog('Ok', popup, {selector: '.modal.bootstrap-scope .modal-footer button.ok-button'});
+};
+
+const waitForPeriodText = async (text) => {
+    try {
+        await global.page.waitForFunction((sel, text) => document.querySelector(sel)?.textContent === text,
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, PERIOD_TEXT, text);
+    } catch (err) {
+        const shown = await global.page.evaluate((sel) => document.querySelector(sel)?.textContent, PERIOD_TEXT);
+        throw new Error(`period picker shows "${shown}", expected "${text}"`, {cause: err});
+    }
+};
+
+/**
+ * clicks a day of the current month in the first (0) or the second (1) date picker of the custom period menu
+ */
+const clickCustomPeriodDay = async (pickerIndex, day) => {
+    const handle = await global.page.waitForFunction((idx, day) => {
+        const picker = document.querySelectorAll('.ux-pp-custom-menu .x-date-picker')[idx];
+        return Array.from(picker?.querySelectorAll('td.x-date-active a.x-date-date') || [])
+            .find((a) => a.offsetParent !== null && a.textContent.trim() === String(day)) || null;
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, pickerIndex, day);
+    await handle.asElement().click();
+};
+
 const isRoleColumnVisible = async (role) => global.page.evaluate((grid, name) => {
     return Array.from(document.querySelectorAll(`${grid} .x-grid3-hd-inner`))
         .some((hd) => hd.offsetParent !== null && hd.textContent.includes(name));
@@ -604,5 +747,123 @@ describe('Crew scheduling', () => {
 
         await waitForCrewSchedulingLoaded(loadState);
         await waitForGridEvents([data.event1, data.event2]);
+    });
+
+    test('custom period from one day to another, moved by its number of days', async () => {
+        // the events are on the 15th and on the 16th of the current month
+        await chooseRange('Von - Bis');
+        await global.page.waitForSelector('.ux-pp-custom-menu', {visible: true});
+        await clickCustomPeriodDay(0, 16);
+        await clickCustomPeriodDay(1, 20);
+        let loadState = await getLoadState();
+        await lib.clickOnElementWithLabel(global.page, '.ux-pp-custom-menu .x-btn-text', 'Ok');
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForPeriodText(`${dateOfDay(16)} - ${dateOfDay(20)}`);
+        await waitForGridEvents([data.event2]);
+
+        // five days back: the 11th to the 15th
+        loadState = await getLoadState();
+        await lib.clickOnElement(global.page, `${APP} .ux-pp-prev`);
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForPeriodText(`${dateOfDay(11)} - ${dateOfDay(15)}`);
+        await waitForGridEvents([data.event1]);
+
+        loadState = await getLoadState();
+        await chooseRange('Monat');
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForGridEvents([data.event1, data.event2]);
+    });
+
+    test('show a poll in crew scheduling', async () => {
+        // a poll of role A from the 11th to the 15th of the current month: event 1 only
+        await global.page.evaluate(async (sfx, roleId) => {
+            const day = (d) => {
+                const date = new Date();
+                date.setDate(d);
+                return date.format('Y-m-d') + ' 00:00:00';
+            };
+            await Tine.CrewScheduling.savePoll({
+                scheduling_role: roleId, from: day(11), until: day(15), deadline: day(28), description: `${sfx} Umfrage`
+            });
+        }, sfx, data.roleA.id);
+
+        const popup = await openPollsDialog();
+        const row = await waitForPollRow(popup, data.roleA);
+        await row.click({button: 'right'});
+        const loadState = await getLoadState();
+        // the dialog closes, the crew scheduling behind it shows the poll
+        await lib.clickOnElementWaitPageClosed(popup, '.x-menu-item-text', 'In Dienstplanung anzeigen');
+
+        await waitForCrewSchedulingLoaded(loadState);
+        await waitForPeriodText(`${dateOfDay(11)} - ${dateOfDay(15)}`);
+        await waitForGridEvents([data.event1]);
+        // only the column of the role of the poll
+        expect(await isRoleColumnVisible(data.roleA)).toBe(true);
+        expect(await isRoleColumnVisible(data.roleB)).toBe(false);
+    });
+
+    test('crew scheduling starts with the period shown last', async () => {
+        await global.page.reload({waitUntil: 'domcontentloaded'});
+        await lib.waitForPageHeader(global.page);
+        await waitForCrewSchedulingLoaded();
+
+        // the period of the poll shown in the test before
+        await waitForPeriodText(`${dateOfDay(11)} - ${dateOfDay(15)}`);
+        await waitForGridEvents([data.event1]);
+    });
+
+    test('new polls: with the period shown or empty, for the period after one poll', async () => {
+        // a second poll (role B): "Umfrage für Folgezeitraum erstellen" is for one poll only
+        await global.page.evaluate(async (sfx, roleId) => {
+            const day = (d) => {
+                const date = new Date();
+                date.setDate(d);
+                return date.format('Y-m-d') + ' 00:00:00';
+            };
+            await Tine.CrewScheduling.savePoll({
+                scheduling_role: roleId, from: day(11), until: day(15), deadline: day(28), description: `${sfx} Umfrage 2`
+            });
+        }, sfx, data.roleB.id);
+
+        const popup = await openPollsDialog();
+        await setWindowSize(popup, 1200, 600);
+        const rowA = await waitForPollRow(popup, data.roleA);
+        const rowB = await waitForPollRow(popup, data.roleB);
+        // "In Dienstplanung anzeigen" is in the context menu only, not in the toolbar (nor in its overflow menu)
+        expect(await popup.evaluate(() => Array.from(document.querySelectorAll('.x-toolbar .x-btn-text'))
+            .some((el) => el.textContent.trim() === 'In Dienstplanung anzeigen'))).toBe(false);
+
+        await waitForButtonDisabled(popup, NEXT_PERIOD, true);
+        await rowA.click();
+        await waitForButtonDisabled(popup, NEXT_PERIOD, false);
+        await popup.keyboard.down('Control');
+        await rowB.click();
+        await popup.keyboard.up('Control');
+        await waitForButtonDisabled(popup, NEXT_PERIOD, true);
+
+        // "Add Poll" asks: the period shown in crew scheduling (the 11th to the 15th since the test before) ...
+        let dialog = await addPoll(popup, 'Zeitraum (');
+        await waitForPollDates(dialog, {from: fieldDateOfDay(11), until: fieldDateOfDay(15)});
+        await lib.clickOnElementWaitPageClosed(dialog, '.x-btn-text', 'Abbrechen');
+
+        // ... or an empty poll
+        dialog = await addPoll(popup, 'Leere Umfrage beginnen');
+        await waitForPollDates(dialog, {from: '', until: ''});
+        await lib.clickOnElementWaitPageClosed(dialog, '.x-btn-text', 'Abbrechen');
+
+        // the poll of the 11th to the 15th: the next five days, the deadline (the 28th) moved by five days too
+        // NOTE: a click selects only the row (the right click keeps a selection of more rows)
+        const row = await waitForPollRow(popup, data.roleA);
+        await row.click();
+        await row.click({button: 'right'});
+        dialog = await lib.getEditDialog(NEXT_PERIOD, popup, {selector: '.x-menu-item-text'});
+        await waitForPollDates(dialog, {from: fieldDateOfDay(16), until: fieldDateOfDay(20), deadline: fieldDateOfDay(33)});
+        // the participants of the role (Anna and Bert) are loaded into the new poll - cancel asks "Seite verlassen?"
+        await dialog.waitForFunction(() => Array.from(document.querySelectorAll('.x-grid3-row'))
+            .filter((r) => r.offsetParent !== null).length === 2, {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
+        await lib.clickOnElementWithLabel(dialog, '.x-btn-text', 'Abbrechen');
+        await lib.answerMessageBox(dialog, 'ok', {title: 'Seite verlassen?', pageCloses: true});
+
+        await popup.close();
     });
 });

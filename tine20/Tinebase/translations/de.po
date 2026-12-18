@@ -5309,3 +5309,15 @@ msgstr "In der Liste der {recordsName} anzeigen"
 
 msgid "Remove default"
 msgstr "Standard entfernen"
+
+msgid "Half Year"
+msgstr "Halbjahr"
+
+msgid "Custom Period"
+msgstr "Von - Bis"
+
+msgid "First Day"
+msgstr "Erster Tag"
+
+msgid "Last Day"
+msgstr "Letzter Tag"

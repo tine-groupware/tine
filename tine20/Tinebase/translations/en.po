@@ -5095,3 +5095,15 @@ msgstr "Show in list of {recordsName}"
 
 msgid "Remove default"
 msgstr "Remove default"
+
+msgid "Half Year"
+msgstr "Half Year"
+
+msgid "Custom Period"
+msgstr "Custom Period"
+
+msgid "First Day"
+msgstr "First Day"
+
+msgid "Last Day"
+msgstr "Last Day"
