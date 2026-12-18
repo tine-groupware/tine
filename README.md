@@ -103,7 +103,7 @@ and follow the instructions of the repo.
 - DAVx5 to version 4.5
 
 ### Server
-- PHP version 8.2 to 8.5
+- PHP version 8.3 to 8.5 (8.5.4 or later)
 - MySQL 8.0.12 to version 8.0.44
 - MariaDB 10.4 to version 13.0.2
 - Nginx to version 1.31
