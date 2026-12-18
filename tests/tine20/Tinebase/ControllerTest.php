@@ -205,6 +205,52 @@ class Tinebase_ControllerTest extends TestCase
      *
      * @param $maintenanceModeSetting
      */
+    /**
+     * the authentication method references (RFC 8176) of the login context per second factor: amr of the MFA adapter,
+     * 'mfa' only for a second factor that isn't a knowledge factor (PIN)
+     *
+     * @dataProvider loginContextAmrProvider
+     */
+    public function testLoginContextAmr(?string $adapterClass, array $expectedAmr, bool $expectedMfa): void
+    {
+        $controller = Tinebase_Controller::getInstance();
+        $secondFactorAmr = null;
+        if ($adapterClass) {
+            // getAuthMethodReferences() doesn't depend on the config of the adapter
+            $adapter = (new ReflectionClass($adapterClass))->newInstanceWithoutConstructor();
+            $this->assertInstanceOf(Tinebase_Auth_MFA_AuthMethodReferencesInterface::class, $adapter);
+            $secondFactorAmr = $adapter->getAuthMethodReferences();
+        }
+        (new ReflectionProperty($controller, '_secondFactorAmr'))->setValue($controller, $secondFactorAmr);
+        $oldContext = Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} ?? null;
+        try {
+            $loginTime = time();
+            (new ReflectionMethod($controller, '_setLoginContext'))->invoke($controller, 'secret');
+
+            $context = Tinebase_Controller::getLoginContext();
+            $this->assertSame($expectedAmr, $context['amr']);
+            $this->assertSame($expectedMfa, $context['mfa']);
+            $this->assertGreaterThanOrEqual($loginTime, $context['auth_time']);
+            $this->assertNull((new ReflectionProperty($controller, '_secondFactorAmr'))->getValue($controller),
+                'the second factor must not be reused for the next login');
+        } finally {
+            Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} = $oldContext;
+        }
+    }
+
+    public static function loginContextAmrProvider(): array
+    {
+        return [
+            'password only' => [null, ['pwd'], false],
+            'TOTP / HOTP' => [Tinebase_Auth_MFA_HTOTPAdapter::class, ['pwd', 'otp', 'mfa'], true],
+            'YubiKey OTP' => [Tinebase_Auth_MFA_YubicoOTPAdapter::class, ['pwd', 'hwk', 'otp', 'mfa'], true],
+            'WebAuthn' => [Tinebase_Auth_MFA_WebAuthnAdapter::class, ['pwd', 'hwk', 'mfa'], true],
+            'SMS' => [Tinebase_Auth_MFA_GenericSmsAdapter::class, ['pwd', 'sms', 'mfa'], true],
+            'SMS (mock)' => [Tinebase_Auth_MFA_MockSmsAdapter::class, ['pwd', 'sms', 'mfa'], true],
+            'PIN' => [Tinebase_Auth_MFA_PinAdapter::class, ['pwd', 'pin'], false],
+        ];
+    }
+
     public function testMaintenanceModeLoginFail($maintenanceModeSetting = 1)
     {
         if (Tinebase_User::getConfiguredBackend() === Tinebase_User::LDAP ||
