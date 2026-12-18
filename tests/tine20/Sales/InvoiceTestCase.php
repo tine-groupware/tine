@@ -176,9 +176,18 @@ class Sales_InvoiceTestCase extends TestCase
         }
         
         if ($this->_contactRecords) {
-            $this->_contactController->delete($this->_contactRecords->getId());
+            // purge the contacts: a test that commits its fixtures (Sales_InvoiceControllerTests::_commitFixtures())
+            // would leave them in the address book "TEST SALES INVOICES". The next test reuses that address book
+            // (_createContacts()), and its tearDown may delete it (_sharedContractsContainerId) - then
+            // Calendar_TestCase::tearDown() fails to purge the deleted containers (foreign key of the contacts)
+            $oldPurgeRecords = $this->_contactController->purgeRecords(true);
+            try {
+                $this->_contactController->delete($this->_contactRecords->getId());
+            } finally {
+                $this->_contactController->purgeRecords($oldPurgeRecords);
+            }
         }
-        
+
         if ($this->_addressRecords) {
             $this->_addressController->delete($this->_addressRecords->getId());
         }
