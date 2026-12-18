@@ -242,6 +242,9 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
                 if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
                     . ' Current user not member of role ' . $this->account_id);
                 return false;
+            case Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE:
+                // grants of anyone don't apply to the anonymous user (Tinebase_User::isAnonymousUser())
+                return ! Tinebase_User::isAnonymousUser($user);
         }
 
         return true;

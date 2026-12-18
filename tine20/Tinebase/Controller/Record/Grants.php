@@ -382,11 +382,13 @@ abstract class Tinebase_Controller_Record_Grants extends Tinebase_Controller_Rec
             // grants might still be empty
             return $accountGrants;
         }
+        // grants of anyone don't apply to the anonymous user (Tinebase_User::isAnonymousUser())
+        $anyoneApplies = ! Tinebase_User::isAnonymousUser($user);
         foreach ($record->grants as $grantRecord) {
             foreach (call_user_func($this->_grantsModel . '::getAllGrants') as $grant) {
                 if ($grantRecord->{$grant} &&
                     (
-                        $grantRecord->account_type === Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE ||
+                        $grantRecord->account_type === Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE && $anyoneApplies ||
                         $grantRecord->account_type === Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP && in_array($grantRecord->account_id, $groupMemberships) ||
                         $grantRecord->account_type === Tinebase_Acl_Rights::ACCOUNT_TYPE_USER && $user->getId() === $grantRecord->account_id ||
                         $grantRecord->account_type === Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE && in_array($grantRecord->account_id, $roleMemberships)
