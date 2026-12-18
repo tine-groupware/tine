@@ -251,7 +251,7 @@ export default {
             return Promise.reject(new Error('getNewWindow: global browser is not initialized'));
         }
 
-        return new Promise((resolve, reject) => {
+        const promise = new Promise((resolve, reject) => {
             let timer = null;
             const onTarget = async (target) => {
                 if (target.type() !== 'page') {
@@ -289,6 +289,11 @@ export default {
             }
             global.browser.on('targetcreated', onTarget);
         });
+        // a test that doesn't get to await the promise (e.g. the click that should open the window failed) must not
+        // get its rejection after the timeout: unhandled, it failed the next test file of the jest worker ("Test suite
+        // failed to run - getNewWindow: waiting for new window reached timeout"). Who awaits it still gets the rejection
+        promise.catch(() => {});
+        return promise;
     },
 
     /**
