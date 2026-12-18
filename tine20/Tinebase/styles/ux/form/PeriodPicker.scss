@@ -100,3 +100,24 @@
 .ux-pp-this .ux-pp-period {
     font-weight: bold;
 }
+
+// menu to pick the first and the last day of a custom period
+.ux-pp-custom {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 4px;
+}
+
+.ux-pp-custom-day label {
+    display: block;
+    padding: 2px 0 4px;
+    font-weight: bold;
+}
+
+.ux-pp-custom-buttons {
+    flex-basis: 100%;
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}

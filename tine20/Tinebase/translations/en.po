@@ -2453,6 +2453,18 @@ msgstr "Quarter"
 msgid "Year"
 msgstr "Year"
 
+msgid "Half Year"
+msgstr "Half Year"
+
+msgid "Custom Period"
+msgstr "Custom Period"
+
+msgid "First Day"
+msgstr "First Day"
+
+msgid "Last Day"
+msgstr "Last Day"
+
 msgid "Software Version"
 msgstr "Software Version"
 

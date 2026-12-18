@@ -3,7 +3,7 @@
  *
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Stefanie Stamer <s.stamer@metaways.de>
- * @copyright   Copyright (c) 2017 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2017-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -30,6 +30,23 @@ Tine.CrewScheduling.Application = Ext.extend(Tine.Tinebase.Application, {
         return this.i18n.ngettext('CrewScheduling', 'CrewSchedulings', 1);
     },
     
+
+    routes: {
+        'showPoll/(.*)': 'showPoll'
+    },
+
+    /**
+     * shows the period, sites and event types of a poll in the crew scheduling
+     *
+     * example: https://tine.example.com/#/CrewScheduling/showPoll/<poll id>
+     *
+     * @param {String} pollId
+     * @return {Promise}
+     */
+    showPoll: function(pollId) {
+        Tine.Tinebase.MainScreenPanel.show(this);
+        return this.getMainScreen().showPoll(pollId);
+    },
 
     registerCoreData: function() {
         Tine.log.info('Tine.CrewScheduling.Application - registering core data ... ');

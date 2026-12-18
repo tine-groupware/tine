@@ -392,6 +392,12 @@ msgstr "Umfrage öffnen"
 msgid "Open Poll Page"
 msgstr "Öffne die Umfrage Seite"
 
+msgid "Show in Crew Scheduling"
+msgstr "In Dienstplanung anzeigen"
+
+msgid "Show period, sites and event types of the poll in the crew scheduling"
+msgstr "Zeitraum, Standorte und Terminarten der Umfrage in der Dienstplanung anzeigen"
+
 msgid "GENDER_Attendee Role"
 msgstr "female"
 
@@ -647,6 +653,24 @@ msgstr "Die Dienstplanungs-Umfrage für die Planungsrolle { roleName } ist beend
 
 msgid "See results"
 msgstr "Ergebnisse ansehen"
+
+msgid "New Poll"
+msgstr "Neue Umfrage"
+
+msgid "Take the data of the crew scheduling for the new poll?"
+msgstr "Daten der Dienstplanung für die neue Umfrage übernehmen?"
+
+msgid "Take period ({ period }), sites and event types of the crew scheduling"
+msgstr "Zeitraum ({ period }), Standorte und Terminarten der Dienstplanung übernehmen"
+
+msgid "Start an empty poll"
+msgstr "Leere Umfrage beginnen"
+
+msgid "Create Poll for Next Period"
+msgstr "Umfrage für Folgezeitraum erstellen"
+
+msgid "New poll like the selected one, for the period after it"
+msgstr "Neue Umfrage wie die ausgewählte, für den Zeitraum danach"
 
 #~ msgid "Location of the event."
 #~ msgstr "Terminort"
