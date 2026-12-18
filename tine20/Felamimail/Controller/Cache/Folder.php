@@ -20,6 +20,11 @@
 class Felamimail_Controller_Cache_Folder extends Tinebase_Controller_Abstract
 {
     /**
+     * seconds an update waits for the update of the same folder level by another process
+     */
+    public const UPDATE_LOCK_TIMEOUT = 30;
+
+    /**
      * application name (is needed in checkRight())
      *
      * @var string
@@ -92,6 +97,12 @@ class Felamimail_Controller_Cache_Folder extends Tinebase_Controller_Abstract
         $account = ($_accountId instanceof Felamimail_Model_Account) ? $_accountId : Felamimail_Controller_Account::getInstance()->get($_accountId);
         $this->_delimiter = $account->delimiter ? $account->delimiter : Felamimail_Model_Account::DEFAULT_FOLDER_DELIMITER;
 
+        // NOTE: two updates of the same folder level at the same time (e.g. the first folder requests of two clients of
+        //       the user) both created the folders missing in the cache, and afterwards each one removed the folders of
+        //       the other one (_removeFromCache() keeps only the ids of its own result). Folders like the INBOX were
+        //       missing in the cache then - for good, as the folder search asks the IMAP server only for an empty
+        //       level.
+        $lock = $this->_acquireUpdateLock($account->getId(), (string) $_folderName);
         try {
             $folders = $this->_getFoldersFromIMAP($account, $_folderName);
             
@@ -106,9 +117,90 @@ class Felamimail_Controller_Cache_Folder extends Tinebase_Controller_Abstract
         } catch (Zend_Mail_Protocol_Exception $zmpe) {
             Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' IMAP Protocol Exception: ' . $zmpe->getMessage());
             $result = new Tinebase_Record_RecordSet('Felamimail_Model_Folder');
+        } finally {
+            $lock?->release();
         }
         
         return $result;
+    }
+
+    /**
+     * the folders of a level from the cache - from the IMAP server if the level is not in the cache yet
+     *
+     * NOTE: reads the level with the lock of its update: while another process fills the level, the folders it didn't
+     *       add yet (e.g. the INBOX) would be missing in the result
+     *
+     * @param string|Felamimail_Model_Account $_accountId
+     * @param string $_folderName global name of the parent folder ('' for the root level)
+     * @return Tinebase_Record_RecordSet of Felamimail_Model_Folder
+     */
+    public function getFolders($_accountId, string $_folderName = ''): Tinebase_Record_RecordSet
+    {
+        $accountId = $_accountId instanceof Felamimail_Model_Account ? $_accountId->getId() : $_accountId;
+        $lock = $this->_acquireUpdateLock($accountId, $_folderName);
+        try {
+            $result = $this->_backend->search(new Felamimail_Model_FolderFilter([
+                ['field' => 'parent',     'operator' => 'equals', 'value' => $_folderName],
+                ['field' => 'account_id', 'operator' => 'equals', 'value' => $accountId],
+            ]));
+            if (count($result) == 0) {
+                $result = $this->update($_accountId, $_folderName);
+            }
+        } finally {
+            $lock?->release();
+        }
+
+        return $result;
+    }
+
+    /**
+     * id of the lock of the cache update of a folder level
+     *
+     * @param string $_accountId
+     * @param string $_folderName global name of the parent folder ('' for the root level)
+     * @return string
+     */
+    public static function getUpdateLockId(string $_accountId, string $_folderName): string
+    {
+        return __CLASS__ . '::update#~#' . $_accountId . '#~#' . $_folderName;
+    }
+
+    /**
+     * acquires the lock of the cache update of a folder level - waits while another process updates the same level
+     *
+     * @param string $_accountId
+     * @param string $_folderName
+     * @return Tinebase_Lock_Interface|null null if this process holds the lock already (an update of the same level
+     *                                      within the update) or if the other process didn't finish in time
+     */
+    protected function _acquireUpdateLock(string $_accountId, string $_folderName): ?Tinebase_Lock_Interface
+    {
+        $lock = Tinebase_Core::getMultiServerLock(static::getUpdateLockId($_accountId, $_folderName));
+        if ($lock->isLocked()) {
+            return null;
+        }
+
+        $deadline = microtime(true) + static::UPDATE_LOCK_TIMEOUT;
+        // NOTE: tryAcquire() returns false at once if another process holds the lock, its timeout doesn't wait for it
+        while (! $lock->tryAcquire(0)) {
+            if (microtime(true) >= $deadline) {
+                Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' Another process still updates the'
+                    . ' folder cache of "' . $_folderName . '" (account ' . $_accountId . ') after '
+                    . static::UPDATE_LOCK_TIMEOUT . ' seconds - updating it without the lock');
+                return null;
+            }
+            $this->_waitForUpdateLock();
+        }
+
+        return $lock;
+    }
+
+    /**
+     * waits a moment for the lock of another process
+     */
+    protected function _waitForUpdateLock(): void
+    {
+        usleep(100000);
     }
     
     /**
