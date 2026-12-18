@@ -1,13 +1,43 @@
 import { expect as expectPuppeteer } from 'expect-puppeteer';
 import lib from '../../lib/browser.js';
 
+/**
+ * state of the folder tree and the accounts of E-Mail, reported if the inbox doesn't show
+ * NOTE: the inbox still was missing after 20s in a pipeline (the first mail access of the job): a failed folder request
+ *       leaves its query pending, the tree doesn't load it again - this tells a slow mail server from a failed request
+ */
+const getFolderTreeState = () => page.evaluate(() => {
+  const app = Tine.Tinebase.appMgr.get('Felamimail')
+  const folderStore = app.getFolderStore()
+  const isShown = (el) => el.offsetParent && el.getBoundingClientRect().right > 0
+  return {
+    accounts: app.getAccountStore().getRange().map((account) => ({
+      name: account.get('name'),
+      imap_status: account.get('imap_status'),
+      lastIMAPException: account.getLastIMAPException?.()?.message,
+    })),
+    nodes: [...document.querySelectorAll('.t-app-felamimail .x-tree-node-el')].filter(isShown)
+      .map((el) => el.textContent.trim() + (el.classList.contains('x-tree-node-loading') ? ' (loading)' : '')),
+    folders: folderStore.getCount(),
+    queriesPending: folderStore.queriesPending,
+    queriesDone: folderStore.queriesDone,
+    windows: [...document.querySelectorAll('.x-window')].filter(isShown)
+      .map((el) => el.textContent.replace(/\s+/g, ' ').trim().slice(0, 300)),
+  }
+})
+
 beforeAll(async () => {
   await lib.getBrowser('E-Mail')
   // the folders of the account come from the mail server after the app is opened - the inbox may take longer than
   // the default timeout of expect-puppeteer (e.g. the first mail access of a pipeline). NOTE: waitForSelector has no
   // text option, it doesn't wait for the inbox
-  await lib.clickOnElementWithLabel(page, '.t-app-felamimail .x-tree-node a span', 'Posteingang',
-      {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')})
+  try {
+    await lib.clickOnElementWithLabel(page, '.t-app-felamimail .x-tree-node a span', 'Posteingang',
+        {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')})
+  } catch (e) {
+    e.message += `, folder tree: ${JSON.stringify(await getFolderTreeState().catch((err) => err.message))}`
+    throw e
+  }
   await new Promise(r => setTimeout(r, 2000))
 })
 
