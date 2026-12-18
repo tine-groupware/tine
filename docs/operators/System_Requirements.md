@@ -16,7 +16,7 @@ Support for others has been discontinued.
 -   Database server
     -   [MySQL] 5.7.5 or later
     -   MariaDB 10.0.2
--   [PHP] 8.0 - 8.1 suggested
+-   [PHP], the versions of the release (see [PHP versions](#php-versions))
 
 ### Docker-Setup is recommended
 
@@ -31,10 +31,36 @@ see [DOCKER-QUICKSTART]
 * **MySQL** Version needs to be **greater or equal to 5.7.5**
 * **MariaDB** Version needs to be **greater or equal to 10.0.2**
 
-### PHP 8.0 required, older PHP versions not supported anymore
+### PHP versions
 
-Beginning with release 2023.11 **PHP** needs to be **greater or equal to 8.0**.
-Support for PHP versions up to 7.4 is not continued.
+Each release supports the PHP versions of its `composer.json`.
+Releases are supported until the release of the major version two years later (see [Releases](Releases.md)).
+
+| Release | Released      | Supported until    | PHP versions                             |
+|---------|---------------|--------------------|------------------------------------------|
+| 2025.11 | 2025-11-19    | release of 2027.11 | 8.1 - 8.3                                |
+| 2026.11 | 2026-11-19    | release of 2028.11 | 8.2 - 8.5 (8.5 from 8.5.4 on)            |
+| 2027.11 | November 2027 | release of 2029.11 | 8.4 - 8.6 (planned)                      |
+| 2028.11 | November 2028 | release of 2030.11 | 8.5 - the PHP version of 2027 (planned)  |
+
+Use the newest PHP version of the range - the official Docker image of a release uses it too. The PHP project fixes
+security issues of a PHP version until December 31 of the fourth year after its release
+([supported versions](https://www.php.net/supported-versions.php)):
+
+| PHP | Security fixes until |
+|-----|----------------------|
+| 8.1 | 2025-12-31           |
+| 8.2 | 2026-12-31           |
+| 8.3 | 2027-12-31           |
+| 8.4 | 2028-12-31           |
+| 8.5 | 2029-12-31           |
+| 8.6 | 2030-12-31           |
+
+So the oldest PHP versions of a release can lose their security fixes while the release is still supported (e.g.
+PHP 8.1 of release 2025.11) - update PHP to a version that still gets them.
+
+Rule for new releases: a release supports the PHP versions that get security fixes for at least one year after its
+release, up to the PHP version released in the November before it.
 
 ### PHP Extensions
 
