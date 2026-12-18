@@ -754,13 +754,51 @@ class SSO_PublicAPITest extends TestCase
             $this->_authorize($relyingParty, query: ['prompt' => 'none']));
     }
 
+    /**
+     * PKCE (RFC 7636): S256 works, plain only if the config allows it
+     */
+    public function testOAuthPkce(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $this->_prepPinSession();
+        $verifier = bin2hex(random_bytes(32)); // RFC 7636 4.1: 43 - 128 characters
+        $s256 = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+
+        $this->_getIdTokenOfCode($relyingParty, $this->_authorize($relyingParty, query: [
+            'code_challenge' => $s256, 'code_challenge_method' => 'S256']), ['code_verifier' => $verifier]);
+
+        // a wrong verifier
+        $response = $this->_authorize($relyingParty, query: [
+            'code_challenge' => $s256, 'code_challenge_method' => 'S256']);
+        $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
+        $this->assertSame(400, $this->_requestToken($relyingParty, $response, ['code_verifier' => $verifier . 'x'])
+            ->getStatusCode());
+
+        // plain: explicit, and the default of RFC 7636 4.3 without code_challenge_method
+        foreach ([['code_challenge_method' => 'plain'], []] as $method) {
+            $response = $this->_authorize($relyingParty, query: ['code_challenge' => $verifier] + $method);
+            $this->assertSame(401, $response->getStatusCode(), 'plain must be refused: ' . print_r($method, true));
+            $this->assertFalse($response->hasHeader('Location'));
+        }
+
+        SSO_Config::getInstance()->set(SSO_Config::PKCE_PLAIN_ALLOWED, true);
+        try {
+            $this->_getIdTokenOfCode($relyingParty, $this->_authorize($relyingParty, query: [
+                'code_challenge' => $verifier, 'code_challenge_method' => 'plain']), ['code_verifier' => $verifier]);
+            $config = json_decode((string)SSO_Controller::publicGetWellKnownOpenIdConfiguration()->getBody(), true);
+            $this->assertSame(['S256', 'plain'], $config['code_challenge_methods_supported']);
+        } finally {
+            SSO_Config::getInstance()->delete(SSO_Config::PKCE_PLAIN_ALLOWED);
+        }
+    }
+
     public function testWellKnownOpenIdConfiguration(): void
     {
         $response = SSO_Controller::publicGetWellKnownOpenIdConfiguration();
         $this->assertSame(200, $response->getStatusCode());
         $config = json_decode((string)$response->getBody(), true);
 
-        $this->assertContains('S256', $config['code_challenge_methods_supported']);
+        $this->assertSame(['S256'], $config['code_challenge_methods_supported']);
         $this->assertSame(['none', 'login'], $config['prompt_values_supported']);
         $this->assertSame([SSO_Controller::OIDC_ACR_MFA], $config['acr_values_supported']);
         foreach (['sub', 'auth_time', 'amr', 'acr', 'email', 'email_verified'] as $claim) {
@@ -904,13 +942,14 @@ class SSO_PublicAPITest extends TestCase
      *
      * @return array{header: array, claims: array} the ID token
      */
-    protected function _getIdTokenOfCode(SSO_Model_RelyingParty $relyingParty,
-                                         \Psr\Http\Message\ResponseInterface $response): array
+    /**
+     * the token request for the code of the redirect of an authorization response
+     */
+    protected function _requestToken(SSO_Model_RelyingParty $relyingParty,
+                                     \Psr\Http\Message\ResponseInterface $authorizeResponse,
+                                     array $tokenParams = []): \Psr\Http\Message\ResponseInterface
     {
-        $redirectUri = $relyingParty->{SSO_Model_RelyingParty::FLD_CONFIG}
-            ->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS}[0];
-        $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
-        $this->assertTrue((bool)preg_match('/code=([^&]+)/', $response->getHeader('Location')[0], $m),
+        $this->assertTrue((bool)preg_match('/code=([^&]+)/', $authorizeResponse->getHeader('Location')[0] ?? '', $m),
             'no code in the redirect url');
 
         Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
@@ -919,10 +958,22 @@ class SSO_PublicAPITest extends TestCase
                 'code' => $m[1],
                 'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
                 'client_secret' => 'unittest',
-                'redirect_uri' => $redirectUri,
-            ]));
-        $response = SSO_Controller::publicToken();
-        Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets the anonymous user
+                'redirect_uri' => $relyingParty->{SSO_Model_RelyingParty::FLD_CONFIG}
+                    ->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS}[0],
+            ] + $tokenParams));
+        try {
+            return SSO_Controller::publicToken();
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets the anonymous user
+        }
+    }
+
+    protected function _getIdTokenOfCode(SSO_Model_RelyingParty $relyingParty,
+                                         \Psr\Http\Message\ResponseInterface $response,
+                                         array $tokenParams = []): array
+    {
+        $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
+        $response = $this->_requestToken($relyingParty, $response, $tokenParams);
         $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
         $tokenResponse = json_decode((string)$response->getBody(), true);
         $this->assertArrayHasKey('id_token', $tokenResponse);

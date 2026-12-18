@@ -23,6 +23,8 @@ class SSO_Config extends Tinebase_Config_Abstract
 
     public const KEY_ROTATION_ENABLED = 'keyRotationEnabled';
 
+    public const PKCE_PLAIN_ALLOWED = 'pkcePlainAllowed';
+
     public const OAUTH2 = 'oauth2';
     public const OAUTH2_KEYS = 'keys';
     public const OAUTH2_GRANTS = 'grants';
@@ -148,6 +150,19 @@ class SSO_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE => false,
             self::SETBYADMINMODULE      => true,
             self::DEFAULT_STR           => true,
+        ],
+        // PKCE (RFC 7636) of OAuth2 / OpenID Connect clients: only S256 by default (RFC 9700, OAuth 2.1). plain sends
+        // the code verifier itself in the authorization request - allow it only for clients that can't do S256.
+        self::PKCE_PLAIN_ALLOWED => [
+            //_('PKCE method plain allowed')
+            self::LABEL                 => 'PKCE method plain allowed',
+            //_('Allow the PKCE code challenge method plain (else only S256)')
+            self::DESCRIPTION           => 'Allow the PKCE code challenge method plain (else only S256)',
+            self::TYPE                  => self::TYPE_BOOL,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => true,
+            self::SETBYSETUPMODULE      => true,
+            self::DEFAULT_STR           => false,
         ],
     ];
 
