@@ -578,4 +578,88 @@ class ActiveSync_Command_SyncTests extends TestCase
         }
 
     }
+
+    /**
+     * Sync request of protocol version 16.1 with the calendar folder
+     */
+    protected function _syncCalendar161(Tinebase_Model_Container $container, int $syncKey, string $commands = ''): DOMDocument
+    {
+        $doc = new DOMDocument();
+        $doc->loadXML('<?xml version="1.0" encoding="utf-8"?>
+            <!DOCTYPE AirSync PUBLIC "-//AIRSYNC//DTD AirSync//EN" "http://www.microsoft.com/">
+            <Sync xmlns="uri:AirSync" xmlns:AirSyncBase="uri:AirSyncBase" xmlns:Calendar="uri:Calendar">'
+            . '<Collections><Collection><SyncKey>' . $syncKey . '</SyncKey><CollectionId>' . $container->getId()
+            . '</CollectionId><DeletesAsMoves/><GetChanges/><WindowSize>100</WindowSize><Options>'
+            . '<FilterType>4</FilterType><AirSyncBase:BodyPreference><AirSyncBase:Type>1</AirSyncBase:Type>'
+            . '</AirSyncBase:BodyPreference></Options>' . $commands . '</Collection></Collections></Sync>');
+
+        $sync = new Syncroton_Command_Sync($doc, $this->_device, $this->_device->policykey);
+        $sync->handle();
+
+        return $sync->getResponse();
+    }
+
+    /**
+     * 16.1: a Sync request changes and deletes single occurrences of a series (Change / Delete with InstanceId) - the
+     * series itself stays
+     */
+    public function testSyncOfEventInstances161()
+    {
+        $this->_device->acsversion = '16.1';
+        $this->_device = Syncroton_Registry::getDeviceBackend()->update($this->_device);
+
+        $personalContainer = $this->_getPersonalContainer(Calendar_Model_Event::class);
+        $dtstart = Tinebase_DateTime::now()->addWeek(1)->setTime(9, 0);
+        $event = ActiveSync_TestCase::getTestEvent($personalContainer);
+        $event->summary = 'daily';
+        $event->dtstart = clone $dtstart;
+        $event->dtend = $dtstart->getClone()->addHour(1);
+        $event->rrule = 'FREQ=DAILY;INTERVAL=1;COUNT=5';
+        $event = Calendar_Controller_Event::getInstance()->create($event);
+
+        $this->_syncFolder();
+        $this->_syncCalendar161($personalContainer, 0);
+        $syncDoc = $this->_syncCalendar161($personalContainer, 1);
+        $xpath = new DomXPath($syncDoc);
+        $xpath->registerNamespace('AirSync', 'uri:AirSync');
+        $this->assertSame(1, $xpath->query('//AirSync:Commands/AirSync:Add/AirSync:ServerId[.="' . $event->getId()
+            . '"]')->length, $syncDoc->saveXML());
+
+        $instanceId = function (Tinebase_DateTime $start) {
+            return $start->getClone()->setTimezone('UTC')->format('Ymd\THis\Z');
+        };
+        $noOccurrence = $instanceId($dtstart->getClone()->addMinute(30));
+        $syncDoc = $this->_syncCalendar161($personalContainer, 2, '<Commands>'
+            . '<Change><ServerId>' . $event->getId() . '</ServerId><AirSyncBase:InstanceId>'
+            . $instanceId($dtstart->getClone()->addDay(1)) . '</AirSyncBase:InstanceId><ApplicationData>'
+            . '<Calendar:Subject>changed occurrence</Calendar:Subject></ApplicationData></Change>'
+            . '<Change><ServerId>' . $event->getId() . '</ServerId><AirSyncBase:InstanceId>' . $noOccurrence
+            . '</AirSyncBase:InstanceId><ApplicationData><Calendar:Subject>no occurrence</Calendar:Subject>'
+            . '</ApplicationData></Change>'
+            . '<Delete><ServerId>' . $event->getId() . '</ServerId><AirSyncBase:InstanceId>'
+            . $instanceId($dtstart->getClone()->addDay(2)) . '</AirSyncBase:InstanceId></Delete>'
+            . '</Commands>');
+
+        $xpath = new DomXPath($syncDoc);
+        $xpath->registerNamespace('AirSync', 'uri:AirSync');
+        $xpath->registerNamespace('AirSyncBase', 'uri:AirSyncBase');
+        $this->assertSame(Syncroton_Command_Sync::STATUS_SUCCESS, (int) $xpath->query(
+            '//AirSync:Collection/AirSync:Status')->item(0)->nodeValue, $syncDoc->saveXML());
+        $failed = $xpath->query('//AirSync:Responses/AirSync:Change');
+        $this->assertSame(1, $failed->length, 'only the change without occurrence fails: ' . $syncDoc->saveXML());
+        $this->assertSame($noOccurrence, $xpath->query('AirSyncBase:InstanceId', $failed->item(0))->item(0)->nodeValue);
+        $this->assertSame((string) Syncroton_Command_Sync::STATUS_OBJECT_NOT_FOUND,
+            $xpath->query('AirSync:Status', $failed->item(0))->item(0)->nodeValue);
+
+        $series = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertSame('daily', $series->summary);
+        $this->assertEquals([$dtstart->getClone()->addDay(2)], array_values(array_filter((array) $series->exdate,
+            function ($exdate) use ($dtstart) {
+                return $exdate != $dtstart->getClone()->addDay(1);
+            })), 'the deleted occurrence');
+        $exceptions = Calendar_Controller_Event::getInstance()->getRecurExceptions($series);
+        $this->assertCount(1, $exceptions);
+        $this->assertSame('changed occurrence', $exceptions->getFirstRecord()->summary);
+        $this->assertEquals($dtstart->getClone()->addDay(1), $exceptions->getFirstRecord()->getOriginalDtStart());
+    }
 }

@@ -1814,4 +1814,310 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
         $this->assertTrue($syncrotonEvent->startTime instanceof DateTime);
         $this->assertTrue($syncrotonEvent->endTime instanceof DateTime, 'Event without EndTime should have a valid end time');
     }
+
+    /**
+     * a device of protocol version 16.1
+     *
+     * @return Syncroton_Model_IDevice
+     */
+    protected function _getDevice161()
+    {
+        if (! isset($this->objects['devices']['eas161'])) {
+            $device = ActiveSync_TestCase::getTestDevice('windowsoutlook15');
+            $device->acsversion = '16.1';
+            $this->objects['devices']['eas161'] = Syncroton_Registry::getDeviceBackend()->create($device);
+        }
+
+        return $this->objects['devices']['eas161'];
+    }
+
+    /**
+     * @return Calendar_Frontend_ActiveSync
+     */
+    protected function _getController161()
+    {
+        return Syncroton_Data_Factory::factory($this->_class, $this->_getDevice161(), Tinebase_DateTime::now());
+    }
+
+    protected function _getApplicationData161(string $children): Syncroton_Model_Event
+    {
+        return new Syncroton_Model_Event(new SimpleXMLElement('<ApplicationData xmlns="uri:AirSync"'
+            . ' xmlns:AirSyncBase="uri:AirSyncBase" xmlns:Calendar="uri:Calendar">' . $children . '</ApplicationData>'));
+    }
+
+    /**
+     * 16.1: Add with ClientUid (UID of the event, no duplicate if the client adds it again), an empty Reminder (no
+     * reminder) and the location as airsyncbase:Location
+     */
+    public function testCreateEntry161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $controller = $this->_getController161();
+        $clientUid = Tinebase_Record_Abstract::generateUID();
+        $dtstart = Tinebase_DateTime::now()->addWeek(1)->setTime(10, 0);
+
+        $add = $this->_getApplicationData161('
+            <Calendar:ClientUid>' . $clientUid . '</Calendar:ClientUid>
+            <Calendar:Subject>eas 16.1</Calendar:Subject>
+            <Calendar:StartTime>' . $dtstart->format('Ymd\THis\Z') . '</Calendar:StartTime>
+            <Calendar:EndTime>' . $dtstart->getClone()->addHour(1)->format('Ymd\THis\Z') . '</Calendar:EndTime>
+            <Calendar:Reminder/>
+            <AirSyncBase:Location>
+                <AirSyncBase:DisplayName>Room 1</AirSyncBase:DisplayName>
+                <AirSyncBase:Latitude>53.5444</AirSyncBase:Latitude>
+                <AirSyncBase:Longitude>9.9926</AirSyncBase:Longitude>
+            </AirSyncBase:Location>
+        ');
+        $serverId = $controller->createEntry($syncrotonFolder->serverId, $add);
+
+        $event = Calendar_Controller_Event::getInstance()->get($serverId);
+        $this->assertSame($clientUid, $event->uid, 'the ClientUid is the UID of the new event');
+        $this->assertSame('Room 1', $event->location);
+        $this->assertCount(0, $event->alarms, 'an empty Reminder element: no reminder');
+
+        // the client adds the event again, e.g. it didn't get the response of the Add
+        $this->assertSame($serverId, $controller->createEntry($syncrotonFolder->serverId, $add));
+        $this->assertCount(1, Calendar_Controller_Event::getInstance()->search(new Calendar_Model_EventFilter([
+            ['field' => 'uid', 'operator' => 'equals', 'value' => $clientUid],
+        ])), 'no duplicate');
+
+        // the same ClientUid in another folder: a new event with an own UID
+        $otherServerId = $controller->createEntry($this->testCreateFolder('other folder')->serverId, $add);
+        $this->assertNotSame($serverId, $otherServerId);
+        $this->assertNotSame($clientUid, Calendar_Controller_Event::getInstance()->get($otherServerId)->uid);
+    }
+
+    /**
+     * 16.1: elements left out of a change keep their value - except the location ([MS-ASCAL] 3.2.5.3.3, 2.2.2.27)
+     */
+    public function testUpdateEntry161Ghosted()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $event = $this->_createEvent();
+        $event->location = 'Room 1';
+        $event->alarms = new Tinebase_Record_RecordSet(Tinebase_Model_Alarm::class, [
+            new Tinebase_Model_Alarm(['minutes_before' => 15], true),
+        ]);
+        $event = Calendar_Controller_Event::getInstance()->update($event);
+        $this->assertCount(1, $event->alarms);
+
+        $controller = $this->_getController161();
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(),
+            $this->_getApplicationData161('<Calendar:Subject>ghosted</Calendar:Subject>'));
+
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertSame('ghosted', $updatedEvent->summary);
+        $this->assertSame('some text', $updatedEvent->description);
+        $this->assertEquals($event->dtstart, $updatedEvent->dtstart);
+        $this->assertEquals($event->dtend, $updatedEvent->dtend);
+        $this->assertSame(15, $controller->getEntry($collection, $event->getId())->reminder, 'the reminder is kept');
+        $this->assertCount(count($event->attendee), $updatedEvent->attendee);
+        $this->assertEmpty($updatedEvent->location, 'the location is never ghosted');
+
+        // an empty Reminder removes the reminder
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(), $this->_getApplicationData161('
+            <Calendar:Reminder/>
+            <AirSyncBase:Location><AirSyncBase:DisplayName>Room 2</AirSyncBase:DisplayName></AirSyncBase:Location>
+        '));
+
+        // NOTE: the alarm of all attendees stays - it is skipped for the user
+        $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertFalse(isset($controller->getEntry($collection, $event->getId())->reminder), 'no reminder');
+        $this->assertSame('Room 2', $updatedEvent->location);
+        $this->assertSame('ghosted', $updatedEvent->summary);
+    }
+
+    /**
+     * the location with the coordinates of the event: airsyncbase:Location in 16.1, calendar:Location in 14.1
+     */
+    public function testGetEntryLocation161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $event = ActiveSync_TestCase::getTestEvent();
+        $event->location = 'Metaways';
+        $event->adr_lat = 53.5444;
+        $event->adr_lon = 9.9926;
+        $event = Calendar_Controller_Event::getInstance()->create($event);
+
+        $syncrotonEvent = $this->_getController161()->getEntry(new Syncroton_Model_SyncCollection([
+            'collectionId' => $syncrotonFolder->serverId,
+        ]), $event->getId());
+
+        $this->assertInstanceOf(Syncroton_Model_Location::class, $syncrotonEvent->airSyncBaseLocation);
+        $this->assertSame('Metaways', $syncrotonEvent->airSyncBaseLocation->displayName);
+        $this->assertEqualsWithDelta(53.5444, $syncrotonEvent->airSyncBaseLocation->latitude, 0.0001);
+        $this->assertEqualsWithDelta(9.9926, $syncrotonEvent->airSyncBaseLocation->longitude, 0.0001);
+
+        foreach (['16.1' => 'AirSyncBase:Location/AirSyncBase:Latitude', '14.1' => 'Calendar:Location'] as $version => $query) {
+            $device = clone $this->_getDevice161();
+            $device->acsversion = $version;
+
+            $dom = (new DOMImplementation())->createDocument('uri:AirSync', 'Sync');
+            $appData = $dom->documentElement->appendChild($dom->createElementNS('uri:AirSync', 'ApplicationData'));
+            $syncrotonEvent->appendXML($appData, $device);
+            $xpath = new DOMXPath($dom);
+            $xpath->registerNamespace('AirSync', 'uri:AirSync');
+            $xpath->registerNamespace('AirSyncBase', 'uri:AirSyncBase');
+            $xpath->registerNamespace('Calendar', 'uri:Calendar');
+
+            $this->assertSame(1, $xpath->query('//AirSync:ApplicationData/' . $query)->length, $version . ': ' . $dom->saveXML());
+            $this->assertSame(0, $xpath->query('//AirSync:ApplicationData/'
+                . ($version === '14.1' ? 'AirSyncBase:Location' : 'Calendar:Location'))->length, $version);
+        }
+    }
+
+    protected function _createDailySeries(): Calendar_Model_Event
+    {
+        $event = ActiveSync_TestCase::getTestEvent();
+        $event->summary = 'daily';
+        $event->description = 'series text';
+        $event->dtstart = new Tinebase_DateTime('2026-12-07 09:00:00');
+        $event->dtend = new Tinebase_DateTime('2026-12-07 10:00:00');
+        $event->rrule = 'FREQ=DAILY;INTERVAL=1;COUNT=5';
+
+        return Calendar_Controller_Event::getInstance()->create($event);
+    }
+
+    /**
+     * 16.1: Change of one occurrence of a series (Sync Change with InstanceId)
+     */
+    public function testUpdateInstance161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $event = $this->_createDailySeries();
+        $controller = $this->_getController161();
+        $utc = new DateTimeZone('UTC');
+
+        $controller->updateInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-08 09:00:00', $utc),
+            $this->_getApplicationData161('
+                <Calendar:Subject>moved</Calendar:Subject>
+                <Calendar:StartTime>20261208T100000Z</Calendar:StartTime>
+                <Calendar:EndTime>20261208T110000Z</Calendar:EndTime>
+            '));
+
+        $exceptions = Calendar_Controller_Event::getInstance()->getRecurExceptions($event);
+        $this->assertCount(1, $exceptions);
+        $exception = $exceptions->getFirstRecord();
+        $this->assertSame('moved', $exception->summary);
+        $this->assertSame('series text', $exception->description, 'ghosted: the text of the series');
+        $this->assertSame('2026-12-08 10:00:00', $exception->dtstart->toString());
+        $this->assertSame('2026-12-08 09:00:00', $exception->getOriginalDtStart()->toString());
+        $this->assertSame('daily', Calendar_Controller_Event::getInstance()->get($event->getId())->summary);
+
+        // the occurrence has an exception already
+        $controller->updateInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-08 09:00:00', $utc),
+            $this->_getApplicationData161('<Calendar:Subject>moved again</Calendar:Subject>'));
+        $exceptions = Calendar_Controller_Event::getInstance()->getRecurExceptions($event);
+        $this->assertCount(1, $exceptions);
+        $this->assertSame('moved again', $exceptions->getFirstRecord()->summary);
+        $this->assertSame('2026-12-08 10:00:00', $exceptions->getFirstRecord()->dtstart->toString());
+
+        // the first occurrence (the series itself)
+        $controller->updateInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-07 09:00:00', $utc),
+            $this->_getApplicationData161('<Calendar:Subject>first</Calendar:Subject>'));
+        $exceptions = Calendar_Controller_Event::getInstance()->getRecurExceptions($event);
+        $this->assertCount(2, $exceptions);
+        $this->assertSame('first', $exceptions->find('summary', 'first')->summary);
+        $this->assertSame('2026-12-07 09:00:00', $exceptions->find('summary', 'first')->dtstart->toString());
+        $this->assertSame('daily', Calendar_Controller_Event::getInstance()->get($event->getId())->summary);
+
+        $this->expectException(Syncroton_Exception_NotFound::class);
+        $controller->updateInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-07 09:30:00', $utc),
+            $this->_getApplicationData161('<Calendar:Subject>no occurrence</Calendar:Subject>'));
+    }
+
+    /**
+     * 16.1: Delete of one occurrence of a series (Sync Delete with InstanceId)
+     */
+    public function testDeleteInstance161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $event = $this->_createDailySeries();
+        $controller = $this->_getController161();
+        $utc = new DateTimeZone('UTC');
+
+        $controller->deleteInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-09 09:00:00', $utc));
+        // deleted already
+        $controller->deleteInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-09 09:00:00', $utc));
+
+        // an occurrence with an exception
+        $controller->updateInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-10 09:00:00', $utc),
+            $this->_getApplicationData161('<Calendar:Subject>exception</Calendar:Subject>'));
+        $this->assertCount(1, Calendar_Controller_Event::getInstance()->getRecurExceptions($event));
+        $controller->deleteInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-10 09:00:00', $utc));
+
+        $this->assertCount(0, Calendar_Controller_Event::getInstance()->getRecurExceptions($event));
+        $exdates = array_map(function ($exdate) {
+            return $exdate->toString();
+        }, (array) Calendar_Controller_Event::getInstance()->get($event->getId())->exdate);
+        sort($exdates);
+        $this->assertSame(['2026-12-09 09:00:00', '2026-12-10 09:00:00'], $exdates);
+
+        $this->expectException(Syncroton_Exception_NotFound::class);
+        $controller->deleteInstance($syncrotonFolder->serverId, $event->getId(), new DateTime('2026-12-09 09:30:00', $utc));
+    }
+
+    /**
+     * 16.1: MeetingResponse - no mail to the organizer without SendResponse, a proposed time is sent to the organizer
+     * (iMIP COUNTER)
+     */
+    public function testMeetingResponse161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
+        $event = ActiveSync_TestCase::getTestEvent(null, Calendar_Model_Attender::STATUS_NEEDSACTION, true);
+        $event->organizer = $sclever->contact_id;
+        $event = Calendar_Controller_Event::getInstance()->create($event);
+        $controller = $this->_getController161();
+
+        $response = function (int $userResponse, string $children) use ($syncrotonFolder, $event) {
+            return new Syncroton_Model_MeetingResponse(new SimpleXMLElement('
+                <Request xmlns="uri:MeetingResponse" xmlns:AirSyncBase="uri:AirSyncBase">
+                    <UserResponse>' . $userResponse . '</UserResponse>
+                    <CollectionId>' . $syncrotonFolder->serverId . '</CollectionId>
+                    <RequestId>' . $event->getId() . '</RequestId>
+                    ' . $children . '
+                </Request>
+            '));
+        };
+        $mailsToOrganizer = function () use ($sclever) {
+            return array_values(array_filter(self::getMessages(), function (Zend_Mail $mail) use ($sclever) {
+                return in_array($sclever->accountEmailAddress, $mail->getRecipients());
+            }));
+        };
+
+        self::flushMailer();
+        $controller->setAttendeeStatus($response(Syncroton_Model_MeetingResponse::RESPONSE_ACCEPTED, ''));
+        $this->assertSame(Calendar_Model_Attender::STATUS_ACCEPTED, Calendar_Model_Attender::getOwnAttender(
+            Calendar_Controller_Event::getInstance()->get($event->getId())->attendee)->status);
+        $this->assertCount(0, $mailsToOrganizer(), 'no SendResponse: no mail');
+
+        self::flushMailer();
+        $controller->setAttendeeStatus($response(Syncroton_Model_MeetingResponse::RESPONSE_TENTATIVE, '
+            <SendResponse>
+                <AirSyncBase:Body><AirSyncBase:Type>1</AirSyncBase:Type><AirSyncBase:Data>later?</AirSyncBase:Data></AirSyncBase:Body>
+                <ProposedStartTime>' . $event->dtstart->getClone()->addHour(2)->format('Ymd\THis\Z') . '</ProposedStartTime>
+                <ProposedEndTime>' . $event->dtend->getClone()->addHour(2)->format('Ymd\THis\Z') . '</ProposedEndTime>
+            </SendResponse>
+        '));
+        $this->assertSame(Calendar_Model_Attender::STATUS_TENTATIVE, Calendar_Model_Attender::getOwnAttender(
+            Calendar_Controller_Event::getInstance()->get($event->getId())->attendee)->status);
+
+        $counter = array_filter($mailsToOrganizer(), function (Zend_Mail $mail) {
+            foreach ($mail->getParts() as $part) {
+                if (strpos((string) $part->type, 'method=COUNTER') !== false
+                        || strpos((string) $part->getRawContent(), 'METHOD:COUNTER') !== false) {
+                    return true;
+                }
+            }
+            return false;
+        });
+        $this->assertCount(1, $counter, 'the proposed time is sent to the organizer');
+        $this->assertStringContainsString('DTSTART;TZID=Europe/Berlin:' . $event->dtstart->getClone()->addHour(2)
+            ->setTimezone('Europe/Berlin')->format('Ymd\THis'),
+            implode('', array_map(function ($part) {
+                return (string) $part->getRawContent();
+            }, current($counter)->getParts())));
+    }
 }
