@@ -75,6 +75,34 @@ const expectRowsFit = async (popup) => {
     expect(cutOff).toStrictEqual([]);
 };
 
+/**
+ * selects the row of the invoice in the grid of the invoices and clicks "Belegversandt" - again until the click sends
+ * the dispatch request
+ * NOTE: a reload of the grid after the click on the row (e.g. a change notification of the invoice booked via the API
+ *       before) drops the selection and disables the button. A click on the disabled button is lost: in the CI the
+ *       grid showed "0 ausgewählt", the invoice was still booked and no message box came.
+ */
+const dispatchInvoice = async (documentNumber) => {
+    const isDispatchRequest = async (req) => ((await req.fetchPostData()) || '').includes('"Sales.dispatchDocument"');
+    for (let attempt = 1; ; attempt++) {
+        await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-grid3-col-document_number', documentNumber,
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
+        const enabled = await lib.waitForActionableButton(global.page, 'Belegversandt', 3000, '.t-app-sales .x-btn-text')
+            .then(() => true, () => false);
+        if (enabled) {
+            // fetchPostData(): postData() is not available in Firefox (WebDriver BiDi)
+            const request = global.page.waitForRequest(isDispatchRequest, {timeout: 5000}).then(() => true, () => false);
+            await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-btn-text', 'Belegversandt');
+            if (await request) {
+                return;
+            }
+        }
+        if (attempt >= 3) {
+            throw new Error(`"Belegversandt" sent no dispatch request for ${documentNumber} (${attempt} attempts)`);
+        }
+    }
+};
+
 const openDebitor = () => lib.getEditDialog(DEBITOR, null,
     {selector: '.t-app-sales .x-grid3-col-name', clickCount: 2, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
 
@@ -287,9 +315,7 @@ describe('Dispatch config of debitors', () => {
 
         await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Rechnungen');
         await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
-        await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-grid3-col-document_number', invoice.document_number,
-            {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
-        await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-btn-text', 'Belegversandt');
+        await dispatchInvoice(invoice.document_number);
 
         const historyPromise = lib.getNewWindow(lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY'));
         historyPromise.catch(() => {});
@@ -335,8 +361,6 @@ describe('Dispatch config of debitors', () => {
         try {
             await lib.clickOnElementWithLabel(global.page, '.t-app-sales .tine-mainscreen-centerpanel-west .x-tree-node a span', 'Rechnungen');
             await lib.refreshGridAndWaitForReady(global.page, '.t-app-sales');
-            await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-grid3-col-document_number', setup.invoice.document_number,
-                {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
             // the server dispatches within the request (creates missing documents, sends the mail): a failure (e.g. a
             // document that can't be created) shows in its response, not in the invoice
             const response = global.page.waitForResponse(
@@ -344,7 +368,7 @@ describe('Dispatch config of debitors', () => {
                 async (res) => ((await res.request().fetchPostData()) || '').includes('"Sales.dispatchDocument"'),
                 {timeout: 60000}
             );
-            await lib.clickOnElementWithLabel(global.page, '.t-app-sales .x-btn-text', 'Belegversandt');
+            await dispatchInvoice(setup.invoice.document_number);
             const result = await (await response).json();
             expect(result.error?.message).toBeUndefined();
             expect(result.result).toBe(true);
