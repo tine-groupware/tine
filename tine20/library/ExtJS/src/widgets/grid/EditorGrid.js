@@ -303,22 +303,27 @@ grid.on('validateedit', function(e) {
     },
     
     startEditingIf : async function(row, col){
-        let now = new Date().getTime();
-        
-        // wait and see if we get a dblclick / dragstart
-        if (now - this.editDenyTime > 300) {
-            this.editDenyTime = now;
-            await new Promise((fulfill) => {window.setTimeout(fulfill, 300); });
-            now = new Date().getTime();
+        // no edit click: a click within 300ms after a deny (e.g. the second click of a double click, the click that
+        // selected the row), or before any deny
+        if (!(new Date().getTime() - this.editDenyTime > 300)) {
+            return;
         }
-        
-        if (now - this.editDenyTime >= 300) {
+
+        // wait and see if we get a dblclick / dragstart / key: a deny meanwhile cancels the edit
+        // NOTE: counted, not compared by the time of the last deny - the timer may fire late (busy or throttled
+        //       page), then a deny right after the click looked older than 300ms and the edit started anyway
+        this.denyEdit();
+        const denies = this.editDenies;
+        await new Promise((fulfill) => {window.setTimeout(fulfill, 300); });
+
+        if (this.editDenies === denies) {
             return this.startEditing(row, col);
         }
     },
-    
+
     denyEdit: function() {
         this.editDenyTime = new Date().getTime();
+        this.editDenies = (this.editDenies || 0) + 1;
     },
     
     /**
