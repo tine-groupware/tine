@@ -53,6 +53,10 @@ variables:
   # "Build zip packages, wenn packaging. (Tar packages are always build)"
   ZIP_PACKAGES: "false"
 
+  # Options of apt-get update in the image builds (ci/dockerimage/Dockerfile). Empty: a package list that fails to
+  # download is only a warning, the build goes on without it. Release pipelines set --error-on=any (.gitlab-ci.yml).
+  APT_UPDATE_OPTIONS: ""
+
   # "Rewrite composer lock to pull packages from cache."
   COMPOSER_LOCK_REWRITE: "true"
 
@@ -109,3 +113,5 @@ variables:
   TEST_IMAGE_VERSION: "4"
   TEST_IMAGE_REGISTRY: ${CI_REGISTRY}/${CI_PROJECT_NAMESPACE}/tine20/test
   TEST_IMAGE: ${TEST_IMAGE_REGISTRY}:${BASE_MAJOR_COMMIT_REF_NAME}-${PHP_VERSION}-${TEST_IMAGE_VERSION}
+  # the os-base images (PHP + OS packages) of the test and built images, see ci/gitlab-ci/lib/scripts/docker_os_base.sh
+  OS_BASE_IMAGE_REGISTRY: ${CI_REGISTRY}/${CI_PROJECT_NAMESPACE}/tine20/os-base

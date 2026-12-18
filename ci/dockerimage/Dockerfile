@@ -1,4 +1,5 @@
 ARG PHP_IMAGE=php8.5
+ARG OS_BASE_IMAGE=os-base
 ARG BASE_IMAGE=base
 ARG DEPENDENCY_IMAGE=dependency
 ARG SOURCE_IMAGE=source
@@ -8,28 +9,40 @@ ARG BUILD_IMAGE=build
 ARG BUILT_IMAGE=built
 ARG PACKAGING_IMAGE=packaging
 ARG DOCKER_HUB_PROXY=""
+# APT_UPDATE_OPTIONS (ARG of the stages with apt-get update): options of apt-get update, --error-on=any in release
+# pipelines (.gitlab-ci.yml): then a package list that fails to download fails the build. Without it, apt-get update
+# only warns about it, and the build installs from the lists it got - without the updates of that source.
 
 
 
 
 
+# os-base stages: begin
+# The PHP stages and the stage os-base install the OS packages of all images - nothing from the repo but apt-mirror and
+# the sources lists. The CI builds the os-base image once and the other builds use it (job docker_build_os_base,
+# ci/gitlab-ci/lib/scripts/docker_os_base.sh): its tag has a hash of the lines between the "os-base stages" markers and
+# of these files. With --build-arg OS_BASE_IMAGE=<that image>, these stages skip their RUNs (the classic builder
+# DOCKER_BUILDKIT=0 builds all stages before the target).
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.2
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.2" ]; then echo "php8.2 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.2 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.2 \
     php8.2-apcu \
@@ -62,20 +75,23 @@ RUN if [ "${PHP_IMAGE}" != "php8.2" ]; then echo "php8.2 not needed for PHP_IMAG
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.3
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.3" ]; then echo "php8.3 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.3 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.3 \
     php8.3-apcu \
@@ -108,20 +124,23 @@ RUN if [ "${PHP_IMAGE}" != "php8.3" ]; then echo "php8.3 not needed for PHP_IMAG
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:noble AS php8.4
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/noble.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.4" ]; then echo "php8.4 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.4 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC  apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.4 \
     php8.4-apcu \
@@ -154,20 +173,23 @@ RUN if [ "${PHP_IMAGE}" != "php8.4" ]; then echo "php8.4 not needed for PHP_IMAG
 FROM ${DOCKER_HUB_PROXY}library/ubuntu:resolute AS php8.5
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # PHP_IMAGE: the classic builder (DOCKER_BUILDKIT=0) builds all stages before the target, also the PHP versions
 # not needed - their packages are only installed for the PHP_IMAGE of the build
 ARG PHP_IMAGE
+ARG OS_BASE_IMAGE
 COPY ci/dockerimage/scripts/apt-mirror /usr/local/bin/apt-mirror
 COPY ci/dockerimage/sources.list.d/resolute.list.save /etc/apt/sources.list.d/ubuntu-mirror.list.save
 RUN if [ "${PHP_IMAGE}" != "php8.5" ]; then echo "php8.5 not needed for PHP_IMAGE ${PHP_IMAGE}, skipped"; exit 0; fi \
+ && if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "php8.5 not needed, os-base is prebuilt: ${OS_BASE_IMAGE}"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get -y install lsb-release ca-certificates curl \
  && curl -sSLo /tmp/debsuryorg-archive-keyring.deb https://packages.sury.org/debsuryorg-archive-keyring.deb \
  && dpkg -i /tmp/debsuryorg-archive-keyring.deb \
  && sh -c 'echo "deb [signed-by=/usr/share/keyrings/deb.sury.org-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/php.list' \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && DEBIAN_FRONTEND=noninteractive TZ=Etc/UTC apt-get install -y \
     php8.5 \
     php8.5-apcu \
@@ -197,16 +219,22 @@ RUN if [ "${PHP_IMAGE}" != "php8.5" ]; then echo "php8.5 not needed for PHP_IMAG
 
 
 
-FROM ${DOCKER_HUB_PROXY}hairyhenderson/gomplate:stable-alpine AS gomplate
-
-FROM ${PHP_IMAGE} AS base
+FROM ${PHP_IMAGE} AS os-base
 ARG TINE20ROOT=/usr/share
 ENV TINE20ROOT=$TINE20ROOT
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
+ARG OS_BASE_IMAGE
 # todo: install nginx brotli
-RUN apt-mirror activate \
- && apt-get update \
+# dist-upgrade: the packages of the ubuntu image and of the PHP stage are updated too, so the update check of
+# docker_build_os_base (apt list --upgradable) finds only updates released after the build
+# tika: the latest patch version of tika 3.2.* - its version goes to /usr/local/share/tika.version for the update check
+# of docker_build_os_base
+RUN if [ "${OS_BASE_IMAGE}" != "os-base" ]; then echo "os-base is prebuilt: ${OS_BASE_IMAGE}, skipped"; exit 0; fi \
+ && apt-mirror activate \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y -o APT::Get::Always-Include-Phased-Updates=true dist-upgrade \
  && apt-get install -y \
     busybox \
     default-jre \
@@ -222,41 +250,48 @@ RUN apt-mirror activate \
     tesseract-ocr \
     tesseract-ocr-deu \
  && rm -rf /var/lib/apt/lists/* \
- && apt-mirror deactivate
-COPY --from=gomplate /bin/gomplate /usr/bin/gomplate
-RUN mkdir /usr/local/busybox \
- && busybox --install /usr/local/busybox
-ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/busybox
-# install latest patch version of tika 3.2.*
-RUN tika_version=$(curl https://archive.apache.org/dist/tika/ | grep -oh '<a href="3.2.[0123456789]*/">' | sort | tail -n 1 | cut -d '"' -f 2 | cut -d / -f 1) \
+ && apt-mirror deactivate \
+ && mkdir /usr/local/busybox \
+ && busybox --install /usr/local/busybox \
+ && tika_version=$(curl https://archive.apache.org/dist/tika/ | grep -oh '<a href="3.2.[0123456789]*/">' | sort -V | tail -n 1 | cut -d '"' -f 2 | cut -d / -f 1) \
  && curl https://archive.apache.org/dist/tika/${tika_version}/tika-app-${tika_version}.jar --output /usr/local/bin/tika.jar \
- && echo $(curl https://archive.apache.org/dist/tika/${tika_version}/tika-app-${tika_version}.jar.sha512) /usr/local/bin/tika.jar | sha512sum -c
-RUN addgroup --system -gid 150 tine20 && \
-    adduser --system --no-create-home --disabled-password --shell /bin/bash --gecos "tine20 user" --ingroup tine20 --uid 150 tine20 && \
-    mkdir -p /etc/tine20/conf.d && \
-    mkdir -p /etc/gomplate && \
-    mkdir -p /etc/supervisor.d && \
-    mkdir -p /var/log/tine20 && \
-    mkdir -p /var/lib/tine20/files && \
-    mkdir -p /var/lib/tine20/tmp && \
-    mkdir -p /var/lib/tine20/caching && \
-    mkdir -p /var/lib/tine20/sessions && \
-    mkdir -p /var/run/tine20 && \
-    mkdir -p /run/nginx && \
-    # todo: use sites-enabled instead of http. # rm -r /etc/nginx/http.d && \
-    rm /etc/nginx/nginx.conf && \
-    mkdir -p /etc/nginx/conf.d/ && \
-    mkdir -p /etc/nginx/http.d/ && \
-    mkdir -p /etc/nginx/snippets/ && \
-    mkdir -p ${TINE20ROOT}/tine20 && \
-    touch /var/log/tine20/tine20.log && \
-    chown tine20:tine20 /var/log/tine20 && \
-    chown tine20:tine20 /var/lib/tine20/files && \
-    chown tine20:tine20 /var/lib/tine20/caching && \
-    chown tine20:tine20 /var/lib/tine20/sessions && \
-    chown tine20:tine20 /var/lib/tine20/tmp && \
-    chown tine20:tine20 /var/lib/nginx && \
-    chown tine20:tine20 /var/log/tine20/tine20.log
+ && echo $(curl https://archive.apache.org/dist/tika/${tika_version}/tika-app-${tika_version}.jar.sha512) /usr/local/bin/tika.jar | sha512sum -c \
+ && echo ${tika_version} > /usr/local/share/tika.version \
+ && addgroup --system -gid 150 tine20 \
+ && adduser --system --no-create-home --disabled-password --shell /bin/bash --gecos "tine20 user" --ingroup tine20 --uid 150 tine20 \
+ && mkdir -p /etc/tine20/conf.d \
+ && mkdir -p /etc/gomplate \
+ && mkdir -p /etc/supervisor.d \
+ && mkdir -p /var/log/tine20 \
+ && mkdir -p /var/lib/tine20/files \
+ && mkdir -p /var/lib/tine20/tmp \
+ && mkdir -p /var/lib/tine20/caching \
+ && mkdir -p /var/lib/tine20/sessions \
+ && mkdir -p /var/run/tine20 \
+ && mkdir -p /run/nginx \
+ # todo: use sites-enabled instead of http. # rm -r /etc/nginx/http.d \
+ && rm /etc/nginx/nginx.conf \
+ && mkdir -p /etc/nginx/conf.d/ \
+ && mkdir -p /etc/nginx/http.d/ \
+ && mkdir -p /etc/nginx/snippets/ \
+ && mkdir -p ${TINE20ROOT}/tine20 \
+ && touch /var/log/tine20/tine20.log \
+ && chown tine20:tine20 /var/log/tine20 \
+ && chown tine20:tine20 /var/lib/tine20/files \
+ && chown tine20:tine20 /var/lib/tine20/caching \
+ && chown tine20:tine20 /var/lib/tine20/sessions \
+ && chown tine20:tine20 /var/lib/tine20/tmp \
+ && chown tine20:tine20 /var/lib/nginx \
+ && chown tine20:tine20 /var/log/tine20/tine20.log
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/busybox
+# os-base stages: end
+
+FROM ${DOCKER_HUB_PROXY}hairyhenderson/gomplate:stable-alpine AS gomplate
+
+FROM ${OS_BASE_IMAGE} AS base
+ARG TINE20ROOT=/usr/share
+ENV TINE20ROOT=$TINE20ROOT
+COPY --from=gomplate /bin/gomplate /usr/bin/gomplate
 COPY ci/dockerimage/gomplate/config.yaml /etc/gomplate/config.yaml
 COPY ci/dockerimage/gomplate/templates/ /etc/gomplate/templates
 COPY etc/tine20/config.inc.php.mpl /etc/gomplate/templates/config.inc.php.tmpl
@@ -285,6 +320,7 @@ CMD ["/usr/local/bin/entrypoint"]
 FROM ${BASE_IMAGE} AS test
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # BUILD_TARGET (optional): the target of the build - the classic builder (DOCKER_BUILDKIT=0) builds all stages before
 # the target, also this one if no other stage needs it (e.g. for the target built)
 ARG BUILD_TARGET=""
@@ -295,7 +331,7 @@ RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "test" ]; then echo "t
  && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR_VERSION}.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list
 RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "test" ]; then echo "test not needed for the target ${BUILD_TARGET}, skipped"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     rsync \
     composer \
@@ -316,12 +352,13 @@ COPY etc/php/30_opcache.ini /etc/php/conf.d/30_opcache.ini
 FROM ${BASE_IMAGE} AS dev
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # BUILD_TARGET (optional): the target of the build - the classic builder (DOCKER_BUILDKIT=0) builds all stages before
 # the target, also this one if no other stage needs it (e.g. for the target built)
 ARG BUILD_TARGET=""
 RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "dev" ]; then echo "dev not needed for the target ${BUILD_TARGET}, skipped"; exit 0; fi \
  && apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     composer \
     git \
@@ -335,9 +372,10 @@ RUN if [ -n "${BUILD_TARGET}" ] && [ "${BUILD_TARGET}" != "dev" ]; then echo "de
 FROM ${BASE_IMAGE} AS dependency
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 # todo: install coreutils and build-base
 RUN apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     composer \
     git \
@@ -429,10 +467,11 @@ FROM ${BUILD_IMAGE} AS build-copy
 FROM ${BASE_IMAGE} AS built
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 COPY --from=build-copy ${TINE20ROOT}/tine20 ${TINE20ROOT}/tine20
 RUN echo '*/1 * * * * sh -c "cd /usr/share/tine20; php tine20.php --method Tinebase.triggerAsyncEvents"' | /bin/crontab -u tine20 -
 RUN apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     vim \
  && rm -rf /var/lib/apt/lists/* \
@@ -447,12 +486,13 @@ ARG TINE20ROOT=/usr/share
 ARG ALPINE_PHP_PACKAGE=php7
 ARG APT_MIRROR=""
 ARG APT_MIRROR_UNSUPPORTED_CODENAME=""
+ARG APT_UPDATE_OPTIONS=""
 ARG NODE_MAJOR_VERSION="26"
 # todo: install coreutils and build-base
 RUN curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
  && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR_VERSION}.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list
 RUN apt-mirror activate \
- && apt-get update \
+ && apt-get update ${APT_UPDATE_OPTIONS} \
  && apt-get install -y \
     rsync \
     composer \
