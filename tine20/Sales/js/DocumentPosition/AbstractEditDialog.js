@@ -16,6 +16,16 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         // @TODO add filter for product_id
         
         this.getForm().findField('product_id').on('select', this.onProductSelect, this);
+
+        // NOTE: a new position gets the default unit with the first check of the states (setManualProductDefaults),
+        //       before the dialog commits the record after the load - set later, the unit was a change and the dialog
+        //       asked "Leave site?" on cancel without any change of the user
+        this.on('load', (editDialog, record, ticketFn) => {
+            const ticket = ticketFn();
+            this.recordClass.getDefaultUnit().then((unit) => {
+                this.defaultUnit = unit;
+            }).finally(ticket);
+        });
     },
 
     /**
@@ -83,8 +93,8 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      */
     setManualProductDefaults() {
         const vatProcedure = this.documentEditDialog?.record?.get('vat_procedure');
-        this.record.setManualProductDefaults(vatProcedure, null, this.documentEditDialog?.record?.get('debitor_id')?.price_type);
-        ['quantity', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
+        this.record.setManualProductDefaults(vatProcedure, this.defaultUnit || null, this.documentEditDialog?.record?.get('debitor_id')?.price_type);
+        ['quantity', 'unit', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
             this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName));
         });
 
