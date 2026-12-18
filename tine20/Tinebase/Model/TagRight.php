@@ -145,7 +145,10 @@ class Tinebase_Model_TagRight extends Tinebase_Record_Abstract
         $roleCondition = ( !empty($currentRoleIds) ) ? ' OR (' . $db->quoteInto($db->quoteIdentifier('acl.account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE) .
             ' AND ' . $db->quoteInto($db->quoteIdentifier('acl.account_id') . ' IN (?)', $currentRoleIds) . ' )' : '';
         
-        $anyoneCondition = Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED) ? '' :
+        // grants of anyone don't apply if they are disabled (anyoneAccountDisabled) or to the anonymous user
+        // (Tinebase_User::isAnonymousUser())
+        $anyoneCondition = (Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)
+                || Tinebase_User::isAnonymousUser($currentAccountId)) ? '' :
             $db->quoteInto($db->quoteIdentifier('acl.account_type') . ' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE)
             . ' OR ';
         $where = '((' . $anyoneCondition . '(' .

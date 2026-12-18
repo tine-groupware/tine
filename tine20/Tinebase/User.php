@@ -1458,7 +1458,56 @@ class Tinebase_User implements Tinebase_Controller_Interface
             $userBackend->registerPlugin($plugin);
         }
 
+        if (Tinebase_User::SYSTEM_USER_ANONYMOUS === $accountLoginName) {
+            // a lookup before may have found no anonymous user
+            self::$_anonymousUserId = null;
+        }
+
         return $systemUser;
+    }
+
+    /**
+     * id of the anonymous user, false: there is none (yet)
+     *
+     * @var string|false|null
+     */
+    protected static $_anonymousUserId = null;
+
+    /**
+     * the anonymous user is a helper account for requests that are not authenticated (public routes,
+     * Tinebase_Controller_Record_Abstract::assertPublicUsage()) - grants of the account type "anyone" are meant for the
+     * accounts of the installation and don't apply to it
+     *
+     * @param Tinebase_Record_Interface|string|int|null $user user record or account id
+     * @return bool
+     */
+    public static function isAnonymousUser($user): bool
+    {
+        if ($user instanceof Tinebase_Model_User && ! empty($user->accountLoginName)) {
+            return Tinebase_User::SYSTEM_USER_ANONYMOUS === $user->accountLoginName;
+        }
+        $userId = $user instanceof Tinebase_Record_Interface ? $user->getId() : $user;
+        if (empty($userId)) {
+            return false;
+        }
+
+        // the anonymous user is mostly the current user (set for unauthenticated requests) - no lookup needed then
+        $currentUser = Tinebase_Core::getUser();
+        if ($currentUser instanceof Tinebase_Model_User && ! empty($currentUser->accountLoginName)
+                && (string) $currentUser->getId() === (string) $userId) {
+            return Tinebase_User::SYSTEM_USER_ANONYMOUS === $currentUser->accountLoginName;
+        }
+
+        if (null === self::$_anonymousUserId) {
+            try {
+                self::$_anonymousUserId = (string) Tinebase_User::getInstance()->getUserByPropertyFromSqlBackend(
+                    'accountLoginName', Tinebase_User::SYSTEM_USER_ANONYMOUS)->getId();
+            } catch (Tinebase_Exception_NotFound) {
+                self::$_anonymousUserId = false;
+            }
+        }
+
+        return false !== self::$_anonymousUserId && (string) $userId === self::$_anonymousUserId;
     }
 
     /**

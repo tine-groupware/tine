@@ -26,6 +26,7 @@ class Tinebase_Acl_AllTests
         $suite->addTestSuite('Tinebase_Acl_RolesTest');
         $suite->addTestSuite('Tinebase_Acl_RightsTest');
         $suite->addTestSuite(Tinebase_Acl_ProvenanceTest::class);
+        $suite->addTestSuite('Tinebase_Acl_AnyoneGrantsTest');
         return $suite;
     }
 }

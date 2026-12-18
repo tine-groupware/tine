@@ -297,7 +297,8 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
                     }
                     return false;
                 }
-                break;
+                // grants of anyone don't apply to the anonymous user (Tinebase_User::isAnonymousUser())
+                return ! Tinebase_User::isAnonymousUser($user);
         }
 
         return true;
