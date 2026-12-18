@@ -101,7 +101,8 @@ class Calendar_Model_ResourceGrants extends Tinebase_Model_Grants
         $quotedActId   = $db->quoteIdentifier('container_acl.account_id');
         $quotedActType = $db->quoteIdentifier('container_acl.account_type');
         $anyoneSelect = '';
-        if (! Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)) {
+        if (! Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)
+                && ! Tinebase_User::isAnonymousUser($_accountId)) {
             $anyoneSelect = ' OR ' . $quotedActType . $db->quoteInto(' = ?', Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE);
         }
 
