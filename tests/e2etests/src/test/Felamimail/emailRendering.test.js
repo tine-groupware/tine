@@ -58,7 +58,9 @@ describe('test email rendering', () => {
       } catch (e) {}
       await waitForMessageInGrid('Test ' + i);
     }
-  })
+    // up to 3 mail checks of TEST_TIMEOUT_GRID_UPDATED per message (waitForMessageInGrid) - more than the default test
+    // timeout
+  }, 180000)
 
   for (let i=1; i<=4; i++) {
     test('light/dark mode email '+i, async () => {
