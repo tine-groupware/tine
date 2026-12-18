@@ -775,6 +775,10 @@ class Felamimail_Controller_Message_Send extends Felamimail_Controller_Message
         }
 
         if ($_message->content_type == Felamimail_Model_Message::CONTENT_TYPE_HTML) {
+            // loaded external images (reply / forward): the original urls
+            $_message->body = Felamimail_Controller_ExternalImage::getInstance()->restoreOriginalUrls(
+                (string)$_message->body
+            );
             $_mail->setBodyHtml(Felamimail_Message::addHtmlMarkup($_message->body));
             if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
                 Tinebase_Core::getLogger()->trace(

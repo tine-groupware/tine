@@ -7,7 +7,7 @@
  * @subpackage  Controller
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2021-2022 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -240,7 +240,14 @@ class Felamimail_Controller_AttachmentCache extends Tinebase_Controller_Record_A
 
         if ($_record->isFSNode()) {
             $_record->{Felamimail_Model_AttachmentCache::FLD_HASH} = $this->getSourceRecord($_record)->hash;
+        }
 
+        if ($_record->isExternalImage()) {
+            $this->_inspectExternalImageBeforeCreate($_record);
+            return;
+        }
+
+        if ($_record->isFSNode()) {
             $msg = $ctrl->getMessageFromNode($_record->{Felamimail_Model_AttachmentCache::FLD_SOURCE_ID});
             $attachment = isset($msg['attachments'][$_record->{Felamimail_Model_AttachmentCache::FLD_PART_ID}]) ?
                 $msg['attachments'][$_record->{Felamimail_Model_AttachmentCache::FLD_PART_ID}] : null;
@@ -290,6 +297,40 @@ class Felamimail_Controller_AttachmentCache extends Tinebase_Controller_Record_A
         $_record->attachments = new Tinebase_Record_RecordSet(Tinebase_Model_Tree_Node::class, [
             new Tinebase_Model_Tree_Node([
                 'name' => $name,
+                'tempFile' => true,
+                'stream' => $stream,
+            ], true)
+        ]);
+    }
+
+    /**
+     * external image of the html body (part id ext-<sha1 of the url>): only urls of the message can be loaded
+     *
+     * @throws Tinebase_Exception_UnexpectedValue
+     */
+    protected function _inspectExternalImageBeforeCreate(Felamimail_Model_AttachmentCache $_record): void
+    {
+        $prefix = Felamimail_Model_AttachmentCache::EXTERNAL_IMAGE_PREFIX;
+        $hash = substr($_record->{Felamimail_Model_AttachmentCache::FLD_PART_ID}, strlen($prefix));
+        $urls = Felamimail_Controller_Message::getInstance()->getExternalImageUrls(
+            $_record->{Felamimail_Model_AttachmentCache::FLD_SOURCE_MODEL},
+            $_record->{Felamimail_Model_AttachmentCache::FLD_SOURCE_ID}
+        );
+        if (!isset($urls[$hash])) {
+            throw new Tinebase_Exception_UnexpectedValue('external image not found in the message');
+        }
+        $url = $urls[$hash];
+        $image = Felamimail_Controller_ExternalImage::getInstance()->fetchImage($url);
+
+        $stream = fopen('php://temp', 'w+');
+        fwrite($stream, $image['content']);
+        rewind($stream);
+
+        $_record->{Felamimail_Model_AttachmentCache::FLD_URL} = $url;
+        $_record->attachments = new Tinebase_Record_RecordSet(Tinebase_Model_Tree_Node::class, [
+            new Tinebase_Model_Tree_Node([
+                'name' => Felamimail_Model_AttachmentCache::EXTERNAL_IMAGE_PREFIX . $hash . '.'
+                    . (Tinebase_ExternalResource::IMAGE_TYPES[$image['contenttype']] ?? 'svg'),
                 'tempFile' => true,
                 'stream' => $stream,
             ], true)

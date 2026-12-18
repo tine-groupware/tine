@@ -1112,7 +1112,54 @@ class Felamimail_Controller_Cache_Message extends Felamimail_Controller_Message
                 ? Zend_Mime::TYPE_HTML
                 : Zend_Mime::TYPE_TEXT;
             Felamimail_Controller_Message::getInstance()->getMessageBody($_message, null, $mimeType, $account);
+
+            if (Felamimail_Controller_Message::getInstance()->getExternalImagesCount() > 0) {
+                $this->_queueExternalImagesPrefetch($_message, $_folder);
+            }
         }
+    }
+
+    /**
+     * for tests: prefetch external images also with the direct action queue
+     */
+    public static bool $prefetchExternalImagesWithDirectQueue = false;
+
+    /**
+     * the server loads the external images of a new mail in the background (config externalImagesPrefetch) - the
+     * sender can't tell if or when the mail was read. Not for spam (it would confirm the address to the spammer).
+     */
+    protected function _queueExternalImagesPrefetch(
+        Felamimail_Model_Message $_message,
+        Felamimail_Model_Folder $_folder
+    ): void {
+        $config = Felamimail_Config::getInstance();
+        $modes = [Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND, Felamimail_Config::EXTERNAL_IMAGES_ALWAYS];
+        // only with a worker: the direct queue would block the cache update until the external hosts answered
+        $directQueue = Tinebase_ActionQueue_Backend_Direct::class
+            === Tinebase_ActionQueue::getInstance()->getBackendType();
+        if (
+            !$config->{Felamimail_Config::EXTERNAL_IMAGES_PREFETCH}
+            || ($directQueue && !static::$prefetchExternalImagesWithDirectQueue)
+            || !in_array($config->{Felamimail_Config::EXTERNAL_IMAGES}, $modes)
+        ) {
+            return;
+        }
+
+        $spamMoveFolder = strtolower((string)$config->{Felamimail_Config::SPAM_MOVE_FOLDER});
+        $spamFolders = array_filter(['junk', 'spam', $spamMoveFolder]);
+        $folderName = strtolower($_folder->globalname);
+        if (in_array($folderName, $spamFolders) || in_array(strtolower((string)$_folder->localname), $spamFolders)) {
+            return;
+        }
+        if ($_message->flags && in_array('SPAM', (array)$_message->flags)) {
+            return;
+        }
+        $spamStrategy = $config->featureEnabled(Felamimail_Config::FEATURE_SPAM_SUSPICION_STRATEGY);
+        if ($spamStrategy && Felamimail_Spam_SuspicionStrategy_Factory::factory()->apply($_message)) {
+            return;
+        }
+
+        Tinebase_ActionQueue::getInstance()->queueAction('Felamimail.prefetchExternalImages', $_message->getId());
     }
     
     /**

@@ -27,6 +27,12 @@ class Felamimail_Model_AttachmentCache extends Tinebase_Record_NewAbstract
     const FLD_SOURCE_ID = 'source_id';
     const FLD_SOURCE_MODEL = 'source_model';
     const FLD_TTL = 'ttl';
+    const FLD_URL = 'url';
+
+    /**
+     * part id prefix of external images: <source model>:<source id>:ext-<sha1 of the url>
+     */
+    const EXTERNAL_IMAGE_PREFIX = 'ext-';
 
     /**
      * Holds the model configuration (must be assigned in the concrete class)
@@ -34,7 +40,7 @@ class Felamimail_Model_AttachmentCache extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION                       => 2,
+        self::VERSION                       => 3,
         self::MODLOG_ACTIVE                 => false,
         self::HAS_ATTACHMENTS               => true,
         self::SINGULAR_CONTAINER_MODE       => true,
@@ -57,6 +63,11 @@ class Felamimail_Model_AttachmentCache extends Tinebase_Record_NewAbstract
                 self::TYPE                          => self::TYPE_DATETIME,
                 self::NULLABLE                      => true,
             ],
+            // the url of an external image (part id ext-<sha1 of the url>)
+            self::FLD_URL                       => [
+                self::TYPE                          => self::TYPE_TEXT,
+                self::NULLABLE                      => true,
+            ],
             self::FLD_PART_ID                   => [
                 self::TYPE                          => self::TYPE_STRING,
                 self::DOCTRINE_IGNORE               => true,
@@ -75,6 +86,11 @@ class Felamimail_Model_AttachmentCache extends Tinebase_Record_NewAbstract
     /*
      * api
      */
+
+    public function isExternalImage(): bool
+    {
+        return str_starts_with((string)$this->{self::FLD_PART_ID}, self::EXTERNAL_IMAGE_PREFIX);
+    }
 
     public function isFSNode(): bool
     {

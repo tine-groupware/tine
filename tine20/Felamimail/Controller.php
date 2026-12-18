@@ -256,6 +256,28 @@ class Felamimail_Controller extends Tinebase_Controller_Event
         }
     }
 
+    /**
+     * action queue: load the external images of a new mail (config externalImagesPrefetch) - the sender can't tell
+     * if or when the mail was read
+     *
+     * @param string $messageId
+     */
+    public function prefetchExternalImages(string $messageId): void
+    {
+        try {
+            Felamimail_Controller_ExternalImage::getInstance()->loadAll(
+                Felamimail_Model_Message::class,
+                $messageId,
+                Felamimail_Controller_ExternalImage::PREFETCH_MAX_IMAGES
+            );
+        } catch (Tinebase_Exception_ProgramFlow | Tinebase_Exception_UnexpectedValue $e) {
+            // message gone / no access - the images are loaded on demand then
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' ' . $e->getMessage());
+            }
+        }
+    }
+
     public function truncateEmailCache()
     {
         $db = Tinebase_Core::getDb();

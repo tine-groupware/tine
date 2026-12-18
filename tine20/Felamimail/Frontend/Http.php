@@ -5,7 +5,7 @@
  * @package     Felamimail
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * @copyright   Copyright (c) 2007-2020 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 class Felamimail_Frontend_Http extends Tinebase_Frontend_Http_Abstract
@@ -339,6 +339,75 @@ class Felamimail_Frontend_Http extends Tinebase_Frontend_Http_Abstract
             $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
         } catch (Tinebase_Exception_AccessDenied $tead) {
             $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_FORBIDDEN);
+        }
+    }
+
+    /**
+     * an external image of a mail, loaded by the server (Felamimail_Controller_ExternalImage) - the browser never
+     * contacts the external host. Not loadable images are answered with a transparent placeholder, the reason is in
+     * the header X-Tine20-External-Image-Error (e.g. svg-requires-avscan).
+     *
+     * @param string $id attachment cache id: <source model>:<source id>:ext-<sha1 of the url>
+     */
+    public function getExternalImage(string $id): void
+    {
+        $parts = explode(':', $id, 3);
+        $ctrl = Felamimail_Controller_ExternalImage::getInstance();
+        $record = null;
+        $headers = [];
+        $reason = Felamimail_Controller_ExternalImage::REASON_NOT_FOUND;
+        $prefix = Felamimail_Model_AttachmentCache::EXTERNAL_IMAGE_PREFIX;
+        $models = [Felamimail_Model_Message::class, Filemanager_Model_Node::class, Tinebase_Model_Tree_Node::class];
+        if (3 === count($parts) && str_starts_with($parts[2], $prefix) && in_array($parts[0], $models)) {
+            try {
+                $record = $ctrl->getImage($id);
+                if (null === $record) {
+                    $reason = $ctrl->getFailureReason(substr($parts[2], strlen($prefix)));
+                }
+            } catch (Tinebase_Exception_AccessDenied) {
+                $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_FORBIDDEN);
+            } catch (Tinebase_Exception $te) {
+                Tinebase_Exception::log($te);
+            }
+        }
+
+        // the image must never be interpreted as anything else (e.g. svg scripts)
+        $headers[] = 'X-Content-Type-Options: nosniff';
+        $headers[] = "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+        if (null === $record) {
+            $headers[] = 'X-Tine20-External-Image-Error: ' . $reason;
+            $headers[] = 'Content-Type: image/gif';
+            $headers[] = 'Cache-Control: no-store';
+            $this->_sendHeaders($headers);
+            // transparent 1x1 gif
+            echo base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+            return;
+        }
+
+        /** @var Tinebase_Model_Tree_Node $node */
+        $node = $record->attachments->getFirstRecord();
+        $ext = strtolower(pathinfo($node->name, PATHINFO_EXTENSION));
+        $contentType = array_search($ext, Tinebase_ExternalResource::IMAGE_TYPES)
+            ?: Tinebase_ExternalResource::SVG_TYPE;
+        $headers[] = 'Content-Type: ' . $contentType;
+        $headers[] = 'Content-Disposition: inline; filename="' . $node->name . '"';
+        $headers[] = 'Cache-Control: private, max-age=86400';
+        $headers[] = 'Content-Length: ' . $node->size;
+        $this->_sendHeaders($headers);
+        readfile(Tinebase_FileSystem::getInstance()->getRealPathForHash($node->hash));
+    }
+
+    /**
+     * @param string[] $headers
+     */
+    protected function _sendHeaders(array $headers): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        foreach ($headers as $header) {
+            header($header);
         }
     }
 }

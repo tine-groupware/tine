@@ -154,12 +154,6 @@ msgstr ""
 msgid "Message shown to users when they click the info button in the spam suspicion toolbar."
 msgstr ""
 
-msgid "Filter Email URIs"
-msgstr ""
-
-msgid "Should the URIs in the email body be filtered? If enabled, only anchor tags with URIs will be allowed."
-msgstr ""
-
 msgid "System Account Folder Defaults"
 msgstr ""
 
@@ -755,9 +749,6 @@ msgid "No connection to IMAP server."
 msgstr ""
 
 msgid "IMAP Credentials Error"
-msgstr ""
-
-msgid "Your email login details are incorrect. Please check them or contact your administrator"
 msgstr ""
 
 msgid "One of your folders was deleted or renamed by another client. Please update the folder list of this account."
@@ -1833,4 +1824,46 @@ msgid "Show Details"
 msgstr ""
 
 msgid "All folders"
+msgstr ""
+
+msgid "External images"
+msgstr ""
+
+msgid "External images of mails are tracking pixels: loading them tells the sender that the mail was read. never: always removed. on demand: removed, the user can load them with a click. always: loaded without a click. On demand and always: tine loads them, the sender only sees the tine server. direct: the browser loads them (not recommended, the sender sees the IP address and browser of the user)."
+msgstr ""
+
+msgid "never"
+msgstr ""
+
+msgid "on demand"
+msgstr ""
+
+msgid "always"
+msgstr ""
+
+msgid "direct (not recommended)"
+msgstr ""
+
+msgid "Prefetch external images"
+msgstr ""
+
+msgid "tine loads the external images of new mails in the background, whether they are shown or not - the sender cannot tell if or when a mail was read. Not for spam and mails in the junk folder."
+msgstr ""
+
+msgid "Scan external images"
+msgstr ""
+
+msgid "Scan the external images of mails, which tine loads instead of the browser, with the antivirus scanner of the filesystem. SVG images are loaded with the scan only. Without a configured scanner the images are loaded without scan."
+msgstr ""
+
+msgid "Your email login details are incorrect. Please re-enter them."
+msgstr ""
+
+msgid "SVG images are not shown: they are only loaded with a virus scan."
+msgstr ""
+
+msgid "External images have been blocked to protect your privacy."
+msgstr ""
+
+msgid "Show images"
 msgstr ""
