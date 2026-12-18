@@ -567,6 +567,10 @@ const helpers = {
     /**
      * Takes a screenshot of the given page with the specified options.
      * The env variable TEST_ALL_SCREENSHOT set to 'true' will take screenshots in both light and dark modes.
+     * The env variable TEST_SCREENSHOT_RESOLUTIONS (JSON, name => viewport, e.g. {"desktop": {"width": 1280,
+     * "height": 720}, "mobile": {"width": 393, "height": 852}}) takes each of them in these sizes too, into
+     * screenshots/<name>/... (e.g. screenshots/mobile/Adressbuch/1_adressbuch_light.png): the page gets the size of the
+     * screenshot, then its size of before again - one run of the tests for the screenshots of all sizes.
      *
      * @param {puppeteer.Page} page
      * @param options - The options for taking the screenshot, including the path where the screenshot should be saved.
@@ -574,53 +578,40 @@ const helpers = {
      */
     makeScreenshot: async function (page, options) {
         if (helpers.getEnvBool('TEST_ALL_SCREENSHOT') && !options.onlySingleScreenshot) {
-            const basePath = options.path;
-            if (!basePath) {
+            if (!options.path) {
                 throw new Error('makeScreenshot: missing path for saving a screenshot');
             }
+            const resolutions = internal.isConnectedBrowser() ? [] : Object.entries(
+                helpers.getEnvJson('TEST_SCREENSHOT_RESOLUTIONS', {skipValidation: true, defaultValue: {}}) || {});
+            if (!resolutions.length) {
+                await internal.makeModeScreenshots(page, options, null);
+                return;
+            }
+            // only one screenshot, in the current size, into the folder of the first size:
+            // - an open menu, combo list or tooltip closes when the window is resized (e.g. Ext.menu.Menu hides on the
+            //   window resize) and is placed for the size of before - the test goes on with its menu
+            // - a clip has the coordinates of the current size
+            if (options.clip || await internal.hasOpenOverlay(page)) {
+                console.warn(`makeScreenshot: ${options.path} only in the current size (${options.clip ? 'clip'
+                    : 'an open menu / list / tip'})`);
+                await internal.makeModeScreenshots(page,
+                    {...options, path: internal.getResolutionPath(options.path, resolutions[0][0])}, page.viewport());
+                return;
+            }
 
-            // a page might still be rendering (e.g. a popup that just opened) - wait until tine has set
-            // its color scheme class, otherwise the mode switch below has nothing to replace
-            await page.waitForFunction(
-                () => /(^|\s)(light|dark)-mode(\s|$)/.test(document.body.className),
-                {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}
-            );
-
-            // the mode switch must not leak into the rest of the test (e.g. a debug screenshot mid-test)
-            const originalMode = await page.evaluate(
-                () => document.body.className.match(/(light|dark)-mode/)[1]
-            );
-            const setMode = (m) => page.evaluate((m) => {
-                document.body.className = document.body.className.replace(
-                    /(light|dark)-mode/,
-                    `${m}-mode`
-                );
-            }, m);
-
+            // the size of the page after the screenshots: the one of before (popups may have their own size)
+            const originalViewport = page.viewport() || helpers.getEnvJson('TEST_RESOLUTION');
             try {
-                for (const mode of modes) {
-                    const filePath = basePath.replace(
-                        /(\.\w+)$/,
-                        `_${mode}$1`
-                    );
-
-                    await setMode(mode);
-
-                    if (!internal.isConnectedBrowser()) {
-                        await page.setViewport(helpers.getEnvJson('TEST_RESOLUTION'));
-                    }
-                    await page.waitForFunction(
-                        (m) => document.body.className.includes(`${m}-mode`),
-                        {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE')},
-                        mode
-                    );
-
-                    await mkdirp(path.dirname(filePath));
-                    await page.screenshot({ ...options, path: filePath });
+                for (const [name, viewport] of resolutions) {
+                    await page.setViewport(viewport);
+                    await internal.waitForStableLayout(page);
+                    await internal.makeModeScreenshots(page,
+                        {...options, path: internal.getResolutionPath(options.path, name)}, viewport);
                 }
             } finally {
                 if (!page.isClosed()) {
-                    await setMode(originalMode);
+                    await page.setViewport(originalViewport);
+                    await internal.waitForStableLayout(page);
                 }
             }
         } else {
@@ -1410,6 +1401,125 @@ const helpers = {
  * depend on them and they can be changed without touching tests. Same rule as above: no `this.<name>`.
  */
 const internal = {
+    /**
+     * The screenshots of makeScreenshot() in light and dark mode (TEST_ALL_SCREENSHOT): <path>_light.png,
+     * <path>_dark.png. The page gets the viewport (default TEST_RESOLUTION) unless the browser is connected.
+     *
+     * @param {puppeteer.Page} page
+     * @param {Object} options - The options of page.screenshot(), with the path.
+     * @param {Object|null} viewport - e.g. of TEST_SCREENSHOT_RESOLUTIONS
+     * @returns {Promise<void>}
+     */
+    makeModeScreenshots: async function (page, options, viewport) {
+        const basePath = options.path;
+
+        // a page might still be rendering (e.g. a popup that just opened) - wait until tine has set
+        // its color scheme class, otherwise the mode switch below has nothing to replace
+        await page.waitForFunction(
+            () => /(^|\s)(light|dark)-mode(\s|$)/.test(document.body.className),
+            {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}
+        );
+
+        // the mode switch must not leak into the rest of the test (e.g. a debug screenshot mid-test)
+        const originalMode = await page.evaluate(
+            () => document.body.className.match(/(light|dark)-mode/)[1]
+        );
+        const setMode = (m) => page.evaluate((m) => {
+            document.body.className = document.body.className.replace(
+                /(light|dark)-mode/,
+                `${m}-mode`
+            );
+        }, m);
+
+        try {
+            for (const mode of modes) {
+                const filePath = basePath.replace(
+                    /(\.\w+)$/,
+                    `_${mode}$1`
+                );
+
+                await setMode(mode);
+
+                if (!internal.isConnectedBrowser()) {
+                    await page.setViewport(viewport || helpers.getEnvJson('TEST_RESOLUTION'));
+                }
+                await page.waitForFunction(
+                    (m) => document.body.className.includes(`${m}-mode`),
+                    {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE')},
+                    mode
+                );
+
+                await mkdirp(path.dirname(filePath));
+                await page.screenshot({ ...options, path: filePath });
+            }
+        } finally {
+            if (!page.isClosed()) {
+                await setMode(originalMode);
+            }
+        }
+    },
+
+    /**
+     * The path of a screenshot in a size of TEST_SCREENSHOT_RESOLUTIONS: the name of the size after "screenshots/"
+     * (screenshots/Adressbuch/1.png -> screenshots/mobile/Adressbuch/1.png), else before the file name.
+     *
+     * @param {string} basePath
+     * @param {string} name - e.g. "mobile"
+     * @returns {string}
+     */
+    getResolutionPath: function (basePath, name) {
+        const match = basePath.match(/^(.*?screenshots[\\/])(.*)$/);
+        return match ? `${match[1]}${name}/${match[2]}` : path.join(path.dirname(basePath), name, path.basename(basePath));
+    },
+
+    /**
+     * Is a menu, a combo list, a date picker or a tooltip open (Ext, bootstrap dropdowns)?
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<boolean>}
+     */
+    hasOpenOverlay: async function (page) {
+        return page.evaluate(() => Array.from(document.querySelectorAll(
+            '.x-menu, .x-combo-list, .x-date-menu, .x-tip, .dropdown-menu.show'
+        )).some((el) => {
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.bottom > 0
+                && style.visibility !== 'hidden' && style.display !== 'none';
+        }));
+    },
+
+    /**
+     * Waits until the page has its viewport and its layout doesn't change anymore (e.g. after page.setViewport(): Ext
+     * lays out the window after its resize event, buffered): the sizes of the panels, toolbars and grids didn't
+     * change for 300 ms. Doesn't fail - a screenshot of a layout that keeps changing is better than none.
+     *
+     * @param {puppeteer.Page} page
+     * @returns {Promise<void>}
+     */
+    waitForStableLayout: async function (page) {
+        const viewport = page.viewport();
+        try {
+            await page.waitForFunction((width) => {
+                if (width && window.innerWidth !== width) {
+                    return false;
+                }
+                const sizes = Array.from(document.querySelectorAll('.x-panel, .x-toolbar, .x-grid3, .x-window'))
+                    .filter((el) => el.offsetParent !== null)
+                    .map((el) => `${el.offsetWidth}x${el.offsetHeight}`).join();
+                const signature = `${window.innerWidth}x${window.innerHeight}:${sizes}`;
+                if (window.e2eLayoutSignature !== signature) {
+                    window.e2eLayoutSignature = signature;
+                    window.e2eLayoutSince = Date.now();
+                    return false;
+                }
+                return Date.now() - window.e2eLayoutSince >= 300;
+            }, {timeout: helpers.getEnvInt('TEST_TIMEOUT_ACTIONABLE'), polling: 50}, viewport?.width);
+        } catch (err) {
+            console.warn(`waitForStableLayout: the layout of ${page.url()} didn't settle: ${err.message}`);
+        }
+    },
+
     /**
      * Waits for a file to be downloaded in the specified directory and returns the filename.
      * It checks for the presence of a file that does not have the '.crdownload' extension, which indicates an ongoing download in Chrome.
