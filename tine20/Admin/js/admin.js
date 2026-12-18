@@ -34,6 +34,8 @@ import './customfield/Customfield';
 import './customfield/EditDialog';
 import './customfield/GridPanel';
 import './config/FieldManager';
+import './config/ArrayField';
+import './config/ModelPathPicker';
 import './config/GridPanel';
 import './QuotaManagement';
 import './SchedulerPanel';

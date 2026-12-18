@@ -1540,6 +1540,8 @@ class Sales_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE     => true,
             self::SETBYADMINMODULE          => true,
             self::DEFAULT_STR               => [],
+            self::ARRAY_TYPE                => self::ARRAY_TYPE_LIST,
+            self::ARRAY_VALUE               => [self::TYPE => self::TYPE_STRING],
         ],
         self::DATEV_RECIPIENT_EMAILS_INVOICE    => [
             self::LABEL                     => 'Datev recipient emails invoice', //_('Datev recipient emails')
@@ -1548,6 +1550,8 @@ class Sales_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE     => true,
             self::SETBYADMINMODULE          => true,
             self::DEFAULT_STR               => [],
+            self::ARRAY_TYPE                => self::ARRAY_TYPE_LIST,
+            self::ARRAY_VALUE               => [self::TYPE => self::TYPE_STRING],
         ],
         self::PAYMENT_MEANS_ID_TMPL         => [
             self::LABEL                     => 'Payment Means Identifier Template', //_('Payment Means Identifier Template')

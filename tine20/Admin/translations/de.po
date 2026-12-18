@@ -1303,3 +1303,6 @@ msgstr "Funktion"
 
 msgid "Configuration"
 msgstr "Konfiguration"
+
+msgid "Application, model or field ..."
+msgstr "Anwendung, Modell oder Feld ..."

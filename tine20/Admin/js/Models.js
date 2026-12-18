@@ -178,7 +178,13 @@ Tine.Admin.Model.Config = Tine.Tinebase.data.Record.create([
     {name: 'setByAdminModule'},
     {name: 'setBySetupModule'},
     {name: 'default'},
-    {name: 'source'}
+    {name: 'source'},
+    // the editor of the admin module (Tine.Admin.config.FieldManager): the sub keys of a struct, the keys / values of a
+    // list / map
+    {name: 'content'},
+    {name: 'arrayType'},
+    {name: 'arrayKey'},
+    {name: 'arrayValue'}
     //{name: 'settings'}
 ], {
     appName: 'Admin',
