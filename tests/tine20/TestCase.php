@@ -48,6 +48,14 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
      * @var array
      */
     protected $_groupIdsToDelete = [];
+
+    /**
+     * ids of the groups and users in the LDAP sync backend before the test: ['groups' => [...], 'users' => [...]]
+     * (null without LDAP accounts)
+     *
+     * @var array|null
+     */
+    protected $_ldapAccountIdsBeforeTest = null;
     
     /**
      * remove group members, too when deleting groups
@@ -130,6 +138,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         Tinebase_Record_Expander_DataRequest::clearCache();
         $this->_resetDivergedEmailUserBackends();
+        $this->_ldapAccountIdsBeforeTest = $this->_getLdapAccountIds();
 
         foreach ($this->_customfieldIdsToDelete as $cfd) {
             Tinebase_CustomField::getInstance()->deleteCustomField($cfd);
@@ -229,6 +238,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         if (Tinebase_Session::isStarted()) {
             unset(Tinebase_Session::getSessionNamespace()->{Tinebase_Model_AppPassword::class});
         }
+
+        $this->_deleteLdapAccountsWithoutSqlAccount();
     }
 
     /**
@@ -410,6 +421,79 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         }
     }
     
+    /**
+     * ids of the groups and users in the LDAP sync backend: ['groups' => [...], 'users' => [...]], null without LDAP
+     * accounts
+     *
+     * @return array|null
+     */
+    protected function _getLdapAccountIds(): ?array
+    {
+        $groupBackend = Tinebase_Group::getInstance();
+        $userBackend = Tinebase_User::getInstance();
+        if (! $groupBackend instanceof Tinebase_Group_Ldap || ! $userBackend instanceof Tinebase_User_Ldap) {
+            return null;
+        }
+        return [
+            'groups' => $groupBackend->getGroupsFromSyncBackend()->getArrayOfIds(),
+            'users' => $userBackend->getUsersFromSyncBackend()->getArrayOfIds(),
+        ];
+    }
+
+    /**
+     * deletes the LDAP groups and users the test created that have no SQL group / account any more
+     *
+     * the rollback of the test transaction removes the groups and users of the test from the SQL backend, but not from
+     * LDAP. They would stay in LDAP for all later tests of the process (e.g. a CI chunk): the groups use up the gid
+     * numbers (minGroupId - maxGroupId: only 100 groups) until creating a group fails with "Max Group Id is reached",
+     * and the account sync would bring them back into SQL. Groups and users that are still in the SQL backend
+     * (committed, e.g. via _testNeedsTransaction()) are left alone.
+     */
+    protected function _deleteLdapAccountsWithoutSqlAccount(): void
+    {
+        if (null === $this->_ldapAccountIdsBeforeTest) {
+            return;
+        }
+        $idsBeforeTest = $this->_ldapAccountIdsBeforeTest;
+        $this->_ldapAccountIdsBeforeTest = null;
+        if (null === ($ids = $this->_getLdapAccountIds())) {
+            return;
+        }
+
+        /** @var Tinebase_Group_Ldap $groupBackend */
+        $groupBackend = Tinebase_Group::getInstance();
+        /** @var Tinebase_User_Ldap $userBackend */
+        $userBackend = Tinebase_User::getInstance();
+
+        foreach (array_diff($ids['users'], $idsBeforeTest['users']) as $userId) {
+            try {
+                $userBackend->getUserByPropertyFromSqlBackend('accountId', $userId, Tinebase_Model_User::class, true);
+            } catch (Tinebase_Exception_NotFound) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::'
+                    . __LINE__ . ' Deleting LDAP user ' . $userId . ' of the test (rolled back in SQL)');
+                try {
+                    // the memberUid entries in the groups that stay
+                    foreach ($groupBackend->getGroupMembershipsFromSyncBackend($userId) as $groupId) {
+                        $groupBackend->removeGroupMemberInSyncBackend($groupId, $userId, false);
+                    }
+                    $userBackend->deleteUserInSyncBackend($userId);
+                } catch (Exception $e) {
+                    Tinebase_Exception::log($e);
+                }
+            }
+        }
+
+        foreach (array_diff($ids['groups'], $idsBeforeTest['groups']) as $groupId) {
+            try {
+                $groupBackend->getGroupById($groupId, true);
+            } catch (Tinebase_Exception_Record_NotDefined) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::'
+                    . __LINE__ . ' Deleting LDAP group ' . $groupId . ' of the test (rolled back in SQL)');
+                $groupBackend->deleteGroupsInSyncBackend($groupId);
+            }
+        }
+    }
+
     /**
      * delete users
      */
