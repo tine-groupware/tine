@@ -7,7 +7,7 @@ beforeAll(async () => {
     // modules
     await lib.makeScreenshot(
         page, {path: 'screenshots/HumanResources/1_humanresources_module.png',
-        clip: {x: 0, y: 0, width: 150, height: 300}}
+        clipTo: '.t-app-humanresources .tine-mainscreen-centerpanel-west-modules'}
     )
 });
 
@@ -29,9 +29,11 @@ describe.skip('employee', () => {
         let stick = await newPage.$$('button');
         await stick[1].hover();
         await new Promise(r => setTimeout(r, 1000));
+        // the upper third of the dialog
+        const viewport = newPage.viewport() || lib.getEnvJson('TEST_RESOLUTION');
         await lib.makeScreenshot(
             newPage, {path: 'screenshots/HumanResources/7_humanresources_mitarbeiter_kontaktdaten_zauberstab.png',
-            clip: {x: 0, y: 0, width: 1366, height: (768 / 3)}}
+            clip: {x: 0, y: 0, width: viewport.width, height: viewport.height / 3}}
         );
     });
 
