@@ -43,6 +43,11 @@ workflow:
     # Disable ci pipeline
     - if: $RUN_CI_PIPELINE == "false"
       when: never
+    # Pushes of the merge job (ci/gitlab-ci/merge_jobs.yml): its merge commits need no pipeline of their own.
+    # scripts/git/merge_helper.sh pushes them with "-o ci.variable=TINE_MERGE_PUSH=true". Unlike "-o ci.skip" (a
+    # pipeline record "skipped" without jobs), a push that the workflow rules drop leaves no pipeline at all.
+    - if: $CI_PIPELINE_SOURCE == "push" && $TINE_MERGE_PUSH == "true"
+      when: never
     # Do not run pipelines on push for feature branches. Only merge requests should run feature branche pipelines.
     - if: $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME =~ /(^feat)|(^pu)|(^change)|(^tcloud)/
       when: never
