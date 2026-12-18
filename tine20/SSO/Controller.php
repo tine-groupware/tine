@@ -501,6 +501,12 @@ class SSO_Controller extends Tinebase_Controller_Event
             return new \Laminas\Diactoros\Response('php://memory', 401);
         }
 
+        // OIDC Core 1.0, 3.1.2.1: prompt=none never shows the login page - the code for the user of the session or an
+        // error for the client
+        if (in_array('none', static::_getPrompts($authRequest), true)) {
+            return static::_answerPromptNone($authRequest, $server);
+        }
+
         Tinebase_Session::getSessionNamespace()->sso_oid_authRequest = $authRequest;
         $reauthenticate = static::_isReauthenticationRequired($authRequest, $request);
         if (null !== ($response = static::processJsLoginRequest($request, $reauthenticate))) {
@@ -540,11 +546,8 @@ class SSO_Controller extends Tinebase_Controller_Event
             return false;
         }
         $authTime = Tinebase_Controller::getLoginContext()['auth_time'] ?? null;
-        $maxAge = $authRequest->getMaxAge();
-        $promptLogin = in_array('login', explode(' ', (string)$authRequest->getPrompt()), true);
-        $loginIsRecentEnough = null === $maxAge || '' === $maxAge
-            || (null !== $authTime && time() - $authTime <= (int)$maxAge);
-        if (!$promptLogin && $loginIsRecentEnough) {
+        $promptLogin = in_array('login', static::_getPrompts($authRequest), true);
+        if (!$promptLogin && static::_isLoginRecentEnough($authRequest)) {
             return false;
         }
 
@@ -560,6 +563,78 @@ class SSO_Controller extends Tinebase_Controller_Event
         $session->{self::SESSION_REAUTHENTICATION_REQUESTS} = $requests;
 
         return null === $authTime || $authTime < $requests[$key];
+    }
+
+    /**
+     * @return string[] the values of the parameter prompt (OIDC Core 1.0, 3.1.2.1), space separated in the request
+     */
+    protected static function _getPrompts(\League\OAuth2\Server\RequestTypes\AuthorizationRequest $authRequest): array
+    {
+        if (!$authRequest instanceof \Idaas\OpenID\RequestTypes\AuthenticationRequest) {
+            return [];
+        }
+        return array_values(array_filter(explode(' ', (string)$authRequest->getPrompt())));
+    }
+
+    /**
+     * max_age (OIDC Core 1.0, 3.1.2.1): the login of the session is younger than max_age, or there is no max_age
+     */
+    protected static function _isLoginRecentEnough(\Idaas\OpenID\RequestTypes\AuthenticationRequest $authRequest): bool
+    {
+        $maxAge = $authRequest->getMaxAge();
+        if (null === $maxAge || '' === $maxAge) {
+            return true;
+        }
+        $authTime = Tinebase_Controller::getLoginContext()['auth_time'] ?? null;
+        return null !== $authTime && time() - $authTime <= (int)$maxAge;
+    }
+
+    /**
+     * prompt=none (OIDC Core 1.0, 3.1.2.1): no login page - the code for the user of the session if its login is recent
+     * enough for max_age, else the error login_required for the client (3.1.2.6). none together with another value is
+     * an invalid request.
+     */
+    protected static function _answerPromptNone(
+        \Idaas\OpenID\RequestTypes\AuthenticationRequest $authRequest,
+        \League\OAuth2\Server\AuthorizationServer $server
+    ): \Psr\Http\Message\ResponseInterface {
+        if (count(static::_getPrompts($authRequest)) > 1) {
+            return static::_getAuthorizationErrorResponse($authRequest, 'invalid_request',
+                'prompt=none can not be combined with other values');
+        }
+        if (!($user = Tinebase_Core::getUser())) {
+            return static::_getAuthorizationErrorResponse($authRequest, 'login_required', 'The user is not logged in');
+        }
+        if (!static::_isLoginRecentEnough($authRequest)) {
+            return static::_getAuthorizationErrorResponse($authRequest, 'login_required',
+                'The login of the user is older than max_age');
+        }
+        return static::_answerOIdAuthRequest($authRequest, $user, $server);
+    }
+
+    /**
+     * authentication error response (OIDC Core 1.0, 3.1.2.6): redirect to the redirect uri of the client with error,
+     * error_description and the state of the authorization request
+     */
+    protected static function _getAuthorizationErrorResponse(
+        \League\OAuth2\Server\RequestTypes\AuthorizationRequest $authRequest,
+        string $error,
+        string $description
+    ): \Psr\Http\Message\ResponseInterface {
+        // validateAuthorizationRequest() checked the redirect uri against the ones of the client
+        $redirectUri = $authRequest->getRedirectUri();
+        if (null === $redirectUri) {
+            $clientUris = $authRequest->getClient()->getRedirectUri();
+            $redirectUri = is_array($clientUris) ? reset($clientUris) : $clientUris;
+        }
+        $params = ['error' => $error, 'error_description' => $description];
+        if (null !== ($state = $authRequest->getState())) {
+            $params['state'] = $state;
+        }
+        return new \Laminas\Diactoros\Response('php://memory', 302, [
+            'Location' => $redirectUri . (str_contains($redirectUri, '?') ? '&' : '?') . http_build_query($params),
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     protected static function _forgetReauthenticationRequest(\Psr\Http\Message\ServerRequestInterface $request): void
@@ -847,7 +922,7 @@ class SSO_Controller extends Tinebase_Controller_Event
                 'RS256',
             ],
             'code_challenge_methods_supported' => ['S256', 'plain'],
-            'prompt_values_supported' => ['login'],
+            'prompt_values_supported' => ['none', 'login'],
             'acr_values_supported' => [self::OIDC_ACR_MFA],
             'claims_supported' => ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'azp', 'amr', 'acr',
                 'email', 'email_verified', 'name', 'given_name', 'family_name', 'preferred_username', 'groups'],
