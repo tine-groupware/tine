@@ -857,14 +857,21 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         // enforce string for pgsql
         array_walk($roleMemberships, function(&$item) {$item = (string)$item;});
 
-        $accountSelectFunc = function($quotedActId, $quotedActType) use($_select, $db, $accountId, $groupMemberships, $roleMemberships) {
+        // the grants of anyone don't apply to the anonymous user (Tinebase_User::isAnonymousUser()) - except the ones of
+        // custom field configs: the system custom fields are part of the models (e.g. the addresses of the contact and
+        // its model config hook), the anonymous user needs them like any other user. The data of the records stays
+        // protected by the grants of their containers.
+        $anyoneApplies = !Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)
+            && ('customfield_acl' === $_aclTableName || !Tinebase_User::isAnonymousUser($accountId));
+
+        $accountSelectFunc = function($quotedActId, $quotedActType) use($_select, $db, $accountId, $groupMemberships, $roleMemberships, $anyoneApplies) {
             $accountSelect = new Tinebase_Backend_Sql_Filter_GroupSelect($_select);
             $accountSelect
                 ->orWhere("{$quotedActId} = ? AND {$quotedActType} = " . $db->quote(Tinebase_Acl_Rights::ACCOUNT_TYPE_USER), $accountId)
                 ->orWhere("{$quotedActId} IN (?) AND {$quotedActType} = " . $db->quote(Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP), empty($groupMemberships) ? ' ' : $groupMemberships)
                 ->orWhere("{$quotedActId} IN (?) AND {$quotedActType} = " . $db->quote(Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE), empty($roleMemberships) ? ' ' : $roleMemberships);
 
-            if (!Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)) {
+            if ($anyoneApplies) {
                 $accountSelect->orWhere("{$quotedActType} = ?", Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE);
             }
             $accountSelect->appendWhere(Zend_Db_Select::SQL_AND);

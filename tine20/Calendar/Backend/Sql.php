@@ -632,19 +632,23 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
         $quoteTypeIdentifier = $this->_db->quoteIdentifier($_aclTableName . '.account_type');
         $quoteIdIdentifier = $this->_db->quoteIdentifier($_aclTableName . '.account_id');
         
+        // grants of anyone don't apply to the anonymous user (Tinebase_User::isAnonymousUser()) - an attendee
+        // (Zend_Db_Expr) is never the anonymous user
+        $anyoneApplies = true;
         if ($_user instanceof Zend_Db_Expr) {
             $userExpression = $_user;
         } else {
             $accountId = $_user ? Tinebase_Model_User::convertUserIdToInt($_user) : Tinebase_Core::getUser()->getId();
             $userExpression = new Zend_Db_Expr($this->_db->quote($accountId));
+            $anyoneApplies = ! Tinebase_User::isAnonymousUser($accountId);
         }
-        
+
         $sql = $this->_db->quoteInto(    "($quoteTypeIdentifier = ?", Tinebase_Acl_Rights::ACCOUNT_TYPE_USER)  . " AND $quoteIdIdentifier = $userExpression)" .
                $this->_db->quoteInto(" OR ($quoteTypeIdentifier = ?", Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP) . ' AND ' . $this->_db->quoteIdentifier("$_groupMembersTableName.group_id") . " = $quoteIdIdentifier" . ')' .
                ($this->_db instanceof Zend_Db_Adapter_Pdo_Pgsql ?
                $this->_db->quoteInto(" OR ($quoteTypeIdentifier = ?", Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE) . ' AND CAST(' . $this->_db->quoteIdentifier("$_roleMembersTableName.role_id") . " AS text) = $quoteIdIdentifier" . ')' :
                $this->_db->quoteInto(" OR ($quoteTypeIdentifier = ?", Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE) . ' AND ' . $this->_db->quoteIdentifier("$_roleMembersTableName.role_id") . " = $quoteIdIdentifier" . ')');
-        if (! Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)) {
+        if ($anyoneApplies && ! Tinebase_Config::getInstance()->get(Tinebase_Config::ANYONE_ACCOUNT_DISABLED)) {
             $sql .= $this->_db->quoteInto(" OR ($quoteTypeIdentifier = ?)", Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE);
         }
 
