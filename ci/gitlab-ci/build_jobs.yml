@@ -1,7 +1,10 @@
 docker_build_built:
   extends: .abstract_jobs.docker
   stage: build2
-  needs: []
+  # the os-base image (optional: the build builds the stage itself if it is missing)
+  needs:
+    - job: docker_build_os_base
+      optional: true
   script:
     - !reference [.lib, script]
     - cp $DOCKER_GIT_CONFIG ./ci/dockerimage/.gitconfig
@@ -79,7 +82,8 @@ docker-build-dev:
       --opt target=dev \
       --opt build-arg:PHP_IMAGE=php${PHP_VERSION} \
       --opt build-arg:DOCKER_HUB_PROXY=${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/ \
-      --opt build-arg:APT_MIRROR=${APT_MIRROR}
+      --opt build-arg:APT_MIRROR=${APT_MIRROR} \
+      --opt "build-arg:APT_UPDATE_OPTIONS=${APT_UPDATE_OPTIONS}"
   timeout: 2h
   # the arm64 images are built emulated (QEMU), where the ldconfig of ubuntu jammy (image php8.1) segfaults now and
   # then (https://gitlab.com/qemu-project/qemu/-/issues/1913) - the libc-bin trigger of apt-get fails if its retry
@@ -96,7 +100,8 @@ docker-build-dev:
 docker_build_test:
   extends: .abstract_jobs.docker
   stage: build1
-  parallel:
+  # anchor: the os-base images of docker_build_os_base are built for the same PHP versions
+  parallel: &docker_build_test_php_versions
     matrix:
       - PHP_VERSION:
           - "8.1"
@@ -131,6 +136,29 @@ docker_build_test:
   retry:
     max: 1
     when:
+      - script_failure
+
+# the os-base image (PHP + OS packages, see ci/gitlab-ci/lib/scripts/docker_os_base.sh) of the test and built images:
+# built if it isn't in the registry yet or if there are updates for it, else nothing to do (~1 min)
+docker_build_os_base:
+  extends: .abstract_jobs.docker
+  stage: build0
+  needs: []
+  # the PHP versions of docker_build_test
+  parallel: *docker_build_test_php_versions
+  script:
+    - !reference [.lib, script]
+    - docker_build_os_base
+  rules:
+    - !reference [docker_build_test, rules]
+    - !reference [docker_build_built, rules]
+  timeout: 60m
+  interruptible: false
+  # the apt downloads from the Ubuntu servers fail now and then (like in docker_build_test)
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
       - script_failure
 
 docker_build_packages:
