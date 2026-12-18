@@ -77,6 +77,35 @@ class Tinebase_AreaLockTest extends TestCase
         self::assertEquals(new Tinebase_DateTime('2150-01-01'), $state->expires, 'area should be unlocked');
     }
 
+    /**
+     * a re-authentication (e.g. OpenID Connect prompt=login) asks for the second factor again although the session has
+     * a valid authentication - only in this request, the session keeps its state until the area is unlocked again
+     */
+    public function testRequireReauthentication(): void
+    {
+        $this->_createAreaLockConfig();
+        $this->_setPin();
+        $this->_uit->unlock('login', 'userpin', $this->_pin, Tinebase_Core::getUser());
+
+        $this->_uit->requireReauthentication(Tinebase_Model_AreaLockConfig::AREA_LOGIN);
+        self::assertTrue($this->_uit->isLocked(Tinebase_Model_AreaLockConfig::AREA_LOGIN));
+        try {
+            $this->_uit->unlock('login', 'userpin', '5678', Tinebase_Core::getUser());
+            self::fail('a wrong pin must not unlock the area because of the valid authentication of the session');
+        } catch (Tinebase_Exception_AreaUnlockFailed) {}
+
+        // the next request sees the state of the session
+        Tinebase_AreaLock::destroyInstance();
+        $this->_uit = Tinebase_AreaLock::getInstance();
+        self::assertFalse($this->_uit->isLocked(Tinebase_Model_AreaLockConfig::AREA_LOGIN),
+            'the session must keep its valid authentication');
+
+        $this->_uit->requireReauthentication(Tinebase_Model_AreaLockConfig::AREA_LOGIN);
+        $this->_uit->unlock('login', 'userpin', $this->_pin, Tinebase_Core::getUser());
+        self::assertFalse($this->_uit->isLocked(Tinebase_Model_AreaLockConfig::AREA_LOGIN),
+            'authenticated again in this request');
+    }
+
     public function testLock()
     {
         $this->_createAreaLockConfig();

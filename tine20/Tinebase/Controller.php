@@ -1061,7 +1061,7 @@ class Tinebase_Controller extends Tinebase_Controller_Event
             // FE send provider and password -> validate it
             if (!empty($password)) {
                 foreach ($areaLock->getAreaConfigs(Tinebase_Model_AreaLockConfig::AREA_LOGIN)->filter(fn($rec) => in_array($userCfg->{Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID}, $rec->{Tinebase_Model_AreaLockConfig::FLD_MFAS})) as $areaCfg) {
-                    if (!$areaCfg->getBackend()->hasValidAuth()) {
+                    if (!$areaLock->hasValidAuthOf($areaCfg)) {
                         $areaLock->unlock(
                             $areaCfg->{Tinebase_Model_AreaLockConfig::FLD_AREA_NAME},
                             $mfaId,
