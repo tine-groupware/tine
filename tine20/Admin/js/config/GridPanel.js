@@ -250,6 +250,10 @@ Tine.Admin.config.GridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             case 'keyFieldConfig':
                 value = '...';
                 break;
+            case 'object':
+            case 'array':
+                value = Tine.Admin.config.FieldManager.renderValue(record, value, this.configApp);
+                break;
             case 'record':
                 var recordOptions = record.get('options'),
                     recordClass = Tine.Tinebase.data.RecordMgr.get(recordOptions.appName, recordOptions.modelName),

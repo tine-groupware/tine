@@ -1162,3 +1162,6 @@ msgstr "Task type"
 
 msgid "Emails"
 msgstr "Emails"
+
+msgid "Application, model or field ..."
+msgstr "Application, model or field ..."

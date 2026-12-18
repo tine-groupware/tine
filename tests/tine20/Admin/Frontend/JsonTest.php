@@ -1221,6 +1221,57 @@ class Admin_Frontend_JsonTest extends Admin_Frontend_TestCase
         return $attendeeRoles;
     }
 
+    /**
+     * struct configs come with the definitions of their sub keys, lists / maps with the definitions of their keys /
+     * values (the editor of the admin module) - and the value of the editor is the config
+     */
+    public function testSearchConfigsStructAndMap(): void
+    {
+        $result = $this->_json->searchConfigs([
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Tinebase')->getId()
+        ], []);
+        $configs = array_column($result['results'], null, 'name');
+
+        $markdown = $configs[Tinebase_Config::MARKDOWN] ?? null;
+        $this->assertNotNull($markdown, 'markdown is not in the admin module');
+        $this->assertSame(
+            Tinebase_Config::TYPE_BOOL,
+            $markdown['content'][Tinebase_Config::MARKDOWN_BREAKS][Tinebase_Config::TYPE]
+        );
+        $overrides = $markdown['content'][Tinebase_Config::MARKDOWN_BREAKS_OVERRIDES];
+        $this->assertSame(Tinebase_Config::ARRAY_TYPE_MAP, $overrides[Tinebase_Config::ARRAY_TYPE]);
+        $this->assertSame(
+            Tinebase_Config::TYPE_MODEL_PATH,
+            $overrides[Tinebase_Config::ARRAY_KEY][Tinebase_Config::TYPE]
+        );
+        $this->assertSame(Tinebase_Config::TYPE_BOOL, $overrides[Tinebase_Config::ARRAY_VALUE][Tinebase_Config::TYPE]);
+        $this->assertSame(
+            Tinebase_Config::ARRAY_TYPE_LIST,
+            $configs[Tinebase_Config::MFA_BYPASS_NETMASKS][Tinebase_Config::ARRAY_TYPE] ?? null
+        );
+
+        try {
+            $markdown['value'] = json_encode([
+                Tinebase_Config::MARKDOWN_BREAKS => false,
+                Tinebase_Config::MARKDOWN_BREAKS_OVERRIDES => ['Sales_Model_Boilerplate' => true],
+            ]);
+            if (str_starts_with((string)$markdown['id'], 'virtual-')) {
+                $markdown['id'] = '';
+            }
+            $this->_json->saveConfig($markdown);
+            Tinebase_Config::getInstance()->clearCache();
+
+            $this->assertFalse(Tinebase_Markdown::hasBreaks('Foo_Model_Bar', 'baz'), 'breaks of the config');
+            $this->assertTrue(
+                Tinebase_Markdown::hasBreaks('Sales_Model_Boilerplate', 'boilerplate'),
+                'override of the model'
+            );
+        } finally {
+            Tinebase_Config::getInstance()->delete(Tinebase_Config::MARKDOWN);
+            Tinebase_Config::getInstance()->clearCache();
+        }
+    }
+
     public function testGetConfig()
     {
         $attendeeRoles = $this->testUpdateConfig();

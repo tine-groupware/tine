@@ -1129,6 +1129,14 @@ class Tinebase_Config extends Tinebase_Config_Abstract
                     self::DESCRIPTION           => 'Overrides of the line breaks: application (e.g. Sales), model (e.g. Sales_Model_Boilerplate) or field (e.g. Sales_Model_DocumentPosition_Offer.description) => true / false. The most specific one wins, also over the default of the model or field.',
                     self::TYPE                  => self::TYPE_ARRAY,
                     self::DEFAULT_STR           => [],
+                    self::ARRAY_TYPE            => self::ARRAY_TYPE_MAP,
+                    self::ARRAY_KEY             => [
+                        self::TYPE                  => self::TYPE_MODEL_PATH,
+                        self::OPTIONS               => [
+                            'fieldSpecialType'          => Tinebase_ModelConfiguration_Const::SPECIAL_TYPE_MARKDOWN,
+                        ],
+                    ],
+                    self::ARRAY_VALUE           => [self::TYPE => self::TYPE_BOOL],
                 ],
             ],
         ],
@@ -1301,6 +1309,8 @@ class Tinebase_Config extends Tinebase_Config_Abstract
             self::SETBYSETUPMODULE  => true,
             self::SETBYADMINMODULE  => true,
             self::DEFAULT_STR       => [],
+            self::ARRAY_TYPE        => self::ARRAY_TYPE_LIST,
+            self::ARRAY_VALUE       => [self::TYPE => self::TYPE_STRING],
         ],
         self::MFA => array(
             //_('MFA')

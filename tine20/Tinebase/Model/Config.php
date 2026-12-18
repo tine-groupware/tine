@@ -61,6 +61,11 @@ class Tinebase_Model_Config extends Tinebase_Record_Abstract
         'setByAdminModule'      => array('allowEmpty' => true ),
         'setBySetupModule'      => array('allowEmpty' => true ),
         'default'               => array('allowEmpty' => true ),
+        // the editor of the admin module: the sub keys of a struct, the keys / values of a list / map
+        'content'               => array('allowEmpty' => true ),
+        'arrayType'             => array('allowEmpty' => true ),
+        'arrayKey'              => array('allowEmpty' => true ),
+        'arrayValue'            => array('allowEmpty' => true ),
 
         // source of config, as file configs can't be overwritten by db
         'source'                => array(

@@ -46,6 +46,19 @@ abstract class Tinebase_Config_Abstract implements Tinebase_Config_Interface
     public const TYPE                  = 'type';
 
     /**
+     * TYPE_ARRAY: how the admin module edits it - a list of values (ARRAY_TYPE_LIST) or a map key => value
+     * (ARRAY_TYPE_MAP), the values / keys defined by ARRAY_VALUE / ARRAY_KEY. Without it: as JSON
+     */
+    public const ARRAY_TYPE            = 'arrayType';
+    public const ARRAY_TYPE_LIST       = 'list';
+    public const ARRAY_TYPE_MAP        = 'map';
+    /**
+     * TYPE_ARRAY with ARRAY_TYPE: the definition (TYPE, OPTIONS) of the keys of a map / of the values
+     */
+    public const ARRAY_KEY             = 'arrayKey';
+    public const ARRAY_VALUE           = 'arrayValue';
+
+    /**
      * status transitions
      */
     public const TRANSITION_TARGET_STATUS = 'targetStatus';
@@ -125,6 +138,15 @@ abstract class Tinebase_Config_Abstract implements Tinebase_Config_Interface
      * @var string
      */
     public const TYPE_ARRAY = 'array';
+
+    /**
+     * only for the keys / values of a TYPE_ARRAY with ARRAY_TYPE (ARRAY_KEY / ARRAY_VALUE): an application, a model or
+     * a field of a model ("Sales", "Sales_Model_Boilerplate", "Sales_Model_Boilerplate.boilerplate"), picked in the
+     * admin module. OPTIONS: fieldSpecialType - only the models / fields of this special type (e.g. markdown)
+     *
+     * @var string
+     */
+    public const TYPE_MODEL_PATH = 'modelPath';
 
     /**
      * keyFieldConfig config type
