@@ -3370,6 +3370,10 @@ sich gerne an XXX unter <font color="#0000ff">mail@mail.de</font>&nbsp;oder 000<
         $updatedDraft = $draft;
         $updatedDraft['subject'] = 'my updated draft';
         $updatedDraft = $this->_json->saveDraft($updatedDraft);
+        // the draft is replaced (the old one flagged deleted, the new one appended): a search right away doesn't find
+        // the new one in the CI - also not when searched again for some seconds (since _searchForMessageBySubject()
+        // searches first, 6e2b1fe4892). Before, it waited 1 s and found it.
+        sleep(1);
         $message = $this->_searchForMessageBySubject($updatedDraft['subject'], $this->_account->drafts_folder);
         self::assertEquals(2, count($message['bcc']), 'bcc recipient not found: ' . print_r($message, TRUE));
 
