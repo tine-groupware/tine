@@ -734,7 +734,8 @@ class SSO_Controller extends Tinebase_Controller_Event
             'id_token_signing_alg_values_supported' => [
                 'RS256',
             ],
-            'code_challenge_methods_supported' => ['S256', 'plain'],
+            'code_challenge_methods_supported' => SSO_Config::getInstance()->{SSO_Config::PKCE_PLAIN_ALLOWED}
+                ? ['S256', 'plain'] : ['S256'],
             'prompt_values_supported' => ['none', 'login'],
             'acr_values_supported' => [self::OIDC_ACR_MFA],
             'claims_supported' => ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'azp', 'amr', 'acr',
