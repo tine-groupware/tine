@@ -15,11 +15,25 @@
  */
 class Tinebase_CoreTest extends TestCase
 {
+    /**
+     * the request before the test - some tests set their own one
+     */
+    protected $_oldRequest = null;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->_oldRequest = Tinebase_Core::getRequest();
+    }
+
     protected function tearDown(): void
-{
+    {
         parent::tearDown();
-        
-        Tinebase_Core::set(Tinebase_Core::REQUEST, null);
+
+        // the request from before the test, not null: Tinebase_Core::set(REQUEST, null) registers the value null, and
+        // getRequest() creates a request only if none is registered - all later tests of the process would get null
+        Tinebase_Core::set(Tinebase_Core::REQUEST, $this->_oldRequest);
     }
     
     public function testGetDispatchServerJSON()
