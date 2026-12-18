@@ -691,6 +691,33 @@ class SSO_PublicAPITest extends TestCase
         $this->_assertSessionUnchanged($authTime);
     }
 
+    /**
+     * prompt=none (OIDC Core 1.0, 3.1.2.1 / 3.1.2.6): never the login page - the code for the user of the session, else
+     * the error login_required at the redirect uri of the client
+     */
+    public function testOAuthPromptNone(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty();
+        $authTime = $this->_prepPinSession();
+
+        $idToken = $this->_getIdTokenOfCode($relyingParty,
+            $this->_authorize($relyingParty, query: ['prompt' => 'none']));
+        $this->assertSame($authTime, $idToken['claims']['auth_time']);
+
+        $this->_assertAuthorizationError('login_required',
+            $this->_authorize($relyingParty, query: ['prompt' => 'none', 'max_age' => 60]));
+        $this->_assertSessionUnchanged($authTime);
+
+        $this->_assertAuthorizationError('invalid_request',
+            $this->_authorize($relyingParty, query: ['prompt' => 'none login']));
+
+        // no session user
+        Tinebase_Core::unsetUser();
+        unset(Tinebase_Session::getSessionNamespace()->currentAccount);
+        $this->_assertAuthorizationError('login_required',
+            $this->_authorize($relyingParty, query: ['prompt' => 'none']));
+    }
+
     public function testWellKnownOpenIdConfiguration(): void
     {
         $response = SSO_Controller::publicGetWellKnownOpenIdConfiguration();
@@ -698,7 +725,7 @@ class SSO_PublicAPITest extends TestCase
         $config = json_decode((string)$response->getBody(), true);
 
         $this->assertContains('S256', $config['code_challenge_methods_supported']);
-        $this->assertSame(['login'], $config['prompt_values_supported']);
+        $this->assertSame(['none', 'login'], $config['prompt_values_supported']);
         $this->assertSame([SSO_Controller::OIDC_ACR_MFA], $config['acr_values_supported']);
         foreach (['sub', 'auth_time', 'amr', 'acr', 'email', 'email_verified'] as $claim) {
             $this->assertContains($claim, $config['claims_supported']);
@@ -769,6 +796,20 @@ class SSO_PublicAPITest extends TestCase
     {
         $this->assertSame(200, $response->getStatusCode(), 'login page expected');
         $this->assertFalse($response->hasHeader('Location'), 'login page expected, not the redirect with the code');
+    }
+
+    /**
+     * authentication error response (OIDC Core 1.0, 3.1.2.6): redirect to the client with error and state, no code
+     */
+    protected function _assertAuthorizationError(string $error, \Psr\Http\Message\ResponseInterface $response): void
+    {
+        $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
+        $location = $response->getHeaderLine('Location');
+        $this->assertStringStartsWith('https://unittest.test/uri?', $location);
+        parse_str((string)parse_url($location, PHP_URL_QUERY), $params);
+        $this->assertSame($error, $params['error'] ?? null, $location);
+        $this->assertSame('af0ifjsldkj', $params['state'] ?? null, 'state of the authorization request: ' . $location);
+        $this->assertArrayNotHasKey('code', $params, $location);
     }
 
     protected function _assertLoginFailure(int $code, \Psr\Http\Message\ResponseInterface $response,
