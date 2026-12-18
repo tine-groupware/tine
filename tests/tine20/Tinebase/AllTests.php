@@ -23,10 +23,13 @@ class Tinebase_AllTests
     /**
      * suite
      *
-     * @param int $part 0: all tests, 1 / 2: only that part (see estimatedRunTimeOfParts())
+     * @param int|string $part 0: all tests, 1 / 2: only that part (see estimatedRunTimeOfParts()). NOTE: phpunit
+     *                         passes the class name when it runs this file directly (phpunit Tinebase/AllTests.php,
+     *                         CI job php-unit-tinebase-tests-built) - that means all tests
      */
-    public static function suite(int $part = 0)
+    public static function suite(int|string $part = 0)
     {
+        $part = is_int($part) ? $part : 0;
         $name = 'Tine 2.0 Tinebase All Tests' . ($part ? ' (part ' . $part . ')' : '');
         $suite = new \PHPUnit\Framework\TestSuite($name);
         if (2 !== $part) {
