@@ -6,10 +6,11 @@ import lib from '../../lib/browser.js';
 
 // NOTE: columns not available in every installation (e.g. evaluation dimensions) are ignored
 // NOTE: tags column (tags menu) is shown in all levels
+// NOTE: the product is shy, so it is shown in large only (the linked product is an icon at the title before)
 const levelColumns = {
     small: ['tags', 'title', 'quantity', 'unit'],
     medium: ['tags', 'pos_number', 'type', 'title', 'quantity', 'unit'],
-    big: ['tags', 'pos_number', 'type', 'title', 'quantity', 'unit', 'eval_dim_cost_center', 'product_id'],
+    big: ['tags', 'pos_number', 'type', 'title', 'quantity', 'unit'],
 };
 // popup widths resulting in the given level (the dialog's side panel takes some space)
 const levelWidths = {small: 500, medium: 800, big: 1500, large: 2300};
