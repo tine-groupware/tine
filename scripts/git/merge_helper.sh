@@ -6,6 +6,22 @@
 
 
 
+# the push options of a merge push ($1: the pushed branch), only for the CI merge job (pushOptSkipCi is set in
+# ci/gitlab-ci/merge_jobs.yml). Its merge commits need no pipeline of their own:
+# - the variable TINE_MERGE_PUSH: a workflow rule of .gitlab-ci.yml drops the pipeline, so there is none at all
+# - ci.skip (as before) if the .gitlab-ci.yml of the pushed commit doesn't have that rule (a branch the rule hasn't
+#   reached yet). GitLab stores a pipeline record "skipped" without jobs for such a push.
+MergePushOptions () {
+    if [[ ! $pushOptSkipCi ]]; then
+        return
+    fi
+    if git show "$1:.gitlab-ci.yml" 2> /dev/null | grep -q 'TINE_MERGE_PUSH'; then
+        echo "-o ci.variable=TINE_MERGE_PUSH=true"
+    else
+        echo "-o ci.skip"
+    fi
+}
+
 # checkout/push/pull
 MergeUpwards () {
     set -e
@@ -59,20 +75,13 @@ MergeUpwards () {
 
         if [[ $key = p ]]; then
 
+            pushOptions=$(MergePushOptions $dstBranch)
             if [[ $remoteDstBranch ]]; then
-                echo "pushing $remote $dstBranch:$remoteDstBranch ..."
-                if [[ $pushOptSkipCi ]]; then
-                    git push -o ci.skip $remote $dstBranch:$remoteDstBranch
-                else 
-                    git push $remote $dstBranch:$remoteDstBranch
-                fi
+                echo "pushing $remote $dstBranch:$remoteDstBranch $pushOptions ..."
+                git push $pushOptions $remote $dstBranch:$remoteDstBranch
             else
-                echo "pushing $remote $dstBranch ..."
-                if [[ $pushOptSkipCi ]]; then
-                    git push -o ci.skip $remote $dstBranch
-                else 
-                    git push $remote $dstBranch
-                fi
+                echo "pushing $remote $dstBranch $pushOptions ..."
+                git push $pushOptions $remote $dstBranch
             fi
             break
         fi
