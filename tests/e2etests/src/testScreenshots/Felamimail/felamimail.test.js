@@ -126,6 +126,17 @@ describe('context menu', () => {
     });
 });
 
+/**
+ * clicks the visible element of the selector: the quick search field of the main screen can exist twice, e.g. after a
+ * screenshot in a small size (TEST_SCREENSHOT_RESOLUTIONS), the first one hidden
+ */
+const clickVisible = async (selector) => {
+    const handle = await page.waitForFunction((sel) => Array.from(document.querySelectorAll(sel))
+        .find((el) => el.offsetParent !== null && el.getBoundingClientRect().width > 0) || null,
+    {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, selector);
+    await handle.asElement().click();
+};
+
 describe('filterBar', () => {
 
     test('default search', async () => {
@@ -136,14 +147,14 @@ describe('filterBar', () => {
         );
         await page.type('.t-app-felamimail .x-toolbar-right-row .x-form-text.x-form-field.x-form-empty-field', 'Test Search');
         await new Promise(r => setTimeout(r, 2000));
-        await page.click('div.t-app-felamimail .x-form-trigger.x-form-search-trigger')
+        await clickVisible('div.t-app-felamimail .x-form-trigger.x-form-search-trigger');
         await new Promise(r => setTimeout(r, 2000));
         await lib.makeScreenshot(
             page, {path: 'screenshots/StandardBedienhinweise/9_standardbedienhinweise_suchfilter_x_button.png'
             , clip: {x: 1000, y: 0, width: 1366 - 1000, height: 100}}
         );
-        await page.click('div.t-app-felamimail .x-form-trigger.x-form-clear-trigger');
-        await page.click('div.t-app-felamimail .x-form-trigger.x-form-search-trigger');
+        await clickVisible('div.t-app-felamimail .x-form-trigger.x-form-clear-trigger');
+        await clickVisible('div.t-app-felamimail .x-form-trigger.x-form-search-trigger');
         await new Promise(r => setTimeout(r, 2000));
     });
 
