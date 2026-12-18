@@ -1204,9 +1204,15 @@ class Addressbook_Model_Contact extends Tinebase_Record_NewAbstract
 
     public static function resetConfiguration()
     {
-        static::$_emailFields = [];
-        static::$_telFields = [];
-        static::$_additionalAdrFields = [];
+        // the field lists are filled by the model config hook of the contact (Addressbook_Controller_Contact) when
+        // parent::resetConfiguration() rebuilds its configuration. Subclasses (e.g.
+        // EventManager_Model_Register_Contact) share these static properties, but their rebuild doesn't fill them -
+        // so only the contact itself empties them
+        if (self::class === static::class) {
+            self::$_emailFields = [];
+            self::$_telFields = [];
+            self::$_additionalAdrFields = [];
+        }
 
         parent::resetConfiguration();
     }
