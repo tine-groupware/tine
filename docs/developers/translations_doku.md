@@ -81,7 +81,7 @@ activate (eintrag in .git/config)
 
     [merge "pofile"]
         name = merge po-files driver
-        driver = ./scripts/merge-po-files %A %O %B
+        driver = scripts/git/merge-po-files %A %O %B
         recursive = binary
 
 ## Record Name Gender
