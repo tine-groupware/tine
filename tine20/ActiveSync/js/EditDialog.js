@@ -112,6 +112,17 @@ Tine.ActiveSync.SyncDeviceEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog
                         readOnly: true,
                         maxLength: 40
                     }], [{
+                        // highest version the device may use - the version it used last is "ActiveSync Version" above
+                        columnWidth: 0.33,
+                        xtype: 'combo',
+                        fieldLabel: this.app.i18n._('Protocol version'),
+                        name: 'max_protocol_version',
+                        mode: 'local',
+                        triggerAction: 'all',
+                        editable: false,
+                        forceSelection: true,
+                        store: Tine.ActiveSync.getProtocolVersionOptions(this.app)
+                    }], [{
                         columnWidth: 0.33,
                         fieldLabel: this.app.i18n._('Model'),
                         name: 'model',

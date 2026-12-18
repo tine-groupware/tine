@@ -72,6 +72,10 @@ Tine.ActiveSync.SyncDevicesGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             { header: this.app.i18n._('Owned by'),       id: 'owner_id',          hidden: false, width: 150,  renderer: Tine.Tinebase.common.usernameRenderer},
             { header: this.app.i18n._('Policy'),         id: 'policy_id',         hidden: false, width: 200},
             { header: this.app.i18n._('ActiveSync Version'), id: 'acsversion',    hidden: false, width: 100},
+            { header: this.app.i18n._('Protocol version'), id: 'max_protocol_version', hidden: false, width: 120,
+                renderer: (value) => value
+                    ? Tine.ActiveSync.getProtocolVersionText(this.app, value)
+                    : Tine.ActiveSync.getDefaultProtocolVersionText(this.app)},
             { header: this.app.i18n._('User agent'),     id: 'useragent',         hidden: true,  width: 200},
             { header: this.app.i18n._('Model'),          id: 'model',             hidden: false, width: 200},
             { header: this.app.i18n._('IMEI'),           id: 'imei',              hidden: true,  width: 200},

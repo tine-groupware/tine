@@ -59,8 +59,53 @@ Tine.ActiveSync.Model.SyncDeviceArray = [
     { name: 'contactsfilter_id' },
     { name: 'emailfilter_id' },
     { name: 'tasksfilter_id' },
-    { name: 'lastping', type: 'date', dateFormat: Date.patterns.ISO8601Long }
+    { name: 'lastping', type: 'date', dateFormat: Date.patterns.ISO8601Long },
+    // highest ActiveSync protocol version of the device - empty: config defaultMaxProtocolVersion
+    { name: 'max_protocol_version', convert: (value) => value || '' },
+    { name: 'announced_protocol_versions' }
 ];
+
+/**
+ * protocol versions which are not released yet - the admin can set them for single devices (e.g. test devices)
+ */
+Tine.ActiveSync.PREVIEW_PROTOCOL_VERSIONS = ['16.0', '16.1'];
+
+/**
+ * text of a protocol version (marks the versions which are not released yet)
+ *
+ * @param {Tine.Tinebase.Application} app
+ * @param {String} version
+ * @return {String}
+ */
+Tine.ActiveSync.getProtocolVersionText = function (app, version) {
+    return Tine.ActiveSync.PREVIEW_PROTOCOL_VERSIONS.indexOf(version) !== -1
+        ? String.format(app.i18n._('{0} (preview)'), version)
+        : version;
+};
+
+/**
+ * text of the default protocol version (config defaultMaxProtocolVersion) - for devices without a version of their own
+ *
+ * @param {Tine.Tinebase.Application} app
+ * @return {String}
+ */
+Tine.ActiveSync.getDefaultProtocolVersionText = function (app) {
+    const config = app.getRegistry().get('config') || {};
+    const defaultVersion = config.defaultMaxProtocolVersion ? config.defaultMaxProtocolVersion.value : '14.1';
+    return String.format(app.i18n._('Default ({0})'), defaultVersion);
+};
+
+/**
+ * the values of the field max_protocol_version: [[value, text], ...]
+ *
+ * @param {Tine.Tinebase.Application} app
+ * @return {Array}
+ */
+Tine.ActiveSync.getProtocolVersionOptions = function (app) {
+    return [['', Tine.ActiveSync.getDefaultProtocolVersionText(app)]].concat(
+        ['14.1', '16.0', '16.1'].map((version) => [version, Tine.ActiveSync.getProtocolVersionText(app, version)])
+    );
+};
 
 Tine.ActiveSync.Model.SyncDevice = Tine.Tinebase.data.Record.create(Tine.ActiveSync.Model.SyncDeviceArray, {
     appName: 'ActiveSync',

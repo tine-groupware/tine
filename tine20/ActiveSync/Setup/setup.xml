@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <application>
     <name>ActiveSync</name>
-    <version>19.0</version>
+    <version>19.1</version>
     <order>90</order>
     <depends>
         <application>Tinebase</application>
@@ -49,7 +49,7 @@
         </table>
         <table>
             <name>acsync_device</name>
-            <version>7</version>
+            <version>8</version>
             <declaration>
                 <field>
                     <name>id</name>
@@ -112,6 +112,18 @@
                     <name>monitor_lastping</name>
                     <type>integer</type>
                     <default>0</default>
+                </field>
+                <field>
+                    <name>max_protocol_version</name>
+                    <type>text</type>
+                    <length>10</length>
+                    <notnull>false</notnull>
+                </field>
+                <field>
+                    <name>announced_protocol_versions</name>
+                    <type>text</type>
+                    <length>255</length>
+                    <notnull>false</notnull>
                 </field>
                 <field>
                     <name>pingfolder</name>
