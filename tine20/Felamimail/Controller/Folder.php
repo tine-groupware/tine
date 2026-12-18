@@ -272,18 +272,26 @@ class Felamimail_Controller_Folder extends Tinebase_Controller_Abstract implemen
                 $this->_delimiter
             );
 
-            // create new folder
-            $folder = new Felamimail_Model_Folder(array(
-                'localname' => $foldername,
-                'globalname' => $globalname,
-                'account_id' => $account->getId(),
-                'parent' => $_parentFolder,
-            ));
-            $folder->supports_condstore = $this->supportsCondStore($folder, $account, $imap);
+            // the folders of the parent from the server, not only the new one: the cache of the parent may have been
+            // empty (e.g. a system folder created before the folders were listed the first time) - search() takes a
+            // cache with folders as complete and would never show the others (e.g. the INBOX)
+            $folder = $this->_cacheController->update($account, $_parentFolder)
+                ->filter('globalname', $globalname)->getFirstRecord();
 
-            /* @var Felamimail_Model_Folder $folder */
-            $folder = $this->_backend->create($folder);
-            
+            if (null === $folder) {
+                // not listed by the server (yet)
+                $folder = new Felamimail_Model_Folder(array(
+                    'localname' => $foldername,
+                    'globalname' => $globalname,
+                    'account_id' => $account->getId(),
+                    'parent' => $_parentFolder,
+                ));
+                $folder->supports_condstore = $this->supportsCondStore($folder, $account, $imap);
+
+                /* @var Felamimail_Model_Folder $folder */
+                $folder = $this->_backend->create($folder);
+            }
+
             if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(
                 __METHOD__ . '::' . __LINE__ . ' Create new folder: ' . $globalname);
             
