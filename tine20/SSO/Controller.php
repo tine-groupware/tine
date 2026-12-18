@@ -210,23 +210,44 @@ class SSO_Controller extends Tinebase_Controller_Event
             . "\r\n\r\n")->setServer(new \Laminas\Stdlib\Parameters([$request->getServerParams()]));
     }
 
-    protected static function processJsLoginRequest(\Psr\Http\Message\ServerRequestInterface $request): ?\Psr\Http\Message\ResponseInterface
-    {
+    /**
+     * @param bool $reauthenticate the second factor is asked again although the login area of the session is unlocked
+     *                             (OpenID Connect prompt=login / max_age, see _isReauthenticationRequired())
+     */
+    protected static function processJsLoginRequest(
+        \Psr\Http\Message\ServerRequestInterface $request,
+        bool $reauthenticate = false
+    ): ?\Psr\Http\Message\ResponseInterface {
         if (isset($request->getParsedBody()['username'])) {
             try {
                 if (!empty($request->getParsedBody()['password'] ?? null)) {
                     Tinebase_Controller::getInstance()->forceUnlockLoginArea();
+                    if ($reauthenticate) {
+                        // only for this request: the session keeps its unlocked login area until the second factor is
+                        // validated, so the other tabs of the session aren't locked if the user cancels the re-login
+                        Tinebase_AreaLock::getInstance()->requireReauthentication(
+                            Tinebase_Model_AreaLockConfig::AREA_LOGIN
+                        );
+                    }
                     try {
                         Tinebase_Controller::getInstance()->setRequestContext(array(
                             'MFAPassword' => isset($request->getParsedBody()['MFAPassword']) ? $request->getParsedBody()['MFAPassword'] : null,
                             'MFAId'       => isset($request->getParsedBody()['MFAUserConfigId']) ? $request->getParsedBody()['MFAUserConfigId'] : null,
                         ));
-                        Tinebase_Controller::getInstance()->login($request->getParsedBody()['username'],
+                        $loggedIn = Tinebase_Controller::getInstance()->login($request->getParsedBody()['username'],
                             $request->getParsedBody()['password'],
                             static::getLoginFakeRequest($request->getUri()->getPath()),
                             self::OIDC_AUTH_REQUEST_TYPE);
                     } finally {
                         Tinebase_Controller::getInstance()->forceUnlockLoginArea(false);
+                        Tinebase_AreaLock::getInstance()->requireReauthentication(
+                            Tinebase_Model_AreaLockConfig::AREA_LOGIN,
+                            false
+                        );
+                    }
+                    // NOTE: a failed login doesn't touch the session - its user must not answer for wrong credentials
+                    if (!$loggedIn) {
+                        throw new Tinebase_Exception_Auth_PwdRequired('Wrong username or password!');
                     }
                 } else {
                     static::passwordLessLogin($request->getParsedBody()['username']);
@@ -294,20 +315,73 @@ class SSO_Controller extends Tinebase_Controller_Event
         }
 
         Tinebase_Session::getSessionNamespace()->sso_oid_authRequest = $authRequest;
-        if (null !== ($response = static::processJsLoginRequest($request))) {
+        $reauthenticate = static::_isReauthenticationRequired($authRequest, $request);
+        if (null !== ($response = static::processJsLoginRequest($request, $reauthenticate))) {
             return $response;
         }
         unset(Tinebase_Session::getSessionNamespace()->sso_oid_authRequest);
 
-        // TODO FIXME
-        // 3.1.2.3.  Authorization Server Authenticates End-User
-        // The Authentication Request contains the prompt parameter with the value login. In this case, the Authorization Server MUST reauthenticate the End-User even if the End-User is already authenticated.
-
-        if ($user = Tinebase_Core::getUser()) {
+        // OIDC Core 1.0, 3.1.2.3: with prompt=login (or a login older than max_age) the user logs in again on the login
+        // page, also if the session has a user - a login in this request (the login page posts to the url of the
+        // authorization request) satisfies it
+        if (($user = Tinebase_Core::getUser()) && !static::_isReauthenticationRequired($authRequest, $request)) {
+            static::_forgetReauthenticationRequest($request);
             return static::_answerOIdAuthRequest($authRequest, $user, $server);
         }
 
-        return static::renderLoginPage($authRequest->getClient()->getRelyingPart(), ['url' => $request->getUri()]);
+        /** @var SSO_Facade_OAuth2_ClientEntity $client */
+        $client = $authRequest->getClient();
+        return static::renderLoginPage($client->getRelyingPart(), ['url' => $request->getUri()]);
+    }
+
+    /**
+     * session key: when the authorization requests with prompt=login / max_age asked for a re-authentication
+     */
+    protected const SESSION_REAUTHENTICATION_REQUESTS = 'sso_oid_reauthentication';
+
+    /**
+     * the authorization request needs a new login (OIDC Core 1.0, 3.1.2.1): prompt=login, or the login of the session
+     * is older than max_age. A login after the first request of the authorization request satisfies it - the login page
+     * posts to the url of the authorization request (with max_age=0 the new login is "older" than max_age a second
+     * later, too).
+     */
+    protected static function _isReauthenticationRequired(
+        \League\OAuth2\Server\RequestTypes\AuthorizationRequest $authRequest,
+        \Psr\Http\Message\ServerRequestInterface $request
+    ): bool {
+        if (!$authRequest instanceof \Idaas\OpenID\RequestTypes\AuthenticationRequest) {
+            return false;
+        }
+        $authTime = Tinebase_Controller::getLoginContext()['auth_time'] ?? null;
+        $maxAge = $authRequest->getMaxAge();
+        $promptLogin = in_array('login', explode(' ', (string)$authRequest->getPrompt()), true);
+        $loginIsRecentEnough = null === $maxAge || '' === $maxAge
+            || (null !== $authTime && time() - $authTime <= (int)$maxAge);
+        if (!$promptLogin && $loginIsRecentEnough) {
+            return false;
+        }
+
+        $session = Tinebase_Session::getSessionNamespace();
+        $now = time();
+        // requests of authorization requests the user didn't complete expire after an hour
+        $requests = array_filter(
+            $session->{self::SESSION_REAUTHENTICATION_REQUESTS} ?? [],
+            fn($requestedAt) => $now - $requestedAt < 3600
+        );
+        $key = sha1($request->getUri()->getQuery());
+        $requests[$key] ??= $now;
+        $session->{self::SESSION_REAUTHENTICATION_REQUESTS} = $requests;
+
+        return null === $authTime || $authTime < $requests[$key];
+    }
+
+    protected static function _forgetReauthenticationRequest(\Psr\Http\Message\ServerRequestInterface $request): void
+    {
+        $session = Tinebase_Session::getSessionNamespace();
+        if ($requests = $session->{self::SESSION_REAUTHENTICATION_REQUESTS} ?? null) {
+            unset($requests[sha1($request->getUri()->getQuery())]);
+            $session->{self::SESSION_REAUTHENTICATION_REQUESTS} = $requests;
+        }
     }
 
     protected static function _answerOIdAuthRequest(\League\OAuth2\Server\RequestTypes\AuthorizationRequest $authRequest, Tinebase_Model_FullUser $user, ?\League\OAuth2\Server\AuthorizationServer $server = null): \Psr\Http\Message\ResponseInterface
@@ -586,6 +660,7 @@ class SSO_Controller extends Tinebase_Controller_Event
                 'RS256',
             ],
             'code_challenge_methods_supported' => ['S256', 'plain'],
+            'prompt_values_supported' => ['login'],
             'acr_values_supported' => [self::OIDC_ACR_MFA],
             'claims_supported' => ['sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'azp', 'amr', 'acr',
                 'email', 'email_verified', 'name', 'given_name', 'family_name', 'preferred_username', 'groups'],

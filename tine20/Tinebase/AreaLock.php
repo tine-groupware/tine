@@ -44,6 +44,14 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
      */
     protected $_lastAuthFailedAreaConfig = null;
 
+    /**
+     * areas that have to be unlocked again in this request although the session has a valid authentication for them
+     * (see requireReauthentication())
+     *
+     * @var array<string, true>
+     */
+    protected array $_reauthenticationAreas = [];
+
     public function _getConfig(): Tinebase_Config_KeyField
     {
         if (null === $this->_config) {
@@ -89,12 +97,52 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
         return !$this->_hasValidAuth($area);
     }
 
+    /**
+     * the valid authentication of the session doesn't count for the area in this request: it is locked until it is
+     * unlocked again (e.g. the second factor of a re-authentication requested by an OpenID Connect client with
+     * prompt=login). Only in memory: the session keeps its state, so a re-authentication the user cancels doesn't
+     * lock the other tabs of the session. A successful unlock saves the new validity in the session as usual.
+     */
+    public function requireReauthentication(string $area, bool $value = true): void
+    {
+        if ($value) {
+            $this->_reauthenticationAreas[$area] = true;
+        } else {
+            unset($this->_reauthenticationAreas[$area]);
+        }
+    }
+
+    /**
+     * valid authentication of the area lock in this request (see requireReauthentication())
+     */
+    public function hasValidAuthOf(Tinebase_Model_AreaLockConfig $config): bool
+    {
+        foreach (array_keys($this->_reauthenticationAreas) as $area) {
+            if ($config->areaMatch($area)) {
+                return false;
+            }
+        }
+        return $config->getBackend()->hasValidAuth();
+    }
+
+    /**
+     * the areas of the area lock config are authenticated again in this request
+     */
+    protected function _reauthenticated(Tinebase_Model_AreaLockConfig $config): void
+    {
+        foreach (array_keys($this->_reauthenticationAreas) as $area) {
+            if ($config->areaMatch($area)) {
+                unset($this->_reauthenticationAreas[$area]);
+            }
+        }
+    }
+
     public function isAreaLockLocked(string $areaLockName): bool
     {
         if (null === ($areaLockCfg = $this->_getConfig()->records->find(Tinebase_Model_AreaLockConfig::FLD_AREA_NAME, $areaLockName))) {
             throw new Tinebase_Exception_NotFound('no area ' . $areaLockName . ' found');
         }
-        return !$areaLockCfg->getBackend()->hasValidAuth();
+        return !$this->hasValidAuthOf($areaLockCfg);
     }
 
     /**
@@ -175,7 +223,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
                 $userCfg->{Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID} . '" for area "' . $areaLockName . '" found');
         }
 
-        if ($areaConfig->getBackend()->hasValidAuth()) {
+        if ($this->hasValidAuthOf($areaConfig)) {
             $expires = $areaConfig->getBackend()->getAuthValidity();
         } else {
             $teauf = new Tinebase_Exception_AreaUnlockFailed('Invalid authentication'); //_('Invalid authentication')
@@ -185,6 +233,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
             if ($mfa->validate($password, $userCfg)) {
                 try {
                     $expires = $areaConfig->getBackend()->saveValidAuth();
+                    $this->_reauthenticated($areaConfig);
                 } catch (Zend_Session_Exception $zse) {
                     if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
                         Tinebase_Core::getLogger()->notice(
@@ -211,6 +260,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
         /** @var Tinebase_Model_AreaLockConfig $config */
         foreach($configs as $config) {
             $config->getBackend()->saveValidAuth();
+            $this->_reauthenticated($config);
         }
     }
 
@@ -272,7 +322,7 @@ class Tinebase_AreaLock implements Tinebase_Controller_Interface
 
         /** @var Tinebase_Model_AreaLockConfig $config */
         foreach($configs as $config) {
-            if (!$config->getBackend()->hasValidAuth()) {
+            if (!$this->hasValidAuthOf($config)) {
                 $this->_lastAuthFailedAreaConfig = $config;
                 return false;
             }
