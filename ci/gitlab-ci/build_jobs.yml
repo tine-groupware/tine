@@ -161,6 +161,23 @@ docker_build_os_base:
       - runner_system_failure
       - script_failure
 
+# the dovecot image of the test jobs (ci/helperimages/dovecot, mail_service in ci/gitlab-ci/abstract_jobs.yml), pushed
+# to HELPER_IMAGE_REGISTRY with the tag of its .version. Only in a pipeline started by hand with the variable
+# PIPELINE_TYPE=build-helper-image-dovecot (Build > Pipelines > Run pipeline, or the API). A change of the image needs a
+# new .version: the build overwrites the tag, and the test jobs of all branches use it.
+docker_build_helper_image_dovecot:
+  extends: .abstract_jobs.docker
+  stage: build0
+  needs: []
+  script:
+    - docker_registry_login ${CI_REGISTRY} ${CI_REGISTRY_USER} ${CI_REGISTRY_PASSWORD}
+    - ./ci/helperimages/dovecot/make.sh -r ${HELPER_IMAGE_REGISTRY} -p
+    # the config of the image: the settings of 99-no-auth-delay.conf must be active
+    - docker run --rm --entrypoint doveconf ${HELPER_IMAGE_REGISTRY}/dovecot:$(cat ./ci/helperimages/dovecot/.version) auth_failure_delay
+  rules:
+    - if: $PIPELINE_TYPE =~ /build-helper-image-dovecot/
+  interruptible: false
+
 docker_build_packages:
   extends: .abstract_jobs.docker
   stage: build3
