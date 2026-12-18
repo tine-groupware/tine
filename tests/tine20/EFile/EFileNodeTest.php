@@ -548,8 +548,11 @@ class EFile_EFileNodeTest extends TestCase
     {
         $this->_createEFileTree();
 
-        $raii = $this->_addCleanup(function () {
-            Tinebase_Core::set(Tinebase_Core::REQUEST, null);
+        // the request from before the test, not null: Tinebase_Core::set(REQUEST, null) registers the value null, and
+        // getRequest() creates a request only if none is registered - all later tests of the process would get null
+        $oldRequest = Tinebase_Core::getRequest();
+        $raii = $this->_addCleanup(function () use ($oldRequest) {
+            Tinebase_Core::set(Tinebase_Core::REQUEST, $oldRequest);
         });
         $headerToken = str_replace('_', '-', EFile_Config::TREE_NODE_FLD_TIER_TYPE);
         $request = Tinebase_Http_Request::fromString(
