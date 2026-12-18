@@ -34,6 +34,7 @@ class Addressbook_AllTests
         $suite->addTestSuite(Addressbook_Controller_ListTest::class);
         $suite->addTestSuite(Addressbook_CliTest::class);
         $suite->addTestSuite(Addressbook_Model_ContactIdFilterTest::class);
+        $suite->addTestSuite(Addressbook_Model_ContactTest::class);
 
         if (Tinebase_User::getConfiguredBackend() === Tinebase_User::LDAP) {
             $suite->addTestSuite(Addressbook_LdapSyncTest::class);
