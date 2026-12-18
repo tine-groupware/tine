@@ -241,6 +241,7 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
 
                         if (isLastCard) {
                             html += this.showSpamToolbar(values);
+                            html += this.showExternalImagesToolbar(values);
                             html += '<div class="preview-panel-felamimail">';
                             html += this.showInfo(values);
                             html += this.showAttachments(values.attachments, values);
@@ -280,6 +281,23 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
                     return `<div id="spam_toolbar" class="felamimail_spam_suspicions_toolbar">
                         <span class="felamimail-spam-message-group">${html}${aboutAction}</span>
                         <span class="felamimail-spam-action-group">${actions}</span>
+                    </div>`;
+                },
+                showExternalImagesToolbar: function(messageData) {
+                    const app = Tine.Tinebase.appMgr.get('Felamimail');
+                    if (!(messageData.blocked_external_images > 0)) {
+                        if (!(messageData.external_images_svg_blocked > 0)) return '';
+                        const svgText = app.i18n._('SVG images are not shown: they are only loaded with a virus scan.');
+                        return `<div id="external_images_toolbar" class="felamimail-external-images-toolbar">
+                            <span class="felamimail-external-images-message">${svgText}</span>
+                        </div>`;
+                    }
+                    const text = app.i18n._('External images have been blocked to protect your privacy.');
+                    const action = app.i18n._('Show images');
+                    // a plain (bootstrap) button like the "load remote content" buttons of other mail clients
+                    return `<div id="external_images_toolbar" class="felamimail-external-images-toolbar">
+                        <span class="felamimail-external-images-message">${text}</span>
+                        <span class="bootstrap-scope"><button type="button" id="external_images_action_load" class="btn btn-light felamimail-external-images-load">${action}</button></span>
                     </div>`;
                 },
                 linkifyEmail(name, email) {
@@ -434,6 +452,7 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
             'a[href^=#]',
             'span[class=felamimail-action-highlight]',
             'span[class=felamimail-action]',
+            'button[id=external_images_action_load]',
         ];
 
         // find the correct target
@@ -581,6 +600,9 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
                     }
                 }
                 break;
+            case 'button[id=external_images_action_load]':
+                await this.loadExternalImages();
+                break;
             case 'span[class=felamimail-action-highlight]':
                 const match = target.id.match(/^spam_action_(.*)/);
                 if (match?.length > 1) {
@@ -595,6 +617,30 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
         }
     },
     
+    /**
+     * "show images": the body again with the external images - loaded by the server, the browser never contacts the
+     * external hosts
+     */
+    async loadExternalImages() {
+        const toolbar = this.getEl().query('#external_images_toolbar')[0];
+        if (toolbar) Ext.fly(toolbar).mask('');
+        try {
+            const mimeType = this.record.get('body_content_type_of_body_property_of_this_record') || 'configured';
+            const response = this.nodeRecord || this.record.get('from_node')
+                ? await Tine.Felamimail.getMessageFromNode((this.nodeRecord?.data ?? this.record.get('from_node')).id, mimeType, true)
+                : await Tine.Felamimail.getMessage(this.record.id, mimeType, true);
+            this.record.set('body', response.body);
+            this.record.set('blocked_external_images', response.blocked_external_images || 0);
+            this.record.set('external_images_svg_blocked', response.external_images_svg_blocked || 0);
+            this.record.commit(true);
+            this.tpl.overwrite(this.messageRecordPanel.body, this.record.data);
+            this.doLayout();
+        } catch (e) {
+            if (toolbar) Ext.fly(toolbar).unmask();
+            Tine.Tinebase.ExceptionHandler.handleRequestException(e);
+        }
+    },
+
     resolveAttachmentCache(sourceModel, record, createPreviewInstantly = false) {
         const attachments = record.get('attachments');
 

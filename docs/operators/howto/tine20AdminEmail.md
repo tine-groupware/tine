@@ -140,17 +140,45 @@ muss bei der Übertragung mitgesendet werden.
 wird, können Empfänger, Texte oder Anhänge nicht in beliebiger Länge verwendet werden. Derzeit liegt
 dieses Limit bei 65000 Zeichen.
 
-Frage: wie kann ich einstellen, dass in Felamimails in den E-Mails auch verlinkte Bilder angezeigt werden?
+Frage: wie kann ich einstellen, dass in Felamimail in den E-Mails auch verlinkte (externe) Bilder angezeigt werden?
 ===================
 
-Vorsicht: das deaktivieren des Filters kann Security-Probleme nach sich ziehen, vor allem wenn viele E-Mails
- aus nicht-vertrauenswürdigen Quellen angezeigt werden. 
+Externe Bilder sind oft Zählpixel: wer sie lädt, verrät dem Absender, dass (und wann, mit welcher IP-Adresse und
+welchem Browser) die E-Mail gelesen wurde. Die Config `externalImages` (Admin-Modul: E-Mail -> Einstellungen
+"External images") legt fest, wie Felamimail damit umgeht:
+
+* `never`: externe Bilder werden immer entfernt
+* `onDemand` (Standard): externe Bilder werden entfernt, die Benutzer:innen können sie per Klick auf "Bilder anzeigen"
+  laden
+* `always`: externe Bilder werden ohne Klick geladen
+* `direct`: der Browser lädt die Bilder direkt vom fremden Server - nicht empfohlen, der Absender sieht IP-Adresse
+  und Browser, die Bilder werden nicht geprüft
+
+Bei `onDemand` und `always` lädt der tine-Server die Bilder (nur öffentliche Server, max. 5 MB), prüft und
+konvertiert sie und speichert sie im Anhang-Cache; der Browser bekommt sie von tine. Mit `externalImagesAvScan`
+(Standard: aus) werden sie zusätzlich mit dem Virenscanner des Dateisystems (`filesystem.avscanMode`) geprüft;
+SVG-Bilder werden nur mit Virenscan geladen. Ein Internet-Proxy (`internetProxy`) wird verwendet.
+
+Mit `externalImagesPrefetch` (Standard: an) lädt tine die externen Bilder neuer E-Mails im Hintergrund, egal ob sie
+angezeigt werden. Dann kann der Absender nicht mehr erkennen, ob oder wann eine E-Mail gelesen wurde (er sieht nur
+einen Abruf pro zugestellter E-Mail vom tine-Server). Nicht vorab geladen werden E-Mails im Spam-Ordner, als Spam
+markierte oder verdächtige E-Mails (das würde dem Spammer die Adresse bestätigen) und E-Mails über der Größengrenze
+des Body-Caches; höchstens 50 Bilder pro E-Mail. Voraussetzungen: ein Action-Queue-Worker (mit der direkten Queue
+wird nicht vorab geladen, sonst würde der Abgleich der Ordner auf die fremden Server warten) und `externalImages`
+= `onDemand` oder `always`. Die Bilder liegen im Anhang-Cache (`attachmentCacheTTL`, Standard 2 Wochen) - Speicher
+und Traffic entsprechen etwa der Größe der Bilder aller neuen E-Mails dieses Zeitraums.
 
 Konfiguration (z.b. in config.inc.php):
 
     'Felamimail' => [
-        Felamimail_Config::FILTER_EMAIL_URIS => true,
+        Felamimail_Config::EXTERNAL_IMAGES => Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND,
+        Felamimail_Config::EXTERNAL_IMAGES_AV_SCAN => true,
+        Felamimail_Config::EXTERNAL_IMAGES_PREFETCH => true,
     ]
+
+`externalImages` ersetzt die frühere Config `filterEmailUris`: das Update (Felamimail 19.4) übernimmt einen in der
+Datenbank gesetzten Wert (`true` -> `onDemand`, `false` -> `always`). Ein Wert in einer Config-Datei wird nur einmal
+übernommen - `filterEmailUris` dort bitte durch `externalImages` ersetzen.
 
 Frage: Wie kann ich mit Felamimail winmail.dat Anhänge automatisch entpacken 
 =================

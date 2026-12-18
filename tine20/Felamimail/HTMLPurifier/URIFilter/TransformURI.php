@@ -18,6 +18,21 @@
 class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFilter
 {
     public $name = 'TransformURI';
+
+    /**
+     * if set, the external urls loaded by the browser (images, css url()) are collected here
+     *
+     * @var ArrayObject|null
+     */
+    public ?ArrayObject $externalResourceUrls = null;
+
+    /**
+     * if set ([model, id] of the message), external resources are rewritten to Felamimail.getExternalImage - the
+     * server loads them (Felamimail_Controller_ExternalImage)
+     *
+     * @var array|null
+     */
+    public ?array $proxySource = null;
     
     /**
      * filter
@@ -35,7 +50,18 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
             . ' TOKEN: ' . var_export($token, TRUE));
 
 
-        return $this->_checkExternalUrl($uri, $token, $context->get('CurrentAttr', true));
+        $result = $this->_checkExternalUrl($uri, $token, $context->get('CurrentAttr', true));
+
+        $isExternal = !empty($uri->host) && in_array($uri->scheme, ['http', 'https']);
+        if (!$result && null !== $this->proxySource && $isExternal) {
+            [$sourceModel, $sourceId] = $this->proxySource;
+            $id = Felamimail_Controller_ExternalImage::getCacheId($sourceModel, $sourceId, $uri->toString());
+            $query = 'method=Felamimail.getExternalImage&id=' . rawurlencode($id);
+            $uri = new HTMLPurifier_URI(null, null, null, null, 'index.php', $query, null);
+            return true;
+        }
+
+        return $result;
     }
     
     /**
@@ -68,6 +94,10 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
 //         $uri = new HTMLPurifier_URI('http', null, $_SERVER['SERVER_NAME'] . $_SERVER['REQUEST_URI'], null,
 //             '/index.php', 'Felamimail.getResource&uri=' . base64_encode($uri->toString()) . '&type=' . $token->name, null);
         
+        if (! $result && null !== $this->externalResourceUrls && in_array($uri->scheme, ['http', 'https'])) {
+            $this->externalResourceUrls[] = $uri->toString();
+        }
+
         if (! $result) {
             if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ 
                 . ' Remove  URI: ' . $uri->toString());

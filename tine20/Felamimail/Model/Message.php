@@ -38,6 +38,7 @@
  * @property    boolean $massMailingFlag    true if message should be treated as mass mailing
  * @property    array   $fileLocations      file locations of this message
  * @property    boolean $is_spam_suspicions true if is spam suspicions
+ * @property    int     $blocked_external_images number of blocked external images of the body
  * @property    array   $sent_copy_folder   target folder ids when save copy message to source folder
  * @property    Tinebase_DateTime  $expected_answer    the selected date option for an expected answer
  * @property    array   $context            the context used in twig template
@@ -193,6 +194,10 @@ class Felamimail_Model_Message extends Tinebase_Record_Abstract implements Tineb
         ),
         'fileLocations'         => array(Zend_Filter_Input::ALLOW_EMPTY => true),
         'is_spam_suspicions'    => array(Zend_Filter_Input::ALLOW_EMPTY => true),
+        // number of external images of the body which are blocked (info bar "load images")
+        'blocked_external_images' => array(Zend_Filter_Input::ALLOW_EMPTY => true),
+        // number of loaded external svg images which are not shown (svg only with av scan)
+        'external_images_svg_blocked' => array(Zend_Filter_Input::ALLOW_EMPTY => true),
         'tags'                  => array(Zend_Filter_Input::ALLOW_EMPTY => true), // originally categories handled by Tinebase_Tags
         'sent_copy_folder'      => array(Zend_Filter_Input::ALLOW_EMPTY => true),
         'expected_answer'       => array(Zend_Filter_Input::ALLOW_EMPTY => true),

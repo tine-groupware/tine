@@ -449,6 +449,17 @@ Kommen wir zu (Un)gelesen markieren. Dieser Button schaltet eine markierte ungel
 
 Mit diesem Button erhält eine ausgewählte E-Mail eine Markierung. Diese Markierung soll die E-Mail für den Empfänger als besonders wichtig hervorheben. In {{ branding.title }} erscheint die Betreffzeile der E-Mail daraufhin in der Tabellenzeile als roter Text; andere E-Mail-Clients arbeiten mit anderen Markierungen.
 
+## Externe Bilder in E-Mails
+
+Viele E-Mails, vor allem Newsletter, enthalten Bilder, die nicht in der E-Mail selbst stecken, sondern beim Öffnen von einem fremden Server geladen werden. Solche externen Bilder sind oft _Zählpixel_: Lädt Ihr Browser sie, erfährt der Absender, dass und wann Sie die E-Mail gelesen haben, und sieht Ihre IP-Adresse und Ihren Browser.
+
+Deshalb blockiert {{ branding.title }} externe Bilder standardmäßig. Über einer E-Mail mit externen Bildern erscheint dann der Hinweis _Externe Bilder wurden zum Schutz Ihrer Privatsphäre blockiert._ Möchten Sie die Bilder sehen, klicken Sie auf _Bilder anzeigen_. {{ branding.title }} lädt die Bilder dann selbst und zeigt sie Ihnen an: Ihr Browser nimmt keinen Kontakt zum fremden Server auf, der Absender sieht nur den {{ branding.title }}-Server, nicht Ihre IP-Adresse oder Ihren Browser. Dass die E-Mail geöffnet wurde, kann er trotzdem erkennen - klicken Sie _Bilder anzeigen_ deshalb nur bei Absendern, denen Sie vertrauen. Hat Ihr Administrator das Vorabladen eingeschaltet, hat {{ branding.title }} die Bilder neuer E-Mails bereits beim Empfang geladen; dann sieht der Absender auch nicht, ob oder wann Sie die E-Mail gelesen haben.
+
+Antworten Sie auf eine solche E-Mail oder leiten Sie sie weiter, erhalten die Empfänger die Bilder mit ihren ursprünglichen Adressen.
+
+!!! info "Hinweis"
+    Ihr Administrator kann einstellen, dass externe Bilder nie, nur auf Klick (Standard) oder immer geladen werden. SVG-Bilder werden nur angezeigt, wenn ein Virenscanner eingerichtet ist.
+
 ## {{ branding.title }} und der Spam
 
 ### Ordner

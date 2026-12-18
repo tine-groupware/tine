@@ -64,6 +64,40 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
      */
     protected $_keepTagsOnImap;
 
+    /**
+     * if set, purifyBodyContent() collects the external resource urls (images, css url()) here
+     *
+     * @var ArrayObject|null
+     */
+    protected ?ArrayObject $_externalResourceUrls = null;
+
+    /**
+     * how purifyBodyContent() handles external images (EXTERNAL_IMAGES_*), null: by config
+     */
+    protected ?string $_externalImagesMode = null;
+
+    /**
+     * [model, id] of the source of the proxy urls if it is no message (e.g. eml node)
+     */
+    protected ?array $_externalImagesSource = null;
+
+    /**
+     * number of external images blocked by the last getMessageBody()
+     */
+    protected int $_blockedExternalImages = 0;
+
+    /**
+     * number of external images (blocked or proxied) of the last getMessageBody()
+     */
+    protected int $_externalImages = 0;
+
+    // external images are removed and counted (info bar) / rewritten to Felamimail.getExternalImage / removed /
+    // kept (the browser loads them)
+    public const EXTERNAL_IMAGES_BLOCK = 'block';
+    public const EXTERNAL_IMAGES_PROXY = 'proxy';
+    public const EXTERNAL_IMAGES_REMOVE = 'remove';
+    public const EXTERNAL_IMAGES_DIRECT = 'direct';
+
 
     /**
      * the constructor
@@ -307,6 +341,7 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         }
 
         $message->body_content_type_of_body_property_of_this_record = $mimeType;
+        $message->blocked_external_images = $this->_blockedExternalImages;
 
         return $message;
     }
@@ -739,15 +774,23 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         $cacheBody = Felamimail_Config::getInstance()->get(Felamimail_Config::CACHE_EMAIL_BODY, TRUE);
         if ($cacheBody) {
             $cache = Tinebase_Core::getCache();
-            $cacheId = $this->_getMessageBodyCacheId($message, $_partId, $_contentType, $_account);
+            $cacheId = $this->_getMessageBodyCacheId($message, $_partId, $_contentType, $_account)
+                . ($this->_externalImagesMode ?? $this->getExternalImagesMode());
 
             if ($cache->test($cacheId)) {
                 if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
                     __METHOD__ . '::' . __LINE__ . ' Getting Message from cache.');
-                return $cache->load($cacheId);
+                $cached = $cache->load($cacheId);
+                if (is_array($cached)) {
+                    $this->_blockedExternalImages = $cached['blockedExternalImages'];
+                    $this->_externalImages = $cached['externalImages'] ?? 0;
+                    return $cached['body'];
+                }
             }
         }
 
+        $this->_blockedExternalImages = 0;
+        $this->_externalImages = 0;
         $messageBody = $this->_getAndDecodeMessageBody($message, $_partId, $_contentType, $_account);
 
         // activate garbage collection (@see 0008216: HTMLPurifier/TokenFactory.php : Allowed memory size exhausted)
@@ -757,7 +800,11 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
 
         if ($cacheBody) {
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' Put message body into Tinebase cache (for 24 hours).');
-            $cache->save($messageBody, $cacheId, array('getMessageBody'), 86400);
+            $cache->save([
+                'body' => $messageBody,
+                'blockedExternalImages' => $this->_blockedExternalImages,
+                'externalImages' => $this->_externalImages,
+            ], $cacheId, array('getMessageBody'), 86400);
         }
 
         return $messageBody;
@@ -874,6 +921,88 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
     }
 
     /**
+     * how external images are rendered by default (config externalImages)
+     *
+     * @param bool $load the user wants to see them (on demand)
+     * @return string EXTERNAL_IMAGES_*
+     */
+    public function getExternalImagesMode(bool $load = false): string
+    {
+        return match (Felamimail_Config::getInstance()->{Felamimail_Config::EXTERNAL_IMAGES}) {
+            Felamimail_Config::EXTERNAL_IMAGES_NEVER => self::EXTERNAL_IMAGES_REMOVE,
+            Felamimail_Config::EXTERNAL_IMAGES_ALWAYS => self::EXTERNAL_IMAGES_PROXY,
+            Felamimail_Config::EXTERNAL_IMAGES_DIRECT => self::EXTERNAL_IMAGES_DIRECT,
+            default => $load ? self::EXTERNAL_IMAGES_PROXY : self::EXTERNAL_IMAGES_BLOCK,
+        };
+    }
+
+    /**
+     * @param string|null $mode EXTERNAL_IMAGES_*, null: by config
+     * @param array|null $source [model, id] of the proxy urls if the source is no message
+     * @return string|null the previous mode
+     */
+    public function setExternalImagesMode(?string $mode, ?array $source = null): ?string
+    {
+        $old = $this->_externalImagesMode;
+        $this->_externalImagesMode = $mode;
+        $this->_externalImagesSource = $source;
+        return $old;
+    }
+
+    /**
+     * number of external images (blocked or loaded by the server) of the last getMessageBody()
+     */
+    public function getExternalImagesCount(): int
+    {
+        return $this->_externalImages;
+    }
+
+    /**
+     * the external urls of the html body of a message which the browser would load (images, css url()) - these may
+     * be loaded by the server (Felamimail_Controller_AttachmentCache, part id ext-<sha1 of the url>)
+     *
+     * @param string $sourceModel Felamimail_Model_Message or a node model (eml / msg file)
+     * @param string $sourceId
+     * @return array<string, string> sha1 of the url => url
+     * @throws Tinebase_Exception_AccessDenied
+     * @throws Tinebase_Exception_NotFound
+     */
+    public function getExternalImageUrls(string $sourceModel, string $sourceId): array
+    {
+        $isMessage = Felamimail_Model_Message::class === $sourceModel;
+        if ($isMessage) {
+            $message = $this->get($sourceId);
+            // get() does not check the account acl
+            Felamimail_Controller_Account::getInstance()->checkAccess($message);
+            // the content of a message doesn't change
+            $cacheId = Tinebase_Helper::convertCacheId('FelamimailExternalImageUrls' . $message->getId());
+            if (is_array($urls = Tinebase_Core::getCache()->load($cacheId))) {
+                return $urls;
+            }
+        }
+
+        $this->_externalResourceUrls = new ArrayObject();
+        try {
+            if ($isMessage) {
+                $this->_getAndDecodeMessageBody($message, null, Zend_Mime::TYPE_HTML);
+            } else {
+                $this->getMessageFromNode($sourceId);
+            }
+            $urls = [];
+            foreach ($this->_externalResourceUrls as $url) {
+                $urls[sha1($url)] = $url;
+            }
+        } finally {
+            $this->_externalResourceUrls = null;
+        }
+
+        if ($isMessage) {
+            Tinebase_Core::getCache()->save($urls, $cacheId, [], 86400);
+        }
+        return $urls;
+    }
+
+    /**
      * use html purifier to remove 'bad' tags/attributes from html body
      *
      * @param string $_content
@@ -942,8 +1071,22 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         // add uri filter
         // TODO could be improved by adding on demand button if loading external resources is allowed
         //   or only load uris of known recipients
-        if (Felamimail_Config::getInstance()->get(Felamimail_Config::FILTER_EMAIL_URIS)) {
-            $uri->addFilter(new Felamimail_HTMLPurifier_URIFilter_TransformURI(), $config);
+        $mode = $this->_externalImagesMode ?? $this->getExternalImagesMode();
+        $blocked = null;
+        $proxied = null;
+        if (self::EXTERNAL_IMAGES_DIRECT !== $mode || null !== $this->_externalResourceUrls) {
+            $filter = new Felamimail_HTMLPurifier_URIFilter_TransformURI();
+            if (null !== $this->_externalResourceUrls) {
+                // collect the urls (getExternalImageUrls())
+                $filter->externalResourceUrls = $this->_externalResourceUrls;
+            } elseif (self::EXTERNAL_IMAGES_BLOCK === $mode) {
+                $filter->externalResourceUrls = $blocked = new ArrayObject();
+            } elseif (self::EXTERNAL_IMAGES_PROXY === $mode) {
+                $filter->externalResourceUrls = $proxied = new ArrayObject();
+                $filter->proxySource = $this->_externalImagesSource
+                    ?? ($messageId ? [Felamimail_Model_Message::class, $messageId] : null);
+            }
+            $uri->addFilter($filter, $config);
         }
 
         // add cid uri scheme
@@ -951,6 +1094,12 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
 
         $purifier = new HTMLPurifier($config);
         $content = $purifier->purify($_content);
+        if (null !== $blocked) {
+            $this->_blockedExternalImages += count(array_unique($blocked->getArrayCopy()));
+        }
+        if (null !== ($blocked ?? $proxied)) {
+            $this->_externalImages += count(array_unique(($blocked ?? $proxied)->getArrayCopy()));
+        }
 
         if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
             . ' Current mem usage after purify: ' . memory_get_usage() / 1024 / 1024);
@@ -1485,6 +1634,7 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         $path = Tinebase_Model_Tree_Node_Path::createFromStatPath($nodePath);
         Tinebase_FileSystem::getInstance()->checkPathACL($path);
 
+        $this->_blockedExternalImages = 0;
         // @todo check if it's an email (.eml?)
         if ($node['contenttype'] === 'application/vnd.ms-outlook') {
             $stream = Tinebase_FileSystem::getInstance()->fopen($nodePath, 'r');
@@ -1520,6 +1670,7 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
         }
 
         $message->setId($node->getId());
+        $message->blocked_external_images = $this->_blockedExternalImages;
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
             Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__

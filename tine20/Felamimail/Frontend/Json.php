@@ -232,9 +232,10 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      *
      * @param  string $id
      * @param  string $mimeType
+     * @param  bool $loadExternalImages the user wants to see the external images (config externalImages on demand)
      * @return array
      */
-    public function getMessage($id, $mimeType='configured')
+    public function getMessage($id, $mimeType = 'configured', $loadExternalImages = false)
     {
         // close session to allow other requests
         Tinebase_Session::writeClose(true);
@@ -245,8 +246,29 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             $messageId = $id;
             $partId    = null;
         }
-        
-        $message = Felamimail_Controller_Message::getInstance()->getCompleteMessage($messageId, $partId, $mimeType);
+
+        $ctrl = Felamimail_Controller_Message::getInstance();
+        $mode = $ctrl->getExternalImagesMode((bool)$loadExternalImages);
+        $loaded = [];
+        if (Felamimail_Controller_Message::EXTERNAL_IMAGES_PROXY === $mode) {
+            // load all images of the message (concurrently) before the browser requests them
+            try {
+                $loaded = Felamimail_Controller_ExternalImage::getInstance()
+                    ->loadAll(Felamimail_Model_Message::class, $messageId);
+            } catch (Tinebase_Exception_ProgramFlow | Tinebase_Exception_UnexpectedValue $e) {
+                // the images are loaded on request then
+                Tinebase_Exception::log($e);
+            }
+        }
+        $oldMode = $ctrl->setExternalImagesMode($mode);
+        try {
+            $message = $ctrl->getCompleteMessage($messageId, $partId, $mimeType);
+        } finally {
+            $ctrl->setExternalImagesMode($oldMode);
+        }
+        // svg images are loaded with av scan only - the user is told why they are missing
+        $svg = Felamimail_Controller_ExternalImage::REASON_SVG_REQUIRES_AVSCAN;
+        $message->external_images_svg_blocked = count(array_keys($loaded, $svg, true));
         $message->id = $id;
         
         return $this->_recordToJson($message);
@@ -936,11 +958,32 @@ class Felamimail_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      * returns eml node converted to Felamimail message
      *
      * @param $nodeId
+     * @param string|null $mimeType
+     * @param bool $loadExternalImages the user wants to see the external images (config externalImages on demand)
      * @return array
      */
-    public function getMessageFromNode($nodeId, $mimeType = null)
+    public function getMessageFromNode($nodeId, $mimeType = null, $loadExternalImages = false)
     {
-        $message = Felamimail_Controller_Message::getInstance()->getMessageFromNode($nodeId, $mimeType);
+        $ctrl = Felamimail_Controller_Message::getInstance();
+        $mode = $ctrl->getExternalImagesMode((bool)$loadExternalImages);
+        $loaded = [];
+        if (Felamimail_Controller_Message::EXTERNAL_IMAGES_PROXY === $mode) {
+            try {
+                $loaded = Felamimail_Controller_ExternalImage::getInstance()
+                    ->loadAll(Filemanager_Model_Node::class, $nodeId);
+            } catch (Tinebase_Exception_ProgramFlow | Tinebase_Exception_UnexpectedValue $e) {
+                // the images are loaded on request then
+                Tinebase_Exception::log($e);
+            }
+        }
+        $oldMode = $ctrl->setExternalImagesMode($mode, [Filemanager_Model_Node::class, $nodeId]);
+        try {
+            $message = $ctrl->getMessageFromNode($nodeId, $mimeType);
+        } finally {
+            $ctrl->setExternalImagesMode($oldMode);
+        }
+        $svg = Felamimail_Controller_ExternalImage::REASON_SVG_REQUIRES_AVSCAN;
+        $message->external_images_svg_blocked = count(array_keys($loaded, $svg, true));
         return $this->_recordToJson($message);
     }
 
