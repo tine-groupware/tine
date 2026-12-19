@@ -74,13 +74,28 @@ class SSO_Facade_OpenIdConnect_DeviceCodeGrant extends SSO_Facade_OpenIdConnect_
         $rp->{SSO_Model_RelyingParty::FLD_CONFIG}->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS} = ['/'];
 
         return $this->getAccessTokenReponse(
-            Tinebase_User::getInstance()->getFullUserById($deviceCode->getIdFromProperty(SSO_Model_OAuthDeviceCode::FLD_APPROVED_BY)),
-            $rp, $responseType, $accessTokenTTL);
+            Tinebase_User::getInstance()->getFullUserById(
+                $deviceCode->getIdFromProperty(SSO_Model_OAuthDeviceCode::FLD_APPROVED_BY)
+            ),
+            $rp,
+            $responseType,
+            $accessTokenTTL,
+            loginContext: $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_LOGIN_CONTEXT}
+        );
     }
 
-    public function getAccessTokenReponse(Tinebase_Model_FullUser $account, SSO_Model_RelyingParty $rp,
-                               ResponseTypeInterface $responseType, \DateInterval $accessTokenTTL, ?array $claims = null): ResponseTypeInterface
-    {
+    /**
+     * @param array|null $loginContext the login of the user (Tinebase_Controller::getLoginContext()) for auth_time and
+     *                                 amr / acr of the ID token - null: auth_time is now, no amr / acr
+     */
+    public function getAccessTokenReponse(
+        Tinebase_Model_FullUser $account,
+        SSO_Model_RelyingParty $rp,
+        ResponseTypeInterface $responseType,
+        \DateInterval $accessTokenTTL,
+        ?array $claims = null,
+        ?array $loginContext = null
+    ): ResponseTypeInterface {
         $rp->{SSO_Model_RelyingParty::FLD_CONFIG}->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS} = ['/'];
         $clientEntity = new SSO_Facade_OAuth2_ClientEntity($rp);
 
@@ -92,7 +107,21 @@ class SSO_Facade_OpenIdConnect_DeviceCodeGrant extends SSO_Facade_OpenIdConnect_
         $authRequest->setResponseType('code');
         $authRequest->setClaims($claims ?? ['email']);
 
-        $response = $this->completeAuthorizationRequest($authRequest)->generateHttpResponse(new \Laminas\Diactoros\Response());
+        // the auth code carries auth_time (from the session of the grant) and amr / acr (session information) to the
+        // ID token, see SSO_Controller::_answerOIdAuthRequest() for the auth code grant
+        $session = $this->session;
+        if ($loginContext) {
+            $authRequest->setSessionInformation(SSO_Controller::getOIdSessionInformation($loginContext));
+            if (isset($loginContext['auth_time'])) {
+                $this->session = new SSO_Facade_OpenIdConnect_Session((int)$loginContext['auth_time']);
+            }
+        }
+        try {
+            $response = $this->completeAuthorizationRequest($authRequest)
+                ->generateHttpResponse(new \Laminas\Diactoros\Response());
+        } finally {
+            $this->session = $session;
+        }
         $token = substr(current($response->getHeader('location')), 7);
 
         $request = new \Laminas\Diactoros\ServerRequest(parsedBody: [

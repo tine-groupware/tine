@@ -26,6 +26,7 @@ class SSO_Model_OAuthDeviceCode extends Tinebase_Record_NewAbstract
     public const FLD_VALID_UNTIL = 'valid_until';
     public const FLD_RELYING_PARTY_ID = 'relying_party_id';
     public const FLD_APPROVED_BY = 'approved_by';
+    public const FLD_LOGIN_CONTEXT = 'login_context';
 
     /**
      * holds the configuration object (must be declared in the concrete class)
@@ -40,7 +41,7 @@ class SSO_Model_OAuthDeviceCode extends Tinebase_Record_NewAbstract
      * @var array
      */
     protected static $_modelConfiguration = [
-        self::VERSION => 1,
+        self::VERSION => 2,
         self::RECORD_NAME => 'OAuth Device Code',
         self::RECORDS_NAME => 'OAuth Device Codes', // ngettext('OAuth Device Code', 'OAuth Device Codes', n)
         self::TITLE_PROPERTY => self::FLD_USER_CODE,
@@ -102,6 +103,13 @@ class SSO_Model_OAuthDeviceCode extends Tinebase_Record_NewAbstract
                 self::CONFIG                => [
                     self::FIXED_LENGTH          => true,
                 ],
+            ],
+            // the login of the approving user (Tinebase_Controller::getLoginContext(): auth_time, amr, mfa) for the ID
+            // token - the token request of the device has no session of the user
+            self::FLD_LOGIN_CONTEXT     => [
+                self::TYPE                  => self::TYPE_JSON,
+                self::NULLABLE              => true,
+                self::DEFAULT_VAL           => null,
             ],
         ],
     ];

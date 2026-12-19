@@ -646,6 +646,18 @@ class SSO_Controller extends Tinebase_Controller_Event
         }
     }
 
+    /**
+     * amr / acr of the ID token from the context of a login (Tinebase_Controller::getLoginContext())
+     *
+     * @param array{auth_time?: int, amr?: string[], mfa?: bool} $loginContext
+     */
+    public static function getOIdSessionInformation(array $loginContext): \Idaas\OpenID\SessionInformation
+    {
+        return (new \Idaas\OpenID\SessionInformation())
+            ->setAmr(($loginContext['amr'] ?? null) ?: null)
+            ->setAcr(($loginContext['mfa'] ?? false) ? self::OIDC_ACR_MFA : null);
+    }
+
     protected static function _answerOIdAuthRequest(\League\OAuth2\Server\RequestTypes\AuthorizationRequest $authRequest, Tinebase_Model_FullUser $user, ?\League\OAuth2\Server\AuthorizationServer $server = null): \Psr\Http\Message\ResponseInterface
     {
         if (null === $server) {
@@ -660,9 +672,7 @@ class SSO_Controller extends Tinebase_Controller_Event
         ) {
             // how the user logged in (amr / acr of the ID token): the token request has no session of the user, so it
             // travels in the auth code
-            $authRequest->setSessionInformation((new \Idaas\OpenID\SessionInformation())
-                ->setAmr($loginContext['amr'] ?: null)
-                ->setAcr($loginContext['mfa'] ? self::OIDC_ACR_MFA : null));
+            $authRequest->setSessionInformation(static::getOIdSessionInformation($loginContext));
         }
         $response = $server->completeAuthorizationRequest($authRequest, new \Laminas\Diactoros\Response());
 
@@ -760,6 +770,9 @@ class SSO_Controller extends Tinebase_Controller_Event
             }
 
             $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_APPROVED_BY} = $user->getId();
+            // the login of the approving user for the ID token (auth_time, amr / acr): the token request of the device
+            // has no session of the user
+            $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_LOGIN_CONTEXT} = Tinebase_Controller::getLoginContext();
             // we give the device 3 minutes to poll the authorization
             $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_VALID_UNTIL} = Tinebase_DateTime::now()->addMinute(3);
             SSO_Controller_OAuthDeviceCode::getInstance()->update($deviceCode);
