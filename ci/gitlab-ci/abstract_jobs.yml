@@ -6,6 +6,15 @@
   db_service:
     - name: "$DATABASE_IMAGE"
       alias: db
+  # The database of the matrix tests (test_php_jobs.yml), MySQL and MariaDB in many versions, with the options they need:
+  # - restrict-fk-on-non-standard-key=OFF: MySQL 8.4 and later refuse a foreign key on a non-unique key by default, e.g.
+  #   the one of the postfix schema of the mail db (etc/sql/postfix_tables.sql). "loose-": MySQL 8.0 and MariaDB don't
+  #   know the option and only warn about it instead of refusing to start.
+  # - max-allowed-packet=256M: the import of the UserManual content needs more than 200 MB (MySQL default: 64 MB).
+  db_service_matrix:
+    - name: "$DATABASE_IMAGE"
+      alias: db
+      command: ["--loose-restrict-fk-on-non-standard-key=OFF", "--max-allowed-packet=256M"]
   redis_service:
     - name: "$REDIS_IMAGE"
       alias: cache

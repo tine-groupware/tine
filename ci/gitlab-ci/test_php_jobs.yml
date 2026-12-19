@@ -57,12 +57,17 @@ php-unit-all-tests-source-parallel:
 # (docs/operators/System_Requirements.md, "Database versions") with the PHP versions of the branch.
 # This job: 2026.11 and later. 2025.11 has its own job below. The rules choose the job by the branch, so the jobs can be
 # the same on all branches - only the PHP versions of this job differ.
+# The database runs with the options of db_service_matrix (abstract_jobs.yml); the jobs below inherit the services.
 php-unit-all-tests-source-matrix:
   extends: .php-unit-all-tests-source
   variables:
     NODE_TOTAL: 1
     NODE_INDEX: 1
     ARG_EXCLUDE_GROUP: longrunning,needsbuild,nogitlabci,ServerTests
+  services:
+    - !reference [.lib-services, db_service_matrix]
+    - !reference [.lib-services, redis_service]
+    - !reference [.lib-services, mail_service]
   parallel:
     matrix:
       - DATABASE_IMAGE:
