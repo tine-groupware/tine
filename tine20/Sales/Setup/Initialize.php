@@ -485,10 +485,21 @@ class Sales_Setup_Initialize extends Setup_Initialize
      */
     public static function initializeEDocumentUnitOfMeasure(): void
     {
-        $controllers = [
+        static::_importCodeList([
             Sales_Controller_EDocument_UnitOfMeasure::getInstance(),
             Sales_Controller_EDocument_UnitOfMeasureLocalization::getInstance(),
-        ];
+        ], static::_createEDocumentUnitsOfMeasure(...));
+    }
+
+    /**
+     * imports a code list (master data, no history needed) in one transaction, without system notes and modlog of the
+     * given controllers; they write notes and modlog again afterwards
+     *
+     * @param Tinebase_Controller_Record_Abstract[] $controllers the controllers of the code list and its localizations
+     * @param callable $import creates / updates the records of the code list
+     */
+    protected static function _importCodeList(array $controllers, callable $import): void
+    {
         $useNotes = [];
         $modlogActive = [];
         foreach ($controllers as $i => $controller) {
@@ -497,7 +508,7 @@ class Sales_Setup_Initialize extends Setup_Initialize
         }
         $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
         try {
-            static::_createEDocumentUnitsOfMeasure();
+            $import();
             Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
         } catch (Throwable $t) {
             Tinebase_TransactionManager::getInstance()->rollBack();
@@ -642,12 +653,20 @@ class Sales_Setup_Initialize extends Setup_Initialize
         }
     }
 
+    /**
+     * the code list VATEX (VAT exemption reasons, 56 codes with their texts in en / de) - in one transaction, without
+     * system notes and modlog, like the units of measure: one by one, each code wrote a note and a modlog entry for
+     * itself and each of its localizations (~300 inserts into the notes table during the install of Sales)
+     */
     public static function initializeEDocumentVATEX(): void
     {
-        static::_importVatExData([
+        static::_importCodeList([
+            Sales_Controller_EDocument_VATEX::getInstance(),
+            Sales_Controller_EDocument_VATEXLocalization::getInstance(),
+        ], fn() => static::_importVatExData([
             'en' => json_decode(file_get_contents(__DIR__ . '/VATEX_1.json'), true),
             'de' => json_decode(file_get_contents(__DIR__ . '/VATEX_1_DE.json'), true),
-        ]);
+        ]));
     }
 
     /**
