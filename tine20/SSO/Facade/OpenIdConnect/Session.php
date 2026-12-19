@@ -15,6 +15,14 @@
 class SSO_Facade_OpenIdConnect_Session implements \Idaas\OpenID\SessionInterface
 {
     /**
+     * @param int|null $authTime the time of the login if the request has no session of the user (device code grant:
+     *                           the login that approved the device code), else the login of the session
+     */
+    public function __construct(protected ?int $authTime = null)
+    {
+    }
+
+    /**
      * the time of the login of the user (OpenID Connect Core 1.0 §2 auth_time) - Idaas\OpenID\Session returns the
      * time of the request, so with an existing session every authorization looked like a fresh login
      *
@@ -23,6 +31,6 @@ class SSO_Facade_OpenIdConnect_Session implements \Idaas\OpenID\SessionInterface
     public function getAuthTime()
     {
         // sessions without login context (e.g. from before the update): the time of the request as before
-        return new \DateTime('@' . (Tinebase_Controller::getLoginContext()['auth_time'] ?? time()));
+        return new \DateTime('@' . ($this->authTime ?? Tinebase_Controller::getLoginContext()['auth_time'] ?? time()));
     }
 }

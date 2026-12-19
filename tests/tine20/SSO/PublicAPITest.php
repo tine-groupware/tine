@@ -648,6 +648,46 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
+     * device code grant (RFC 8628): the ID token has auth_time and amr / acr of the login that approved the device code,
+     * although the token request of the device has no session of the user
+     */
+    public function testOAuthDeviceCodeIdTokenOfApprovingLogin(): void
+    {
+        $relyingParty = $this->_createConfidentialOAuthRelyingParty(SSO_Config::OAUTH2_GRANTS_DEVICE_CODE);
+        $authTime = time() - 300;
+        Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} = [
+            'auth_time' => $authTime,
+            'amr' => ['pwd', 'otp', 'mfa'],
+            'mfa' => true,
+        ];
+
+        $idToken = $this->_getIdTokenOfDeviceFlow($relyingParty);
+
+        $this->assertSame($authTime, $idToken['claims']['auth_time'],
+            'auth_time must be the time of the login that approved the device code, not of the token');
+        $this->assertSame(['pwd', 'otp', 'mfa'], $idToken['claims']['amr']);
+        $this->assertSame(SSO_Controller::OIDC_ACR_MFA, $idToken['claims']['acr']);
+
+        // a login with a PIN: no mfa
+        Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT} = [
+            'auth_time' => $authTime,
+            'amr' => ['pwd', 'pin'],
+            'mfa' => false,
+        ];
+        $idToken = $this->_getIdTokenOfDeviceFlow($relyingParty);
+        $this->assertSame(['pwd', 'pin'], $idToken['claims']['amr']);
+        $this->assertArrayNotHasKey('acr', $idToken['claims']);
+
+        // a session without login context (e.g. from before the update): the time of the token, no amr / acr
+        unset(Tinebase_Session::getSessionNamespace()->{Tinebase_Controller::SESSION_LOGIN_CONTEXT});
+        $tokenTime = time();
+        $idToken = $this->_getIdTokenOfDeviceFlow($relyingParty);
+        $this->assertGreaterThanOrEqual($tokenTime, $idToken['claims']['auth_time']);
+        $this->assertArrayNotHasKey('amr', $idToken['claims']);
+        $this->assertArrayNotHasKey('acr', $idToken['claims']);
+    }
+
+    /**
      * a PIN is a second knowledge factor: no mfa
      */
     public function testOAuthIdTokenOfLoginWithPin(): void
@@ -806,17 +846,65 @@ class SSO_PublicAPITest extends TestCase
         }
     }
 
-    protected function _createConfidentialOAuthRelyingParty(): SSO_Model_RelyingParty
+    /**
+     * @param string|null $grant an OAuth2 grant of the relying party (SSO_Config::OAUTH2_GRANTS_*), null: the default
+     */
+    protected function _createConfidentialOAuthRelyingParty(?string $grant = null): SSO_Model_RelyingParty
     {
+        $config = [
+            SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS   => ['https://unittest.test/uri'],
+            SSO_Model_OAuthOIdRPConfig::FLD_SECRET          => 'unittest',
+            SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL => true,
+        ];
+        if ($grant) {
+            $config[SSO_Model_OAuthOIdRPConfig::FLD_OAUTH2_GRANTS] = new Tinebase_Record_RecordSet(
+                SSO_Model_OAuthGrant::class, [[SSO_Model_OAuthGrant::FLD_GRANT => $grant]]);
+        }
         return SSO_Controller_RelyingParty::getInstance()->create(new SSO_Model_RelyingParty([
             SSO_Model_RelyingParty::FLD_NAME => 'unittest',
             SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
-            SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig([
-                SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS   => ['https://unittest.test/uri'],
-                SSO_Model_OAuthOIdRPConfig::FLD_SECRET          => 'unittest',
-                SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL => true,
-            ]),
+            SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig($config),
         ]));
+    }
+
+    /**
+     * device code flow (RFC 8628): the device authorization request, the approval of the user code by the user of the
+     * session, the token request of the device (without session)
+     *
+     * NOTE: the approval answers with the login page, which needs the client build (see testOAuthGetLoginMask) - its
+     *       html is not checked
+     *
+     * @return array{header: array, claims: array} the ID token
+     */
+    protected function _getIdTokenOfDeviceFlow(SSO_Model_RelyingParty $relyingParty): array
+    {
+        $clientId = $relyingParty->{SSO_Model_RelyingParty::FLD_NAME};
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+            (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/device/auth', 'POST'))
+                ->withParsedBody(['client_id' => $clientId]));
+        $response = SSO_Controller::publicOAuthDeviceAuth();
+        $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
+        $deviceAuth = json_decode((string)$response->getBody(), true);
+
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+            (new \Laminas\Diactoros\ServerRequest([], [],
+                'https://unittest/sso/oauth2/device/user/' . $deviceAuth['user_code'], 'POST'))
+                ->withParsedBody(['confirmed' => 1]));
+        SSO_Controller::publicOAuthDeviceUser($deviceAuth['user_code']);
+
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+            (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/token', 'POST'))
+                ->withParsedBody([
+                    'client_id' => $clientId,
+                    'device_code' => $deviceAuth['device_code'],
+                    'grant_type' => SSO_Facade_OpenIdConnect_DeviceCodeGrant::IDENTIFIER,
+                ]));
+        try {
+            $response = SSO_Controller::publicToken();
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets the anonymous user
+        }
+        return $this->_decodeIdTokenOfTokenResponse($response);
     }
 
     /**
@@ -973,7 +1061,14 @@ class SSO_PublicAPITest extends TestCase
                                          array $tokenParams = []): array
     {
         $this->assertSame(302, $response->getStatusCode(), (string)$response->getBody());
-        $response = $this->_requestToken($relyingParty, $response, $tokenParams);
+        return $this->_decodeIdTokenOfTokenResponse($this->_requestToken($relyingParty, $response, $tokenParams));
+    }
+
+    /**
+     * @return array{header: array, claims: array} the ID token of the answer of a token request
+     */
+    protected function _decodeIdTokenOfTokenResponse(\Psr\Http\Message\ResponseInterface $response): array
+    {
         $this->assertSame(200, $response->getStatusCode(), (string)$response->getBody());
         $tokenResponse = json_decode((string)$response->getBody(), true);
         $this->assertArrayHasKey('id_token', $tokenResponse);
