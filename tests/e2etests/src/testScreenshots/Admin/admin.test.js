@@ -32,7 +32,7 @@ describe('accounts', () => {
         await expect(newUserDialog).toClick('span', {text: 'Gruppen'});
         await newUserDialog.waitForTimeout(500);
         await lib.makeScreenshot(newUserDialog,{path: 'screenshots/Administration/4_admin_benutzer_gruppe.png'});
-        await expect(newUserDialog).toClick('button', {text: 'Abbrechen', visible: true});
+        await clickAndWaitForPopupClose(newUserDialog, 'button', {text: 'Abbrechen', visible: true});
     });
     test('edit user', async () => {
         let row = await page.$$('#gridAdminUsers .x-grid3-row');
@@ -42,7 +42,7 @@ describe('accounts', () => {
         await userDialog.waitForTimeout(2000);
         await lib.makeScreenshot(userDialog,{path: 'screenshots/Administration/5_admin_benutzer_editieren.png'});
         await userDialog.waitForTimeout(500);
-        await expect(userDialog).toClick('button', {text: 'Abbrechen', visible: true});
+        await clickAndWaitForPopupClose(userDialog, 'button', {text: 'Abbrechen', visible: true});
     });
 });
 
@@ -80,7 +80,7 @@ describe('roles', () => {
         await roleDialog.waitForTimeout(500);
         await lib.makeScreenshot(roleDialog, {path: 'screenshots/Administration/9_admin_rolle_rechte_editieren.png'});
         await roleDialog.waitForTimeout(500);
-        await expect(roleDialog).toClick('button', {text: 'Abbrechen'});
+        await clickAndWaitForPopupClose(roleDialog, 'button', {text: 'Abbrechen'});
     })
 });
 
@@ -244,4 +244,32 @@ async function getAppConfigDialog(text) {
     } catch {}
     await popupWindow.waitForFunction(() => !document.querySelector('.ext-el-mask'));
     return popupWindow
+}
+
+/**
+ * Clicks a button that closes the popup (e.g. "Abbrechen") and waits until the popup is closed.
+ *
+ * The popup can close before puppeteer has finished the click: the button reacts to the mouse up, and the popup is
+ * gone before puppeteer gets the answer to it. The click then fails with "Protocol error
+ * (Input.dispatchMouseEvent): Target closed", although it did what it should. So a "Target closed" error of the
+ * click doesn't count, only whether the popup closes.
+ */
+async function clickAndWaitForPopupClose(popup, selector, options, timeout = 10000) {
+    const closed = new Promise((resolve) => popup.once('close', resolve));
+    try {
+        await expect(popup).toClick(selector, options);
+    } catch (err) {
+        if (!/Target closed|Session closed/i.test(String(err && err.message))) {
+            throw err;
+        }
+    }
+    let timer;
+    try {
+        await Promise.race([closed, new Promise((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error(
+                `the popup did not close within ${timeout} ms after the click on "${options.text}"`)), timeout);
+        })]);
+    } finally {
+        clearTimeout(timer);
+    }
 }
