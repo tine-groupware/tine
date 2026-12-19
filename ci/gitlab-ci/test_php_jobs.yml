@@ -54,6 +54,10 @@ php-unit-all-tests-source-parallel:
     - if: $PHP_UNIT_ALL_TESTS_SOURCE_TYPE != "parallel"
       when: never
     - !reference [.php-unit-all-tests-source, rules]
+# Matrix tests (schedules "matrix test - <branch>", PIPELINE_TYPE=matrix-tests): the database versions of the release
+# (docs/operators/System_Requirements.md, "Database versions") with the PHP versions of the branch.
+# This job: 2026.11 and later. 2025.11 has its own job below. The rules choose the job by the branch, so the jobs can be
+# the same on all branches - only the PHP versions of this job differ.
 php-unit-all-tests-source-matrix:
   extends: .php-unit-all-tests-source
   variables:
@@ -63,21 +67,46 @@ php-unit-all-tests-source-matrix:
   parallel:
     matrix:
       - DATABASE_IMAGE:
-          - "dockerregistry.metaways.net/tine20/tine20/mysql:8.0.21"
-          - "mariadb:12.2-rc"
-          - "mariadb:11.8"
+          - "mysql:8.4"
+          - "mysql:9.7"
+          - "mariadb:10.6"
           - "mariadb:10.11"
-#          - "mariadb:10.6" # tine cloud version
-          - "mariadb:10.2"
+          - "mariadb:11.8"
+          - "mariadb:12.3"
         PHP_VERSION:
           - "8.3"
           - "8.4"
           - "8.5"
   rules:
+    - if: $BASE_MAJOR_COMMIT_REF_NAME == "2025.11"
+      when: never
     - if: $PIPELINE_TYPE =~ /matrix-tests/
     - if: $PHP_UNIT_ALL_TESTS_SOURCE_TYPE != "matrix" && $JS_E2E_TESTS_SOURCE_TYPE != "matrix"
       when: never
     - !reference [.php-unit-all-tests-source, rules]
+# 2025.11 only: the minimum, its oldest and its newest version of MySQL and of MariaDB.
+php-unit-all-tests-source-matrix-2025.11:
+  extends: php-unit-all-tests-source-matrix
+  parallel:
+    matrix:
+      - DATABASE_IMAGE: ["mysql:8.0", "mysql:8.4", "mariadb:10.6", "mariadb:10.11"]
+        PHP_VERSION: ["8.1", "8.2", "8.3"]
+  rules:
+    - if: $BASE_MAJOR_COMMIT_REF_NAME != "2025.11"
+      when: never
+    - if: $PIPELINE_TYPE =~ /matrix-tests/
+    - if: $PHP_UNIT_ALL_TESTS_SOURCE_TYPE != "matrix" && $JS_E2E_TESTS_SOURCE_TYPE != "matrix"
+      when: never
+    - !reference [.php-unit-all-tests-source, rules]
+# Preview, 2026.11 and later (the rules of php-unit-all-tests-source-matrix): the newest MySQL Innovation and MariaDB
+# rolling release with the default PHP version. They are not supported (each is maintained only until the next one); a
+# failure shows early what the next LTS version needs.
+php-unit-all-tests-source-matrix-preview:
+  extends: php-unit-all-tests-source-matrix
+  allow_failure: true
+  parallel:
+    matrix:
+      - DATABASE_IMAGE: ["mysql:innovation", "mariadb:latest"]
 
 .php-unit-all-tests-source-postfixmultiinstance:
   extends: .php-unit-all-tests-source
