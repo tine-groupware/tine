@@ -33,7 +33,7 @@ variables:
   JS_E2E_TEST_FILTER: ""
 
   # "Database image used by tests."
-  DATABASE_IMAGE: "${UTIL_REGISTRY}/mariadb:10.9.8"
+  DATABASE_IMAGE: "${UTIL_REGISTRY}/mariadb:10.6.14"
 
   # "Redis image to use during tests."
   REDIS_IMAGE: "${UTIL_REGISTRY}/redis:6.0.16"
