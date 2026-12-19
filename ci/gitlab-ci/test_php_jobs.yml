@@ -467,7 +467,7 @@ php-unit-nogitlabci-tests-built-parallel:
 php-unit-update-tests:
   variables:
     PHP_VERSION: "8.3"
-    DATABASE_IMAGE: "${UTIL_REGISTRY}/mariadb:10.9.8"
+    DATABASE_IMAGE: "${UTIL_REGISTRY}/mariadb:10.6.14"
   extends: .php-unit-update-tests
   rules:
     - if: $PHP_UNIT_UPDATE_TESTS == "false"
