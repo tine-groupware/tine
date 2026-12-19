@@ -9,6 +9,11 @@ send-pipeline-status:
       when: never
     - if: $SEND_PIPELINE_STATUS == "true"
       when: on_failure
+    # Matrix tests report their failures however they were started: the schedules "matrix test - <branch>" and runs
+    # with PIPELINE_TYPE=matrix-tests from Build > Pipelines > Run pipeline or the API, also with
+    # SEND_PIPELINE_STATUS_SCHEDULE=false. A quiet run (e.g. a check of a branch): SEND_PIPELINE_STATUS=false.
+    - if: $PIPELINE_TYPE =~ /matrix-tests/
+      when: on_failure
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /send-pipeline-status/
       when: on_failure
     - if: $CI_PIPELINE_SOURCE == "schedule" && $SEND_PIPELINE_STATUS_SCHEDULE != "false"
