@@ -68,8 +68,8 @@ class SSO_Facade_OpenIdConnect_AuthorizationServer extends \League\OAuth2\Server
             new SSO_Facade_OAuth2_AuthCodeRepository(),
             new SSO_Facade_OAuth2_RefreshTokenRepository(),
             new SSO_Facade_OpenIdConnect_ClaimRepository(),
-            // the token is created in the polling request of the device, which has no session of the user:
-            // auth_time = now
+            // the token is created in the polling request of the device, which has no session of the user: auth_time is
+            // the login that approved the device code (getAccessTokenReponse()), else now
             new \Idaas\OpenID\Session(),
             new \DateInterval('PT10M'), // authorization codes will expire after 10 minutes
             new \DateInterval('PT1H') // id tokens will expire after 1 hour
