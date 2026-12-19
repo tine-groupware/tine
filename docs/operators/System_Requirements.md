@@ -13,9 +13,7 @@ Support for others has been discontinued.
 -   Webserver (e. g. [Apache Webserver] or [NGINX Webserver])
     - NOTE: nginx is recommended - apache configuration is no longer updated
     - TODO add link to nginx configs
--   Database server
-    -   [MySQL] 5.7.5 or later
-    -   MariaDB 10.0.2
+-   Database server: [MySQL] or [MariaDB], the versions of the release (see [Database versions](#database-versions))
 -   [PHP], the versions of the release (see [PHP versions](#php-versions))
 
 ### Docker-Setup is recommended
@@ -28,8 +26,7 @@ see [DOCKER-QUICKSTART]
 
 * Support for PGSQL has been dropped
 * Support for Oracle has been dropped
-* **MySQL** Version needs to be **greater or equal to 5.7.5**
-* **MariaDB** Version needs to be **greater or equal to 10.0.2**
+* **MySQL** and **MariaDB**: only the versions of the release (see [Database versions](#database-versions))
 
 ### PHP versions
 
@@ -61,6 +58,38 @@ PHP 8.1 of release 2025.11) - update PHP to a version that still gets them.
 
 Rule for new releases: a release supports the PHP versions that get security fixes for at least one year after its
 release, up to the PHP version released in the November before it.
+
+### Database versions
+
+Each release supports the MySQL and MariaDB versions that its CI tests (matrix tests):
+
+| Release | MySQL    | MariaDB                  |
+|---------|----------|--------------------------|
+| 2025.11 | 8.0, 8.4 | 10.6, 10.11              |
+| 2026.11 | 8.4, 9.7 | 10.6, 10.11, 11.8, 12.3  |
+
+The development branch of the next release (2027.11) is tested with the versions of 2026.11. New LTS versions of
+MySQL and MariaDB are added to the tests when they are released.
+
+Both projects fix their LTS versions for some years only (MySQL: 8 years, MariaDB: 3 years, 5 years up to 11.4 -
+see [MySQL](https://endoflife.date/mysql) and [MariaDB](https://endoflife.date/mariadb) on endoflife.date):
+
+| Version       | Fixes until |
+|---------------|-------------|
+| MySQL 8.0     | 2026-04-30  |
+| MySQL 8.4     | 2032-04-30  |
+| MySQL 9.7     | 2034-04-30  |
+| MariaDB 10.6  | 2026-07-06  |
+| MariaDB 10.11 | 2028-02-16  |
+| MariaDB 11.8  | 2028-06-04  |
+| MariaDB 12.3  | June 2029   |
+
+MySQL 8.0 and MariaDB 10.6 no longer get fixes. They are still tested for existing installations - update them to a
+newer LTS version. MySQL Innovation releases and MariaDB rolling releases are not supported: each is maintained only
+until the next one. The CI tests the newest of them as a preview.
+
+Rule for new releases: a release supports the LTS versions of MySQL and MariaDB that still get fixes at its release, up
+to the newest LTS version, and the LTS versions released while the release is supported.
 
 ### PHP Extensions
 
