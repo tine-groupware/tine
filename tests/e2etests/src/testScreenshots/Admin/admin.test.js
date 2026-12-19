@@ -77,7 +77,7 @@ describe('groups', () => {
         await new Promise(r => setTimeout(r, 2000));
         await lib.makeScreenshot(groupDialog, {path: 'screenshots/Administration/7_admin_gruppen_editieren.png'});
         await new Promise(r => setTimeout(r, 500));
-        await expectPuppeteer(groupDialog).toClick('button', {text: 'Abbrechen'});
+        await clickAndWaitForPopupClose(groupDialog, 'button', {text: 'Abbrechen'});
     })
 });
 
