@@ -611,6 +611,10 @@ msgstr ""
 msgid "Selected debitor is not of selected customer or customer not found"
 msgstr "Der Debitor passt nicht zum Rechnungskunden oder der Kunde ist nicht mehr verfügbar"
 
+#, php-format
+msgid "The position \"%1$s\" has a price but no sales tax rate: please enter the sales tax rate."
+msgstr "Die Position „%1$s“ hat einen Preis, aber keinen Mehrwertsteuersatz: bitte den Mehrwertsteuersatz eingeben."
+
 msgid "Document date is required."
 msgstr "Belegdatum erforderlich"
 
