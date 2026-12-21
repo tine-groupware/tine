@@ -42,8 +42,7 @@ class Tinebase_Auth_Factory
                     Tinebase_Core::getDb(),
                     SQL_TABLE_PREFIX . 'accounts',
                     'login_name',
-                    'password',
-                    'MD5(?)'
+                    'password'
                 );
                 break;
 
@@ -53,7 +52,7 @@ class Tinebase_Auth_Factory
                     SQL_TABLE_PREFIX . 'accounts',
                     'email',
                     'password',
-                    'MD5(?)',
+                    null,
                     true
                 );
                 break;
