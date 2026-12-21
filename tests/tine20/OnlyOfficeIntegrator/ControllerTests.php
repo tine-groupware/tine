@@ -1017,6 +1017,9 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
 
     public function testIsInMaintenanceMode()
     {
+        // the controller keeps the mode in memory - the tests after this one would run in maintenance mode (the
+        // rollback of the test only resets the database)
+        $this->_addCleanup(fn () => OnlyOfficeIntegrator_Controller::getInstance()->leaveMaintenanceMode([]));
         OnlyOfficeIntegrator_Controller::getInstance()->goIntoMaintenanceMode([]);
         static::assertTrue($this->_uit->isInMaintenanceMode(),'still have alive tokens after set to MaintenanceMode');
     }
