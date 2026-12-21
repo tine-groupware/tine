@@ -239,6 +239,58 @@ class SSO_JsonTest extends TestCase
     }
 
     /**
+     * a relying party is confidential unless is_confidential is false - a public one needs no secret
+     */
+    public function testPublicRelyingParty(): void
+    {
+        $config = [SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => ['https://unittest.test/uri']];
+        $confidential = $this->_getUit()->saveRelyingParty([
+            SSO_Model_RelyingParty::FLD_NAME => 'unittestconfidential',
+            SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+            SSO_Model_RelyingParty::FLD_CONFIG => $config + [SSO_Model_OAuthOIdRPConfig::FLD_SECRET => 'unittest'],
+        ]);
+        $this->assertTrue($confidential[SSO_Model_RelyingParty::FLD_CONFIG]
+            [SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL]);
+
+        $createPublic = fn(string $name) => $this->_getUit()->saveRelyingParty([
+            SSO_Model_RelyingParty::FLD_NAME => $name,
+            SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+            SSO_Model_RelyingParty::FLD_CONFIG => $config + [SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL => false],
+        ]);
+        $public = $createPublic('unittestpublic');
+        $this->assertFalse($public[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL]);
+        $this->assertEmpty($public[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID]);
+        $this->assertFalse((new SSO_Facade_OAuth2_ClientRepository())->getClientEntity('unittestpublic')
+            ->isConfidential());
+
+        // confidential again, with a secret
+        $public[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL] = true;
+        $public[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET] = 'unittest';
+        $updated = $this->_getUit()->saveRelyingParty($public);
+        $this->assertTrue($updated[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL]);
+        $this->assertTrue($this->_getRelyingParty($updated['id'])->validateSecret('unittest'));
+
+        // confidential without a secret: refused - also without is_confidential (the default applies before the
+        // check). Last: a failed save rolls back the transaction of the test, the second one fails before it writes.
+        $public = $createPublic('unittestpublic2');
+        $public[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL] = true;
+        foreach ([
+            'switched to confidential' => $public,
+            'without is_confidential' => [
+                SSO_Model_RelyingParty::FLD_NAME => 'unittestconfidential2',
+                SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+                SSO_Model_RelyingParty::FLD_CONFIG => $config,
+            ],
+        ] as $case => $rp) {
+            try {
+                $this->_getUit()->saveRelyingParty($rp);
+                $this->fail($case . ': a confidential relying party needs a secret');
+            } catch (Tinebase_Exception_Record_Validation) {
+            }
+        }
+    }
+
+    /**
      * update 18.10 moves the secrets of the relying parties into the shared credential cache and removes them from
      * the modlog and the system notes
      */
