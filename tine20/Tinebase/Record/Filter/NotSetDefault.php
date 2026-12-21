@@ -14,9 +14,12 @@ class Tinebase_Record_Filter_NotSetDefault implements Tinebase_Record_Filter_Def
     public function __construct(protected $replacement)
     {}
 
+    /**
+     * only a property that is not set (null) gets the default - a value like false, 0, '0' or '' stays
+     */
     public function applyDefault(string $property, Tinebase_Record_Interface $record): mixed
     {
-        return $this->replacement;
+        return $record->{$property} ?? $this->replacement;
     }
 
     public function filter($value)
