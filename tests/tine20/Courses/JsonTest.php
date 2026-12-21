@@ -166,7 +166,7 @@ class Courses_JsonTest extends TestCase
     public function testAddCourse()
     {
         $courseData = $this->_saveCourse(['members' => [
-            ['id' => $this->_personas['sclever']->getId()],
+            ['id' => $this->_createCourseMember()->getId()],
         ]]);
         
         // checks
@@ -192,7 +192,7 @@ class Courses_JsonTest extends TestCase
     {
         Courses_Controller_Course::destroyInstance();
         $courseData = $this->_saveCourse(['members' => [
-            ['id' => $this->_personas['sclever']->getId()],
+            ['id' => $this->_createCourseMember()->getId()],
         ]]);
 
         // the instance the course controller got is replaced by a new one, e.g. by TestCase::setUp() of a next test
@@ -253,11 +253,21 @@ class Courses_JsonTest extends TestCase
         return $courseData;
     }
 
+    /**
+     * an own account of the test as existing user for a course - never a persona: the course takes the account over
+     * (login name, home directory, samba), the deletion of the course deletes the accounts of its members, and
+     * tearDown() deletes the members of the course group (TestCase::_deleteGroups()). With LDAP accounts, the rollback
+     * of the test brings a deleted persona back only in SQL - it was missing in LDAP for all later tests of the process.
+     */
+    protected function _createCourseMember(): Tinebase_Model_FullUser
+    {
+        return $this->_createTestUser();
+    }
+
     public function testUpdateCourseSetAdditionalMemberships($checkWithNoRight = false)
     {
         $group = $this->_setAdditionalGroupMembershipsConfig();
-        // ldap tweak
-        $user = ($checkWithNoRight ? $this->_personas['sclever'] : $this->_personas['pwulf']);
+        $user = $this->_createCourseMember();
         $courseData = $this->_saveCourse(['members' => [
             ['id' => $user->getId()],
         ]]);
@@ -551,7 +561,7 @@ class Courses_JsonTest extends TestCase
 
         // create new course with internet access
         $courseData = $this->_saveCourse(['members' => [
-            ['id' => $this->_personas['sclever']->getId()],
+            ['id' => $this->_createCourseMember()->getId()],
         ]]);
         $this->_groupsToDelete->addRecord(Tinebase_Group::getInstance()->getGroupById($courseData['group_id']));
         $userId = $courseData['members'][0]['id'];
