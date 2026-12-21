@@ -18,6 +18,7 @@ class EventManager_AllTests
             $suite->addTestSuite('EventManager_ControllerTest');
             $suite->addTestSuite('EventManager_PublicApiRegistrationTest');
             $suite->addTestSuite('EventManager_Export_RegistrationListTest');
+            $suite->addTestSuite('EventManager_Setup_JwtSecretTest');
         }
         return $suite;
     }
