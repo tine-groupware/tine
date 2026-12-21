@@ -680,6 +680,8 @@ class Tinebase_User_Ldap extends Tinebase_User_Sql implements Tinebase_User_Inte
             $metaData = $this->_getMetaData($_userId);
 
             if (! empty($metaData['dn'])) {
+                $this->_removeGroupMembershipsInSyncBackend($_userId);
+
                 if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ 
                     . ' delete user ' . $metaData['dn'] .' from sync backend (LDAP)');
                 $this->_ldap->delete($metaData['dn']);
@@ -691,6 +693,35 @@ class Tinebase_User_Ldap extends Tinebase_User_Sql implements Tinebase_User_Inte
         } catch (Tinebase_Exception_NotFound) {
             if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
                 . ' user not found in sync backend: ' . $_userId);
+        }
+    }
+
+    /**
+     * removes the user from its groups in the sync backend before its entry is deleted - LDAP doesn't remove the
+     * memberUid (and member) values of a deleted entry from the groups
+     *
+     * only the writeable groups (Tinebase_Group_Ldap::getWriteableGroupIds()); a failure is logged, the user is deleted
+     * anyway
+     *
+     * @param Tinebase_Model_User|string|int $_userId
+     */
+    protected function _removeGroupMembershipsInSyncBackend($_userId): void
+    {
+        $groupsBackend = Tinebase_Group::getInstance();
+        if (! $groupsBackend instanceof Tinebase_Group_Ldap) {
+            return;
+        }
+
+        try {
+            foreach ($groupsBackend->getGroupMembershipsFromSyncBackend($_userId) as $groupId) {
+                // false: no deletion of the user when it leaves the last write group - it is deleted anyway
+                $groupsBackend->removeGroupMemberInSyncBackend($groupId, $_userId, false);
+            }
+        } catch (Tinebase_Exception_NotFound | Zend_Ldap_Exception $e) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
+                Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__
+                    . ' could not remove the group memberships of the user in the sync backend: ' . $e->getMessage());
+            }
         }
     }
 

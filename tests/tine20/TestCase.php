@@ -472,10 +472,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
                 if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::'
                     . __LINE__ . ' Deleting LDAP user ' . $userId . ' of the test (rolled back in SQL)');
                 try {
-                    // the memberUid entries in the groups that stay
-                    foreach ($groupBackend->getGroupMembershipsFromSyncBackend($userId) as $groupId) {
-                        $groupBackend->removeGroupMemberInSyncBackend($groupId, $userId, false);
-                    }
+                    // also removes the memberUid entries in the groups that stay
                     $userBackend->deleteUserInSyncBackend($userId);
                 } catch (Exception $e) {
                     Tinebase_Exception::log($e);
