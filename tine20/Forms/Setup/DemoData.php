@@ -28,6 +28,8 @@ declare(strict_types=1);
  */
 class Forms_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
 {
+    use Forms_Setup_DemoData_FormBuilderTrait;
+
     /**
      * holds the instance of the singleton
      *
@@ -56,28 +58,6 @@ class Forms_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
      */
     protected $_models = [Forms_Model_Form::MODEL_NAME_PART];
 
-    /**
-     * key => id of the items and choices of the form built last
-     *
-     * @var array<string, string>
-     */
-    protected array $_ids = [];
-
-    /**
-     * key => type of the items of the form built last
-     *
-     * @var array<string, string>
-     */
-    protected array $_types = [];
-
-    /**
-     * the items of the form built last
-     *
-     * @var array<int, array<string, mixed>>
-     */
-    protected array $_items = [];
-
-    protected int $_sorting = 0;
 
     public function __construct()
     {
@@ -680,76 +660,6 @@ class Forms_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
         $this->_createResponse($form, null, $survey('sales', 1, 'very', ['team', 'training']));
     }
 
-    protected function _startForm(): void
-    {
-        $this->_ids = [];
-        $this->_types = [];
-        $this->_sorting = 0;
-        $this->_items = [];
-    }
-
-    /**
-     * adds an item to the form built (see _startForm())
-     *
-     * @param array<int, array<string, string>> $label
-     * @param array<string, mixed> $data
-     */
-    protected function _item(string $key, string $type, array $label, array $data = []): void
-    {
-        $this->_ids[$key] = Tinebase_Record_Abstract::generateUID();
-        $this->_types[$key] = $type;
-        $this->_items[] = array_merge([
-            'id'                                => $this->_ids[$key],
-            Forms_Model_FormItem::FLD_SORTING   => ++$this->_sorting,
-            Forms_Model_FormItem::FLD_TYPE      => $type,
-            Forms_Model_FormItem::FLD_LABEL     => $label,
-        ], $data);
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    protected function _getItems(): array
-    {
-        return $this->_items;
-    }
-
-    /**
-     * the choices of an item: key => label, or key => [label, total places, price]
-     *
-     * @param array<string, array> $choices
-     * @return array<int, array<string, mixed>>
-     */
-    protected function _choices(array $choices): array
-    {
-        $result = [];
-        $sorting = 0;
-        foreach ($choices as $key => $choice) {
-            [$label, $places, $price] = isset($choice[0]['language']) ? [$choice, null, null] : $choice;
-            $this->_ids[$key] = Tinebase_Record_Abstract::generateUID();
-            $result[] = [
-                'id'                                => $this->_ids[$key],
-                Forms_Model_Choice::FLD_SORTING     => ++$sorting,
-                Forms_Model_Choice::FLD_LABEL       => $label,
-                Forms_Model_Choice::FLD_TOTAL_PLACES => $places,
-                Forms_Model_Choice::FLD_PRICE       => $price,
-            ];
-        }
-        return $result;
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function _rule(string $itemKey, string $operator, ?string $choiceKey = null): array
-    {
-        return [
-            Forms_Model_Rule::FLD_ITEM_ID   => $this->_ids[$itemKey],
-            Forms_Model_Rule::FLD_CHOICE_ID => null === $choiceKey ? null : $this->_ids[$choiceKey],
-            Forms_Model_Rule::FLD_OPERATOR  => $operator,
-        ];
-    }
-
     /**
      * a response to the form built last, sent by a persona ('admin': the admin user, null: anonymous, public link)
      *
@@ -761,16 +671,6 @@ class Forms_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
         array $values,
         ?string $language = null
     ): void {
-        $answers = [];
-        foreach ($values as $key => $value) {
-            $type = $this->_types[$key];
-            $field = Forms_ItemType_Abstract::getInstance($type)->getValueField();
-            if (in_array($type, Forms_Model_FormItem::CHOICE_TYPES, true)) {
-                $value = array_map(fn(string $choiceKey) => $this->_ids[$choiceKey], $value);
-            }
-            $answers[] = [Forms_Model_Answer::FLD_ITEM_ID => $this->_ids[$key], $field => $value];
-        }
-
         $user = match ($persona) {
             null    => Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_ANONYMOUS),
             'admin' => $this->_adminUser,
@@ -784,41 +684,10 @@ class Forms_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
                 Forms_Model_FormResponse::FLD_OWNER_MODEL   => Forms_Model_Form::class,
                 Forms_Model_FormResponse::FLD_OWNER_ID      => $form->getId(),
                 Forms_Model_FormResponse::FLD_LANGUAGE      => $language ?? static::$_locale,
-                Forms_Model_FormResponse::FLD_ANSWERS       => $answers,
+                Forms_Model_FormResponse::FLD_ANSWERS       => $this->_answers($values),
             ]));
         } finally {
             Tinebase_Core::set(Tinebase_Core::USER, $currentUser);
         }
-    }
-
-    /**
-     * a temp file (file to acknowledge of a form, uploaded file of a response), returns its id
-     */
-    protected function _createTempFile(string $name, string $content): string
-    {
-        $path = Tinebase_TempFile::getTempPath();
-        file_put_contents($path, $content);
-        return Tinebase_TempFile::getInstance()->createTempFile($path, $name)->getId();
-    }
-
-    /**
-     * the text in the language of the demo data
-     */
-    protected function _t(string $de, string $en): string
-    {
-        return static::$_de ? $de : $en;
-    }
-
-    /**
-     * a text of a form in all languages of the demo data
-     *
-     * @return array<int, array<string, string>>
-     */
-    protected function _l(string $de, string $en): array
-    {
-        return [
-            ['language' => 'de', 'text' => $de],
-            ['language' => 'en', 'text' => $en],
-        ];
     }
 }
