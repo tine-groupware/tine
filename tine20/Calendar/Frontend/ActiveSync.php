@@ -505,15 +505,16 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
     }
 
     /**
-     * protocol version 16.0 and later: a calendar element the client leaves out of a change keeps its value - except
-     * the location ([MS-ASCAL] 3.2.5.3.3, 2.2.2.27)
+     * protocol version 16.0 and later: a calendar element the client leaves out of a change keeps its value
+     * ([MS-ASCAL] 3.1.5.3.2) - also the location: the client removes it with an empty airsyncbase:Location
+     * ([MS-ASAIRS] 2.2.2.28). Only the calendar:Location up to 14.1 can't be ghosted ([MS-ASCAL] 2.2.2.27).
      *
      * @param string $syncrotonProperty
      * @return bool
      */
     protected function _isGhosted($syncrotonProperty)
     {
-        return $syncrotonProperty !== 'location' && $this->_isProtocolVersion16();
+        return $this->_isProtocolVersion16();
     }
 
     /**

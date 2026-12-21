@@ -1888,7 +1888,8 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
     }
 
     /**
-     * 16.1: elements left out of a change keep their value - except the location ([MS-ASCAL] 3.2.5.3.3, 2.2.2.27)
+     * 16.1: elements left out of a change keep their value, also the location ([MS-ASCAL] 3.1.5.3.2) - an empty
+     * airsyncbase:Location removes it ([MS-ASAIRS] 2.2.2.28)
      */
     public function testUpdateEntry161Ghosted()
     {
@@ -1913,7 +1914,7 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
         $this->assertEquals($event->dtend, $updatedEvent->dtend);
         $this->assertSame(15, $controller->getEntry($collection, $event->getId())->reminder, 'the reminder is kept');
         $this->assertCount(count($event->attendee), $updatedEvent->attendee);
-        $this->assertEmpty($updatedEvent->location, 'the location is never ghosted');
+        $this->assertSame('Room 1', $updatedEvent->location, 'the location is ghosted too');
 
         // an empty Reminder removes the reminder
         $controller->updateEntry($syncrotonFolder->serverId, $event->getId(), $this->_getApplicationData161('
@@ -1925,6 +1926,14 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
         $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
         $this->assertFalse(isset($controller->getEntry($collection, $event->getId())->reminder), 'no reminder');
         $this->assertSame('Room 2', $updatedEvent->location);
+        $this->assertSame('ghosted', $updatedEvent->summary);
+
+        // an empty airsyncbase:Location removes the location (a new Sync: the controller of the last one has its sync
+        // time stamp, the changes since then would conflict)
+        $this->_getController161()->updateEntry($syncrotonFolder->serverId, $event->getId(),
+            $this->_getApplicationData161('<AirSyncBase:Location/>'));
+        $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertEmpty($updatedEvent->location);
         $this->assertSame('ghosted', $updatedEvent->summary);
     }
 
