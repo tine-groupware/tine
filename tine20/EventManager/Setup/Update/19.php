@@ -33,6 +33,7 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE017 = __CLASS__ . '::update017';
     protected const RELEASE019_UPDATE018 = __CLASS__ . '::update018';
     protected const RELEASE019_UPDATE019 = __CLASS__ . '::update019';
+    protected const RELEASE019_UPDATE020 = __CLASS__ . '::update020';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -47,6 +48,10 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE019          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update019',
+            ],
+            self::RELEASE019_UPDATE020          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update020',
             ],
         ],
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -448,5 +453,23 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
         }
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.19', self::RELEASE019_UPDATE019);
+    }
+
+    /**
+     * the event templates set the same, public secret for the tokens of the registrants on every installation (on
+     * install and in update008): it is replaced by a random one. A secret of its own (e.g. set by the admin) stays.
+     * Links with tokens signed with the former secret (e.g. of the e-mail verification or of a parent consent) are
+     * no longer valid.
+     */
+    public function update020()
+    {
+        if (
+            'jwtSecretCreatedFromEventManagerTemplates'
+            === EventManager_Config::getInstance()->get(EventManager_Config::JWT_SECRET)
+        ) {
+            EventManager_Setup_Initialize::setRandomJwtSecret();
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.20', self::RELEASE019_UPDATE020);
     }
 }
