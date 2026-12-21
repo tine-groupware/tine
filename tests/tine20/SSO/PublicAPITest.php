@@ -313,6 +313,7 @@ class SSO_PublicAPITest extends TestCase
             (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/token', 'POST'))
                 ->withParsedBody([
                     'client_id' => $clientId,
+                    'client_secret' => 'unittest',
                     'device_code' => $deviceCode,
                     'grant_type' => 'urn:ietf:params:oauth:grant-type:device_code',
                 ])
@@ -337,23 +338,110 @@ class SSO_PublicAPITest extends TestCase
 
         SSO_Controller::publicOAuthDeviceUser($userCode);
 
-        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
-            (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/token', 'POST'))
-                ->withParsedBody([
-                    'client_id' => $clientId,
-                    'device_code' => $deviceCode,
-                    'grant_type' => 'urn:ietf:params:oauth:grant-type:device_code',
-                ])
-        );
+        $tokenRequest = function (array $credentials) use ($deviceCode): \Psr\Http\Message\ResponseInterface {
+            Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+                (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/token', 'POST'))
+                    ->withParsedBody($credentials + [
+                        'device_code' => $deviceCode,
+                        'grant_type' => 'urn:ietf:params:oauth:grant-type:device_code',
+                    ])
+            );
+            $response = SSO_Controller::publicToken();
+            $response->getBody()->rewind();
+            return $response;
+        };
 
-        $response = SSO_Controller::publicToken();
+        // a confidential client without its secret is rejected
+        $response = $tokenRequest(['client_id' => $clientId]);
+        $this->assertSame(401, $response->getStatusCode());
+        $this->assertSame('invalid_client', json_decode($response->getBody()->getContents(), true)['error'] ?? null);
+
+        $response = $tokenRequest(['client_id' => $clientId, 'client_secret' => 'unittest']);
         $this->assertSame(200, $response->getStatusCode());
-        $response->getBody()->rewind();
         $body = $response->getBody()->getContents();
         $bodyDecoded = json_decode($body, true);
         $this->assertIsArray($bodyDecoded, $body);
         $this->assertArrayHasKey('access_token', $bodyDecoded);
         $this->assertArrayHasKey('id_token', $bodyDecoded);
+
+        // the device code is redeemed only once
+        $response = $tokenRequest(['client_id' => $clientId, 'client_secret' => 'unittest']);
+        $this->assertSame(400, $response->getStatusCode());
+        $this->assertSame('access_denied', json_decode($response->getBody()->getContents(), true)['error'] ?? null);
+    }
+
+    /**
+     * the token endpoint authenticates the client of a device code and redeems a device code only once
+     */
+    public function testOAuthDeviceTokenClientAuthentication(): void
+    {
+        // a relying party is always confidential: Tinebase_Record_Filter_NotSetDefault replaces false by true
+        $createRp = fn(string $name) => SSO_Controller_RelyingParty::getInstance()->create(
+            new SSO_Model_RelyingParty([
+                SSO_Model_RelyingParty::FLD_NAME => $name,
+                SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+                SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig([
+                    SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => ['https://unittest.test/uri'],
+                    SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $name . 'secret',
+                    SSO_Model_OAuthOIdRPConfig::FLD_OAUTH2_GRANTS => new Tinebase_Record_RecordSet(
+                        SSO_Model_OAuthGrant::class,
+                        [[SSO_Model_OAuthGrant::FLD_GRANT => SSO_Config::OAUTH2_GRANTS_DEVICE_CODE]]
+                    ),
+                ]),
+            ])
+        );
+        $confidentialRp = $createRp('unittestconfidential');
+        $createRp('unittestother');
+
+        $approver = $this->_getPersona('sclever');
+        $approvedDeviceCode = fn(SSO_Model_RelyingParty $rp) => SSO_Controller_OAuthDeviceCode::getInstance()
+            ->createWithoutRightCheck(new SSO_Model_OAuthDeviceCode([
+                SSO_Model_OAuthDeviceCode::FLD_RELYING_PARTY_ID => $rp->getId(),
+                SSO_Model_OAuthDeviceCode::FLD_VALID_UNTIL => Tinebase_DateTime::now()->addMinute(3),
+                SSO_Model_OAuthDeviceCode::FLD_USER_CODE => strtoupper(Tinebase_Record_Abstract::generateUID(5)
+                    . '-' . Tinebase_Record_Abstract::generateUID(5)),
+                SSO_Model_OAuthDeviceCode::FLD_APPROVED_BY => $approver->getId(),
+            ]))->getId();
+
+        $tokenRequest = function (array $body): array {
+            Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+                (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/token', 'POST'))
+                    ->withParsedBody($body + ['grant_type' => 'urn:ietf:params:oauth:grant-type:device_code'])
+            );
+            $response = SSO_Controller::publicToken();
+            Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets the anonymous user
+            $response->getBody()->rewind();
+            return [$response->getStatusCode(), json_decode($response->getBody()->getContents(), true)];
+        };
+
+        $deviceCode = $approvedDeviceCode($confidentialRp);
+        foreach ([
+            'no secret' => ['client_id' => 'unittestconfidential'],
+            'wrong secret' => ['client_id' => 'unittestconfidential', 'client_secret' => 'wrong'],
+            'secret of another client' => ['client_id' => 'unittestconfidential', 'client_secret' => 'unittestothersecret'],
+            'unknown client' => ['client_id' => 'unittestunknown', 'client_secret' => 'unittestconfidentialsecret'],
+        ] as $case => $credentials) {
+            [$status, $result] = $tokenRequest($credentials + ['device_code' => $deviceCode]);
+            $this->assertSame(401, $status, $case);
+            $this->assertSame('invalid_client', $result['error'] ?? null, $case);
+        }
+
+        [$status, $result] = $tokenRequest(['client_id' => 'unittestother', 'client_secret' => 'unittestothersecret',
+            'device_code' => $deviceCode]);
+        $this->assertSame(400, $status, 'device code of another client');
+        $this->assertSame('invalid_grant', $result['error'] ?? null);
+
+        $credentials = ['client_id' => 'unittestconfidential', 'client_secret' => 'unittestconfidentialsecret',
+            'device_code' => $deviceCode];
+        [$status, $result] = $tokenRequest($credentials);
+        $this->assertSame(200, $status, print_r($result, true));
+        $this->assertArrayHasKey('access_token', $result);
+        $idToken = json_decode(base64_decode(strtr(explode('.', $result['id_token'])[1], '-_', '+/')), true);
+        $this->assertSame($approver->getId(), $idToken['sub'] ?? null);
+
+        [$status, $result] = $tokenRequest($credentials);
+        $this->assertSame(400, $status, 'the device code is redeemed only once');
+        $this->assertSame('access_denied', $result['error'] ?? null);
     }
 
     /**
