@@ -363,7 +363,16 @@ class Tinebase_User_ActiveDirectory extends Tinebase_User_Ldap
 
         $this->_ldap->update($metaData['dn'], $ldapData);
     }
-    
+
+    /**
+     * nothing to do: Active Directory removes the member values of a deleted entry from its groups itself
+     *
+     * @param Tinebase_Model_User|string|int $_userId
+     */
+    protected function _removeGroupMembershipsInSyncBackend($_userId): void
+    {
+    }
+
     /**
      * updates an existing user
      *
