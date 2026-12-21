@@ -125,8 +125,7 @@ class EventManager_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
             Tinebase_Model_Container::TYPE_SHARED,
         );
 
-        EventManager_Config::getInstance()
-            ->set(EventManager_Config::JWT_SECRET, 'jwtSecretCreatedFromEventManagerDemoData');
+        // no JWT secret here: the installation has its own random one (a fixed one would be public)
 
         $locationRecord = $this->getLocation(
             'Familienferienstätte St. Ursula',
