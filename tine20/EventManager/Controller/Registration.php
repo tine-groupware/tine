@@ -1297,6 +1297,7 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         ) {
             $transactionId = $tm->startTransaction(Tinebase_Core::getDb());
             try {
+                $this->_lockEventForRegistration((string) $event_id);
                 $registration = $this->_doProcessRegistration(
                     $request,
                     $event_id,
@@ -1319,6 +1320,23 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 throw $t;
             }
         });
+    }
+
+    /**
+     * the public requests of an event run one after the other: the booked places of the event and of its checkbox
+     * options are counted in php. Without snapshot isolation (MySQL 8, MariaDB < 11.6) the database raises no conflict,
+     * a registration committed meanwhile would get lost.
+     *
+     * The first statement of the transaction: its snapshot is taken after the lock, so it sees what the request before
+     * committed.
+     */
+    protected function _lockEventForRegistration(string $eventId): void
+    {
+        $db = Tinebase_Core::getDb();
+        $db->fetchOne($db->select()
+            ->forUpdate()
+            ->from(SQL_TABLE_PREFIX . 'eventmanager_event', ['id'])
+            ->where($db->quoteIdentifier('id') . ' = ?', $eventId));
     }
 
     private function _doProcessRegistration(
@@ -2946,17 +2964,27 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
                 throw new Tinebase_Exception_Record_Validation('Missing registration id');
             }
             // a deadlock / snapshot conflict with a concurrent request: read and update the registration again
-            Tinebase_TransactionManager::getInstance()->retryOnDbConflict(function () use (
-                $registration_id,
-                $email,
-                $event_id
-            ) {
+            $tm = Tinebase_TransactionManager::getInstance();
+            $tm->retryOnDbConflict(function () use ($tm, $registration_id, $email, $event_id) {
+                // before the transaction: a denied request has nothing to roll back
                 $registration = $this->get($registration_id);
                 $this->_assertRegistrationAccess($registration, $email, (string) $event_id);
+                if ($registration->{EventManager_Model_Registration::FLD_STATUS} === '3') {
+                    return;
+                }
 
-                if ($registration->{EventManager_Model_Registration::FLD_STATUS} !== '3') {
-                    $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
-                    $this->update($registration);
+                $transactionId = $tm->startTransaction(Tinebase_Core::getDb());
+                try {
+                    $this->_lockEventForRegistration((string) $event_id);
+                    $registration = $this->get($registration_id);
+                    if ($registration->{EventManager_Model_Registration::FLD_STATUS} !== '3') {
+                        $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
+                        $this->update($registration);
+                    }
+                    $tm->commitTransaction($transactionId);
+                } catch (Throwable $t) {
+                    $tm->rollBack();
+                    throw $t;
                 }
             });
 

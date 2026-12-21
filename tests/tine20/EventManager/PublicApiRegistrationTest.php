@@ -2083,6 +2083,58 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
+     * without snapshot isolation (MySQL 8, MariaDB < 11.6) the database raises no conflict, the booked places are
+     * counted in php: a concurrent registration of the same event must not book the option in the middle of this
+     * one - its booking would get lost
+     */
+    public function testPublicApiPostRegistrationKeepsConcurrentBooking()
+    {
+        [$event, $checkbox] = $this->_createEventWithOptions();
+        $this->_commitTestTransaction();
+        $email = $this->_getUniqueEmail('participant');
+
+        $concurrentBooking = null;
+        $this->_injectDbConflict(
+            '/^INSERT INTO `' . SQL_TABLE_PREFIX . 'eventmanager_registration`/',
+            function (Zend_Db_Adapter_Abstract $db) use ($event, $checkbox, &$concurrentBooking) {
+                // a concurrent registration of the same event: locks the event like the public registration does,
+                // books the option and commits
+                $db->beginTransaction();
+                try {
+                    $db->query('SELECT ' . $db->quoteIdentifier('id') . ' FROM '
+                        . $db->quoteIdentifier(SQL_TABLE_PREFIX . 'eventmanager_event') . ' WHERE '
+                        . $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $event->getId()) . ' FOR UPDATE');
+                    $db->update(
+                        SQL_TABLE_PREFIX . 'eventmanager_option',
+                        ['option_config' => new Zend_Db_Expr(
+                            "JSON_SET(option_config, '$.booked_places', 1, '$.available_places', 9)"
+                        )],
+                        $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $checkbox->getId())
+                    );
+                    $db->commit();
+                    $concurrentBooking = 'committed';
+                } catch (Zend_Db_Statement_Exception $zdse) {
+                    // lock wait timeout: it waits for this registration
+                    $db->rollBack();
+                    $concurrentBooking = 'waits';
+                }
+            },
+            false
+        );
+        [$status, $data] = $this->_postRegistration(
+            $event->getId(),
+            ['replies' => [$checkbox->getId() => 'true']] + $this->_getSelfRegistrationBody($event->getId(), $email)
+        );
+
+        self::assertSame(200, $status, print_r($data, true));
+        $this->_assertDbConflictInjected();
+        if ('committed' === $concurrentBooking) {
+            $this->_assertCheckboxBookedPlaces($checkbox, 2);
+        }
+        self::assertSame('waits', $concurrentBooking, 'a concurrent registration of the event waits for this one');
+    }
+
+    /**
      * a concurrent request changed the folder of the participant while the deregistration moves it: the conflict
      * must reach the retry - not be swallowed by the file move, which "never blocks a deregistration"
      */
