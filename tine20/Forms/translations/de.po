@@ -159,6 +159,10 @@ msgid "Latest"
 msgstr "Spätestes Datum"
 
 #, python-format, php-format
+msgid "A condition of the question \"%s\" does not fit the question it refers to."
+msgstr "Eine Bedingung der Frage \"%s\" passt nicht zu der Frage, auf die sie sich bezieht."
+
+#, python-format, php-format
 msgid "The question \"%s\" has answers and cannot be deleted."
 msgstr "Die Frage \"%s\" hat Antworten und kann nicht gelöscht werden."
 
@@ -199,6 +203,9 @@ msgstr "Lädt eine Datei als Antwort auf eine Frage eines öffentlichen Formular
 
 msgid "File of a question of a public form"
 msgstr "Datei einer Frage eines öffentlichen Formulars"
+
+msgid "The file could not be opened."
+msgstr "Die Datei konnte nicht geöffnet werden."
 
 msgid "This form is closed."
 msgstr "Dieses Formular ist geschlossen."
@@ -473,6 +480,12 @@ msgstr "Titel"
 msgid "Description"
 msgstr "Beschreibung"
 
+msgid "Change type"
+msgstr "Typ ändern"
+
+msgid "Conditions of other questions refer to this question and do not fit its new type. These conditions will be deleted. Continue?"
+msgstr "Bedingungen anderer Fragen beziehen sich auf diese Frage und passen nicht zu ihrem neuen Typ. Diese Bedingungen werden gelöscht. Fortfahren?"
+
 msgid "Loading ..."
 msgstr "Wird geladen ..."
 
@@ -518,9 +531,6 @@ msgstr "Das Formular hat noch keine Fragen."
 
 msgid "Open file"
 msgstr "Datei öffnen"
-
-msgid "The file could not be opened."
-msgstr "Die Datei konnte nicht geöffnet werden."
 
 msgid "Save answers"
 msgstr "Antworten speichern"

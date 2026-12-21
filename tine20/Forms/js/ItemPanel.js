@@ -10,7 +10,7 @@
 import {
   translate, getItemTypes, getTypeName, renderKeyfield, getKeyfieldText, getText, setText, getAllowedFileTypes
 } from './common'
-import { getOperators } from './rules'
+import { getOperators, ruleFits } from './rules'
 import DDSortPlugin from 'ux/grid/DDSortPlugin'
 
 const MAX_INDENTATION = 5
@@ -680,23 +680,59 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     this.fitChoicesGridTask.delay(10)
   },
 
+  /**
+   * the type of a new question changes: its settings get the defaults of the new type, its options are kept only if
+   * the new type has options. The conditions of other questions to it that don't fit the new type any more (e.g.
+   * "chosen" for a question that became a short text) are removed, like when the question is deleted - after asking.
+   */
   onTypeChange () {
     if (!this.record) {
       return
     }
     const type = this.typeCombo.getValue()
+    const oldType = this.record.get('type')
     const typeDef = this.itemTypes[type] || {}
     this.commit()
-    this.record.set('type', type)
-    this.record.set('config', _.mapValues(typeDef.config || {}, (def) => def.default))
-    if (!typeDef.hasChoices) {
-      this.record.set('choices', [])
+
+    const itemId = this.record.get('id')
+    const changedItem = { ...this.record.data, type, choices: typeDef.hasChoices ? (this.record.get('choices') || []) : [] }
+    const fits = (rule) => rule.item_id !== itemId || ruleFits(rule, changedItem, this.itemTypes)
+    const referencing = this.formEditPanel.store.getRange().filter((r) => r !== this.record &&
+      !(r.get('rules') || []).every(fits))
+
+    const changeType = () => {
+      referencing.forEach((r) => r.set('rules', (r.get('rules') || []).filter(fits)))
+      this.record.set('type', type)
+      this.record.set('config', _.mapValues(typeDef.config || {}, (def) => def.default))
+      if (!typeDef.hasChoices) {
+        this.record.set('choices', [])
+      }
+      if (!typeDef.expectsAnswer) {
+        this.record.set('required', 'no')
+      }
+      this.loadItem(this.record)
+      this.fireEvent('itemchange', this.record)
+      if (referencing.length) {
+        // the flags of the questions whose conditions are removed
+        this.formEditPanel.itemsGrid.getView().refresh()
+      }
     }
-    if (!typeDef.expectsAnswer) {
-      this.record.set('required', 'no')
+
+    if (!referencing.length) {
+      changeType()
+      return
     }
-    this.loadItem(this.record)
-    this.fireEvent('itemchange', this.record)
+    Ext.MessageBox.confirm(
+      translate('Change type'),
+      translate('Conditions of other questions refer to this question and do not fit its new type. These conditions will be deleted. Continue?'),
+      (button) => {
+        if (button === 'yes') {
+          changeType()
+        } else {
+          this.typeCombo.setValue(oldType)
+        }
+      }
+    )
   },
 
   onFieldChange () {

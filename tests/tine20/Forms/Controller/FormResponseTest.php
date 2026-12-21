@@ -742,10 +742,24 @@ class Forms_Controller_FormResponseTest extends TestCase
         ], true));
         $form = $formController->update($form);
 
-        // a choice without answers can be deleted
+        // a choice without answers can be deleted - with the conditions to it (like the editor does it), a condition to a
+        // removed choice doesn't fit any more
         $form = $formController->getExpandedForm($form->getId());
         $room = $form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['room']);
         $room->{Forms_Model_FormItem::FLD_CHOICES}->removeById($this->_ids['double']);
+        try {
+            $formController->update($form);
+            self::fail('a condition to a removed choice was kept');
+        } catch (Tinebase_Exception_SystemGeneric $e) {
+            self::assertStringContainsString('does not fit', $e->getMessage());
+        }
+        $car = $form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['car']);
+        $rules = $car->{Forms_Model_FormItem::FLD_RULES};
+        $car->{Forms_Model_FormItem::FLD_RULES} = array_values(array_filter(
+            $rules instanceof Tinebase_Record_RecordSet ? $rules->toArray() : (array)$rules,
+            fn(array $rule) => $rule[Forms_Model_Rule::FLD_CHOICE_ID] !== $this->_ids['double']
+        ));
+        $car->{Forms_Model_FormItem::FLD_VISIBILITY} = Forms_Model_FormItem::VISIBILITY_ALWAYS;
         $form = $formController->update($form);
 
         foreach (['single' => 'room', 'room' => null, 'car' => null] as $remove => $parent) {
@@ -757,7 +771,10 @@ class Forms_Controller_FormResponseTest extends TestCase
                 $form->{Forms_Model_Form::FLD_ITEMS}->removeById($this->_ids[$remove]);
             }
             if ('car' === $remove) {
-                // no answer
+                // no answer - the conditions of other questions to it are removed with it (like the editor does it)
+                $parking = $form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['parking']);
+                $parking->{Forms_Model_FormItem::FLD_RULES} = [];
+                $parking->{Forms_Model_FormItem::FLD_REQUIRED} = Forms_Model_FormItem::REQUIRED_NO;
                 $form = $formController->update($form);
                 self::assertFalse((bool)$form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['car']));
                 continue;
