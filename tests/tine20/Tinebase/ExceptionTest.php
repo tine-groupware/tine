@@ -39,17 +39,33 @@ class Tinebase_ExceptionTest extends \PHPUnit\Framework\TestCase
 
     public function testIsDbTransactionRetryable()
     {
-        $deadlock = new Zend_Db_Statement_Exception('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found'
-            . ' when trying to get lock; try restarting transaction');
-        $snapshotConflict = new Zend_Db_Statement_Exception('SQLSTATE[HY000]: General error: 1020 Record has'
-            . ' changed since last read in table \'tine20_addressbook\'; try restarting transaction');
-        $duplicate = new Zend_Db_Statement_Exception('SQLSTATE[23000]: Integrity constraint violation: 1062'
-            . ' Duplicate entry');
+        $deadlock = $this->_getDbException('40001', 1213, 'Deadlock found when trying to get lock; try restarting'
+            . ' transaction');
+        $snapshotConflict = $this->_getDbException('HY000', 1020, 'Record has changed since last read in table'
+            . ' \'tine20_addressbook\'; try restarting transaction');
+        $localized = $this->_getDbException('HY000', 1020, 'Datensatz hat sich seit dem letzten Zugriff auf Tabelle'
+            . ' \'tine20_addressbook\' geändert. Versuchen Sie, die Transaktion neu zu starten');
+        $duplicate = $this->_getDbException('23000', 1062, 'Duplicate entry');
         $noDbException = new Tinebase_Exception('Deadlock found');
 
         $this->assertTrue(Tinebase_Exception::isDbTransactionRetryable($deadlock));
         $this->assertTrue(Tinebase_Exception::isDbTransactionRetryable($snapshotConflict));
+        $this->assertTrue(Tinebase_Exception::isDbTransactionRetryable($localized), 'message in another language');
+        $this->assertTrue(
+            Tinebase_Exception::isDbTransactionRetryable($deadlock->getPrevious()),
+            'COMMIT throws the PDOException itself'
+        );
         $this->assertFalse(Tinebase_Exception::isDbTransactionRetryable($duplicate));
         $this->assertFalse(Tinebase_Exception::isDbTransactionRetryable($noDbException));
+    }
+
+    /**
+     * like Zend_Db_Statement_Pdo::_execute()
+     */
+    protected function _getDbException(string $sqlState, int $code, string $message): Zend_Db_Statement_Exception
+    {
+        $pdoException = new PDOException('SQLSTATE[' . $sqlState . ']: ' . $code . ' ' . $message);
+        $pdoException->errorInfo = [$sqlState, $code, $message];
+        return new Zend_Db_Statement_Exception($pdoException->getMessage(), (int) $sqlState, $pdoException);
     }
 }
