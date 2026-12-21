@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f2ed8e7aac16def2f26c761090b1d7e0",
+    "content-hash": "caeb828824b4dd5faef1c3313116c471",
     "packages": [
         {
             "name": "antibodies-online/bootstrap-email",
@@ -12273,12 +12273,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/tine20/syncroton.git",
-                "reference": "7f92de4fbca41fbc952a38e7463d9e123855a9c6"
+                "reference": "c364c5770341ac84d06100f947472720987a6af1"
             },
             "require": {
                 "ext-ctype": "*",
                 "ext-xml": "*",
-                "php": ">=8.0",
+                "php": ">=8.1",
                 "zendframework/zendframework1": "1.12.20.*"
             },
             "require-dev": {
@@ -12317,7 +12317,7 @@
             ],
             "description": "Library to sync mobile devices",
             "homepage": "https://github.com/tine20/syncroton/",
-            "time": "2026-12-21T13:33:00+00:00"
+            "time": "2026-12-21T17:07:44+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
