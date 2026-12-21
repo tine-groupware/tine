@@ -11,6 +11,7 @@
  */
 
 use League\OAuth2\Server\Exception\OAuthServerException;
+use League\OAuth2\Server\RequestEvent;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -55,22 +56,29 @@ class SSO_Facade_OpenIdConnect_DeviceCodeGrant extends SSO_Facade_OpenIdConnect_
     {
         $requestParameters = (array)$request->getParsedBody();
 
+        $client = $this->_validateDeviceCodeClient($request);
+
         try {
             $deviceCode = SSO_Controller_OAuthDeviceCode::getInstance()->getWithoutRightCheck($requestParameters['device_code']);
             if ($deviceCode->{SSO_Model_OAuthDeviceCode::FLD_VALID_UNTIL}->isEarlier(Tinebase_DateTime::now())) {
                 throw new Tinebase_Exception_NotFound('');
             }
-            if (null === $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_APPROVED_BY}) {
-                throw new OAuthServerException('device_code is not yet authroized, try again', 0, 'authorization_pending');
-            }
         } catch (Tinebase_Exception_NotFound) {
             throw new OAuthServerException('device_code is not valid', 0, 'access_denied');
         }
 
-        /** @var SSO_Model_RelyingParty $rp */
-        $rp = SSO_Controller_RelyingParty::getInstance()->get(
-            $deviceCode->getIdFromProperty(SSO_Model_OAuthDeviceCode::FLD_RELYING_PARTY_ID)
-        );
+        $rp = $client->getRelyingPart();
+        if ($deviceCode->getIdFromProperty(SSO_Model_OAuthDeviceCode::FLD_RELYING_PARTY_ID) !== $rp->getId()) {
+            throw OAuthServerException::invalidGrant('device_code was issued to another client');
+        }
+        if (null === $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_APPROVED_BY}) {
+            throw new OAuthServerException('device_code is not yet authroized, try again', 0, 'authorization_pending');
+        }
+        // the device code is redeemed only once - a parallel request that consumed it first wins
+        if (! SSO_Controller_OAuthDeviceCode::getInstance()->consumeWithoutRightCheck($deviceCode)) {
+            throw new OAuthServerException('device_code is not valid', 0, 'access_denied');
+        }
+
         $rp->{SSO_Model_RelyingParty::FLD_CONFIG}->{SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS} = ['/'];
 
         return $this->getAccessTokenReponse(
@@ -82,6 +90,28 @@ class SSO_Facade_OpenIdConnect_DeviceCodeGrant extends SSO_Facade_OpenIdConnect_
             $accessTokenTTL,
             loginContext: $deviceCode->{SSO_Model_OAuthDeviceCode::FLD_LOGIN_CONTEXT}
         );
+    }
+
+    /**
+     * the client authenticates like for the other grants: a confidential client with its secret, a public client
+     * with its client_id - and the device code grant has to be enabled for it
+     */
+    protected function _validateDeviceCodeClient(ServerRequestInterface $request): SSO_Facade_OAuth2_ClientEntity
+    {
+        [$clientId, $clientSecret] = $this->getClientCredentials($request);
+
+        $clientRepository = new SSO_Facade_OAuth2_ClientRepository(SSO_Config::OAUTH2_GRANTS_DEVICE_CODE);
+        $client = $clientRepository->getClientEntity($clientId);
+        if (
+            null === $client
+            || ($client->isConfidential() && (null === $clientSecret
+                || ! $clientRepository->validateClient($clientId, $clientSecret, $this->getIdentifier())))
+        ) {
+            $this->getEmitter()->emit(new RequestEvent(RequestEvent::CLIENT_AUTHENTICATION_FAILED, $request));
+            throw OAuthServerException::invalidClient($request);
+        }
+
+        return $client;
     }
 
     /**
