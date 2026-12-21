@@ -29,13 +29,19 @@ trait Forms_Export_AnswersTrait
     protected array $_senderNames = [];
 
     /**
-     * the form of the filter (grid selection or edit dialog) - the export grant of its folder is checked by the
-     * controller (forms of owners are denied)
+     * the form of the app of the filter (grid selection or edit dialog) - the export grant of its folder is checked by
+     * the controller. The forms of owners are exported by their owner (e.g. the participant list of an event), not
+     * here - also with the grants of the owner record.
      */
     protected function _getExportForm(): Forms_Model_Form
     {
         $controller = Forms_Controller_Form::getInstance();
         $forms = $controller->search($this->_filter, null, false, false, 'export');
+        foreach ($forms->asArray() as $form) {
+            if ($form->{Forms_Model_Form::FLD_OWNER_MODEL}) {
+                $forms->removeRecord($form);
+            }
+        }
         if ($forms->count() !== 1) {
             throw new Tinebase_Exception_SystemGeneric(
                 $this->_translate->_('Please choose exactly one form for this export.')

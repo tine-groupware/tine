@@ -21,6 +21,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 class Forms_Export_AnswersTest extends TestCase
 {
     use Forms_AppFormTestTrait;
+    use Forms_OwnerModelTestTrait;
     use GetProtectedMethodTrait;
 
     protected ?Forms_Model_Form $_form = null;
@@ -38,7 +39,20 @@ class Forms_Export_AnswersTest extends TestCase
     {
         // the chunk size of the tests
         Forms_Controller_Evaluation::destroyInstance();
+        $this->_resetOwnerModels();
         parent::tearDown();
+    }
+
+    /**
+     * the forms of owners are exported by their owner, not by the exports of Forms - also for a user with all grants
+     * of the owner record (export included)
+     */
+    public function testFormOfAnOwnerIsNotExported(): void
+    {
+        $ownerForm = $this->_createFormOfOwnerContact();
+
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        $this->_getExport('forms_answers_csv', [$ownerForm->getId()])->generate();
     }
 
     public function testAnswersCsv(): void
