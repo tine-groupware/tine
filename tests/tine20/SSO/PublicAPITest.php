@@ -270,6 +270,26 @@ class SSO_PublicAPITest extends TestCase
         $this->assertSame($email, $jwt['email']);
     }
 
+    /**
+     * the discovery document names only what the server supports
+     */
+    public function testWellKnownOpenIdConfiguration(): void
+    {
+        $response = SSO_Controller::publicGetWellKnownOpenIdConfiguration();
+        $this->assertSame(200, $response->getStatusCode());
+        $response->getBody()->rewind();
+        $config = json_decode($response->getBody()->getContents(), true);
+
+        $serverUrl = rtrim(Tinebase_Core::getUrl(), '/');
+        $this->assertSame(SSO_Controller::getOAuthIssuer(), $config['issuer'] ?? null);
+        $this->assertSame($serverUrl . '/sso/oauth2/token', $config['token_endpoint'] ?? null);
+        $this->assertSame($serverUrl . '/sso/oauth2/device/auth', $config['device_authorization_endpoint'] ?? null);
+        $this->assertArrayNotHasKey('registration_endpoint', $config);
+        $this->assertSame(['client_secret_basic', 'client_secret_post'],
+            $config['token_endpoint_auth_methods_supported'] ?? null);
+        $this->assertArrayNotHasKey('token_endpoint_auth_signing_alg_values_supported', $config);
+    }
+
     public function testOIUserInfoWithoutValidAccessToken(): void
     {
         foreach ([
