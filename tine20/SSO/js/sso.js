@@ -8,6 +8,7 @@
 
 import '../styles/sso.less'
 import './AdminPanel'
+import './RelyingPartySecretAction'
 
 // sso app entry point for tine20 fat-client
 Ext.ns('Tine.SSO');

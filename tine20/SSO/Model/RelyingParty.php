@@ -142,8 +142,12 @@ class SSO_Model_RelyingParty extends Tinebase_Record_NewAbstract
 
     public function validateSecret(string $secret): bool
     {
-        // TODO fixme needs to use hashing
         // TODO fixme this is OAuth and should be moved to oauth config class
-        return $this->{SSO_Model_RelyingParty::FLD_CONFIG}->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET} === $secret;
+        $config = $this->{self::FLD_CONFIG};
+        if (! $config instanceof SSO_Model_OAuthOIdRPConfig || '' === $secret) {
+            return false;
+        }
+        $rpSecret = $config->getSecret();
+        return is_string($rpSecret) && '' !== $rpSecret && hash_equals($rpSecret, $secret);
     }
 }

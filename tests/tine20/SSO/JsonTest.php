@@ -141,4 +141,214 @@ class SSO_JsonTest extends TestCase
         $this->assertSame($token->getId(),
             SSO_Controller_Token::getInstance()->getWithoutRightCheck($token->getId())->getId());
     }
+
+    /**
+     * the relying parties - with their secrets - need the right manage_sso, also for reading
+     */
+    public function testRelyingPartiesNeedManageSsoRight(): void
+    {
+        $rp = $this->_createRelyingParty('unittest', 'unittest' . Tinebase_Record_Abstract::generateUID());
+
+        $sclever = $this->_getPersona('sclever');
+        $this->assertTrue($sclever->hasRight(SSO_Config::APP_NAME, Tinebase_Acl_Rights::RUN));
+        $this->assertFalse($sclever->hasRight(Admin_Config::APP_NAME, Admin_Acl_Rights::MANAGE_SSO));
+        $this->_setUser($sclever);
+
+        $tinebaseJson = new Tinebase_Frontend_Json();
+        foreach ([
+            'search relying parties' => fn() => $this->_getUit()->searchRelyingPartys([], []),
+            'get relying party' => fn() => $this->_getUit()->getRelyingParty($rp->getId()),
+            'autocomplete relying parties' => fn() => $tinebaseJson->autoComplete(SSO_Config::APP_NAME,
+                SSO_Model_RelyingParty::MODEL_NAME_PART, SSO_Model_RelyingParty::FLD_NAME, ''),
+            'reveal secret' => fn() => SSO_Controller_RelyingParty::getInstance()->revealSecret($rp->getId()),
+        ] as $case => $fn) {
+            try {
+                $fn();
+                $this->fail($case . ' must need the right manage_sso');
+            } catch (Tinebase_Exception_AccessDenied) {
+            }
+        }
+    }
+
+    /**
+     * the secret of a relying party is stored encrypted in the shared credential cache: the json api never returns
+     * it, neither the record nor its modlog and notes keep it, an update without a secret keeps it, the reference to
+     * the credential cache never comes from the client, a reveal is noted in the history
+     */
+    public function testRelyingPartySecret(): void
+    {
+        $secret = 'unittest' . Tinebase_Record_Abstract::generateUID();
+        $saved = $this->_getUit()->saveRelyingParty([
+            SSO_Model_RelyingParty::FLD_NAME => 'unittest',
+            SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+            SSO_Model_RelyingParty::FLD_CONFIG => [
+                SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => ['https://unittest.test/uri'],
+                SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $secret,
+            ],
+        ]);
+        $this->_assertNotContainsSecret($secret, [
+            'save' => $saved,
+            'get' => $this->_getUit()->getRelyingParty($saved['id']),
+            'search' => $this->_getUit()->searchRelyingPartys([
+                [TMFA::FIELD => 'id', TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => $saved['id']],
+            ], []),
+        ]);
+        $ccId = $saved[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID] ?? null;
+        $this->assertNotEmpty($ccId);
+        $this->assertTrue($this->_getRelyingParty($saved['id'])->validateSecret($secret));
+        $this->assertFalse($this->_getRelyingParty($saved['id'])->validateSecret('wrong' . $secret));
+        $this->assertFalse($this->_getRelyingParty($saved['id'])->validateSecret(''));
+
+        // without a secret: the secret stays - also with the reference to another credential of the client
+        $otherCcId = $this->_createSharedCredential('other' . $secret);
+        $saved[SSO_Model_RelyingParty::FLD_DESCRIPTION] = 'unittest update';
+        $saved[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET] = '';
+        $saved[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID] = $otherCcId;
+        $updated = $this->_getUit()->saveRelyingParty($saved);
+        $this->assertSame('unittest update', $updated[SSO_Model_RelyingParty::FLD_DESCRIPTION]);
+        $this->assertSame($ccId,
+            $updated[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID]);
+        $this->assertTrue($this->_getRelyingParty($saved['id'])->validateSecret($secret));
+        $this->assertFalse($this->_getRelyingParty($saved['id'])->validateSecret('other' . $secret));
+
+        // a new secret replaces the old one
+        $newSecret = 'unittest' . Tinebase_Record_Abstract::generateUID();
+        $updated[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET] = $newSecret;
+        $updated = $this->_getUit()->saveRelyingParty($updated);
+        $this->_assertNotContainsSecret($newSecret, ['update' => $updated]);
+        $this->assertNotSame($ccId,
+            $updated[SSO_Model_RelyingParty::FLD_CONFIG][SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID]);
+        $this->assertTrue($this->_getRelyingParty($saved['id'])->validateSecret($newSecret));
+        $this->assertFalse($this->_getRelyingParty($saved['id'])->validateSecret($secret));
+        try {
+            Tinebase_Auth_CredentialCache::getInstance()->get($ccId);
+            $this->fail('the credential of the old secret has to be deleted');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+
+        $this->_assertNotContainsSecret($secret, $this->_getStoredRelyingPartyData($saved['id']));
+        $this->_assertNotContainsSecret($newSecret, $this->_getStoredRelyingPartyData($saved['id']));
+
+        // reveal, noted in the history
+        $this->assertSame(['secret' => $newSecret],
+            (new Admin_Frontend_Json())->revealSSORelyingPartySecret($saved['id']));
+        $revealNotes = Tinebase_Notes::getInstance()->getNotesOfRecord(SSO_Model_RelyingParty::class, $saved['id'],
+            'Sql', false)->filter('note_type_id', Tinebase_Model_Note::SYSTEM_NOTE_REVEAL_PASSWORD);
+        $this->assertCount(1, $revealNotes);
+        $this->assertSame(Tinebase_Core::getUser()->getId(), $revealNotes->getFirstRecord()->created_by);
+    }
+
+    /**
+     * update 18.10 moves the secrets of the relying parties into the shared credential cache and removes them from
+     * the modlog and the system notes
+     */
+    public function testUpdateMovesRelyingPartySecrets(): void
+    {
+        $secret = 'unittest' . Tinebase_Record_Abstract::generateUID();
+        $oldSecret = 'unittest' . Tinebase_Record_Abstract::generateUID();
+        $rp = $this->_createRelyingParty('unittest', 'unittest' . Tinebase_Record_Abstract::generateUID());
+
+        // the data as stored before: the secret in the record, in the modlog and in the system notes
+        $db = Tinebase_Core::getDb();
+        $rpTable = SQL_TABLE_PREFIX . SSO_Model_RelyingParty::TABLE_NAME;
+        $config = json_decode($db->select()->from($rpTable, ['config'])->where('id = ?', $rp->getId())
+            ->query()->fetchColumn(), true);
+        unset($config[SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID]);
+        $config[SSO_Model_OAuthOIdRPConfig::FLD_SECRET] = $secret;
+        $db->update($rpTable, ['config' => json_encode($config)], $db->quoteInto('id = ?', $rp->getId()));
+        $modlogTable = SQL_TABLE_PREFIX . 'timemachine_modlog';
+        $modlogIds = $db->select()->from($modlogTable, ['id'])->where('record_id = ?', $rp->getId())
+            ->query()->fetchAll(Zend_Db::FETCH_COLUMN);
+        $this->assertNotEmpty($modlogIds);
+        $db->update($modlogTable, [
+            'old_value' => json_encode([SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $oldSecret]),
+            'new_value' => json_encode([
+                'diff' => [SSO_Model_RelyingParty::FLD_CONFIG => [
+                    'model' => SSO_Model_OAuthOIdRPConfig::class,
+                    'diff' => [SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $secret],
+                    'oldData' => [SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $oldSecret],
+                ]],
+                'oldData' => [SSO_Model_RelyingParty::FLD_CONFIG => [
+                    SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => ['https://unittest.test/uri'],
+                    SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $oldSecret,
+                ]],
+            ]),
+        ], $db->quoteInto('id IN (?)', $modlogIds));
+        $notesTable = SQL_TABLE_PREFIX . 'notes';
+        $noteIds = $db->select()->from($notesTable, ['id'])->where('record_id = ?', $rp->getId())
+            ->query()->fetchAll(Zend_Db::FETCH_COLUMN);
+        $this->assertNotEmpty($noteIds);
+        $db->update($notesTable, [
+            'note' => 'changed by unittest | Changed fields:  config ( redirect_urls: Array' . "\n(\n" .
+                '    [0] => https://unittest.test/uri' . "\n)\n" . ' secret: ' . $oldSecret . ' is_confidential: 1 ->'
+                . '  id:  model: SSO_Model_OAuthOIdRPConfig diff: Array' . "\n(\n" . '    [secret] => ' . $secret
+                . "\n)\n" . ' oldData: Array' . "\n(\n" . '    [secret] => ' . $oldSecret . "\n)\n) seq (1 -> 2)",
+        ], $db->quoteInto('id IN (?)', $noteIds));
+        $this->assertTrue($this->_getRelyingParty($rp->getId())->validateSecret($secret));
+
+        (new SSO_Setup_Update_18(Setup_Backend_Factory::factory()))->update010();
+
+        $stored = $this->_getStoredRelyingPartyData($rp->getId());
+        $this->_assertNotContainsSecret($secret, $stored);
+        $this->_assertNotContainsSecret($oldSecret, $stored);
+        $this->assertTrue($this->_getRelyingParty($rp->getId())->validateSecret($secret));
+        $this->assertNotEmpty($this->_getRelyingParty($rp->getId())->{SSO_Model_RelyingParty::FLD_CONFIG}
+            ->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID});
+    }
+
+    protected function _createRelyingParty(string $name, string $secret): SSO_Model_RelyingParty
+    {
+        return SSO_Controller_RelyingParty::getInstance()->create(new SSO_Model_RelyingParty([
+            SSO_Model_RelyingParty::FLD_NAME => $name,
+            SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+            SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig([
+                SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => ['https://unittest.test/uri'],
+                SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $secret,
+            ]),
+        ]));
+    }
+
+    protected function _getRelyingParty(string $id): SSO_Model_RelyingParty
+    {
+        return SSO_Controller_RelyingParty::getInstance()->getWithoutRightCheck($id);
+    }
+
+    protected function _createSharedCredential(string $password): string
+    {
+        $cc = Tinebase_Auth_CredentialCache::getInstance();
+        $adapter = explode('_', $cc->getCacheAdapter()::class);
+        $adapter = end($adapter);
+        try {
+            $cc->setCacheAdapter('Shared');
+            return $cc->cacheCredentials(null, $password, null, true, Tinebase_DateTime::now()->addDay(1))->getId();
+        } finally {
+            $cc->setCacheAdapter($adapter);
+        }
+    }
+
+    /**
+     * the stored record, its modlog and its notes (the system notes list the changed fields)
+     */
+    protected function _getStoredRelyingPartyData(string $id): array
+    {
+        $db = Tinebase_Core::getDb();
+        $data = [
+            'record' => $db->select()->from(SQL_TABLE_PREFIX . SSO_Model_RelyingParty::TABLE_NAME)
+                ->where('id = ?', $id)->query()->fetchAll(Zend_Db::FETCH_ASSOC),
+            'modlog' => $db->select()->from(SQL_TABLE_PREFIX . 'timemachine_modlog')
+                ->where('record_id = ?', $id)->query()->fetchAll(Zend_Db::FETCH_ASSOC),
+            'notes' => $db->select()->from(SQL_TABLE_PREFIX . 'notes')
+                ->where('record_id = ?', $id)->query()->fetchAll(Zend_Db::FETCH_ASSOC),
+        ];
+        $this->assertNotEmpty($data['modlog']);
+        $this->assertNotEmpty($data['notes']);
+        return $data;
+    }
+
+    protected function _assertNotContainsSecret(string $secret, array $data): void
+    {
+        foreach ($data as $case => $value) {
+            $this->assertStringNotContainsString($secret, json_encode($value), $case . ' must not contain the secret');
+        }
+    }
 }

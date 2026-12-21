@@ -28,10 +28,19 @@ msgstr ""
 msgid "Key rotation enabled"
 msgstr ""
 
+msgid "OAuth2 encryption key"
+msgstr ""
+
+msgid "Key that encrypts the OAuth2 authorization codes and refresh tokens"
+msgstr ""
+
 msgid "Relying Parties"
 msgstr ""
 
 msgid "External Identity Providers"
+msgstr ""
+
+msgid "SSO"
 msgstr ""
 
 msgid "Authentication Successfully"
@@ -63,15 +72,24 @@ msgstr ""
 msgid "Please enter the device code provided by external device or program."
 msgstr ""
 
-msgid "SSO"
-msgstr ""
-
 #, python-brace-format
 msgid "Login for {0} (external device/program)"
 msgstr ""
 
 #, python-brace-format
 msgid "After successful login you will be redirected to {0}"
+msgstr ""
+
+msgid "Reveal Secret"
+msgstr ""
+
+msgid "Reveal Secret?"
+msgstr ""
+
+msgid "You are about to reveal the secret. This action will be logged. Proceed?"
+msgstr ""
+
+msgid "Secret"
 msgstr ""
 
 msgid "External Identity Provider Domain"
@@ -135,6 +153,9 @@ msgid "Allow reassignment of existing local accounts"
 msgstr ""
 
 msgid "Allow creation of new local accounts"
+msgstr ""
+
+msgid "Username claim"
 msgstr ""
 
 msgid "Allow local login of assigned accounts"
@@ -215,7 +236,13 @@ msgstr[1] ""
 msgid "Redirect URLs"
 msgstr ""
 
-msgid "Secret"
+msgid "Not shown: leave it empty to keep it, enter a new one to change it. The context menu reveals it."
+msgstr ""
+
+msgid "Confidential"
+msgstr ""
+
+msgid "Secret will only be validated for confidential relying parties"
 msgstr ""
 
 msgid "Relying Party"
@@ -232,6 +259,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Entity ID"
+msgstr ""
+
+msgid "Consumer Metadata URL: https://my.tine.url/sso/saml2/idpmetadata"
 msgstr ""
 
 msgid "Metadata URL"
