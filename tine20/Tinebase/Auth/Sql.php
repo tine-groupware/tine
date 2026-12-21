@@ -62,6 +62,22 @@ class Tinebase_Auth_Sql extends Zend_Auth_Adapter_DbTable implements Tinebase_Au
     }
 
     /**
+     * the select of the account by its identity - without the credential: _authenticateValidateResult() validates it
+     * in PHP. The comparison in SQL of Zend_Auth_Adapter_DbTable was never used, it put the password as plain text into
+     * the SQL statement (query log, exceptions) and needs the SQL function MD5(), which MySQL 9 doesn't have anymore.
+     *
+     * @return Zend_Db_Select
+     */
+    protected function _authenticateCreateSelect()
+    {
+        $dbSelect = clone $this->getDbSelect();
+        $dbSelect->from($this->_tableName)
+            ->where($this->_zendDb->quoteIdentifier($this->_identityColumn, true) . ' = ?', $this->_identity);
+
+        return $dbSelect;
+    }
+
+    /**
      * @param string $acctname The name to canonicalize
      * @param int $form The desired form of canonicalization
      * @return string The canonicalized name in the desired form
@@ -205,7 +221,6 @@ class Tinebase_Auth_Sql extends Zend_Auth_Adapter_DbTable implements Tinebase_Au
             return $this->_authenticateCreateAuthResult();
         }
 
-        unset($resultIdentity['zend_auth_credential_match']);
         $this->_resultRow = $resultIdentity;
 
         $this->_authenticateResultInfo['code'] = Zend_Auth_Result::SUCCESS;

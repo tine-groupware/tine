@@ -257,4 +257,35 @@ class Tinebase_AuthTest extends TestCase
         static::assertSame($result[Tinebase_Model_AuthToken::FLD_AUTH_TOKEN],
             $checkResult[Tinebase_Model_AuthToken::FLD_AUTH_TOKEN]);
     }
+
+    /**
+     * the SQL backend selects the account without the password and validates it in PHP: no plain text password in the
+     * SQL statement (query log, exceptions) and no MD5(), which MySQL 9 doesn't have anymore
+     */
+    public function testSqlAuthWithoutCredentialInQuery()
+    {
+        $credentials = TestServer::getInstance()->getTestCredentials();
+        $secret = 'secret-' . Tinebase_Record_Abstract::generateUID(8);
+        $createSelect = new ReflectionMethod(Tinebase_Auth_Sql::class, '_authenticateCreateSelect');
+        $createSelect->setAccessible(true);
+
+        foreach ([Tinebase_Auth::SQL, Tinebase_Auth::SQL_EMAIL, Tinebase_Auth::PIN] as $type) {
+            $adapter = Tinebase_Auth_Factory::factory($type);
+            $adapter->setIdentity($credentials['username'])->setCredential($secret);
+            $sql = (string) $createSelect->invoke($adapter);
+
+            $this->assertStringNotContainsString($secret, $sql, $type);
+            $this->assertStringNotContainsStringIgnoringCase('md5', $sql, $type);
+        }
+
+        $adapter = Tinebase_Auth_Factory::factory(Tinebase_Auth::SQL);
+        $adapter->setIdentity($credentials['username'])->setCredential($credentials['password']);
+        $this->assertTrue($adapter->authenticate()->isValid(), 'the right password');
+
+        $adapter = Tinebase_Auth_Factory::factory(Tinebase_Auth::SQL);
+        $adapter->setIdentity($credentials['username'])->setCredential($credentials['password'] . '-wrong');
+        $result = $adapter->authenticate();
+        $this->assertFalse($result->isValid(), 'a wrong password');
+        $this->assertSame(Zend_Auth_Result::FAILURE_CREDENTIAL_INVALID, $result->getCode());
+    }
 }
