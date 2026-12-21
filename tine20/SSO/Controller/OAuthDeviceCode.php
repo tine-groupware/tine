@@ -39,4 +39,14 @@ class SSO_Controller_OAuthDeviceCode extends Tinebase_Controller_Record_Abstract
         $this->_purgeRecords = true;
         $this->_doContainerACLChecks = false;
     }
+
+    /**
+     * a device code is redeemed only once - for internal usage only (token endpoint)
+     *
+     * @return bool false if the device code is gone already (redeemed by a parallel request)
+     */
+    public function consumeWithoutRightCheck(SSO_Model_OAuthDeviceCode $deviceCode): bool
+    {
+        return 1 === (int) $this->_backend->delete($deviceCode->getId());
+    }
 }
