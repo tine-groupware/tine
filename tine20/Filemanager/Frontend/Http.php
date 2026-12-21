@@ -85,11 +85,16 @@ class Filemanager_Frontend_Http extends Tinebase_Frontend_Http_Abstract
             $fun = function(Tinebase_Model_Tree_Node $node, string $path = '') use($nodes, $z, &$fun): void {
                 $children = $nodes->filter('parent_id', $node->getId());
                 $nodes->removeRecords($children);
+                /** @var Tinebase_Model_Tree_Node $child */
                 foreach ($children as $child) {
                     $childPath = $path . $child->name;
                     if (Tinebase_Model_Tree_FileObject::TYPE_FOLDER === $child->type) {
                         $z->addEmptyDir($childPath);
                         $fun($child, $childPath . '/');
+                    } elseif (null !== $child->getDownloadBlocker()) {
+                        // blocked by the virus scan (hidden - the recursive search ignores the acl -, pending,
+                        // quarantined): left out like for a single download
+                        continue;
                     } elseif (is_file($realPath = $child->getFilesystemPath())) {
                         $z->addFile($realPath, $childPath);
                     }
@@ -143,6 +148,9 @@ class Filemanager_Frontend_Http extends Tinebase_Frontend_Http_Abstract
             } catch (Tinebase_Exception_NotFound $tenf) {
                 $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
             } catch (Tinebase_Exception_AccessDenied $tead) {
+                $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_FORBIDDEN);
+            } catch (Filemanager_Exception_AVScanPending | Filemanager_Exception_Quarantined) {
+                // refused like by _downloadFileNode() (not a server error)
                 $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_FORBIDDEN);
             }
         } elseif ($id) {
