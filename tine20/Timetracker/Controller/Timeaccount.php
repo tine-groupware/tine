@@ -350,7 +350,7 @@ class Timetracker_Controller_Timeaccount extends Tinebase_Controller_Record_Cont
             case 'get':
                 $hasGrant = (
                     $hasGrant
-                    || Timetracker_Controller_Timeaccount::getInstance()->hasGrant($_record->getId(), array(
+                    || Timetracker_Controller_Timeaccount::getInstance()->hasAnyGrant($_record->getId(), array(
                         Timetracker_Model_TimeaccountGrants::BOOK_ALL,
                         Timetracker_Model_TimeaccountGrants::BOOK_OWN,
                         Timetracker_Model_TimeaccountGrants::MANAGE_BILLABLE,

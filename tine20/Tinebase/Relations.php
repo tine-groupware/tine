@@ -189,9 +189,15 @@ class Tinebase_Relations implements Tinebase_Controller_Interface
                     if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
                         . ' Related record diff: ' . print_r($current->related_record->diff($update->related_record)->toArray(), true));
 
-                    if ( !$update->related_record->has('container_id') ||
-                        Tinebase_Container::getInstance()->hasGrant(Tinebase_Core::getUser()->getId(), $update->related_record->container_id,
-                            array(Tinebase_Model_Grants::GRANT_EDIT, Tinebase_Model_Grants::GRANT_ADMIN)) ) {
+                    // the admin grant includes the edit grant
+                    if (
+                        !$update->related_record->has('container_id')
+                        || Tinebase_Container::getInstance()->hasGrant(
+                            Tinebase_Core::getUser()->getId(),
+                            $update->related_record->container_id,
+                            Tinebase_Model_Grants::GRANT_EDIT
+                        )
+                    ) {
                         $this->_setRelatedBackend($update);
                     } else {
                         if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ .

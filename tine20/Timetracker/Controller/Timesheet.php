@@ -680,11 +680,12 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
         switch ($_action) {
             case 'get':
                 $hasGrant = (
-                    Timetracker_Controller_Timeaccount::getInstance()->hasGrant($_record->timeaccount_id, array(
+                    Timetracker_Controller_Timeaccount::getInstance()->hasAnyGrant($_record->timeaccount_id, array(
                         Timetracker_Model_TimeaccountGrants::VIEW_ALL,
                         Timetracker_Model_TimeaccountGrants::BOOK_ALL
                     ))
-                    || ($_record->account_id == Tinebase_Core::getUser()->getId() && Timetracker_Controller_Timeaccount::getInstance()->hasGrant($_record->timeaccount_id, [
+                    || ($_record->account_id == Tinebase_Core::getUser()->getId()
+                        && Timetracker_Controller_Timeaccount::getInstance()->hasAnyGrant($_record->timeaccount_id, [
                             Timetracker_Model_TimeaccountGrants::BOOK_OWN,
                             Timetracker_Model_TimeaccountGrants::READ_OWN,
                             Timetracker_Model_TimeaccountGrants::REQUEST_OWN,
@@ -744,7 +745,10 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
             ? $timesheet->account_id
             : $timesheet->account_id['accountId'];
         $hasBookOrRequestOwn = ($timesheetAccountId === Tinebase_Core::getUser()->getId()
-            && Timetracker_Controller_Timeaccount::getInstance()->hasGrant($timesheet->timeaccount_id, $grantsToCheck));
+            && Timetracker_Controller_Timeaccount::getInstance()->hasAnyGrant(
+                $timesheet->timeaccount_id,
+                $grantsToCheck
+            ));
         return $hasBookOrRequestOwn
             || Timetracker_Controller_Timeaccount::getInstance()->hasGrant(
                 $timesheet->timeaccount_id, Timetracker_Model_TimeaccountGrants::BOOK_ALL

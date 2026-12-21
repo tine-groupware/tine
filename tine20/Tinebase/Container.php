@@ -1543,30 +1543,167 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
     /**
      * check if the given user user has a certain grant
      *
+     * the admin grant includes all other grants except the private grant (isImpliedByAdmin() of the grants model of
+     * the container)
+     *
      * @param   string|Tinebase_Model_User          $_accountId
      * @param   int|Tinebase_Record_Interface        $_containerId
-     * @param   array|string                        $_grant
+     * @param   array|string                        $_grant  one grant - several grants are deprecated (one of them is
+     *                                                       enough): use hasAnyGrant() / hasAllGrants()
      * @return  boolean
      */
     public function hasGrant($_accountId, $_containerId, $_grant)
     {
+        if (is_array($_grant) && count($_grant) > 1 && Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Several grants are deprecated here'
+                . ' (one of them is enough) - use hasAnyGrant() / hasAllGrants(): ' . implode(', ', $_grant));
+        }
+
+        $allGrants = $this->_getAccountGrantsOfContainer($_accountId, $_containerId, (array)$_grant);
+        if (null === $allGrants) {
+            return false;
+        }
+
+        $matchingGrants = array_intersect((array)$_grant, $allGrants);
+        if (count($matchingGrants)) {
+            return true;
+        }
+
+        // the admin grant includes all other grants (isImpliedByAdmin() of the grants model) - like in the search
+        if (! in_array(Tinebase_Model_Grants::GRANT_ADMIN, $allGrants)) {
+            return false;
+        }
+        $grantsModel = $this->getContainerById(Tinebase_Model_Container::convertContainerId($_containerId), true)
+            ->getGrantClass();
+        return count(array_filter((array)$_grant, $grantsModel::isImpliedByAdmin(...))) > 0;
+    }
+
+    /**
+     * the user has at least one of the grants (the admin grant includes all others except the private grant)
+     *
+     * @param   string|int|Tinebase_Model_User      $_accountId
+     * @param   mixed                               $_containerId  int|string|Tinebase_Model_Container - an invalid
+     *                                                             id (e.g. null) gives false
+     * @param   string[]                            $grants
+     * @throws  Tinebase_Exception_InvalidArgument  no grants
+     */
+    public function hasAnyGrant(string|int|Tinebase_Model_User $_accountId, mixed $_containerId, array $grants): bool
+    {
+        Tinebase_Model_Grants::assertGrantList($grants);
+        foreach ($grants as $grant) {
+            if ($this->hasGrant($_accountId, $_containerId, $grant)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * the user has all of the grants (the admin grant includes all others except the private grant)
+     *
+     * @param   string|int|Tinebase_Model_User      $_accountId
+     * @param   mixed                               $_containerId  int|string|Tinebase_Model_Container - an invalid
+     *                                                             id (e.g. null) gives false
+     * @param   string[]                            $grants
+     * @throws  Tinebase_Exception_InvalidArgument  no grants
+     */
+    public function hasAllGrants(string|int|Tinebase_Model_User $_accountId, mixed $_containerId, array $grants): bool
+    {
+        Tinebase_Model_Grants::assertGrantList($grants);
+        foreach ($grants as $grant) {
+            if (! $this->hasGrant($_accountId, $_containerId, $grant)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * the user meets the required grants of a search (Tinebase_Model_Filter_Container::setRequiredGrants()) in the
+     * container: checked with the same SQL as the search (addGrantsSql()), so also the grant expressions with "&",
+     * "|" and brackets (e.g. ['readGrant', '&syncGrant']) give the same result
+     *
+     * @param   string|int|Tinebase_Model_User      $_accountId
+     * @param   mixed                               $_containerId    int|string|Tinebase_Model_Container - an
+     *                                                               invalid id (e.g. null) gives false
+     * @param   string[]                            $requiredGrants  grants, also with the prefixes of addGrantsSql()
+     */
+    public function meetsRequiredGrants(
+        string|int|Tinebase_Model_User $_accountId,
+        mixed $_containerId,
+        array $requiredGrants
+    ): bool {
+        if (empty($requiredGrants)) {
+            return false;
+        }
+
         $accountId = Tinebase_Model_User::convertUserIdToInt($_accountId);
-        
+        try {
+            $containerId = Tinebase_Model_Container::convertContainerId($_containerId);
+        } catch (Tinebase_Exception_InvalidArgument $teia) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' ' . $teia->getMessage());
+            }
+            return false;
+        }
+
+        $classCacheId = $accountId . $containerId . implode(',', $requiredGrants);
+        try {
+            return $this->loadFromClassCache(__FUNCTION__, $classCacheId);
+        } catch (Tinebase_Exception_NotFound) {
+            // continue...
+        }
+
+        $select = $this->_getSelect('id', true)
+            ->distinct()
+            ->where("{$this->_db->quoteIdentifier('container.id')} = ?", $containerId)
+            ->join(
+                ['container_acl' => SQL_TABLE_PREFIX . 'container_acl'],
+                "{$this->_db->quoteIdentifier('container_acl.container_id')} = "
+                    . $this->_db->quoteIdentifier('container.id'),
+                []
+            );
+        static::addGrantsSql($select, $accountId, $requiredGrants);
+
+        $result = count($this->_db->query('/*' . __FUNCTION__ . '*/' . $select)->fetchAll(Zend_Db::FETCH_COLUMN)) > 0;
+        $this->saveInClassCache(__FUNCTION__, $classCacheId, $result);
+
+        return $result;
+    }
+
+    /**
+     * the grants the account has in the container (raw - without the ones the admin grant includes)
+     *
+     * @param   string|int|Tinebase_Model_User      $_accountId
+     * @param   mixed                               $_containerId  int|string|Tinebase_Model_Container
+     * @param   string[]                            $grants        the grants to check, for the log
+     * @return  string[]|null  null: invalid container id
+     */
+    protected function _getAccountGrantsOfContainer(
+        string|int|Tinebase_Model_User $_accountId,
+        mixed $_containerId,
+        array $grants
+    ): ?array {
+        $accountId = Tinebase_Model_User::convertUserIdToInt($_accountId);
+
         try {
             $containerId = Tinebase_Model_Container::convertContainerId($_containerId);
         } catch (Tinebase_Exception_InvalidArgument $teia) {
             if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . ' ' . $teia->getMessage());
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' ' . $teia->getTraceAsString());
-            return false;
+            return null;
         }
-        
+
         if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
-            . ' account: ' . $accountId . ' / containerId: ' . $containerId . ' / grant:' . implode('/', (array)$_grant));
-        
-        $classCacheId = $accountId . $containerId . implode('', (array)$_grant);
-        
+            . ' account: ' . $accountId . ' / containerId: ' . $containerId . ' / grant:' . implode('/', $grants));
+
+        // all grants of the account in the container - the same for every grant to check
+        $classCacheId = $accountId . $containerId;
+
         try {
-            $allGrants = $this->loadFromClassCache(__FUNCTION__, $classCacheId);
+            $allGrants = $this->loadFromClassCache('hasGrant', $classCacheId);
         } catch (Tinebase_Exception_NotFound) {
             // NOTE: some tests ask for already deleted container ;-)
             $select = $this->_getSelect(array(), true)
@@ -1583,22 +1720,12 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
             $stmt = $this->_db->query('/*' . __FUNCTION__ . '*/' . $select);
 
             $allGrants = $stmt->fetchAll(Zend_Db::FETCH_COLUMN);
-            $this->saveInClassCache(__FUNCTION__, $classCacheId, $allGrants);
-        }
-        
-        $matchingGrants = array_intersect((array)$_grant, $allGrants);
-        if (count($matchingGrants)) {
-            return true;
+            $this->saveInClassCache('hasGrant', $classCacheId, $allGrants);
         }
 
-        // the admin grant includes all other grants (isImpliedByAdmin() of the grants model) - like in the search
-        if (! in_array(Tinebase_Model_Grants::GRANT_ADMIN, $allGrants)) {
-            return false;
-        }
-        $grantsModel = $this->getContainerById($containerId, true)->getGrantClass();
-        return count(array_filter((array)$_grant, $grantsModel::isImpliedByAdmin(...))) > 0;
+        return $allGrants;
     }
-    
+
     /**
      * get all grants assigned to this container
      *

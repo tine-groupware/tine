@@ -268,7 +268,7 @@ class Tinebase_Model_Filter_Container extends Tinebase_Model_Filter_Abstract imp
         if (($containerId = Tinebase_Model_Container::pathIsContainer($_path))) {
             if ($this->_options['ignoreAcl'] == TRUE) {
                 $containerIds[] = $containerId;
-            } else if (! is_object(Tinebase_Core::getUser()) || Tinebase_Core::getUser()->hasGrant($containerId, $this->_requiredGrants)) {
+            } elseif (! is_object(Tinebase_Core::getUser()) || $this->_meetsRequiredGrants($containerId)) {
                 $containerIds[] = $containerId;
             }
         } else if (($ownerId = Tinebase_Model_Container::pathIsPersonalNode($_path))) {
@@ -282,7 +282,24 @@ class Tinebase_Model_Filter_Container extends Tinebase_Model_Filter_Abstract imp
         
         return $containerIds;
     }
-    
+
+    /**
+     * the current user meets the required grants in the container - like the search of the other paths
+     * (getContainerByACL() etc.)
+     */
+    protected function _meetsRequiredGrants(string $containerId): bool
+    {
+        $grants = (array)$this->_requiredGrants;
+        foreach ($grants as $grant) {
+            if (strlen((string)$grant) !== strcspn((string)$grant, '&|()')) {
+                // a grant expression with "&", "|" or brackets: the same SQL as the search
+                return Tinebase_Core::getUser()->meetsRequiredGrants($containerId, $grants);
+            }
+        }
+
+        return ! empty($grants) && Tinebase_Core::getUser()->hasAnyGrant($containerId, $grants);
+    }
+
     /**
      * wrapper for get container functions
      *
