@@ -419,16 +419,17 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
-     * the token endpoint authenticates the client of a device code and redeems a device code only once
+     * the token endpoint authenticates the client of a device code and redeems a device code only once - a
+     * confidential client with its secret, a public one with its client_id
      */
     public function testOAuthDeviceTokenClientAuthentication(): void
     {
-        // a relying party is always confidential: Tinebase_Record_Filter_NotSetDefault replaces false by true
-        $createRp = fn(string $name) => SSO_Controller_RelyingParty::getInstance()->create(
+        // without is_confidential a relying party is confidential (Tinebase_Record_Filter_NotSetDefault)
+        $createRp = fn(string $name, array $config = []) => SSO_Controller_RelyingParty::getInstance()->create(
             new SSO_Model_RelyingParty([
                 SSO_Model_RelyingParty::FLD_NAME => $name,
                 SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
-                SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig([
+                SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig($config + [
                     SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => ['https://unittest.test/uri'],
                     SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $name . 'secret',
                     SSO_Model_OAuthOIdRPConfig::FLD_OAUTH2_GRANTS => new Tinebase_Record_RecordSet(
@@ -439,7 +440,13 @@ class SSO_PublicAPITest extends TestCase
             ])
         );
         $confidentialRp = $createRp('unittestconfidential');
+        $this->assertTrue($confidentialRp->{SSO_Model_RelyingParty::FLD_CONFIG}
+            ->{SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL});
         $createRp('unittestother');
+        $publicRp = $createRp('unittestpublic', [
+            SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL => false,
+            SSO_Model_OAuthOIdRPConfig::FLD_SECRET => null,
+        ]);
 
         $approver = $this->_getPersona('sclever');
         $approvedDeviceCode = fn(SSO_Model_RelyingParty $rp) => SSO_Controller_OAuthDeviceCode::getInstance()
@@ -490,6 +497,14 @@ class SSO_PublicAPITest extends TestCase
         [$status, $result] = $tokenRequest($credentials);
         $this->assertSame(400, $status, 'the device code is redeemed only once');
         $this->assertSame('access_denied', $result['error'] ?? null);
+
+        // a public client: its client_id, no secret
+        $this->assertFalse($publicRp->{SSO_Model_RelyingParty::FLD_CONFIG}
+            ->{SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL});
+        [$status, $result] = $tokenRequest(['client_id' => 'unittestpublic',
+            'device_code' => $approvedDeviceCode($publicRp)]);
+        $this->assertSame(200, $status, print_r($result, true));
+        $this->assertArrayHasKey('access_token', $result);
     }
 
     /**

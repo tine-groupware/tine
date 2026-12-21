@@ -85,7 +85,8 @@ class SSO_Controller_RelyingParty extends Tinebase_Controller_Record_Abstract
     /**
      * the secret of an OAuth2 relying party is stored in the shared credential cache when the record is persisted
      * (Tinebase_Model_Converter_Password). The reference to it comes from the stored record only, never from the
-     * client. An update without a secret keeps the secret.
+     * client. An update without a secret keeps the secret. A public relying party (is_confidential false) needs no
+     * secret - it authenticates with its client_id only.
      */
     protected function _inspectSecret(SSO_Model_RelyingParty $record, ?SSO_Model_RelyingParty $oldRecord): void
     {
@@ -99,7 +100,8 @@ class SSO_Controller_RelyingParty extends Tinebase_Controller_Record_Abstract
             $oldConfig->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID} : null;
 
         if (
-            ! $config->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID}
+            $config->{SSO_Model_OAuthOIdRPConfig::FLD_IS_CONFIDENTIAL}
+            && ! $config->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID}
             && '' === (string) $config->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET}
         ) {
             throw new Tinebase_Exception_Record_Validation('The secret of the relying party is required');
