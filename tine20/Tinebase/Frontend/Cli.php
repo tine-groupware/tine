@@ -1695,6 +1695,11 @@ fi';
             return $result;
         }
 
+        if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
+            Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
+                . ' json response: ' . $rawResponse);
+        }
+
         // Invalid response: curl failed, unexpected HTTP status code, or body is not JSON.
         if ($responseCode > 0 || $httpCode !== 200 || is_null($jsonResponse)) {
             $result = 2;
