@@ -2576,4 +2576,50 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
             $this->assertStringContainsString('"set"', $tesg->getMessage());
         }
     }
+
+    /**
+     * the division of a category that documents use can't be changed (the documents keep the debitor of the old
+     * division) - its other fields can, and the division of a category without documents too
+     */
+    public function testDivisionOfCategoryInUse(): void
+    {
+        $customer = $this->_createCustomer();
+        $divisionId = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord()
+            ->getIdFromProperty(Sales_Model_Debitor::FLD_DIVISION_ID);
+        $division2 = Sales_Controller_Division::getInstance()->create($this->getDivision([
+            Sales_Model_Division::FLD_TITLE => 'unittest division 2',
+        ]));
+        $categoryCtrl = Sales_Controller_Document_Category::getInstance();
+        $category = $categoryCtrl->create(new Sales_Model_Document_Category([
+            Sales_Model_Document_Category::FLD_NAME => 'unittest category',
+            Sales_Model_Document_Category::FLD_DIVISION_ID => $divisionId,
+        ]));
+        $unused = $categoryCtrl->create(new Sales_Model_Document_Category([
+            Sales_Model_Document_Category::FLD_NAME => 'unittest category unused',
+            Sales_Model_Document_Category::FLD_DIVISION_ID => $divisionId,
+        ]));
+
+        Sales_Controller_Document_Invoice::getInstance()->create(new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
+            Sales_Model_Document_Invoice::FLD_DOCUMENT_CATEGORY => $category->getId(),
+            Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => $customer->postal,
+        ]));
+
+        $category->{Sales_Model_Document_Category::FLD_NAME} = 'unittest category renamed';
+        $category = $categoryCtrl->update($category);
+        $this->assertSame('unittest category renamed', $category->{Sales_Model_Document_Category::FLD_NAME});
+
+        $unused->{Sales_Model_Document_Category::FLD_DIVISION_ID} = $division2->getId();
+        $this->assertSame($division2->getId(), $categoryCtrl->update($unused)
+            ->getIdFromProperty(Sales_Model_Document_Category::FLD_DIVISION_ID));
+
+        // the last step: the exception rolls back the transaction of the test too
+        $category->{Sales_Model_Document_Category::FLD_DIVISION_ID} = $division2->getId();
+        try {
+            $categoryCtrl->update($category);
+            $this->fail('the division of a category in use must not be changed');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            $this->assertStringContainsString('"unittest category renamed"', $tesg->getMessage());
+        }
+    }
 }
