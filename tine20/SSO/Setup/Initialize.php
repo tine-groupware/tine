@@ -36,4 +36,9 @@ class SSO_Setup_Initialize extends Setup_Initialize
     {
         SSO_Controller::getInstance()->keyRotate();
     }
+
+    protected function _initializeOAuth2EncryptionKey(): void
+    {
+        SSO_Controller::createOAuth2EncryptionKey();
+    }
 }

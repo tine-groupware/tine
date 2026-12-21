@@ -40,7 +40,7 @@ class SSO_Facade_OpenIdConnect_AuthorizationServer extends \League\OAuth2\Server
             new SSO_Facade_OAuth2_AccessTokenRepository(),
             new SSO_Facade_OAuth2_ScopeRepository(),
             $activeKey,
-            $this->activePublicKey,
+            SSO_Controller::getOAuth2EncryptionKey(),
             new \Idaas\OpenID\ResponseTypes\BearerTokenResponse
         );
 
