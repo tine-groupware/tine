@@ -101,12 +101,14 @@ class Tinebase_Scheduler extends Tinebase_Controller_Record_Abstract
         $this->_backend->cleanZombieTasks();
         $started = time();
         $tasks = [];
+        // ids of the tasks that came by too often, they are left to the next run
+        $skippedTaskIds = [];
         $noop = fn() => true;
 
         do {
             $finallyFn = $noop;
             // first get a random task due to execute (without a transaction to avoid deadlocks!)
-            if (null === ($dueTask = $this->_backend->getDueTask())) {
+            if (null === ($dueTask = $this->_backend->getDueTask($skippedTaskIds))) {
                 Tinebase_Core::getLogger()->info(__METHOD__ . '::' .
                     __LINE__ . ' no due task found, stopping...');
                 // nothing to do, stop work
@@ -115,26 +117,17 @@ class Tinebase_Scheduler extends Tinebase_Controller_Record_Abstract
 
             // in case a task fails quickly, we may run by here every few milli seconds... so better keep count
             // actually failed tasks are suspended for at least 5 minutes, so this is became redundant
-            // also a minutely task may come by here twice legally
-            if (!isset($tasks[$dueTask->getId()])) {
-                $tasks[$dueTask->getId()] = 1;
-            } else {
-                if (++$tasks[$dueTask->getId()] > 4) {
-                    if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
-                        Tinebase_Core::getLogger()->info(__METHOD__ . '::' .
-                            __LINE__ . ' task ' . $dueTask->name . ' run to often, aborting');
-                    }
-                    // same task for the fifth time, we dont try again
-                    return false;
-                    
-                } elseif ($tasks[$dueTask->getId()] > 2) {
-                    if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
-                        Tinebase_Core::getLogger()->info(__METHOD__ . '::' .
-                            __LINE__ . ' task ' . $dueTask->name . ' run to often, skipping');
-                    }
-                    // same task for the third+ time, we dont try again
-                    continue;
+            // also a minutely task may come by here twice legally. In a run longer than a minute (slow tasks) it is due
+            // again after every minute: from its third time on it is left to the next run. It must not be picked again,
+            // the fifth pick used to abort the run with false (and triggerAsyncEvents failed with exit code 1)
+            $tasks[$dueTask->getId()] = ($tasks[$dueTask->getId()] ?? 0) + 1;
+            if ($tasks[$dueTask->getId()] > 2) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                    Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' task ' . $dueTask->name
+                        . ' came by too often, skipping it for the rest of this run');
                 }
+                $skippedTaskIds[] = $dueTask->getId();
+                continue;
             }
 
             // now get the task transaction and deadlock safe and mark it running
