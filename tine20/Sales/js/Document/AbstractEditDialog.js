@@ -367,7 +367,12 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                     config.listeners.beforeselect = async (combo, category, index) => {
                         const division = _.get(category, 'data.division_id');
                         const customer = this.getForm().findField('customer_id').selectedRecord;
-                        if (_.uniq(_.map(customer.get('debitors') || [], 'division_id.id')).indexOf(division.id) < 0) {
+                        if (!customer) return;
+                        // NOTE: the customer of a saved document is its copy (denormalized) without debitors - the
+                        //       debitors of the original customer count (like in Tine.Sales.AddressSearchCombo)
+                        const debitors = customer.json?.original_id ?
+                            (await Tine.Sales.getCustomer(customer.json.original_id)).debitors : customer.get('debitors');
+                        if (_.uniq(_.map(debitors || [], (debitor) => _.get(debitor, 'division_id.id', debitor.division_id))).indexOf(division?.id || division) < 0) {
                             Ext.Msg.alert(this.app.i18n._('No Matching Debitor'), this.app.formatMessage("The category <b>{category}</b> can't be selected as the customer <b>{customer}</b> has no debitor for the division <b>{division.title}</b> of the category.", {
                                 category: Ext.util.Format.htmlEncode(await category.getTitle()),
                                 customer: Ext.util.Format.htmlEncode(await customer.getTitle()),

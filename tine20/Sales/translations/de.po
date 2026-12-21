@@ -2826,3 +2826,7 @@ msgstr "Verknüpftes Produkt: {name}"
 #, php-format
 msgid "The position \"%1$s\" has a price but no sales tax rate: please enter the sales tax rate."
 msgstr "Die Position „%1$s“ hat einen Preis, aber keinen Mehrwertsteuersatz: bitte den Mehrwertsteuersatz eingeben."
+
+#, php-format
+msgid "The debitor \"%1$s\" belongs to the division \"%2$s\", the category \"%3$s\" to the division \"%4$s\": please select a recipient of the division \"%4$s\" or a category of the division \"%2$s\"."
+msgstr "Der Debitor „%1$s“ gehört zum Geschäftsbereich „%2$s“, die Kategorie „%3$s“ zum Geschäftsbereich „%4$s“: bitte eine*n Empfänger*in des Geschäftsbereichs „%4$s“ oder eine Kategorie des Geschäftsbereichs „%2$s“ wählen."
