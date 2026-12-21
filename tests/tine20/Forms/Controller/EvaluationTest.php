@@ -106,6 +106,7 @@ class Forms_Controller_EvaluationTest extends TestCase
         $terms = $items[$this->_ids['terms']];
         self::assertSame(Forms_Controller_Evaluation::KIND_YES_NO, $terms['kind']);
         self::assertSame(2, $terms['answered']);
+        self::assertSame(3, $terms['shown']);
         self::assertSame([
             ['label' => 'Yes', 'count' => 2, 'percent' => 66.7],
             ['label' => 'No', 'count' => 1, 'percent' => 33.3],
@@ -115,6 +116,8 @@ class Forms_Controller_EvaluationTest extends TestCase
         $photos = $items[$this->_ids['photos']];
         self::assertSame(Forms_Controller_Evaluation::KIND_YES_NO, $photos['kind']);
         self::assertSame(2, $photos['answered']);
+        // the base of the percent are its answers - nothing "shown"
+        self::assertArrayNotHasKey('shown', $photos);
         self::assertSame([
             ['label' => 'Yes', 'count' => 1, 'percent' => 50.0],
             ['label' => 'No', 'count' => 1, 'percent' => 50.0],
@@ -156,6 +159,120 @@ class Forms_Controller_EvaluationTest extends TestCase
         // a language the form has no texts in: the default language
         $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, 'xx');
         self::assertSame(Forms_Controller::getDefaultLanguage(), $evaluation['language']);
+    }
+
+    /**
+     * a single checkbox: "No" only of the responses that showed it - not of the responses in which a condition hid it
+     * or that were sent before it existed (and not changed since)
+     */
+    public function testSingleCheckboxCountsTheResponsesThatShowedIt(): void
+    {
+        $form = $this->_createEvaluationForm();
+        [, $ben] = $this->_createEvaluationResponses($form);
+
+        // shown for a double room only
+        $this->_ids['newsletter'] = Tinebase_Record_Abstract::generateUID();
+        $form->{Forms_Model_Form::FLD_ITEMS}->addRecord(new Forms_Model_FormItem([
+            'id'                                    => $this->_ids['newsletter'],
+            Forms_Model_FormItem::FLD_SORTING       => 12,
+            Forms_Model_FormItem::FLD_TYPE          => Forms_Model_FormItem::TYPE_CONSENT,
+            Forms_Model_FormItem::FLD_LABEL         => [['language' => 'en', 'text' => 'Newsletter']],
+            Forms_Model_FormItem::FLD_CONFIG        => [Forms_ItemType_Consent::CONFIG_YES_NO => false],
+            Forms_Model_FormItem::FLD_VISIBILITY    => Forms_Model_FormItem::VISIBILITY_IF,
+            Forms_Model_FormItem::FLD_RULES         => [[
+                Forms_Model_Rule::FLD_ITEM_ID   => $this->_ids['room'],
+                Forms_Model_Rule::FLD_OPERATOR  => Forms_Model_Rule::OPERATOR_CHOSEN,
+                Forms_Model_Rule::FLD_CHOICE_ID => $this->_ids['double'],
+            ]],
+        ], true));
+        $form = Forms_Controller_Form::getInstance()->update($form);
+        // the questions of the form two days ago, the three responses yesterday: before the checkbox existed
+        $db = Tinebase_Core::getDb();
+        $whereForm = fn(string $column) => $db->quoteInto($db->quoteIdentifier($column) . ' = ?', $form->getId());
+        $db->update(
+            SQL_TABLE_PREFIX . Forms_Model_FormItem::TABLE_NAME,
+            ['creation_time' => Tinebase_DateTime::now()->subDay(2)->toString()],
+            $whereForm(Forms_Model_FormItem::FLD_FORM_ID) . ' AND '
+                . $db->quoteInto($db->quoteIdentifier('id') . ' != ?', $this->_ids['newsletter'])
+        );
+        $db->update(
+            SQL_TABLE_PREFIX . Forms_Model_FormResponse::TABLE_NAME,
+            ['creation_time' => Tinebase_DateTime::now()->subDay(1)->toString()],
+            $whereForm(Forms_Model_FormResponse::FLD_FORM_ID)
+        );
+        // the response of Ben (a double room) was changed after the checkbox was added: shown, not ticked
+        $db->update(
+            SQL_TABLE_PREFIX . Forms_Model_FormResponse::TABLE_NAME,
+            ['last_modified_time' => Tinebase_DateTime::now()->toString()],
+            $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $ben->getId())
+        );
+        // the cached form of the evaluation is renewed by its seq only
+        (new ReflectionProperty(Forms_Controller_Form::class, '_cachedForm'))
+            ->setValue(Forms_Controller_Form::getInstance(), null);
+        $form = Forms_Controller_Form::getInstance()->getExpandedForm($form->getId());
+
+        // a single room: not shown - a double room: shown, not ticked / ticked
+        $this->_createResponse($form, [$this->_choices('room', ['single'])]);
+        $this->_createResponse($form, [$this->_choices('room', ['double'])]);
+        $this->_createResponse($form, [
+            $this->_choices('room', ['double']),
+            $this->_answer('newsletter', true, Forms_Model_Answer::FLD_VALUE_BOOL),
+        ]);
+
+        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, 'en');
+        self::assertSame(6, $evaluation['responses']);
+        $items = array_column($evaluation['items'], null, 'item_id');
+        // ticked in 1, not ticked in 2 (Ben's changed response and the new double room)
+        self::assertSame(3, $items[$this->_ids['newsletter']]['shown']);
+        self::assertSame([
+            ['label' => 'Yes', 'count' => 1, 'percent' => 33.3],
+            ['label' => 'No', 'count' => 2, 'percent' => 66.7],
+        ], $items[$this->_ids['newsletter']]['rows']);
+        // the checkbox shown in all responses: as before
+        self::assertSame(6, $items[$this->_ids['terms']]['shown']);
+        self::assertSame([2, 4], array_column($items[$this->_ids['terms']]['rows'], 'count'));
+    }
+
+    /**
+     * one language for the generic words and the formats: the requested one - the texts of the form in a language it
+     * has (here: French requested, the form has German and English texts)
+     */
+    public function testGenericWordsInTheRequestedLanguage(): void
+    {
+        $form = $this->_createEvaluationForm();
+        $this->_createEvaluationResponses($form);
+
+        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, 'fr');
+        self::assertSame(Forms_Controller::getDefaultLanguage(), $evaluation['language']);
+        $items = array_column($evaluation['items'], null, 'item_id');
+        $texts = Forms_Controller::getDefaultLanguage();
+        self::assertSame(
+            Forms_Controller::getLocalizedText($form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_ids['room'])
+                ->{Forms_Model_FormItem::FLD_LABEL}, $texts),
+            $items[$this->_ids['room']]['label']
+        );
+        $tinebase = Tinebase_Translation::getTranslation(Tinebase_Config::APP_NAME, new Zend_Locale('fr'));
+        self::assertSame(
+            [$tinebase->_('Yes'), $tinebase->_('No')],
+            array_column($items[$this->_ids['terms']]['rows'], 'label')
+        );
+        // a generic word of Forms and a date in the format of French (German: "Frühestes Datum", "15.06.2026") - the
+        // numbers aren't checked, they are formatted the same in French and German here ("3,33")
+        $forms = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME, new Zend_Locale('fr'));
+        self::assertSame(
+            ['label' => $forms->_('Earliest'), 'value' => '2026-06-15', 'text' => '15 juin 2026'],
+            $items[$this->_ids['arrival']]['rows'][0]
+        );
+
+        // the row of the other texts (with a limit, like the tab) too (German: "Weitere Antworten (1 Text)")
+        $evaluation = Forms_Controller_Evaluation::getInstance()->evaluate($form, 'fr', textLimit: 1);
+        $nameRows = array_column($evaluation['items'], null, 'item_id')[$this->_ids['name']]['rows'];
+        self::assertSame([
+            'label'     => sprintf($forms->plural('Other answers (%d text)', 'Other answers (%d texts)', 1), 1),
+            'count'     => 1,
+            'percent'   => 33.3,
+            'other'     => true,
+        ], end($nameRows));
     }
 
     public function testAnswersOfADeletedOption(): void
@@ -361,10 +478,13 @@ class Forms_Controller_EvaluationTest extends TestCase
 
     /**
      * Anna, Ben and "anna " (the same name in other case / with a space)
+     *
+     * @return Forms_Model_FormResponse[] in this order
      */
-    protected function _createEvaluationResponses(Forms_Model_Form $form): void
+    protected function _createEvaluationResponses(Forms_Model_Form $form): array
     {
-        $this->_createResponse($form, [
+        $responses = [];
+        $responses[] = $this->_createResponse($form, [
             $this->_answer('name', 'Anna'),
             $this->_choices('room', ['single']),
             $this->_choices('extras', ['breakfast', 'parking']),
@@ -374,7 +494,7 @@ class Forms_Controller_EvaluationTest extends TestCase
             $this->_answer('photos', true, Forms_Model_Answer::FLD_VALUE_BOOL),
             $this->_answer('remarks', 'Quiet room'),
         ]);
-        $this->_createResponse($form, [
+        $responses[] = $this->_createResponse($form, [
             $this->_answer('name', 'Ben'),
             $this->_choices('room', ['double']),
             $this->_choices('extras', ['breakfast']),
@@ -384,11 +504,12 @@ class Forms_Controller_EvaluationTest extends TestCase
             $this->_answer('photos', false, Forms_Model_Answer::FLD_VALUE_BOOL),
             $this->_answer('remarks', ' quiet ROOM '),
         ]);
-        $this->_createResponse($form, [
+        $responses[] = $this->_createResponse($form, [
             $this->_answer('name', 'anna '),
             $this->_choices('room', ['double']),
             $this->_answer('nights', 3, Forms_Model_Answer::FLD_VALUE_NUMBER),
         ]);
+        return $responses;
     }
 
     protected function _createResponse(Forms_Model_Form $form, array $answers): Forms_Model_FormResponse

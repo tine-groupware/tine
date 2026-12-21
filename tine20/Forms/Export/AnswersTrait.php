@@ -17,6 +17,11 @@ declare(strict_types=1);
  * chunk by chunk of the responses) and the evaluation of the answers (Forms_Controller_Evaluation) - the rows are built
  * here instead of iterating the forms of the filter
  *
+ * The answers show what each person answered: in the language of a response the texts at the time of answering (e.g.
+ * an option renamed since keeps its old text in the responses before), in other languages the current texts
+ * (Forms_Controller_FormResponse::getAnswerList()). The evaluation counts the options by their id, with their current
+ * texts.
+ *
  * @package     Forms
  * @subpackage  Export
  */
@@ -55,9 +60,16 @@ trait Forms_Export_AnswersTrait
      */
     protected function _getExportLanguage(): string
     {
-        return Forms_Controller::getAvailableLanguage(
-            $this->_locale instanceof Zend_Locale ? $this->_locale->getLanguage() : null
-        );
+        return Forms_Controller::getAvailableLanguage($this->_getRequestedLanguage());
+    }
+
+    /**
+     * the language of the export (its headers and generic words, also in the evaluation) - the texts of the form may be
+     * in another one (_getExportLanguage())
+     */
+    protected function _getRequestedLanguage(): ?string
+    {
+        return $this->_locale instanceof Zend_Locale ? $this->_locale->getLanguage() : null;
     }
 
     /**
@@ -117,8 +129,9 @@ trait Forms_Export_AnswersTrait
     /**
      * @param array $evaluation of Forms_Controller_Evaluation::evaluate()
      * @return array<int, array<int, string|int|float>> the header first (question, answer, count, percent, value),
-     *  the number of responses, then per question the number of its answers and the rows of its evaluation - an
-     *  empty row before each question and each section (a section stays with its first question), easier to read
+     *  the number of responses, then per question the number of its answers (a single checkbox also the number of
+     *  responses that showed it) and the rows of its evaluation - an empty row before each question and each section
+     *  (a section stays with its first question), easier to read
      */
     protected function _getEvaluationRows(array $evaluation): array
     {
@@ -153,6 +166,16 @@ trait Forms_Export_AnswersTrait
                 $responseCount > 0 ? round($item['answered'] * 100 / $responseCount, 1) : 0.0,
                 '',
             ];
+            if (isset($item['shown'])) {
+                // a single checkbox: the responses that showed it - the base of the percent of its rows
+                $rows[] = [
+                    $item['label'],
+                    $this->_translate->_('Shown'),
+                    $item['shown'],
+                    $responseCount > 0 ? round($item['shown'] * 100 / $responseCount, 1) : 0.0,
+                    '',
+                ];
+            }
             foreach ($item['rows'] as $row) {
                 $rows[] = array_key_exists('count', $row)
                     ? [$item['label'], $row['label'], $row['count'], $row['percent'], '']
