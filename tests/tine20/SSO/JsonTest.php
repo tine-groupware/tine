@@ -312,8 +312,8 @@ class SSO_JsonTest extends TestCase
         $modlogIds = $db->select()->from($modlogTable, ['id'])->where('record_id = ?', $rp->getId())
             ->query()->fetchAll(Zend_Db::FETCH_COLUMN);
         $this->assertNotEmpty($modlogIds);
+        // the modlog has no old_value since Tinebase update 19.7
         $db->update($modlogTable, [
-            'old_value' => json_encode([SSO_Model_OAuthOIdRPConfig::FLD_SECRET => $oldSecret]),
             'new_value' => json_encode([
                 'diff' => [SSO_Model_RelyingParty::FLD_CONFIG => [
                     'model' => SSO_Model_OAuthOIdRPConfig::class,
