@@ -10,10 +10,12 @@
     - name: "$REDIS_IMAGE"
       alias: cache
   mail_service:
-    - name: ${UTIL_REGISTRY}/postfix:1.0.0
+    # postfix with the config of tine-dev's postfix image 1.0.0 on Alpine 3.21 (ci/helperimages/postfix, built by the
+    # job docker_build_helper_image_postfix). No entrypoint: the image has the native host lookups (service discovery,
+    # https://gitlab.com/gitlab-org/gitlab-runner/issues/1042#note_144420147), its CMD writes the MySQL lookup tables
+    # with the MYSQL_* variables of the job and starts postfix.
+    - name: ${HELPER_IMAGE_REGISTRY}/postfix:1.0.0-r1
       alias: postfix
-      # fix service service discovery https://gitlab.com/gitlab-org/gitlab-runner/issues/1042#note_144420147
-      entrypoint: ["/bin/sh", "-c", "postconf -e 'smtp_host_lookup = native' 'lmtp_host_lookup = native' && /bin/sh /root/docker-entrypoint.sh"]
     # dovecot without the delays of failed logins, with the config of tine-dev on Alpine 3.21 (ci/helperimages/dovecot,
     # built by the job docker_build_helper_image_dovecot). No entrypoint: the CMD of the image (the entrypoint of
     # tine-dev's dovecot image) starts it.
