@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "22533a6555763730f19d465fb5339526",
+    "content-hash": "ab2aa7227f218fd4e393a67662efc54d",
     "packages": [
         {
             "name": "antibodies-online/bootstrap-email",
@@ -12273,7 +12273,7 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/tine20/syncroton.git",
-                "reference": "d116325e3b95831dead74632e6762d0784029a1f"
+                "reference": "2d1bfad5259350b5b55d024737271bc2e72f52df"
             },
             "require": {
                 "ext-ctype": "*",
