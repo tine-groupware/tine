@@ -11,6 +11,7 @@ import waitFor from "util/waitFor.es6"
 import asString from "../../ux/asString"
 import * as markdown from 'util/markdown'
 import { takeOriginalChanges } from './denormalization'
+import { getUnsavedChanges } from './unsavedChanges'
 
 
 Ext.ns('Tine.widgets.dialog');
@@ -1400,15 +1401,27 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
         // object), although the user hasn't changed anything yet: then the dialog would ask "Leave site?" on cancel
         if (this.checkUnsavedChanges && this.window.confirmLeavSite && this.record && !this.loadCommitPending) {
             this.checkStates();
-            if (keys(this.record.getChanges()).length) {
+            const unsavedChanges = this.getUnsavedChanges();
+            if (keys(unsavedChanges).length) {
                 console.warn('this changes would be lost:');
-                console.warn(this.record.getChanges());
+                console.warn(unsavedChanges);
                 // ext windows only ask to leave if vetoed due to unsaved changes
                 this.window.hasUnsavedChanges = true;
                 return false;
             }
         }
         this.purgeListeners();
+    },
+
+    /**
+     * the changes of the record the user would lose when closing the dialog
+     * NOTE: the form gives values in another representation than the record may have (e.g. '' for null, the id for
+     *       the data of a record) - these are no changes of the user, the dialog must not ask "Leave site?" for them
+     *
+     * @return {Object} fieldName => new value
+     */
+    getUnsavedChanges: function() {
+        return getUnsavedChanges(this.record.getChanges(), this.record.modified);
     },
     /**
      * @private

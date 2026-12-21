@@ -16,6 +16,18 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         // @TODO add filter for product_id
         
         this.getForm().findField('product_id').on('select', this.onProductSelect, this);
+
+        // NOTE: a new position gets the default unit with the first check of the states (setManualProductDefaults),
+        //       before the dialog commits the record after the load - set later, the unit was a change and the dialog
+        //       asked "Leave site?" on cancel without any change of the user. Only a new position waits for it, the
+        //       others load without delay.
+        this.on('load', (editDialog, record, ticketFn) => {
+            if (this.defaultUnit !== undefined || !this.isNewPosition(record)) return;
+            const ticket = ticketFn();
+            this.recordClass.getDefaultUnit().then((unit) => {
+                this.defaultUnit = unit;
+            }).finally(ticket);
+        });
     },
 
     /**
@@ -78,13 +90,24 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
     },
 
     /**
+     * a new (empty) position gets the defaults of a manual product position, not e.g. a set / bundle position without
+     * price
+     *
+     * @param {Tine.Sales.Model.DocumentPosition_Invoice} record
+     * @return {Boolean}
+     */
+    isNewPosition(record) {
+        return !record.get('title') && !record.get('product_id');
+    },
+
+    /**
      * a product position doesn't need a product (manual position, like in the quickadd): defaults for a new position
      * and when the type is changed to a product type
      */
     setManualProductDefaults() {
         const vatProcedure = this.documentEditDialog?.record?.get('vat_procedure');
-        this.record.setManualProductDefaults(vatProcedure, null, this.documentEditDialog?.record?.get('debitor_id')?.price_type);
-        ['quantity', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
+        this.record.setManualProductDefaults(vatProcedure, this.defaultUnit || null, this.documentEditDialog?.record?.get('debitor_id')?.price_type);
+        ['quantity', 'unit', 'unit_price_type', 'unit_price', 'position_discount_type', 'position_discount_sum', 'sales_tax_rate'].forEach((fieldName) => {
             this.getForm().findField(fieldName)?.setValue(this.record.get(fieldName));
         });
 
@@ -122,8 +145,7 @@ Tine.Sales.AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         // NOTE: the first check is the load: only a new (empty) position gets defaults, not e.g. a set / bundle
         //       position without price
         const isFirstCheck = this.lastCheckedIsProductType === undefined;
-        const isNewPosition = !this.record.get('title') && !this.record.get('product_id');
-        if (isProductType && (isFirstCheck ? isNewPosition : !this.lastCheckedIsProductType)) {
+        if (isProductType && (isFirstCheck ? this.isNewPosition(this.record) : !this.lastCheckedIsProductType)) {
             this.setManualProductDefaults();
         }
         this.lastCheckedIsProductType = isProductType;
