@@ -350,7 +350,11 @@ abstract class Tinebase_Frontend_Http_Abstract extends Tinebase_Frontend_Abstrac
 
     /**
      * download (fpassthru) file node
-     * 
+     *
+     * Every HTTP download of a node passes here (Filemanager by path or id, record attachments, download links): the
+     * virus scan of the downloaded revision is checked here (Tinebase_Model_Tree_Node::getDownloadBlocker()) - 404 for
+     * a node hidden by the scan, 403 for a pending scan or a quarantined file.
+     *
      * @param Tinebase_Model_Tree_Node $node
      * @param string $filesystemPath
      * @param int|null $revision
@@ -358,6 +362,8 @@ abstract class Tinebase_Frontend_Http_Abstract extends Tinebase_Frontend_Abstrac
      */
     protected function _downloadFileNode(Tinebase_Model_Tree_Node $node, $filesystemPath, $revision = null, $ignoreAcl = false, $disposition = 'attachment')
     {
+        $this->_assertNotBlockedByAvScan($node, $revision);
+
         // the disposition comes from the request: inline (read grant, sandboxed) only for exactly "inline" - the
         // header says the same, browsers would read e.g. "Inline" or a missing disposition as inline, too
         $disposition = 'inline' === $disposition ? 'inline' : 'attachment';
@@ -392,6 +398,35 @@ abstract class Tinebase_Frontend_Http_Abstract extends Tinebase_Frontend_Abstrac
             $streamContext = null;
         }
         $this->_passthrough($filesystemPath, streamContext: $streamContext);
+    }
+
+    /**
+     * refuses the download of a node blocked by the virus scan - the scan of the revision that is downloaded (an older
+     * revision may be quarantined, the current one not): a hidden node doesn't exist for the user (404), the content
+     * of a pending scan or of a quarantined file is refused (403)
+     *
+     * @param int|string|null $revision null: the revision of the node
+     */
+    protected function _assertNotBlockedByAvScan(Tinebase_Model_Tree_Node $node, $revision = null): void
+    {
+        $scannedNode = $node;
+        if (null !== $revision && $node->getId() && (int)$revision !== (int)$node->revision) {
+            try {
+                $scannedNode = Tinebase_FileSystem::getInstance()->get($node->getId(), false, (int)$revision);
+            } catch (Tinebase_Exception_NotFound) {
+                $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
+            }
+        }
+
+        switch ($scannedNode->getDownloadBlocker()) {
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_HIDDEN:
+                $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_NOT_FOUND);
+                break;
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_AV_SCAN_PENDING:
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_QUARANTINED:
+                $this->_handleFailure(Tinebase_Server_Abstract::HTTP_ERROR_CODE_FORBIDDEN);
+                break;
+        }
     }
 
     /**
