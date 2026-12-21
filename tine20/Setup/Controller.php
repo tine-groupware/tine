@@ -1833,8 +1833,8 @@ class Setup_Controller
         }
         
         // check requirements for initial install / add required apps to list
-        if (! $this->isInstalled('Tinebase')) {
-    
+        $initialInstall = ! $this->isInstalled('Tinebase');
+        if ($initialInstall) {
             $minimumRequirements = array('Addressbook', 'Tinebase', 'Admin');
             
             foreach ($minimumRequirements as $requiredApp) {
@@ -1894,6 +1894,7 @@ class Setup_Controller
         $indexingRaii = Tinebase_FileSystem::suspendIndexing();
 
         $count = 0;
+        $maintenanceModeRaii = null;
         foreach ($applications as $name => $xml) {
             if (! $xml) {
                 Setup_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' Could not install application ' . $name);
@@ -1904,6 +1905,9 @@ class Setup_Controller
                 } else {
                     $this->_installApplication($xml, $_options);
                     $count++;
+                    if ($initialInstall && Tinebase_Config::APP_NAME === $name) {
+                        $maintenanceModeRaii = $this->_setInstallMaintenanceMode();
+                    }
                 }
             }
         }
@@ -1915,9 +1919,46 @@ class Setup_Controller
         // create eventually missing foreign key constraints (cross application constraints...)
         Setup_SchemaTool::updateAllSchema();
 
+        // the install is done, the cron and the action queue worker may run again
+        unset($maintenanceModeRaii);
         unset($indexingRaii);
 
         return $count;
+    }
+
+    /**
+     * The initial install runs in maintenance mode "all": the cron (triggerAsyncEvents) and the action queue worker do
+     * nothing then. Otherwise a cron running alongside the install (e.g. crond of a container started with the install)
+     * would run the scheduler tasks the install has added so far - their first run is due at once - while the other
+     * apps are installed, e.g. with a deadlock with the inserts of the install.
+     *
+     * @return Tinebase_RAII switches the maintenance mode off again when it is destroyed
+     */
+    protected function _setInstallMaintenanceMode(): Tinebase_RAII
+    {
+        Setup_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+            . ' Maintenance mode "all" until the install is done: no scheduler tasks and no action queue jobs');
+        $this->_setMaintenanceModeForOtherProcesses(Tinebase_Config::MAINTENANCE_MODE_ALL);
+
+        return new Tinebase_RAII(function () {
+            Setup_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Install done, maintenance mode off');
+            $this->_setMaintenanceModeForOtherProcesses('');
+        });
+    }
+
+    /**
+     * The cache of the setup is off - so saving a config doesn't remove the configs of the shared cache, the other
+     * processes would keep reading the value they cached before. Also the config in memory of this process is kept
+     * (e.g. the file system config of installApplications() without previews and indexing).
+     */
+    protected function _setMaintenanceModeForOtherProcesses(string $mode): void
+    {
+        Tinebase_Core::setupCache();
+        try {
+            Tinebase_Config::getInstance()->{Tinebase_Config::MAINTENANCE_MODE} = $mode;
+        } finally {
+            Tinebase_Core::setupCache(false);
+        }
     }
 
     public function setMaintenanceMode($options)
