@@ -105,6 +105,16 @@ class Felamimail_Backend_ImapProxy
         return call_user_func_array(array($this->_backend, $_name), $_arguments);
     }
 
+    /**
+     * closes the connection - without the noop / relogin of __call(): closing a lost connection (e.g. closed by the
+     * server after its idle timeout) needs no new login, and its credentials may no longer be valid (e.g. a temporary
+     * master password)
+     */
+    public function close()
+    {
+        $this->_backend->close();
+    }
+
     public function __destruct()
     {
         $this->_backend->close();
