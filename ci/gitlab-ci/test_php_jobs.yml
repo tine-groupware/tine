@@ -58,12 +58,25 @@ php-unit-all-tests-source-parallel:
 # (docs/operators/System_Requirements.md, "Database versions") with the PHP versions of the branch.
 # This job: 2026.11 and later. 2025.11 has its own job below. The rules choose the job by the branch, so the jobs can be
 # the same on all branches - only the PHP versions of this job differ.
+# The database runs with the options of db_service_matrix (abstract_jobs.yml); the jobs below inherit the services.
 php-unit-all-tests-source-matrix:
   extends: .php-unit-all-tests-source
   variables:
     NODE_TOTAL: 1
     NODE_INDEX: 1
     ARG_EXCLUDE_GROUP: longrunning,needsbuild,nogitlabci,ServerTests
+    # MySQL 8 needs more memory than MariaDB: with the limit of the other php unit jobs, its container was killed during
+    # the install (MySQL server has gone away, no message of mysqld). Works only up to the
+    # service_memory_limit_overwrite_max_allowed of the runner - above it the job fails before it starts.
+    KUBERNETES_SERVICE_MEMORY_LIMIT: 2Gi
+  services:
+    - !reference [.lib-services, db_service_matrix]
+    - !reference [.lib-services, redis_service]
+    - !reference [.lib-services, mail_service]
+  before_script:
+    # the memory of the services (the database): the default of the php unit jobs and what this job asks for
+    - echo "service memory request / limit - php unit jobs ${ABSTRACT_JOBS_PHP_UNIT_KUBERNETES_SERVICE_MEMORY_REQUEST} / ${ABSTRACT_JOBS_PHP_UNIT_KUBERNETES_SERVICE_MEMORY_LIMIT}, this job ${KUBERNETES_SERVICE_MEMORY_REQUEST} / ${KUBERNETES_SERVICE_MEMORY_LIMIT}"
+    - !reference [.abstract_jobs.php_unit_cache, before_script]
   parallel:
     matrix:
       - DATABASE_IMAGE:
