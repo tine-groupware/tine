@@ -72,15 +72,19 @@ class Tinebase_Backend_Scheduler extends Tinebase_Backend_Sql
     }
 
     /**
+     * @param string[] $excludeIds ids of tasks not to return (e.g. tasks the current scheduler run skips)
      * @return Tinebase_Model_SchedulerTask|null
      */
-    public function getDueTask(): ?Tinebase_Model_SchedulerTask
+    public function getDueTask(array $excludeIds = []): ?Tinebase_Model_SchedulerTask
     {
         $select = $this->_getSelect()->where($this->_db->quoteIdentifier('next_run') . ' <= NOW() AND ' .
             $this->_db->quoteIdentifier('lock_id') . ' IS NULL AND ' .
             $this->_db->quoteIdentifier('active') . ' = 1')->order(new Zend_Db_Expr(
                 $this->_dbCommand->getRnd()
             ))->limit(1);
+        if (!empty($excludeIds)) {
+            $select->where($this->_db->quoteIdentifier('id') . ' NOT IN (?)', $excludeIds);
+        }
         $stmt = $this->_db->query($select);
         $queryResult = $stmt->fetch();
         $stmt->closeCursor();
