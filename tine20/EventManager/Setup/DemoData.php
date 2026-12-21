@@ -127,8 +127,7 @@ class EventManager_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
             $importer->importFile(__DIR__ . '/DemoData/files/costcenter.csv');
         }
 
-        EventManager_Config::getInstance()
-            ->set(EventManager_Config::JWT_SECRET, 'jwtSecretCreatedFromEventManagerDemoData');
+        // no JWT secret here: the installation has its own random one (a fixed one would be public)
 
         $location = $this->getLocation(
             'Familienferienstätte St. Ursula',
