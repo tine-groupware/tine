@@ -250,6 +250,47 @@ class Forms_Controller_EvaluationTest extends TestCase
         self::assertSame(3, $inChunks['responses']);
     }
 
+    /**
+     * the texts of a text question: with a limit the most frequent ones, the others in one row "other answers" - the
+     * evaluation of the client (json api) has the limit, the exports have all texts
+     */
+    public function testTextsWithALimit(): void
+    {
+        $form = $this->_createEvaluationForm();
+        $this->_createEvaluationResponses($form);
+        foreach (['Carl', 'Dora', 'Emil'] as $name) {
+            $this->_createResponse($form, [$this->_answer('name', $name)]);
+        }
+        $controller = Forms_Controller_Evaluation::getInstance();
+        $nameRows = fn(array $evaluation) => array_column($evaluation['items'], 'rows', 'item_id')[$this->_ids['name']];
+
+        // Anna twice (one with another case), Ben, Carl, Dora, Emil once
+        self::assertCount(5, $nameRows($controller->evaluate($form, 'en')), 'all texts');
+
+        $rows = $nameRows($controller->evaluate($form, 'en', textLimit: 2));
+        self::assertCount(3, $rows, print_r($rows, true));
+        self::assertSame(['anna', 2], [mb_strtolower($rows[0]['label']), $rows[0]['count']]);
+        self::assertSame(['Ben', 1], [$rows[1]['label'], $rows[1]['count']]);
+        self::assertTrue($rows[2]['other'] ?? false);
+        self::assertSame(3, $rows[2]['count'], 'Carl, Dora and Emil');
+        self::assertSame('Other answers (3 texts)', $rows[2]['label']);
+        self::assertEquals(50.0, $rows[2]['percent'], '3 of the 6 answers');
+
+        // one other text: singular
+        $rows = $nameRows($controller->evaluate($form, 'en', textLimit: 4));
+        self::assertSame('Other answers (1 text)', end($rows)['label']);
+        $rows = $nameRows($controller->evaluate($form, 'de', textLimit: 4));
+        self::assertSame('Weitere Antworten (1 Text)', end($rows)['label']);
+
+        // the json api: the most frequent texts
+        for ($i = 1; $i <= Forms_Controller_Evaluation::TEXT_LIMIT; $i++) {
+            $this->_createResponse($form, [$this->_answer('name', sprintf('Person %02d', $i))]);
+        }
+        $rows = $nameRows((new Forms_Frontend_Json())->getFormEvaluation($form->getId(), 'en'));
+        self::assertCount(Forms_Controller_Evaluation::TEXT_LIMIT + 1, $rows);
+        self::assertTrue(end($rows)['other'] ?? false);
+    }
+
     protected function _setChunkSize(int $size): void
     {
         $controller = Forms_Controller_Evaluation::getInstance();
