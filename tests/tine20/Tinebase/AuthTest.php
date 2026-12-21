@@ -266,8 +266,8 @@ class Tinebase_AuthTest extends TestCase
     {
         $credentials = TestServer::getInstance()->getTestCredentials();
         $secret = 'secret-' . Tinebase_Record_Abstract::generateUID(8);
+        // invoke() calls protected methods without setAccessible() since PHP 8.1 (deprecated in 8.5)
         $createSelect = new ReflectionMethod(Tinebase_Auth_Sql::class, '_authenticateCreateSelect');
-        $createSelect->setAccessible(true);
 
         foreach ([Tinebase_Auth::SQL, Tinebase_Auth::SQL_EMAIL, Tinebase_Auth::PIN] as $type) {
             $adapter = Tinebase_Auth_Factory::factory($type);
