@@ -272,6 +272,9 @@ msgstr "Responses"
 msgid "Answered"
 msgstr "Answered"
 
+msgid "Shown"
+msgstr "Shown"
+
 msgid "anonymous"
 msgstr "anonymous"
 
@@ -329,6 +332,12 @@ msgstr "{0} of {1} answered"
 
 msgid "several answers possible"
 msgstr "several answers possible"
+
+#, python-brace-format
+msgid "shown in {0} of {1} response"
+msgid_plural "shown in {0} of {1} responses"
+msgstr[0] "shown in {0} of {1} response"
+msgstr[1] "shown in {0} of {1} responses"
 
 #, python-brace-format
 msgid "Show all ({0})"

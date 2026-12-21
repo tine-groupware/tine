@@ -129,8 +129,9 @@ trait Forms_Export_AnswersTrait
     /**
      * @param array $evaluation of Forms_Controller_Evaluation::evaluate()
      * @return array<int, array<int, string|int|float>> the header first (question, answer, count, percent, value),
-     *  the number of responses, then per question the number of its answers and the rows of its evaluation - an
-     *  empty row before each question and each section (a section stays with its first question), easier to read
+     *  the number of responses, then per question the number of its answers (a single checkbox also the number of
+     *  responses that showed it) and the rows of its evaluation - an empty row before each question and each section
+     *  (a section stays with its first question), easier to read
      */
     protected function _getEvaluationRows(array $evaluation): array
     {
@@ -165,6 +166,16 @@ trait Forms_Export_AnswersTrait
                 $responseCount > 0 ? round($item['answered'] * 100 / $responseCount, 1) : 0.0,
                 '',
             ];
+            if (isset($item['shown'])) {
+                // a single checkbox: the responses that showed it - the base of the percent of its rows
+                $rows[] = [
+                    $item['label'],
+                    $this->_translate->_('Shown'),
+                    $item['shown'],
+                    $responseCount > 0 ? round($item['shown'] * 100 / $responseCount, 1) : 0.0,
+                    '',
+                ];
+            }
             foreach ($item['rows'] as $row) {
                 $rows[] = array_key_exists('count', $row)
                     ? [$item['label'], $row['label'], $row['count'], $row['percent'], '']

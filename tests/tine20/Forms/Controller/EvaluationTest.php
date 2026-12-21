@@ -106,6 +106,7 @@ class Forms_Controller_EvaluationTest extends TestCase
         $terms = $items[$this->_ids['terms']];
         self::assertSame(Forms_Controller_Evaluation::KIND_YES_NO, $terms['kind']);
         self::assertSame(2, $terms['answered']);
+        self::assertSame(3, $terms['shown']);
         self::assertSame([
             ['label' => 'Yes', 'count' => 2, 'percent' => 66.7],
             ['label' => 'No', 'count' => 1, 'percent' => 33.3],
@@ -115,6 +116,8 @@ class Forms_Controller_EvaluationTest extends TestCase
         $photos = $items[$this->_ids['photos']];
         self::assertSame(Forms_Controller_Evaluation::KIND_YES_NO, $photos['kind']);
         self::assertSame(2, $photos['answered']);
+        // the base of the percent are its answers - nothing "shown"
+        self::assertArrayNotHasKey('shown', $photos);
         self::assertSame([
             ['label' => 'Yes', 'count' => 1, 'percent' => 50.0],
             ['label' => 'No', 'count' => 1, 'percent' => 50.0],
@@ -220,11 +223,13 @@ class Forms_Controller_EvaluationTest extends TestCase
         self::assertSame(6, $evaluation['responses']);
         $items = array_column($evaluation['items'], null, 'item_id');
         // ticked in 1, not ticked in 2 (Ben's changed response and the new double room)
+        self::assertSame(3, $items[$this->_ids['newsletter']]['shown']);
         self::assertSame([
             ['label' => 'Yes', 'count' => 1, 'percent' => 33.3],
             ['label' => 'No', 'count' => 2, 'percent' => 66.7],
         ], $items[$this->_ids['newsletter']]['rows']);
         // the checkbox shown in all responses: as before
+        self::assertSame(6, $items[$this->_ids['terms']]['shown']);
         self::assertSame([2, 4], array_column($items[$this->_ids['terms']]['rows'], 'count'));
     }
 

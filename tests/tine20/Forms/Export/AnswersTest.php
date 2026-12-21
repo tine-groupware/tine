@@ -233,6 +233,37 @@ class Forms_Export_AnswersTest extends TestCase
     }
 
     /**
+     * a single checkbox: the responses that showed it below "Answered" - the base of the percent of its rows
+     */
+    public function testShownRowOfASingleCheckbox(): void
+    {
+        $this->_createFormWithResponses();
+        $export = $this->_getExport('forms_evaluation_csv', [$this->_form->getId()]);
+
+        $rows = $this->getProtectedMethod($export, '_getEvaluationRows')->invoke($export, [
+            'responses' => 4,
+            'items'     => [[
+                'kind'      => Forms_Controller_Evaluation::KIND_YES_NO,
+                'label'     => 'Newsletter',
+                'answered'  => 1,
+                'shown'     => 2,
+                'rows'      => [
+                    ['label' => 'Yes', 'count' => 1, 'percent' => 50.0],
+                    ['label' => 'No', 'count' => 1, 'percent' => 50.0],
+                ],
+            ]],
+        ]);
+
+        self::assertEquals([
+            ['', '', '', '', ''],
+            ['Newsletter', 'Answered', 1, 25.0, ''],
+            ['Newsletter', 'Shown', 2, 50.0, ''],
+            ['Newsletter', 'Yes', 1, 50.0, ''],
+            ['Newsletter', 'No', 1, 50.0, ''],
+        ], array_slice($rows, 2));
+    }
+
+    /**
      * header, the number of responses, then per question an empty row, the number of its answers and its rows
      */
     protected function _assertEvaluationRows(array $rows): void

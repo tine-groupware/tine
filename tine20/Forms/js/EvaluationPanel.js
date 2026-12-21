@@ -134,6 +134,14 @@ Tine.Forms.EvaluationPanel = Ext.extend(Ext.Panel, {
       if (item.type === 'multi_choice') {
         notes.push(translate('several answers possible'))
       }
+      if (item.shown !== undefined) {
+        // a single checkbox: the responses that showed it - the base of the percent of its rows
+        notes.push(String.format(
+          getApp().i18n.ngettext('shown in {0} of {1} response', 'shown in {0} of {1} responses', responses),
+          item.shown,
+          responses
+        ))
+      }
       html.push('<div class="forms-evaluation-answered">' + htmlEncode(notes.join(' · ')) + '</div>')
       html.push(this.getRowsHtml(item))
       html.push('</div>')
