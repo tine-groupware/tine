@@ -330,6 +330,11 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
         if (null === $appPwd) {
             return;
         }
+        // like the login (Tinebase_Controller::_checkUserStatus): only an enabled account - not a disabled, expired
+        // or blocked one
+        if (Tinebase_User::STATUS_ENABLED !== $user?->accountStatus) {
+            return;
+        }
         if ($isGetAuth && !$appPwd->{Tinebase_Model_AppPassword::FLD_ALLOW_GET}) {
             return;
         }

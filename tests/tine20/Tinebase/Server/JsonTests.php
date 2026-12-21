@@ -368,6 +368,62 @@ class Tinebase_Server_JsonTests extends TestCase
 
     /**
      * @group ServerTests
+     *
+     * an app password authenticates an enabled account only - like the login
+     */
+    public function testAppPwdApiCallAccountStatus(): void
+    {
+        $sclever = $this->_getPersona('sclever');
+        $pwd = join('', array_fill(0, Tinebase_Controller_AppPassword::PWD_LENGTH, 'c'));
+        $appPwd = Tinebase_Controller_AppPassword::getInstance()->create(new Tinebase_Model_AppPassword([
+            Tinebase_Model_AppPassword::FLD_ACCOUNT_ID => $sclever->getId(),
+            Tinebase_Model_AppPassword::FLD_AUTH_TOKEN => $pwd,
+            Tinebase_Model_AppPassword::FLD_VALID_UNTIL => Tinebase_DateTime::now()->addYear(10),
+            Tinebase_Model_AppPassword::FLD_CHANNELS => [
+                'Addressbook.searchContacts' => true,
+            ],
+        ]));
+        $authHeader = 'Authorization: Basic ' . base64_encode($sclever->accountLoginName . ':' . $pwd) . "\r\n";
+
+        $session = Tinebase_Session::getSessionNamespace();
+        try {
+            $session->currentAccount = null;
+            $session->{Tinebase_Model_AppPassword::class} = $appPwd;
+            Tinebase_Core::unsetUser();
+            $result = Tinebase_Helper::jsonDecode(
+                $this->_handleRequest('Addressbook.searchContacts', [[], []], false, $authHeader)
+            );
+            $this->assertArrayHasKey('results', $result['result']);
+
+            foreach ([
+                'disabled' => fn() => Tinebase_User::getInstance()->setStatus($sclever->getId(),
+                    Tinebase_User::STATUS_DISABLED),
+                'expired' => function () use ($sclever) {
+                    Tinebase_User::getInstance()->setStatus($sclever->getId(), Tinebase_User::STATUS_ENABLED);
+                    Tinebase_User::getInstance()->setExpiryDate($sclever->getId(),
+                        Tinebase_DateTime::now()->subDay(1));
+                },
+            ] as $case => $fn) {
+                $fn();
+                Tinebase_Core::unsetUser();
+                $session->currentAccount = null;
+                $session->{Tinebase_Model_AppPassword::class} = null;
+                $result = Tinebase_Helper::jsonDecode(
+                    $this->_handleRequest('Addressbook.searchContacts', [[], []], true, $authHeader, true)
+                );
+                $this->assertSame(401, $result['error']['data']['code'] ?? null, $case . ': ' . print_r($result, true));
+            }
+        } finally {
+            Tinebase_User::getInstance()->setStatus($sclever->getId(), Tinebase_User::STATUS_ENABLED);
+            Tinebase_User::getInstance()->setExpiryDate($sclever->getId(), null);
+            $session->{Tinebase_Model_AppPassword::class} = null;
+            $session->currentAccount = $this->_originalTestUser;
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+    }
+
+    /**
+     * @group ServerTests
      */
     public function testAppPwdApiCall1()
     {
