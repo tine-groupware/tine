@@ -1222,6 +1222,196 @@ ZUBtZXRhd2F5cy5kZT4gc2NocmllYjoKCg==&#13;
      * @param string $_deviceType
      * @return Syncroton_Model_Device
      */
+    /**
+     * a 16.0 device: the controller and the drafts folder of the test account
+     *
+     * @return array [Felamimail_Frontend_ActiveSync, Felamimail_Model_Folder]
+     */
+    protected function _getDraftsController(string $acsVersion = '16.0'): array
+    {
+        $device = $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE);
+        $device->acsversion = $acsVersion;
+
+        return [
+            $this->_getController($device),
+            Felamimail_Controller_Account::getInstance()->getSystemFolder(
+                $this->_emailTestClass->getAccount(),
+                Felamimail_Model_Folder::FOLDER_DRAFTS
+            ),
+        ];
+    }
+
+    /**
+     * the ApplicationData of a Sync Add / Change of a draft
+     */
+    protected function _getDraft(string $applicationData): Syncroton_Model_Email
+    {
+        return new Syncroton_Model_Email(new SimpleXMLElement('<ApplicationData xmlns="uri:AirSync"'
+            . ' xmlns:Email="uri:Email" xmlns:Email2="uri:Email2" xmlns:AirSyncBase="uri:AirSyncBase">'
+            . $applicationData . '</ApplicationData>'));
+    }
+
+    protected function _getDraftAttachmentAdd(string $clientId, string $content, string $name): string
+    {
+        return '<AirSyncBase:Add><AirSyncBase:ClientId>' . $clientId . '</AirSyncBase:ClientId>'
+            . '<AirSyncBase:Content>' . $content . '</AirSyncBase:Content>'
+            . '<AirSyncBase:DisplayName>' . $name . '</AirSyncBase:DisplayName>'
+            . '<AirSyncBase:Method>1</AirSyncBase:Method>'
+            . '<AirSyncBase:ContentType>text/plain</AirSyncBase:ContentType></AirSyncBase:Add>';
+    }
+
+    /**
+     * 16.0 drafts ([MS-ASEMAIL] 3.1.5.4): the client adds a draft with an attachment, changes it (a new message
+     * replaces the old one) and sends it
+     */
+    public function testDraftAddChangeSend()
+    {
+        [$controller, $draftsFolder] = $this->_getDraftsController();
+        $token = Tinebase_Record_Abstract::generateUID(8);
+        $subject = 'ActiveSync draft ' . $token;
+        $email = $this->_emailTestClass->getEmailAddress();
+
+        $serverId = $controller->createEntry($draftsFolder->getId(), $this->_getDraft(
+            '<Email:To>"Test User" &lt;' . $email . '&gt;</Email:To>'
+            . '<Email2:Bcc>bcc@example.org</Email2:Bcc>'
+            . '<Email:Subject>' . $subject . '</Email:Subject>'
+            . '<AirSyncBase:Body><AirSyncBase:Type>1</AirSyncBase:Type>'
+            . '<AirSyncBase:Data>the text of the draft</AirSyncBase:Data></AirSyncBase:Body>'
+            . '<AirSyncBase:Attachments>' . $this->_getDraftAttachmentAdd('att-1', 'first attachment', 'first.txt')
+            . '</AirSyncBase:Attachments>'
+        ));
+
+        $draft = Felamimail_Controller_Message::getInstance()->get($serverId);
+        $this->assertSame($draftsFolder->getId(), $draft->folder_id);
+        $this->assertSame($subject, $draft->subject);
+        $this->assertContains(Zend_Mail_Storage::FLAG_DRAFT, $draft->flags);
+        $this->assertStringContainsString('bcc@example.org', implode(',', (array) $draft->bcc));
+
+        // the response to the add: the FileReference of the attachment
+        $response = $controller->getAddResponseData($draftsFolder->getId(), $serverId);
+        $this->assertSame('att-1', $response->attachments[0]->clientId);
+        $fileReference = $response->attachments[0]->fileReference;
+        $this->assertSame(
+            'first attachment',
+            stream_get_contents($controller->getFileReference($fileReference)->data)
+        );
+
+        // to the client: IsDraft and Bcc
+        $syncrotonEmail = $controller->toSyncrotonModel($draft, [
+            'mimeSupport'     => Syncroton_Command_Sync::MIMESUPPORT_DONT_SEND_MIME,
+            'bodyPreferences' => [Syncroton_Command_Sync::BODY_TYPE_PLAIN_TEXT => ['type' => 1]],
+        ]);
+        $this->assertSame(1, $syncrotonEmail->isDraft);
+        $this->assertStringContainsString('bcc@example.org', $syncrotonEmail->bcc);
+
+        // change: new subject, the attachment replaced - a new message replaces the old one
+        $controller->updateEntry($draftsFolder->getId(), $serverId, $this->_getDraft(
+            '<Email:Subject>' . $subject . ' changed</Email:Subject>'
+            . '<AirSyncBase:Attachments><AirSyncBase:Delete><AirSyncBase:FileReference>' . $fileReference
+            . '</AirSyncBase:FileReference></AirSyncBase:Delete>'
+            . $this->_getDraftAttachmentAdd('att-2', 'second attachment', 'second.txt')
+            . '</AirSyncBase:Attachments>'
+        ));
+
+        $response = $controller->getChangeResponseData($draftsFolder->getId(), $serverId);
+        $this->assertSame('att-2', $response->attachments[0]->clientId);
+        [$newServerId] = explode(
+            ActiveSync_Frontend_Abstract::LONGID_DELIMITER,
+            $response->attachments[0]->fileReference
+        );
+        $this->assertNotSame($serverId, $newServerId);
+        $this->_assertMessageRemoved($serverId);
+
+        $newDraft = Felamimail_Controller_Message::getInstance()->get($newServerId);
+        $this->assertSame($subject . ' changed', $newDraft->subject);
+        $this->assertStringContainsString('bcc@example.org', implode(',', (array) $newDraft->bcc), 'kept');
+        $this->assertStringContainsString('the text of the draft', Felamimail_Controller_Message::getInstance()
+            ->getMessageBody($newDraft, null, Zend_Mime::TYPE_TEXT), 'kept');
+        $attachments = Felamimail_Controller_Message::getInstance()->getAttachments($newDraft);
+        $this->assertSame(['second.txt'], array_values(array_map(
+            fn($attachment) => $attachment['filename'],
+            $attachments
+        )));
+
+        // send: the draft is gone, the message arrives
+        $controller->updateEntry($draftsFolder->getId(), $newServerId, $this->_getDraft('<Email2:Send/>'));
+        $this->_assertMessageRemoved($newServerId);
+
+        // (the search value can't have spaces)
+        $message = $this->_emailTestClass->searchAndCacheMessage(
+            $token,
+            $this->_emailTestClass->getFolder('INBOX'),
+            true,
+            'Subject'
+        );
+        $this->assertSame($subject . ' changed', $message->subject);
+        $this->_createdMessages->addRecord($message);
+        $attachments = Felamimail_Controller_Message::getInstance()->getAttachments($message);
+        $this->assertSame(['second.txt'], array_values(array_map(
+            fn($attachment) => $attachment['filename'],
+            $attachments
+        )));
+    }
+
+    protected function _assertMessageRemoved(string $messageId): void
+    {
+        try {
+            Felamimail_Controller_Message::getInstance()->get($messageId);
+            $this->fail('message ' . $messageId . ' should be removed');
+        } catch (Tinebase_Exception_NotFound) {
+            // removed
+        }
+    }
+
+    /**
+     * 16.0: a draft with a MIME body is the complete message
+     */
+    public function testDraftMime()
+    {
+        [$controller, $draftsFolder] = $this->_getDraftsController();
+        $subject = 'ActiveSync MIME draft ' . Tinebase_Record_Abstract::generateUID(8);
+        $mime = "To: " . $this->_emailTestClass->getEmailAddress() . "\r\nSubject: " . $subject
+            . "\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nthe MIME draft\r\n";
+
+        $serverId = $controller->createEntry($draftsFolder->getId(), $this->_getDraft(
+            '<AirSyncBase:Body><AirSyncBase:Type>4</AirSyncBase:Type><AirSyncBase:Data>'
+            . htmlspecialchars($mime) . '</AirSyncBase:Data></AirSyncBase:Body>'
+        ));
+
+        $draft = Felamimail_Controller_Message::getInstance()->get($serverId);
+        $this->_createdMessages->addRecord($draft);
+        $this->assertSame($draftsFolder->getId(), $draft->folder_id);
+        $this->assertSame($subject, $draft->subject);
+        $this->assertContains(Zend_Mail_Storage::FLAG_DRAFT, $draft->flags);
+        $this->assertNull($controller->getAddResponseData($draftsFolder->getId(), $serverId));
+    }
+
+    /**
+     * only drafts can be added - and only with 16.0 and later ([MS-ASCMD] 2.2.3.7.2: Status 6)
+     */
+    public function testAddOnlyDrafts()
+    {
+        [$controller, $draftsFolder] = $this->_getDraftsController();
+        $draft = $this->_getDraft('<Email:Subject>no draft</Email:Subject>');
+
+        foreach (
+            [
+            'not in the drafts folder' => $this->_emailTestClass->getFolder('INBOX')->getId(),
+            'protocol version 14.1'   => $draftsFolder->getId(),
+            ] as $case => $folderId
+        ) {
+            if ($case === 'protocol version 14.1') {
+                $this->_getDraftsController('14.1');
+            }
+            try {
+                $controller->createEntry($folderId, $draft);
+                $this->fail($case . ': no exception');
+            } catch (Syncroton_Exception_Status_Sync $sess) {
+                $this->assertSame(Syncroton_Exception_Status_Sync::INVALID_ITEM, $sess->getCode(), $case);
+            }
+        }
+    }
+
     protected function _getDevice($_deviceType): Syncroton_Model_Device
     {
         if (isset($this->objects['devices'][$_deviceType])) {

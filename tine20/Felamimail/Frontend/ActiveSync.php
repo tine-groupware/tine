@@ -15,7 +15,11 @@
  * @package     Felamimail
  * @subpackage  Frontend
  */
-class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implements Syncroton_Data_IDataEmail, Syncroton_Data_IDataSearch
+class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implements
+    Syncroton_Data_IDataEmail,
+    Syncroton_Data_IDataSearch,
+    Syncroton_Data_IDataAddResponse,
+    Syncroton_Data_IDataChangeResponse
 {
     protected $_mapping = array(
         'body'              => 'body',
@@ -102,6 +106,23 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
      * @var string
      */
     protected $_fakePrefix = 'fake-';
+
+    /**
+     * 16.0: the attachments the client added to its drafts in this request, for the responses to its Sync Add /
+     * Change: serverId of the add / change => [clientId => fileReference]
+     *
+     * @var array<string, array<string, string>>
+     */
+    protected $_addedDraftAttachments = [];
+
+    /**
+     * the elements of a Sync Add / Change of a draft (16.0, [MS-ASEMAIL] 3.1.5.4) - a change of other emails has
+     * read / flag only
+     *
+     * @var string[]
+     */
+    protected $_draftProperties = ['to', 'cc', 'bcc', 'subject', 'body', 'attachmentsAdd', 'attachmentsDelete',
+        'send'];
     
     /**
      * (non-PHPdoc)
@@ -479,6 +500,13 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
         
         // read flag
         $syncrotonEmail->read = in_array(Zend_Mail_Storage::FLAG_SEEN, $entry->flags) ? 1 : 0;
+
+        // 16.0: drafts ([MS-ASEMAIL] 2.2.2.42, 2.2.2.9) - the model leaves them out for older protocol versions
+        $isDraft = in_array(Zend_Mail_Storage::FLAG_DRAFT, $entry->flags);
+        $syncrotonEmail->isDraft = $isDraft ? 1 : 0;
+        if ($isDraft && ! $this->_isEmptyValue($entry->bcc)) {
+            $syncrotonEmail->bcc = implode(', ', $entry->bcc);
+        }
         
         if (in_array(Zend_Mail_Storage::FLAG_ANSWERED, $entry->flags)) {
             $syncrotonEmail->lastVerbExecuted = Syncroton_Model_Email::LASTVERB_REPLYTOSENDER;
@@ -856,6 +884,16 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
                 __METHOD__ . '::' . __LINE__ . ' ' . $tenf);
             throw new Syncroton_Exception_NotFound($tenf->getMessage());
         }
+
+        if ($this->_isDraftChange($entry)) {
+            $folder = $this->_getDraftsFolder($folderId);
+            if ($message->folder_id !== $folder->getId()) {
+                throw new Syncroton_Exception_NotFound('draft ' . $serverId . ' is not in folder ' . $folderId);
+            }
+            [, $this->_addedDraftAttachments[$serverId]] = $this->_saveOrSendDraft($folder, $entry, $message);
+
+            return $message;
+        }
         
         if(isset($entry->read)) {
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(
@@ -883,6 +921,367 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
         return $this->_contentController->update($message);
     }
     
+    /**
+     * 16.0: a draft of the client in the drafts folder - saved there, or sent (email2:Send). Other emails can't be
+     * added ([MS-ASCMD] 2.2.3.7.2: Status 6).
+     *
+     * @param string $folderId
+     * @param Syncroton_Model_IEntry $entry
+     * @return string the serverId of the draft
+     * @throws Syncroton_Exception_Status_Sync
+     */
+    public function createEntry($folderId, Syncroton_Model_IEntry $entry)
+    {
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . " CollectionId: $folderId");
+        }
+
+        $folder = $this->_getDraftsFolder($folderId);
+        [$serverId, $fileReferences] = $this->_saveOrSendDraft($folder, $entry);
+        $this->_addedDraftAttachments[$serverId] = $fileReferences;
+
+        return $serverId;
+    }
+
+    /**
+     * 16.0: the FileReferences of the attachments the client added to its new draft
+     *
+     * @param string $folderId
+     * @param string $serverId
+     * @return Syncroton_Model_Email|null
+     */
+    public function getAddResponseData($folderId, $serverId)
+    {
+        return $this->_getDraftResponseData($serverId);
+    }
+
+    /**
+     * 16.0: the FileReferences of the attachments the client added to its draft
+     *
+     * @param string $folderId
+     * @param string $serverId
+     * @return Syncroton_Model_Email|null
+     */
+    public function getChangeResponseData($folderId, $serverId)
+    {
+        return $this->_getDraftResponseData($serverId);
+    }
+
+    /**
+     * the ClientIds of the attachments the client added with their FileReferences ([MS-ASAIRS] 2.2.2.7)
+     *
+     * @param string $serverId
+     * @return Syncroton_Model_Email|null
+     */
+    protected function _getDraftResponseData($serverId)
+    {
+        if (empty($this->_addedDraftAttachments[$serverId])) {
+            return null;
+        }
+
+        $attachments = [];
+        foreach ($this->_addedDraftAttachments[$serverId] as $clientId => $fileReference) {
+            $attachments[] = new Syncroton_Model_EmailAttachment([
+                'clientId'      => (string) $clientId,
+                'fileReference' => $fileReference,
+            ]);
+        }
+
+        return new Syncroton_Model_Email(['attachments' => $attachments]);
+    }
+
+    /**
+     * does the client change the draft itself, not only its read / flag state?
+     *
+     * @param Syncroton_Model_IEntry $entry
+     * @return bool
+     */
+    protected function _isDraftChange(Syncroton_Model_IEntry $entry)
+    {
+        foreach ($this->_draftProperties as $property) {
+            if (isset($entry->$property)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * the folder of a Sync Add / Change of a draft: the drafts folder, 16.0 and later ([MS-ASEMAIL] 3.1.5.4)
+     *
+     * @param string $folderId
+     * @return Felamimail_Model_Folder
+     * @throws Syncroton_Exception_Status_Sync INVALID_ITEM: no drafts folder or an older protocol version
+     * @throws Syncroton_Exception_NotFound
+     */
+    protected function _getDraftsFolder($folderId)
+    {
+        if (version_compare($this->_device->acsversion, '16.0', '<')) {
+            throw new Syncroton_Exception_Status_Sync(
+                'drafts need protocol version 16.0',
+                Syncroton_Exception_Status_Sync::INVALID_ITEM
+            );
+        }
+
+        try {
+            $folder = Felamimail_Controller_Folder::getInstance()->get($folderId);
+        } catch (Tinebase_Exception_NotFound $tenf) {
+            throw new Syncroton_Exception_NotFound($tenf->getMessage());
+        }
+
+        if ($this->_getFolderType($folder) !== Syncroton_Command_FolderSync::FOLDERTYPE_DRAFTS) {
+            throw new Syncroton_Exception_Status_Sync(
+                'only drafts can be added or changed',
+                Syncroton_Exception_Status_Sync::INVALID_ITEM
+            );
+        }
+
+        return $folder;
+    }
+
+    /**
+     * saves a draft of the client in the drafts folder, or sends it (Send). IMAP can't change a message: a changed
+     * draft is a new message with a new serverId, the old one is removed - the next Sync deletes it on the client and
+     * adds the new one.
+     *
+     * @param Felamimail_Model_Folder $folder
+     * @param Syncroton_Model_Email $entry
+     * @param Felamimail_Model_Message|null $oldDraft  the draft the client changes
+     * @return array [serverId of the new draft, [clientId => fileReference] of the attachments the client added]
+     */
+    protected function _saveOrSendDraft(
+        Felamimail_Model_Folder $folder,
+        Syncroton_Model_Email $entry,
+        ?Felamimail_Model_Message $oldDraft = null
+    ) {
+        $send = isset($entry->send);
+        $fileReferences = [];
+
+        if (
+            $entry->body instanceof Syncroton_Model_EmailBody
+            && (int) $entry->body->type === Syncroton_Command_Sync::BODY_TYPE_MIME
+        ) {
+            // the complete message, with its attachments ([MS-ASEMAIL] 3.1.5.4)
+            $serverId = $send
+                ? $this->_sendMimeDraft($folder, (string) $entry->body->data)
+                : $this->_getCachedMessage($folder, $this->_appendDraft($folder, (string) $entry->body->data))->getId();
+        } else {
+            [$message, $clientIds] = $this->_getDraftMessage($folder, $entry, $oldDraft);
+
+            if ($send) {
+                Felamimail_Controller_Message_Send::getInstance()->sendMessage($message);
+                // no draft left: the next Sync deletes it on the client
+                $serverId = Tinebase_Record_Abstract::generateUID();
+            } else {
+                $draft = Felamimail_Controller_Message_Send::getInstance()->saveMessageInFolder(
+                    $folder,
+                    $message,
+                    [Zend_Mail_Storage::FLAG_SEEN]
+                );
+                $newDraft = $this->_getCachedMessage($folder, $draft->messageuid);
+                $serverId = $newDraft->getId();
+                $fileReferences = $this->_getFileReferencesOfNewAttachments($newDraft, $clientIds);
+            }
+        }
+
+        if ($oldDraft) {
+            Felamimail_Controller_Message_Flags::getInstance()->addFlags($oldDraft, [Zend_Mail_Storage::FLAG_DELETED]);
+        }
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ($send ? ' Sent' : ' Saved')
+                . ' draft ' . $serverId . ($oldDraft ? ' (replaces ' . $oldDraft->getId() . ')' : ''));
+        }
+
+        return [$serverId, $fileReferences];
+    }
+
+    /**
+     * the message of a draft of the client - a change keeps the elements and attachments of the old draft the client
+     * doesn't change / remove
+     *
+     * @param Felamimail_Model_Folder $folder
+     * @param Syncroton_Model_Email $entry
+     * @param Felamimail_Model_Message|null $oldDraft
+     * @return array [Felamimail_Model_Message, ClientIds of the attachments the client added]
+     */
+    protected function _getDraftMessage(
+        Felamimail_Model_Folder $folder,
+        Syncroton_Model_Email $entry,
+        ?Felamimail_Model_Message $oldDraft = null
+    ) {
+        $data = [
+            'account_id'   => $folder->account_id,
+            'to'           => [],
+            'cc'           => [],
+            'bcc'          => [],
+            'subject'      => '',
+            'body'         => '',
+            'content_type' => Zend_Mime::TYPE_HTML,
+            'attachments'  => [],
+        ];
+
+        if ($oldDraft) {
+            foreach (['to', 'cc', 'bcc'] as $field) {
+                $data[$field] = (array) $oldDraft->$field;
+            }
+            $data['subject'] = (string) $oldDraft->subject;
+            if (! isset($entry->body)) {
+                $data['body'] = (string) $this->_contentController->getMessageBody(
+                    $oldDraft,
+                    null,
+                    Zend_Mime::TYPE_HTML
+                );
+            }
+
+            $deleted = (array) ($entry->attachmentsDelete ?? []);
+            foreach ($this->_contentController->getAttachments($oldDraft) as $attachment) {
+                $fileReference = $oldDraft->getId() . ActiveSync_Frontend_Abstract::LONGID_DELIMITER
+                    . $attachment['partId'];
+                if (in_array($fileReference, $deleted, true)) {
+                    continue;
+                }
+                // the part of the old draft
+                $data['attachments'][] = [
+                    'id'   => $oldDraft->getId() . '_' . $attachment['partId'],
+                    'name' => $attachment['filename'],
+                    'type' => $attachment['content-type'],
+                    'size' => $attachment['size'],
+                ];
+            }
+        }
+
+        foreach (['to', 'cc', 'bcc'] as $field) {
+            if (isset($entry->$field)) {
+                $data[$field] = [];
+                foreach (Felamimail_Message::convertAddresses((string) $entry->$field) as $address) {
+                    $data[$field][] = ['email' => $address['email'], 'n_fileas' => (string) $address['name']];
+                }
+            }
+        }
+        if (isset($entry->subject)) {
+            $data['subject'] = (string) $entry->subject;
+        }
+        if ($entry->body instanceof Syncroton_Model_EmailBody) {
+            $data['body'] = (string) $entry->body->data;
+            $data['content_type'] = (int) $entry->body->type === Syncroton_Command_Sync::BODY_TYPE_PLAIN_TEXT
+                ? Zend_Mime::TYPE_TEXT
+                : Zend_Mime::TYPE_HTML;
+        }
+
+        $clientIds = [];
+        foreach ((array) ($entry->attachmentsAdd ?? []) as $add) {
+            $content = (string) $add->content;
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, $content);
+            rewind($stream);
+            $data['attachments'][] = [
+                'stream'       => $stream,
+                'content-type' => $add->contentType ?: 'application/octet-stream',
+                'filename'     => (string) $add->displayName,
+                'size'         => strlen($content),
+            ];
+            $clientIds[] = (string) $add->clientId;
+        }
+
+        return [new Felamimail_Model_Message($data), $clientIds];
+    }
+
+    /**
+     * the FileReferences of the attachments the client added: the last attachments of the new draft
+     *
+     * @param Felamimail_Model_Message $draft
+     * @param string[] $clientIds
+     * @return array<string, string> clientId => fileReference
+     */
+    protected function _getFileReferencesOfNewAttachments(Felamimail_Model_Message $draft, array $clientIds)
+    {
+        if (empty($clientIds)) {
+            return [];
+        }
+
+        $attachments = array_values($this->_contentController->getAttachments($draft));
+        $added = array_slice($attachments, - count($clientIds));
+        $fileReferences = [];
+        foreach ($clientIds as $index => $clientId) {
+            if (isset($added[$index]['partId'])) {
+                $fileReferences[$clientId] = $draft->getId() . ActiveSync_Frontend_Abstract::LONGID_DELIMITER
+                    . $added[$index]['partId'];
+            }
+        }
+
+        return $fileReferences;
+    }
+
+    /**
+     * appends a draft (MIME) to the drafts folder
+     *
+     * @param Felamimail_Model_Folder $folder
+     * @param string $mime
+     * @return int the uid of the new message
+     */
+    protected function _appendDraft(Felamimail_Model_Folder $folder, $mime)
+    {
+        return Felamimail_Backend_ImapFactory::factory($folder->account_id)->appendMessage(
+            $mime,
+            Felamimail_Model_Folder::encodeFolderName($folder->globalname),
+            [Zend_Mail_Storage::FLAG_SEEN, Zend_Mail_Storage::FLAG_DRAFT]
+        );
+    }
+
+    /**
+     * sends a draft (MIME) like the SendMail command - with a copy in the sent folder
+     *
+     * @param Felamimail_Model_Folder $folder
+     * @param string $mime
+     * @return string a serverId of the sent draft (there is no draft left)
+     */
+    protected function _sendMimeDraft(Felamimail_Model_Folder $folder, $mime)
+    {
+        $account = Felamimail_Controller_Account::getInstance()->get($folder->account_id);
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, $mime);
+        rewind($stream);
+
+        $mail = Tinebase_Mail::createFromZMM(
+            new Zend_Mail_Message(['file' => $stream]),
+            null,
+            $account->signature,
+            $account->signature_position
+        );
+        Felamimail_Controller_Message_Send::getInstance()->sendZendMail($account, $mail, true);
+
+        return Tinebase_Record_Abstract::generateUID();
+    }
+
+    /**
+     * the new message of a folder from the cache
+     *
+     * @param Felamimail_Model_Folder $folder
+     * @param int|string|null $uid
+     * @return Felamimail_Model_Message
+     * @throws Syncroton_Exception
+     */
+    protected function _getCachedMessage(Felamimail_Model_Folder $folder, $uid)
+    {
+        if (empty($uid)) {
+            throw new Syncroton_Exception('the IMAP server returned no uid for the new message');
+        }
+
+        Felamimail_Controller_Cache_Message::getInstance()->updateCache($folder);
+        $message = $this->_contentController->search(new Felamimail_Model_MessageFilter([
+            ['field' => 'folder_id',  'operator' => 'equals', 'value' => $folder->getId()],
+            ['field' => 'messageuid', 'operator' => 'equals', 'value' => $uid],
+        ]))->getFirstRecord();
+
+        if (! $message) {
+            throw new Syncroton_Exception('message ' . $uid . ' is not in the cache of folder ' . $folder->getId());
+        }
+
+        return $message;
+    }
+
     /**
      * (non-PHPdoc)
      * @see Syncroton_Data_IData::updateFolder()
