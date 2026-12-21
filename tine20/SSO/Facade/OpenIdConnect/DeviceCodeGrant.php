@@ -56,7 +56,7 @@ class SSO_Facade_OpenIdConnect_DeviceCodeGrant extends SSO_Facade_OpenIdConnect_
         $requestParameters = (array)$request->getParsedBody();
 
         try {
-            $deviceCode = SSO_Controller_OAuthDeviceCode::getInstance()->get($requestParameters['device_code']);
+            $deviceCode = SSO_Controller_OAuthDeviceCode::getInstance()->getWithoutRightCheck($requestParameters['device_code']);
             if ($deviceCode->{SSO_Model_OAuthDeviceCode::FLD_VALID_UNTIL}->isEarlier(Tinebase_DateTime::now())) {
                 throw new Tinebase_Exception_NotFound('');
             }

@@ -26,7 +26,7 @@ class SSO_Facade_OAuth2_AuthCodeRepository implements \League\OAuth2\Server\Repo
             SSO_Model_Token::FLD_TTL    => (new Tinebase_DateTime($authCodeEntity->getExpiryDateTime()))->setTimezone('UTC'),
         ]);
 
-        SSO_Controller_Token::getInstance()->create($token);
+        SSO_Controller_Token::getInstance()->createWithoutRightCheck($token);
     }
 
     protected function getFilterForToken($token): Tinebase_Model_Filter_FilterGroup
@@ -39,13 +39,13 @@ class SSO_Facade_OAuth2_AuthCodeRepository implements \League\OAuth2\Server\Repo
 
     public function revokeAuthCode($codeId)
     {
-        SSO_Controller_Token::getInstance()->deleteByFilter($this->getFilterForToken($codeId));
+        SSO_Controller_Token::getInstance()->deleteByFilterWithoutRightCheck($this->getFilterForToken($codeId));
     }
 
     public function isAuthCodeRevoked($codeId)
     {
         try {
-            if (null !== SSO_Controller_Token::getInstance()->search($this->getFilterForToken($codeId))
+            if (null !== SSO_Controller_Token::getInstance()->searchWithoutRightCheck($this->getFilterForToken($codeId))
                     ->getFirstRecord()) {
                 return false;
             }

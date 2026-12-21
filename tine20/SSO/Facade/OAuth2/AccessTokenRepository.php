@@ -44,7 +44,7 @@ class SSO_Facade_OAuth2_AccessTokenRepository implements \Idaas\OpenID\Repositor
             SSO_Model_Token::FLD_TTL    => (new Tinebase_DateTime($accessTokenEntity->getExpiryDateTime()))->setTimezone('UTC'),
         ]);
 
-        SSO_Controller_Token::getInstance()->create($token);
+        SSO_Controller_Token::getInstance()->createWithoutRightCheck($token);
     }
 
     protected function getFilterForToken($token): Tinebase_Model_Filter_FilterGroup
@@ -57,13 +57,13 @@ class SSO_Facade_OAuth2_AccessTokenRepository implements \Idaas\OpenID\Repositor
 
     public function revokeAccessToken($tokenId)
     {
-        SSO_Controller_Token::getInstance()->deleteByFilter($this->getFilterForToken($tokenId));
+        SSO_Controller_Token::getInstance()->deleteByFilterWithoutRightCheck($this->getFilterForToken($tokenId));
     }
 
     public function isAccessTokenRevoked($tokenId)
     {
         try {
-            if (null !== SSO_Controller_Token::getInstance()->search($this->getFilterForToken($tokenId))
+            if (null !== SSO_Controller_Token::getInstance()->searchWithoutRightCheck($this->getFilterForToken($tokenId))
                     ->getFirstRecord()) {
                 return false;
             }
@@ -81,14 +81,14 @@ class SSO_Facade_OAuth2_AccessTokenRepository implements \Idaas\OpenID\Repositor
         $ctrl = SSO_Controller_Token::getInstance();
 
         /** @var SSO_Model_Token $ssoToken */
-        $ssoToken = $ctrl->search($this->getFilterForToken($token->getIdentifier()))->getFirstRecord();
+        $ssoToken = $ctrl->searchWithoutRightCheck($this->getFilterForToken($token->getIdentifier()))->getFirstRecord();
         $ssoToken->xprops(SSO_Model_Token::FLD_DATA)['claims'] = $claims;
-        $ctrl->update($ssoToken);
+        $ctrl->updateWithoutRightCheck($ssoToken);
     }
 
     public function getAccessToken($tokenId)
     {
-        if (null === ($ssoToken = SSO_Controller_Token::getInstance()->search($this->getFilterForToken($tokenId))->getFirstRecord())) {
+        if (null === ($ssoToken = SSO_Controller_Token::getInstance()->searchWithoutRightCheck($this->getFilterForToken($tokenId))->getFirstRecord())) {
             throw new Tinebase_Exception_NotFound('not found');
         }
 

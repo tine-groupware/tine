@@ -326,7 +326,8 @@ class SSO_PublicAPITest extends TestCase
         $this->assertArrayHasKey('error', $body);
         $this->assertSame('authorization_pending', $body['error']);
 
-        Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets anonymous user
+        // publicToken sets anonymous user - a user without the right manage_sso approves the device
+        Tinebase_Core::setUser($this->_getPersona('sclever'));
         Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
             (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/sso/oauth2/device/user/' . $userCode, 'POST'))
                 ->withParsedBody([
@@ -448,6 +449,21 @@ class SSO_PublicAPITest extends TestCase
 
     public function testOAuthAutoAuth()
     {
+        $this->_testOAuthAutoAuth($this->_originalTestUser);
+    }
+
+    /**
+     * the SSO server reads the relying party and writes the token records on behalf of the user
+     */
+    public function testOAuthAutoAuthWithoutManageSsoRight(): void
+    {
+        $sclever = $this->_getPersona('sclever');
+        $this->assertFalse($sclever->hasRight(Admin_Config::APP_NAME, Admin_Acl_Rights::MANAGE_SSO));
+        $this->_testOAuthAutoAuth($sclever);
+    }
+
+    protected function _testOAuthAutoAuth(Tinebase_Model_FullUser $user): void
+    {
         $relyingParty = SSO_Controller_RelyingParty::getInstance()->create(new SSO_Model_RelyingParty([
             SSO_Model_RelyingParty::FLD_NAME => 'unittest',
             SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
@@ -477,6 +493,7 @@ class SSO_PublicAPITest extends TestCase
                 ])
         );
 
+        Tinebase_Core::setUser($user);
         $response = SSO_Controller::publicAuthorize();
         $this->assertSame(302, $response->getStatusCode());
         $header = $response->getHeader('Location');
@@ -511,7 +528,7 @@ class SSO_PublicAPITest extends TestCase
         $this->assertArrayHasKey('groups', $claims);
         $claimGroups = $claims['groups'];
         sort($claimGroups);
-        $groups = Tinebase_Group::getInstance()->getMultiple(Tinebase_Group::getInstance()->getGroupMemberships($this->_originalTestUser->getId()))->name;
+        $groups = Tinebase_Group::getInstance()->getMultiple(Tinebase_Group::getInstance()->getGroupMemberships($user->getId()))->name;
         sort($groups);
         $this->assertSame($groups, $claimGroups);
 
@@ -526,7 +543,7 @@ class SSO_PublicAPITest extends TestCase
         $stream = $response->getBody();
         $stream->rewind();
         $response = $stream->getContents();
-        $this->assertStringContainsString('"sub":"' . $this->_originalTestUser->getId() . '"', $response);
+        $this->assertStringContainsString('"sub":"' . $user->getId() . '"', $response);
         $this->assertStringContainsString('"groups":["', $response);
     }
 }
