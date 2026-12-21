@@ -47,6 +47,13 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
   preview: false,
 
   /**
+   * @cfg {String[]} allowedFileTypes the file extensions the owner of the form accepts for uploads (e.g. ['.pdf']) -
+   * the server checks them with its list (e.g. EventManager_Controller::checkFileType()); default: the config
+   * allowedFileTypes of Forms (forms of the app)
+   */
+  allowedFileTypes: null,
+
+  /**
    * @cfg {Function} getFileUrl (response, fileAnswer) => download url of a stored file of an answer, used if the file
    *  can't be opened in the preview of the Filemanager (no grant)
    */
@@ -104,7 +111,7 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
       disabled: false,
       showBookedPlaces: !this.preview,
       uploadFile: (file) => uploadTempFile(file),
-      acceptedFileTypes: getAllowedFileTypes().join(','),
+      acceptedFileTypes: (this.allowedFileTypes || getAllowedFileTypes()).join(','),
       downloadFile: (item) => this.openNode(item.config?.node_id, null),
       openFile: this.preview ? null : (fileAnswer) => this.openNode(fileAnswer.value_node_id, fileAnswer),
       priceFormatter: (price) => Ext.util.Format.money(price)
