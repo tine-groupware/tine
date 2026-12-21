@@ -140,7 +140,8 @@ Tine.Tinebase.widgets.form.PasswordTriggerField = Ext.extend(Ext.form.TextField,
             };
             
             this.setValue = (value) => {
-                this.value = value;
+                // NOTE: a password the server does not send (e.g. stored in the credential cache) is null
+                this.value = value ?? '';
                 this.afterIsRendered().then(() => {
                     this.setRawValue(this.locked ? this.hiddenPasswordChr.repeat(
                         this.record?.id ? 8 : this.value?.length) : this.value

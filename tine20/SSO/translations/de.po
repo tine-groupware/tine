@@ -309,3 +309,33 @@ msgstr "Single-Sign-On-Endpunkt von SAML2"
 
 msgid "SAML2 single logout endpoint"
 msgstr "Single-Logout-Endpunkt von SAML2"
+
+msgid "OAuth2 encryption key"
+msgstr "OAuth2-Verschlüsselungsschlüssel"
+
+msgid "Key that encrypts the OAuth2 authorization codes and refresh tokens"
+msgstr "Schlüssel, der die OAuth2-Autorisierungscodes und Refresh-Tokens verschlüsselt"
+
+msgid "Reveal Secret"
+msgstr "Geheimnis anzeigen"
+
+msgid "Reveal Secret?"
+msgstr "Geheimnis anzeigen?"
+
+msgid "You are about to reveal the secret. This action will be logged. Proceed?"
+msgstr "Sie sind im Begriff, das Geheimnis anzuzeigen. Diese Aktion wird protokolliert. Wollen Sie fortfahren?"
+
+msgid "Username claim"
+msgstr ""
+
+msgid "Not shown: leave it empty to keep it, enter a new one to change it. The context menu reveals it."
+msgstr "Wird nicht angezeigt: leer lassen, um es zu behalten, ein neues eingeben, um es zu ändern. Das Kontextmenü zeigt es an."
+
+msgid "Confidential"
+msgstr ""
+
+msgid "Secret will only be validated for confidential relying parties"
+msgstr ""
+
+msgid "Consumer Metadata URL: https://my.tine.url/sso/saml2/idpmetadata"
+msgstr ""

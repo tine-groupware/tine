@@ -6,7 +6,7 @@
  * @subpackage  Controller
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
  * @author      Paul Mehrer <p.mehrer@metaways.de>
- * @copyright   Copyright (c) 2021 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2021-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  *
  */
 
@@ -22,6 +22,7 @@ class SSO_Controller_RelyingParty extends Tinebase_Controller_Record_Abstract
 {
     /** @use Tinebase_Controller_SingletonTrait<SSO_Controller_RelyingParty> */
     use Tinebase_Controller_SingletonTrait;
+    use SSO_Controller_ManageSsoRightTrait;
 
     /**
      * the constructor
@@ -41,21 +42,30 @@ class SSO_Controller_RelyingParty extends Tinebase_Controller_Record_Abstract
         $this->_doContainerACLChecks = false;
     }
 
-    protected function _checkRight($_action)
+    /**
+     * reveal the secret of a relying party - needs the right manage_sso, every reveal is noted in the history of
+     * the relying party
+     */
+    public function revealSecret(string $id): ?string
     {
-        if (! $this->_doRightChecks) {
-            return;
+        $rp = $this->get($id);
+        $config = $rp->{SSO_Model_RelyingParty::FLD_CONFIG};
+        if (! $config instanceof SSO_Model_OAuthOIdRPConfig) {
+            throw new Tinebase_Exception_InvalidArgument('relying party has no secret');
         }
 
-        if (in_array($_action, ['create', 'update', 'delete']) &&
-                !Tinebase_Core::getUser()->hasRight(Admin_Config::APP_NAME, Admin_Acl_Rights::MANAGE_SSO)) {
-            throw new Tinebase_Exception_AccessDenied('You do not have the right manage sso');
-        }
-        parent::_checkRight($_action);
+        Tinebase_Notes::getInstance()->addSystemNote(
+            $rp,
+            Tinebase_Core::getUser(),
+            Tinebase_Model_Note::SYSTEM_NOTE_REVEAL_PASSWORD
+        );
+
+        return $config->getSecret();
     }
 
     protected function _inspectBeforeCreate(Tinebase_Record_Interface $_record)
     {
+        $this->_inspectSecret($_record, null);
         if ($_record->{SSO_Model_RelyingParty::FLD_CONFIG} instanceof SSO_RPConfigInterface) {
             $_record->{SSO_Model_RelyingParty::FLD_CONFIG}->beforeCreateUpdateHook();
         }
@@ -65,9 +75,34 @@ class SSO_Controller_RelyingParty extends Tinebase_Controller_Record_Abstract
     protected function _inspectBeforeUpdate($_record, $_oldRecord)
     {
         $_record->runConvertToRecord();
+        $this->_inspectSecret($_record, $_oldRecord);
         if ($_record->{SSO_Model_RelyingParty::FLD_CONFIG} instanceof SSO_RPConfigInterface) {
             $_record->{SSO_Model_RelyingParty::FLD_CONFIG}->beforeCreateUpdateHook();
         }
         parent::_inspectBeforeUpdate($_record, $_oldRecord);
+    }
+
+    /**
+     * the secret of an OAuth2 relying party is stored in the shared credential cache when the record is persisted
+     * (Tinebase_Model_Converter_Password). The reference to it comes from the stored record only, never from the
+     * client. An update without a secret keeps the secret.
+     */
+    protected function _inspectSecret(SSO_Model_RelyingParty $record, ?SSO_Model_RelyingParty $oldRecord): void
+    {
+        $config = $record->{SSO_Model_RelyingParty::FLD_CONFIG};
+        if (! $config instanceof SSO_Model_OAuthOIdRPConfig) {
+            return;
+        }
+
+        $oldConfig = $oldRecord?->{SSO_Model_RelyingParty::FLD_CONFIG};
+        $config->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID} = $oldConfig instanceof SSO_Model_OAuthOIdRPConfig ?
+            $oldConfig->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID} : null;
+
+        if (
+            ! $config->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET_CCID}
+            && '' === (string) $config->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET}
+        ) {
+            throw new Tinebase_Exception_Record_Validation('The secret of the relying party is required');
+        }
     }
 }

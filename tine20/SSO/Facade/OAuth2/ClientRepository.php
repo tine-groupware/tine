@@ -23,7 +23,7 @@ class SSO_Facade_OAuth2_ClientRepository implements ClientRepositoryInterface
      */
     public function getClientEntity($clientIdentifier): ?SSO_Facade_OAuth2_ClientEntity
     {
-        $rp = SSO_Controller_RelyingParty::getInstance()->search(
+        $rp = SSO_Controller_RelyingParty::getInstance()->searchWithoutRightCheck(
             Tinebase_Model_Filter_FilterGroup::getFilterForModel(SSO_Model_RelyingParty::class, [
                 ['field' => SSO_Model_RelyingParty::FLD_NAME, 'operator' => 'equals', 'value' => $clientIdentifier],
                 ['field' => SSO_Model_RelyingParty::FLD_CONFIG_CLASS, 'operator' => 'equals', 'value' =>
@@ -35,7 +35,7 @@ class SSO_Facade_OAuth2_ClientRepository implements ClientRepositoryInterface
     public function validateClient($clientIdentifier, $clientSecret, $grantType): bool
     {
         /** @var SSO_Model_RelyingParty $relyingParty */
-        $relyingParty = SSO_Controller_RelyingParty::getInstance()->search(
+        $relyingParty = SSO_Controller_RelyingParty::getInstance()->searchWithoutRightCheck(
             Tinebase_Model_Filter_FilterGroup::getFilterForModel(SSO_Model_RelyingParty::class, [
                 ['field' => SSO_Model_RelyingParty::FLD_NAME, 'operator' => 'equals', 'value' => $clientIdentifier],
                 ['field' => SSO_Model_RelyingParty::FLD_CONFIG_CLASS, 'operator' => 'equals', 'value' =>

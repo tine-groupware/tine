@@ -150,6 +150,8 @@ Read `CONTRIBUTING.md` before opening PRs.
   - Scopes: app names (`Calendar`, `Addressbook`, …), `Tests`, `Cli`, `Import`, `Export`, `Setup`, etc.
   - Link issues: `See #1234`, close with `Closes #1234`
   - Doc follow-ups: `@usermanual`, `@releasenotes`
+  - Config changes (new, renamed or removed options, changed defaults): `@releasenotes: ...` in the body and an
+    entry in `tine20/RELEASENOTES.md` (skill `contributing`, "Commit")
 - **Tests:** add PHPUnit tests for PHP changes (`tests/tine20/`); add Karma/Jest tests for JS where applicable.
 - **New e2e tests** (and fixes of flaky e2e tests) are merged only after the pipeline of the merge request passed
   2 times in a row - the agent keeps the merge request a draft until then and lists the 2 runs in its description
