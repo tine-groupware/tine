@@ -9,7 +9,7 @@ description: >-
 license: AGPL-3.0
 metadata:
   author: Cornelius Weiss with Claude Code
-  version: "1.4"
+  version: "1.5"
 ---
 
 # Contributing a change
@@ -61,6 +61,15 @@ The CI runs the full suites on every merge request pipeline. Locally run only wh
 
 * Conventional commits (AGENTS.md), the subject says what changed for the user, the body explains the why (cause,
   and which commit introduced it if known).
+* Config changes - a new, renamed or removed config option or feature switch (`<App>_Config`, `config.inc.php`),
+  a changed default or a changed meaning: administrators need to know them before they update, so mark them for
+  the release notes, in the commit that changes the config:
+  * `@releasenotes: <option> - <what changed, what the administrator has to do>` in the body of the commit message,
+    e.g. `@releasenotes: smtp.additionaldomains is renamed to smtp.additionalexternaldomains - the update moves
+    the value of the database, rename it in config.inc.php`
+  * an entry in `tine20/RELEASENOTES.md` of the target branch, section
+    `# GENERAL CHANGES (Administrative/Operative)`: `## <what changed>` and a line per option
+    (`- imap.allowExternalEmail -> smtp.allowAnyExternalDomains`)
 * Meaningful commits: one commit per logical change - they are merged as they are (no squash, see "Merge
   request"), so the history of the merge request is the history of the target branch. Several logical changes in
   one merge request stay separate commits, e.g. a feature and a fix found on the way. A change of shared code
