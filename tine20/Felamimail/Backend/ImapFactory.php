@@ -79,11 +79,19 @@ class Felamimail_Backend_ImapFactory
      */
     static public function reset()
     {
-        foreach (self::$_backends as $backend) {
-            /* @var Felamimail_Backend_Imap $backend */
-            $backend->close();
-            unset($backend);
-        }
+        // removed first: a backend that can't be closed must not make every later reset fail, too
+        $backends = self::$_backends;
         self::$_backends = [];
+        foreach ($backends as $accountId => $backend) {
+            /* @var Felamimail_Backend_ImapProxy $backend */
+            try {
+                $backend->close();
+            } catch (Throwable $t) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                    Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                        . ' Could not close the IMAP connection of account ' . $accountId . ': ' . $t->getMessage());
+                }
+            }
+        }
     }
 }    
