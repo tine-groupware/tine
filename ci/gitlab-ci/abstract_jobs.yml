@@ -14,10 +14,13 @@
   # - performance-schema=OFF: MySQL switches it on by default (MariaDB doesn't), and its memory grows with every table
   #   the install creates. With it, MySQL 8.0 and 8.4 vanished during the install at the same statement in every job
   #   ("MySQL server has gone away", nothing in the log of mysqld), as if killed at the memory limit of the service.
+  # - mysql-native-password=ON: MySQL 8.4 has the plugin, but off by default. The DB user of dovecot needs it
+  #   (test_prepare_mail_db). "loose-": MySQL 9 (plugin removed) and MariaDB only warn.
   db_service_matrix:
     - name: "$DATABASE_IMAGE"
       alias: db
-      command: ["--loose-restrict-fk-on-non-standard-key=OFF", "--max-allowed-packet=256M", "--performance-schema=OFF"]
+      command: ["--loose-restrict-fk-on-non-standard-key=OFF", "--max-allowed-packet=256M", "--performance-schema=OFF",
+        "--loose-mysql-native-password=ON"]
   redis_service:
     - name: "$REDIS_IMAGE"
       alias: cache
