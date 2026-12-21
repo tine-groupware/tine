@@ -400,7 +400,15 @@ abstract class Tinebase_Controller_Record_Grants extends Tinebase_Controller_Rec
                 }
             }
         }
-        
+        if ($accountGrants->{Tinebase_Model_Grants::GRANT_ADMIN}) {
+            // the admin grant includes all other grants (isImpliedByAdmin() of the grants model)
+            foreach ($this->_grantsModel::getAllGrants() as $grant) {
+                if ($this->_grantsModel::isImpliedByAdmin($grant)) {
+                    $accountGrants->{$grant} = true;
+                }
+            }
+        }
+
         return $accountGrants;
     }
 

@@ -1606,7 +1606,8 @@ class HumanResources_JsonTests extends HumanResources_TestCase
         $this->assertSame(Tinebase_Core::getUser()->getId(), $d[Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS]['account_id']);
         $this->assertTrue($d[Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS][Tinebase_Model_Grants::GRANT_ADMIN]);
         $this->assertTrue($d[Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS][HumanResources_Model_DivisionGrants::READ_OWN_DATA]);
-        $this->assertFalse($d[Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS][HumanResources_Model_DivisionGrants::READ_EMPLOYEE_DATA]);
+        // the admin grant includes all other grants
+        $this->assertTrue($d[Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS][HumanResources_Model_DivisionGrants::READ_EMPLOYEE_DATA]);
 
         $d = $this->_json->getDivision($d['id']);
 

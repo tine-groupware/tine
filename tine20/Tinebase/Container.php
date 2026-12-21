@@ -923,12 +923,22 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 $joinCallBack = static::addGrantsSqlCallback(...);
             }
             $iteration = 0;
+            // does the admin grant satisfy the requested grants (Tinebase_Model_Grants::isImpliedByAdmin() of each
+            // grant)? Evaluated like the sql below: "&" binds stronger than "|", "(" and ")" group. Per bracket level:
+            // [one of its "|" terms is satisfied, value of its current "&" chain (null: no term yet)]
+            $adminLevels = [[false, null]];
+            $addToAdminLevel = static function (bool $and, bool $satisfied) use (&$adminLevels): void {
+                [$any, $chain] = array_pop($adminLevels);
+                $adminLevels[] = null === $chain ? [$any, $satisfied]
+                    : ($and ? [$any, $chain && $satisfied] : [$any || $chain, $satisfied]);
+            };
             $grantsSelect = new Tinebase_Backend_Sql_Filter_GroupSelect($_select);
             $grantsSelect->openBracket();
             foreach ($grants as $grant) {
                 if ($grant[0] === '(') {
                     $grantsSelect->openBracket();
                     $grant = substr((string) $grant, 1);
+                    $adminLevels[] = [false, null];
                 }
                 if ($grant[0] === '&') {
                     ++$iteration;
@@ -946,6 +956,7 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 } else {
                     $closeBracket = false;
                 }
+                $addToAdminLevel($andGrants, Tinebase_Model_Grants::isImpliedByAdmin($grant));
                 if ($andGrants) {
                     if ($iteration > 0) {
                         $callbackIdentifier = call_user_func($joinCallBack, $_select, $iteration);
@@ -960,12 +971,19 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
                 }
                 if ($closeBracket) {
                     $grantsSelect->closeBracket();
+                    // a bracket starts its level (GroupSelect::openBracket() puts no operator before it): its value is
+                    // the first term of the level around it
+                    [$any, $chain] = array_pop($adminLevels);
+                    $addToAdminLevel(false, $any || (bool) $chain);
                 }
             }
             $grantsSelect->closeBracket();
+            [$any, $chain] = $adminLevels[0];
 
-            // admin grant includes all other grants
-            if (! in_array(Tinebase_Model_Grants::GRANT_ADMIN, $grants)) {
+            // admin grant includes all other grants - except the private grant (e.g. "read & private" needs it, "read |
+            // private" doesn't). The acl rows may belong to containers / records of any grants model: the rule of
+            // Tinebase_Model_Grants
+            if (($any || $chain) && ! in_array(Tinebase_Model_Grants::GRANT_ADMIN, $grants)) {
                 $grantsSelect->orWhere($quotedGrant . ' LIKE ?', Tinebase_Model_Grants::GRANT_ADMIN);
             }
 
@@ -1569,8 +1587,16 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         }
         
         $matchingGrants = array_intersect((array)$_grant, $allGrants);
-        
-        return !!count($matchingGrants);
+        if (count($matchingGrants)) {
+            return true;
+        }
+
+        // the admin grant includes all other grants (isImpliedByAdmin() of the grants model) - like in the search
+        if (! in_array(Tinebase_Model_Grants::GRANT_ADMIN, $allGrants)) {
+            return false;
+        }
+        $grantsModel = $this->getContainerById($containerId, true)->getGrantClass();
+        return count(array_filter((array)$_grant, $grantsModel::isImpliedByAdmin(...))) > 0;
     }
     
     /**
@@ -2035,6 +2061,14 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         foreach($_grantsArray as $key => $value) {
             $grantValue = (is_array($value)) ? $value['account_grant'] : $value;
             $grants[$grantValue] = TRUE;
+        }
+        if (isset($grants[Tinebase_Model_Grants::GRANT_ADMIN])) {
+            // the grants of the account: the admin grant includes all other grants (also for the client)
+            foreach ($_grantModel::getAllGrants() as $grant) {
+                if ($_grantModel::isImpliedByAdmin($grant)) {
+                    $grants[$grant] = true;
+                }
+            }
         }
         $grantsFields = array(
             'account_id'     => $_accountId,

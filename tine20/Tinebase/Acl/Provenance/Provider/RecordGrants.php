@@ -199,7 +199,8 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
     }
 
     /**
-     * the admin grant implies the other grants only in the search (addGrantsSql()), not in hasGrant()
+     * the admin grant implies the other grants, except the private grant - in the search (addGrantsSql()) and in
+     * hasGrant() (Tinebase_Model_Grants::isImpliedByAdmin())
      *
      * @param array<string, Tinebase_Acl_Provenance_EffectivePermission> $result
      */
@@ -211,7 +212,10 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
                 continue;
             }
             foreach ($grantsModel::getAllGrants() as $grant) {
-                if (Tinebase_Model_Grants::GRANT_ADMIN === $grant) {
+                if (
+                    Tinebase_Model_Grants::GRANT_ADMIN === $grant
+                    || ! $grantsModel::isImpliedByAdmin($grant)
+                ) {
                     continue;
                 }
                 $implied = $this->_getPermission(
@@ -221,10 +225,6 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
                     $this->_getGrantPermission($grant)
                 );
                 foreach ($permission->paths as $path) {
-                    $appliedBy = array_values(array_intersect(
-                        $path->appliedBy ?? $this->getChecks(),
-                        [self::CHECK_SEARCH]
-                    ));
                     $implied->addPath(new Tinebase_Acl_Provenance_Path(
                         Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED,
                         $path->chain,
@@ -232,7 +232,7 @@ class Tinebase_Acl_Provenance_Provider_RecordGrants extends Tinebase_Acl_Provena
                             'name' => Tinebase_Model_Grants::GRANT_ADMIN],
                         $path->inheritedFrom,
                         $path->editAt,
-                        $appliedBy
+                        $path->appliedBy
                     ));
                 }
             }

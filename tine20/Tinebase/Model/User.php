@@ -391,17 +391,23 @@ class Tinebase_Model_User extends Tinebase_Record_Abstract
     }
     
     /**
-     * check if the current user has a given grant
+     * check if this user has a grant in a container or a file node - the admin grant includes all other grants except
+     * the private grant (isImpliedByAdmin() of the grants model, applied by Tinebase_Container::hasGrant() and the
+     * node grants)
      *
-     * @param string $_grant
-     * @param string $_aclModel
-     * @return boolean
-     * @throws Tinebase_Exception_InvalidArgument
+     * @param int|string|Tinebase_Model_Container|Tinebase_Model_Tree_Node $_containerId the container / node or its id
+     * @param string|string[] $_grant
+     * @param class-string $_aclModel Tinebase_Model_Container or Tinebase_Model_Tree_Node, used if $_containerId is
+     *                                an id
+     * @throws Tinebase_Exception_InvalidArgument unsupported acl model
      *
      * TODO improve handling of different acl models
      */
-    public function hasGrant(mixed $_containerId, $_grant, $_aclModel = 'Tinebase_Model_Container')
-    {
+    public function hasGrant(
+        mixed $_containerId,
+        string|array $_grant,
+        string $_aclModel = Tinebase_Model_Container::class
+    ): bool {
         if (true === static::$_forceSuperUser) {
             return true;
         }
@@ -425,10 +431,6 @@ class Tinebase_Model_User extends Tinebase_Record_Abstract
                 break;
             default:
                 throw new Tinebase_Exception_InvalidArgument('ACL model not supported ');
-        }
-
-        if (!$result && Tinebase_Model_Grants::GRANT_ADMIN !== $_grant) {
-            return $this->hasGrant($_containerId, Tinebase_Model_Grants::GRANT_ADMIN, $_aclModel);
         }
 
         return $result;

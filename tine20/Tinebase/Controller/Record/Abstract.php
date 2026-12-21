@@ -3006,22 +3006,15 @@ abstract class Tinebase_Controller_Record_Abstract
             throw new Tinebase_Exception_AccessDenied('User object required to check grants');
         }
         
-        // admin grant includes all others
-        if (Tinebase_Core::getUser()->hasGrant($_record->container_id, Tinebase_Model_Grants::GRANT_ADMIN)) {
-            return true;
-        }
-        
-        $hasGrant = match ($_action) {
-            self::ACTION_GET => Tinebase_Core::getUser()->hasGrant($_record->container_id,
-                $this->_getGrant),
-            self::ACTION_CREATE => Tinebase_Core::getUser()->hasGrant($_record->container_id,
-                Tinebase_Model_Grants::GRANT_ADD),
-            self::ACTION_UPDATE => Tinebase_Core::getUser()->hasGrant($_record->container_id,
-                Tinebase_Model_Grants::GRANT_EDIT),
-            self::ACTION_DELETE => Tinebase_Core::getUser()->hasGrant($_record->container_id,
-                Tinebase_Model_Grants::GRANT_DELETE),
-            default => Tinebase_Core::getUser()->hasGrant($_record->container_id, $_action),
+        $grant = match ($_action) {
+            self::ACTION_GET => $this->_getGrant,
+            self::ACTION_CREATE => Tinebase_Model_Grants::GRANT_ADD,
+            self::ACTION_UPDATE => Tinebase_Model_Grants::GRANT_EDIT,
+            self::ACTION_DELETE => Tinebase_Model_Grants::GRANT_DELETE,
+            default => $_action,
         };
+        // the admin grant includes all others (except the private grant, Tinebase_Model_Grants::isImpliedByAdmin())
+        $hasGrant = Tinebase_Core::getUser()->hasGrant($_record->container_id, $grant);
 
         if (! $hasGrant) {
             if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {

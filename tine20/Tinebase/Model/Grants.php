@@ -71,6 +71,12 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
     public const GRANT_PUBLISH = 'publishGrant';
 
     /**
+     * the grants the admin grant does not include: private events need the private grant itself (or the organizer /
+     * an attendee) - see isImpliedByAdmin()
+     */
+    public const GRANTS_NOT_IMPLIED_BY_ADMIN = [Calendar_Model_EventPersonalGrants::GRANT_PRIVATE];
+
+    /**
      * key in $_validators/$_properties array for the filed which 
      * represents the identifier
      * 
@@ -202,6 +208,18 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
     }
 
     /**
+     * the admin grant includes all other grants - except the ones of GRANTS_NOT_IMPLIED_BY_ADMIN. All grant checks
+     * (containers, records with own grants, file nodes, the search filters) follow this one rule. Call it on the
+     * grants model of the container / record ($grantsModel::isImpliedByAdmin()), so a grants model can change the rule.
+     *
+     * @param string $grant a grant name (without the prefixes of Tinebase_Container::addGrantsSql())
+     */
+    public static function isImpliedByAdmin(string $grant): bool
+    {
+        return ! in_array($grant, static::GRANTS_NOT_IMPLIED_BY_ADMIN, true);
+    }
+
+    /**
      * label and description of each grant of getAllGrants() - subclasses add (or replace) theirs with
      * array_merge(parent::getAllGrantsMC(), [...])
      *
@@ -326,13 +344,24 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
             return false;
         }
         
-        if (! in_array($grant, static::getAllGrants()) || ! isset($this->{$grant}) || ! $this->{$grant}) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ 
-                . ' Grant not defined or not set');
+        if (! $this->isGranted($grant)) {
+            if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
+                Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
+                    . ' Grant not set (neither the admin grant)');
+            }
             return false;
         }
         
         return $this->appliesToUser($user);
+    }
+
+    /**
+     * this grant row gives the grant - itself or through the admin grant (isImpliedByAdmin()), for whom it applies to
+     * is not checked here (appliesToUser())
+     */
+    public function isGranted(string $grant): bool
+    {
+        return (bool)$this->{$grant} || (static::isImpliedByAdmin($grant) && (bool)$this->{self::GRANT_ADMIN});
     }
 
     /**

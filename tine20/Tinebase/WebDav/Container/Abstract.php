@@ -218,7 +218,8 @@ abstract class Tinebase_WebDav_Container_Abstract extends \Sabre\DAV\Collection 
         } else {
             $grants = Tinebase_FileSystem::getInstance()->getGrantsOfContainer($this->_container, true);
         }
-        
+
+        /** @var Tinebase_Model_Grants $grant */
         foreach ($grants as $grant) {
             switch ($grant->account_type) {
                 case Tinebase_Acl_Rights::ACCOUNT_TYPE_ANYONE:
@@ -268,10 +269,11 @@ abstract class Tinebase_WebDav_Container_Abstract extends \Sabre\DAV\Collection 
                     throw new Tinebase_Exception_UnexpectedValue('unsupported account type');
             }
 
+            // the grants of the row - also through its admin grant (Tinebase_Model_Grants::isGranted())
             if ($this->_container instanceof Tinebase_Model_Container) {
                 do {
                     foreach ($this->_container->getGrantClass()::getRequiredWebDAVAccessGrants() as $reqGrant) {
-                        if (!$grant[$reqGrant]) {
+                        if (!$grant->isGranted($reqGrant)) {
                             break 2;
                         }
                     }
@@ -281,28 +283,31 @@ abstract class Tinebase_WebDav_Container_Abstract extends \Sabre\DAV\Collection 
                         'protected' => true,
                     );
                 } while (false);
-            } elseif ($grant[Tinebase_Model_Grants::GRANT_READ] && $grant[Tinebase_Model_Grants::GRANT_SYNC]) {
+            } elseif (
+                $grant->isGranted(Tinebase_Model_Grants::GRANT_READ)
+                && $grant->isGranted(Tinebase_Model_Grants::GRANT_SYNC)
+            ) {
                 $acl[] = array(
                     'privilege' => '{DAV:}read',
                     'principal' => $principal,
                     'protected' => true,
                 );
             }
-            if($grant[Tinebase_Model_Grants::GRANT_EDIT] == true) {
+            if ($grant->isGranted(Tinebase_Model_Grants::GRANT_EDIT)) {
                 $acl[] = array(
                     'privilege' => '{DAV:}write-content',
                     'principal' => $principal,
                     'protected' => true,
                 );
             }
-            if($grant[Tinebase_Model_Grants::GRANT_ADD] == true) {
+            if ($grant->isGranted(Tinebase_Model_Grants::GRANT_ADD)) {
                 $acl[] = array(
                     'privilege' => '{DAV:}bind',
                     'principal' => $principal,
                     'protected' => true,
                 );
             }
-            if($grant[Tinebase_Model_Grants::GRANT_DELETE] == true) {
+            if ($grant->isGranted(Tinebase_Model_Grants::GRANT_DELETE)) {
                 $acl[] = array(
                     'privilege' => '{DAV:}unbind',
                     'principal' => $principal,
