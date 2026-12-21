@@ -70,10 +70,11 @@ class Sales_Controller_Document_PurchaseInvoice extends Sales_Controller_Documen
         parent::__construct(allowNoAcl: true);
 
         $this->_getMultipleGrant = Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE;
-        $this->_requiredFilterACLget = [Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE, Sales_Model_DivisionGrants::GRANT_ADMIN];
-        $this->_requiredFilterACLupdate = [Sales_Model_DivisionGrants::GRANT_EDIT_DOCUMENT_PURCHASE_INVOICE, Sales_Model_DivisionGrants::GRANT_ADMIN];
-        $this->_requiredFilterACLsync = [Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE, Sales_Model_DivisionGrants::GRANT_ADMIN];
-        $this->_requiredFilterACLexport = [Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE, Sales_Model_DivisionGrants::GRANT_ADMIN];
+        // the admin grant of the division includes them
+        $this->_requiredFilterACLget = [Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE];
+        $this->_requiredFilterACLupdate = [Sales_Model_DivisionGrants::GRANT_EDIT_DOCUMENT_PURCHASE_INVOICE];
+        $this->_requiredFilterACLsync = [Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE];
+        $this->_requiredFilterACLexport = [Sales_Model_DivisionGrants::GRANT_READ_DOCUMENT_PURCHASE_INVOICE];
     }
 
     protected function _getDuplicateFilter(Tinebase_Record_Interface $_record)

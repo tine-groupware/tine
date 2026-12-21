@@ -253,10 +253,11 @@ abstract class Tinebase_Controller_Record_Abstract
 
     protected string $_getGrant = Tinebase_Model_Grants::GRANT_READ;
     protected $_getMultipleGrant = Tinebase_Model_Grants::GRANT_READ;
-    protected $_requiredFilterACLget = [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_ADMIN];
-    protected $_requiredFilterACLupdate  = [Tinebase_Model_Grants::GRANT_EDIT, Tinebase_Model_Grants::GRANT_ADMIN];
-    protected $_requiredFilterACLsync  = [Tinebase_Model_Grants::GRANT_SYNC, Tinebase_Model_Grants::GRANT_ADMIN];
-    protected $_requiredFilterACLexport  = [Tinebase_Model_Grants::GRANT_EXPORT, Tinebase_Model_Grants::GRANT_ADMIN];
+    // the required grants of the search (one of them), the admin grant includes them (Tinebase_Container::addGrantsSql)
+    protected $_requiredFilterACLget = [Tinebase_Model_Grants::GRANT_READ];
+    protected $_requiredFilterACLupdate  = [Tinebase_Model_Grants::GRANT_EDIT];
+    protected $_requiredFilterACLsync  = [Tinebase_Model_Grants::GRANT_SYNC];
+    protected $_requiredFilterACLexport  = [Tinebase_Model_Grants::GRANT_EXPORT];
 
     protected $_transitionConfig = null;
     protected $_transitionStatusField = null;

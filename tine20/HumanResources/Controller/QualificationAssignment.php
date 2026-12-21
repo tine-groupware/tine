@@ -33,11 +33,11 @@ class HumanResources_Controller_QualificationAssignment extends Tinebase_Control
     /** @use Tinebase_Controller_SingletonTrait<HumanResources_Controller_QualificationAssignment> */
     use Tinebase_Controller_SingletonTrait;
 
-    // grants of the container of the qualification
-    protected $_requiredFilterACLget = [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_ADMIN];
-    protected $_requiredFilterACLupdate = [Tinebase_Model_Grants::GRANT_EDIT, Tinebase_Model_Grants::GRANT_ADMIN];
-    protected $_requiredFilterACLsync = [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_ADMIN];
-    protected $_requiredFilterACLexport = [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_ADMIN];
+    // grants of the container of the qualification (the admin grant includes them)
+    protected $_requiredFilterACLget = [Tinebase_Model_Grants::GRANT_READ];
+    protected $_requiredFilterACLupdate = [Tinebase_Model_Grants::GRANT_EDIT];
+    protected $_requiredFilterACLsync = [Tinebase_Model_Grants::GRANT_READ];
+    protected $_requiredFilterACLexport = [Tinebase_Model_Grants::GRANT_READ];
 
     protected function __construct()
     {
@@ -152,9 +152,9 @@ class HumanResources_Controller_QualificationAssignment extends Tinebase_Control
 
         $user = Tinebase_Core::getUser();
         $containerId = $qualification->{Qualification::FLD_CONTAINER_ID};
-        return $user->hasGrant($containerId, Tinebase_Model_Grants::GRANT_ADMIN) ||
-            $user->hasGrant($containerId, $_isRead ? Tinebase_Model_Grants::GRANT_READ :
-                Tinebase_Model_Grants::GRANT_EDIT);
+        // the admin grant includes the read / edit grant
+        return $user->hasGrant($containerId, $_isRead ? Tinebase_Model_Grants::GRANT_READ :
+            Tinebase_Model_Grants::GRANT_EDIT);
     }
 
     /**

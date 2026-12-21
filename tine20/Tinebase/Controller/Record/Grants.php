@@ -448,8 +448,8 @@ abstract class Tinebase_Controller_Record_Grants extends Tinebase_Controller_Rec
                 if ($record->grants instanceof Tinebase_Record_RecordSet) {
                     /** @var Tinebase_Model_Grants $grant */
                     foreach ($record->grants as $grant) {
-                        if ($grant->userHasGrant(Tinebase_Model_Grants::GRANT_READ) ||
-                                $grant->userHasGrant(Tinebase_Model_Grants::GRANT_ADMIN)) {
+                        // the admin grant includes the read grant (Tinebase_Model_Grants::userHasGrant())
+                        if ($grant->userHasGrant(Tinebase_Model_Grants::GRANT_READ)) {
                             return true;
                         }
                     }

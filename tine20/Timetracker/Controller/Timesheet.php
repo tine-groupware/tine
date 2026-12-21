@@ -757,6 +757,7 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
 
     /**
      * Removes timeaccounts where current user has no access to
+     * - one of the grants, the admin grant includes them (Tinebase_Container::addGrantsSql())
      *
      * @param Tinebase_Model_Filter_FilterGroup $_filter
      * @param string $_action get|update
@@ -774,20 +775,17 @@ class Timetracker_Controller_Timesheet extends Tinebase_Controller_Record_Abstra
                     Timetracker_Model_TimeaccountGrants::BOOK_ALL,
                     Timetracker_Model_TimeaccountGrants::MANAGE_BILLABLE,
                     Timetracker_Model_TimeaccountGrants::VIEW_ALL,
-                    Tinebase_Model_Grants::GRANT_ADMIN,
                 ));
                 break;
             case 'update':
                 $_filter->setRequiredGrants(array(
                     Timetracker_Model_TimeaccountGrants::BOOK_OWN,
                     Timetracker_Model_TimeaccountGrants::BOOK_ALL,
-                    Tinebase_Model_Grants::GRANT_ADMIN,
                 ));
                 break;
             case 'export':
                 $_filter->setRequiredGrants(array(
                     Tinebase_Model_Grants::GRANT_EXPORT,
-                    Tinebase_Model_Grants::GRANT_ADMIN,
                 ));
                 break;
             default:

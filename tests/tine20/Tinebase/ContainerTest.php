@@ -436,6 +436,63 @@ class Tinebase_ContainerTest extends TestCase
     }
 
     /**
+     * the searches of all actions find the records of a container with the admin grant only - the required grants
+     * of the searches don't list the admin grant (the events: their grants are resolved in PHP, with the admin grant)
+     */
+    public function testSearchWithAdminGrantOnly()
+    {
+        $user = $this->_createTestUser();
+        $adminOnly = [
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            'account_id' => $user->getId(),
+            Tinebase_Model_Grants::GRANT_ADMIN => true,
+        ];
+        $addressbook = $this->_instance->addContainer(new Tinebase_Model_Container([
+            'name' => 'phpunit admin only ' . Tinebase_Record_Abstract::generateUID(5),
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'Sql',
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Addressbook')->getId(),
+            'model' => Addressbook_Model_Contact::class,
+        ]), new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, [$adminOnly]), true);
+        $calendar = $this->_createCalendarWithGrants($user->getId(), [Tinebase_Model_Grants::GRANT_ADMIN]);
+
+        $contactController = Addressbook_Controller_Contact::getInstance();
+        $eventController = Calendar_Controller_Event::getInstance();
+        $contactAcl = $contactController->doContainerACLChecks(false);
+        $eventAcl = $eventController->doContainerACLChecks(false);
+        try {
+            $contact = $contactController->create(new Addressbook_Model_Contact([
+                'n_family' => 'phpunit admin only ' . Tinebase_Record_Abstract::generateUID(5),
+                'container_id' => $addressbook->getId(),
+            ]), false);
+            $event = $eventController->create(new Calendar_Model_Event([
+                'summary' => 'phpunit admin only',
+                'dtstart' => '2026-12-01 10:00:00',
+                'dtend' => '2026-12-01 11:00:00',
+                'container_id' => $calendar->getId(),
+            ]));
+        } finally {
+            $contactController->doContainerACLChecks($contactAcl);
+            $eventController->doContainerACLChecks($eventAcl);
+        }
+
+        $this->_setUser($user);
+        foreach (['get', 'update', 'sync', 'export'] as $action) {
+            foreach (['/shared', '/shared/' . $addressbook->getId()] as $path) {
+                $ids = $contactController->search(new Addressbook_Model_ContactFilter([
+                    ['field' => 'container_id', 'operator' => 'equals', 'value' => $path],
+                    ['field' => 'n_family', 'operator' => 'equals', 'value' => $contact->n_family],
+                ]), null, false, true, $action);
+                $this->assertContains($contact->getId(), $ids, 'contact ' . $action . ' ' . $path);
+            }
+            $ids = $eventController->search(new Calendar_Model_EventFilter([
+                ['field' => 'container_id', 'operator' => 'equals', 'value' => '/shared/' . $calendar->getId()],
+            ]), null, false, true, $action);
+            $this->assertContains($event->getId(), $ids, 'event ' . $action);
+        }
+    }
+
+    /**
      * the container filter checks the required grants of a single container (its path) like the search of the
      * other paths (e.g. "/shared"): a grant expression with "&" needs all its parts
      */

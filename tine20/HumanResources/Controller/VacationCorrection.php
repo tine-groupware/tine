@@ -62,8 +62,8 @@ class HumanResources_Controller_VacationCorrection extends Tinebase_Controller_R
             return true;
         }
 
-        if (parent::_checkGrant($_record, HumanResources_Model_DivisionGrants::UPDATE_EMPLOYEE_DATA, false) ||
-                parent::_checkGrant($_record, HumanResources_Model_DivisionGrants::GRANT_ADMIN, false)) {
+        // the admin grant of the division includes the grant to update the employee data
+        if (parent::_checkGrant($_record, HumanResources_Model_DivisionGrants::UPDATE_EMPLOYEE_DATA, false)) {
             return true;
         }
         if (self::ACTION_DELETE !== $_action &&
