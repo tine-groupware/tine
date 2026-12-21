@@ -158,6 +158,8 @@ Ext.MessageBox = function(){
          * @return {Ext.MessageBox} this
          */
         updateText: function(text){
+            // the first show() loads the vue app async - nothing to update before
+            if (!vueProps) return this;
             vueProps.opt.msg = text || '&#160;';
             return this;
         },
@@ -173,6 +175,8 @@ Ext.MessageBox = function(){
          * @return {Ext.MessageBox} this
          */
         updateProgress: function(value, progressText, msg){
+            // the first show() loads the vue app async - e.g. animateProgress of wait() runs before
+            if (!vueProps) return this;
             vueProps.opt.progressValue = value;
             if(progressText) vueProps.opt.progressText = progressText;
             if(msg) vueProps.opt.msg = msg;
