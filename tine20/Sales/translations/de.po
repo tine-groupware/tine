@@ -2922,3 +2922,7 @@ msgstr "Verknüpftes Produkt (Sales › Produkte)"
 #, python-brace-format
 msgid "Linked product: {name}"
 msgstr "Verknüpftes Produkt: {name}"
+
+#, php-format
+msgid "The position \"%1$s\" has a price but no sales tax rate: please enter the sales tax rate."
+msgstr "Die Position „%1$s“ hat einen Preis, aber keinen Mehrwertsteuersatz: bitte den Mehrwertsteuersatz eingeben."

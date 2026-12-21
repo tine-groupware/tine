@@ -2547,4 +2547,56 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         ], true));
         Sales_Controller_Document_PurchaseInvoice::getInstance()->update($purchaseInvoice);
     }
+
+    /**
+     * the position of a set and the parts of a bundle have no price and no tax rate: the invoice can be saved - a
+     * position with a price needs a tax rate
+     */
+    public function testPositionTaxRateOnlyWithPrice(): void
+    {
+        $customer = $this->_createCustomer();
+        $product = $this->_createProduct();
+
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->create(new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
+            Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => $customer->postal,
+            Sales_Model_Document_Invoice::FLD_POSITIONS => new Tinebase_Record_RecordSet(
+                Sales_Model_DocumentPosition_Invoice::class, [
+                // like the client sends a set (Tine.Sales.Model.DocumentPosition AbstractMixin.clearPrice)
+                new Sales_Model_DocumentPosition_Invoice([
+                    Sales_Model_DocumentPosition_Invoice::FLD_TITLE => 'set',
+                    Sales_Model_DocumentPosition_Invoice::FLD_PRODUCT_ID => $product->getId(),
+                    Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY => null,
+                    Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE => null,
+                    Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE => null,
+                ], true),
+                new Sales_Model_DocumentPosition_Invoice([
+                    Sales_Model_DocumentPosition_Invoice::FLD_TITLE => 'part of the set',
+                    Sales_Model_DocumentPosition_Invoice::FLD_PRODUCT_ID => $product->getId(),
+                    Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY => 2,
+                    Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE => 10,
+                    Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE_TYPE => Sales_Config::PRICE_TYPE_NET,
+                    Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE => 19,
+                ], true),
+            ]),
+        ]));
+
+        $set = $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS}
+            ->find(Sales_Model_DocumentPosition_Invoice::FLD_TITLE, 'set');
+        $this->assertNotNull($set);
+        $this->assertNull($set->{Sales_Model_DocumentPosition_Invoice::FLD_SALES_TAX_RATE});
+        $this->assertEquals(20, $invoice->{Sales_Model_Document_Invoice::FLD_NET_SUM});
+        $this->assertEquals(3.8, $invoice->{Sales_Model_Document_Invoice::FLD_SALES_TAX});
+
+        // a price entered at the set: the tax rate is needed now
+        $set->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} = 1;
+        $set->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE} = 5;
+        $set->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT_PRICE_TYPE} = Sales_Config::PRICE_TYPE_NET;
+        try {
+            Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+            $this->fail('a position with a price but without tax rate must not be saved');
+        } catch (Tinebase_Exception_SystemGeneric $tesg) {
+            $this->assertStringContainsString('"set"', $tesg->getMessage());
+        }
+    }
 }

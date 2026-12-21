@@ -15,6 +15,7 @@ class EventManager_AllTests
     {
         $suite = new \PHPUnit\Framework\TestSuite('EventManager All Tests');
         if (Tinebase_Application::getInstance()->isInstalled('EventManager')) {
+            $suite->addTestSuite('EventManager_Setup_DemoDataJwtSecretTest');
             $suite->addTestSuite('EventManager_ControllerTest');
             $suite->addTestSuite('EventManager_PublicApiRegistrationTest');
             $suite->addTestSuite('EventManager_Export_RegistrationListTest');
