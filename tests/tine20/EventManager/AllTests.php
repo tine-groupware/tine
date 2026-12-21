@@ -21,6 +21,7 @@ class EventManager_AllTests
             $suite->addTestSuite('EventManager_Export_RegistrationListTest');
             $suite->addTestSuite('EventManager_Setup_JwtSecretTest');
             $suite->addTestSuite('EventManager_OptionsMigrationTest');
+            $suite->addTestSuite('EventManager_Setup_DemoDataTest');
         }
         return $suite;
     }

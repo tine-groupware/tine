@@ -15,9 +15,11 @@ declare(strict_types=1);
 /**
  * class for EventManager Templates initialization
  *
+ * the templates are created on install (also in production): not part of the demo data of EventManager
+ *
  * @package     Setup
  */
-class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
+class EventManager_Setup_EventTemplates extends Tinebase_Setup_DemoData_Abstract
 {
     /**
      * holds the instance of the singleton
@@ -429,5 +431,111 @@ Waldspiele, Schwimmen, Küchen- & Klodienst';
             null,
             [Forms_Model_FormItem::FLD_CHOICES => $choices] + $fields
         );
+    }
+
+    /**
+     * data of a form (e.g. for EventManager_Model_Event::FLD_FORM), the items are sorted in the given order
+     */
+    protected function _formData(string $name, array $items): array
+    {
+        $sorting = 0;
+        foreach ($items as &$item) {
+            $item[Forms_Model_FormItem::FLD_SORTING] = ++$sorting;
+        }
+        unset($item);
+
+        return [
+            Forms_Model_Form::FLD_NAME          => $name,
+            Forms_Model_Form::FLD_ITEMS         => $items,
+        ];
+    }
+
+    /**
+     * a form item with an own id (to be referenced by rules and answers)
+     *
+     * items expecting an answer are required by default, the choices are sorted in the given order
+     */
+    protected function _formItem(string $type, string $label, ?string $description = null, array $fields = []): array
+    {
+        $choices = $fields[Forms_Model_FormItem::FLD_CHOICES] ?? [];
+        $sorting = 0;
+        foreach ($choices as &$choice) {
+            $choice[Forms_Model_Choice::FLD_SORTING] = ++$sorting;
+        }
+        unset($choice);
+
+        return [
+            'id'                                => Tinebase_Record_Abstract::generateUID(),
+            Forms_Model_FormItem::FLD_LABEL     => $this->_formText($label),
+            Forms_Model_FormItem::FLD_CHOICES   => $choices,
+        ] + $fields + [
+            Forms_Model_FormItem::FLD_TYPE          => $type,
+            Forms_Model_FormItem::FLD_DESCRIPTION   => null === $description ? [] : $this->_formText($description),
+            Forms_Model_FormItem::FLD_REQUIRED      => Forms_ItemType_Abstract::getInstance($type)->expectsAnswer()
+                ? Forms_Model_FormItem::REQUIRED_YES
+                : Forms_Model_FormItem::REQUIRED_NO,
+            Forms_Model_FormItem::FLD_INDENTATION   => 1,
+        ];
+    }
+
+    /**
+     * a choice with an own id (to be referenced by rules and answers)
+     */
+    protected function _formChoice(string $label, ?float $price = null, ?int $totalPlaces = null): array
+    {
+        return [
+            'id'                                => Tinebase_Record_Abstract::generateUID(),
+            Forms_Model_Choice::FLD_LABEL       => $this->_formText($label),
+            Forms_Model_Choice::FLD_PRICE       => $price,
+            Forms_Model_Choice::FLD_TOTAL_PLACES => $totalPlaces,
+        ];
+    }
+
+    /**
+     * fields of a form item that is only shown if the given item is answered / the given choice is chosen
+     */
+    protected function _formVisibleIf(array $item, ?array $choice = null): array
+    {
+        return [
+            Forms_Model_FormItem::FLD_VISIBILITY    => Forms_Model_FormItem::VISIBILITY_IF,
+            Forms_Model_FormItem::FLD_RULES         => [[
+                Forms_Model_Rule::FLD_ITEM_ID           => $item['id'],
+                Forms_Model_Rule::FLD_CHOICE_ID         => $choice['id'] ?? null,
+                Forms_Model_Rule::FLD_OPERATOR          => Forms_Model_Rule::OPERATOR_CHOSEN,
+            ]],
+        ];
+    }
+
+    /**
+     * config of a file_ack item with the template file (temp file, stored in the folder of the owner on save)
+     */
+    protected function _formFileAckConfig(): array
+    {
+        $handle = fopen(__DIR__ . '/DemoData/files/test.txt', 'r');
+        if (false === $handle) {
+            throw new Tinebase_Exception_InvalidArgument('Could not open the file of the templates');
+        }
+        try {
+            $tempFile = (new Tinebase_TempFile())->createTempFileFromStream($handle, 'test.txt', 'text/plain');
+        } finally {
+            fclose($handle);
+        }
+
+        return [
+            Forms_ItemType_FileAck::CONFIG_NODE_ID => $tempFile->getId(),
+        ];
+    }
+
+    protected function _formText(string $text): array
+    {
+        return [[
+            Tinebase_Record_PropertyLocalization::FLD_LANGUAGE  => 'de',
+            Tinebase_Record_PropertyLocalization::FLD_TEXT      => $text,
+        ]];
+    }
+
+    protected function _getDefaultContactFields(): array
+    {
+        return EventManager_Model_ContactFields::getDefaultConfig();
     }
 }
