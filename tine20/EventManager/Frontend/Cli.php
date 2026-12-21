@@ -37,4 +37,36 @@ class EventManager_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     {
         parent::_import($_opts);
     }
+
+    /**
+     * dry run of the migration of the options to Forms (update EventManager 20.3): everything runs in a transaction
+     * that is rolled back, prints what would be migrated and the unclear cases
+     *
+     * usage: php tine20.php --method=EventManager.analyzeOptionsMigration
+     *
+     * @param Zend_Console_Getopt $_opts
+     * @return int
+     */
+    public function analyzeOptionsMigration($_opts): int
+    {
+        $this->_checkAdminRight();
+
+        $report = (new EventManager_Setup_OptionsMigration())->migrate(true);
+        echo sprintf(
+            "Events: %d, questions: %d, responses: %d, answers: %d\n",
+            $report['events'],
+            $report['items'],
+            $report['responses'],
+            $report['answers']
+        );
+        foreach (['errors', 'skipped', 'unclear', 'places'] as $key) {
+            if (count($report[$key]) > 0) {
+                echo "\n" . ucfirst($key) . " (" . count($report[$key]) . "):\n";
+                foreach ($report[$key] as $text) {
+                    echo '- ' . $text . "\n";
+                }
+            }
+        }
+        return count($report['errors']) > 0 ? 1 : 0;
+    }
 }

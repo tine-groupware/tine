@@ -16,6 +16,7 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE000 = __CLASS__ . '::update000';
     protected const RELEASE020_UPDATE001 = __CLASS__ . '::update001';
     protected const RELEASE020_UPDATE002 = __CLASS__ . '::update002';
+    protected const RELEASE020_UPDATE003 = __CLASS__ . '::update003';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -30,6 +31,10 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
             self::RELEASE020_UPDATE002          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update002',
+            ],
+            self::RELEASE020_UPDATE003          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update003',
             ],
         ],
     ];
@@ -134,5 +139,29 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
             $roles->addSingleRight($roleId, $formsId, Tinebase_Acl_Rights::RUN);
         }
         $roles->clearRightsCache();
+    }
+
+    /**
+     * the options of the events and the booked options of the registrations are migrated to Forms (see
+     * EventManager_Setup_OptionsMigration, dry run before: EventManager.analyzeOptionsMigration)
+     */
+    public function update003(): void
+    {
+        $report = (new EventManager_Setup_OptionsMigration())->migrate();
+        $logger = Tinebase_Core::getLogger();
+        $logger->notice(__METHOD__ . '::' . __LINE__ . sprintf(
+            ' Options migrated to Forms: %d events, %d questions, %d responses, %d answers',
+            $report['events'],
+            $report['items'],
+            $report['responses'],
+            $report['answers']
+        ));
+        foreach (['skipped', 'unclear', 'places'] as $key) {
+            foreach ($report[$key] as $text) {
+                $logger->warn(__METHOD__ . '::' . __LINE__ . ' Options migration, ' . $key . ': ' . $text);
+            }
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.3', self::RELEASE020_UPDATE003);
     }
 }

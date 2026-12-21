@@ -33,6 +33,11 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
     protected bool $_doValidation = true;
 
     /**
+     * migration of existing data (e.g. the options of EventManager): answers are taken as they are
+     */
+    protected bool $_migrationMode = false;
+
+    /**
      * the constructor
      *
      * don't use the constructor. use the singleton
@@ -60,6 +65,21 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
         $old = $this->_doValidation;
         if (null !== $value) {
             $this->_doValidation = $value;
+        }
+        return $old;
+    }
+
+    /**
+     * migration of existing data: answers of hidden items are kept, file answers reference their existing nodes (they
+     * stay where they are), values in another field than the one of the type are kept (e.g. a text that is no number),
+     * no validation; new responses book no places - the migration counts them afterwards
+     * (Forms_Controller_Choice::recountPlaces())
+     */
+    public function migrationMode(?bool $value = null): bool
+    {
+        $old = $this->_migrationMode;
+        if (null !== $value) {
+            $this->_migrationMode = $value;
         }
         return $old;
     }
@@ -95,8 +115,10 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
         $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
 
         $form = $this->_getForm($_record);
-        $this->_prepareAnswers($_record, $form, $this->_doValidation, storeFiles: true);
-        $this->_bookPlaces($_record, $form, []);
+        $this->_prepareAnswers($_record, $form, $this->_doValidation && !$this->_migrationMode, storeFiles: true);
+        if (!$this->_migrationMode) {
+            $this->_bookPlaces($_record, $form, []);
+        }
     }
 
     /**
@@ -139,7 +161,7 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
 
         $form = $this->_getForm($_record);
         $storedAnswers = $this->_getStoredAnswers($_record->getId());
-        $this->_prepareAnswers($_record, $form, $this->_doValidation, $storedAnswers, true);
+        $this->_prepareAnswers($_record, $form, $this->_doValidation && !$this->_migrationMode, $storedAnswers, true);
         // a replaced / removed file answer: its file is deleted (uploads to a form of the app)
         $usedNodeIds = [];
         foreach ($_record->{Forms_Model_FormResponse::FLD_ANSWERS} as $answer) {
@@ -306,7 +328,9 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
                 $answers->removeRecord($answer);
                 continue;
             }
-            $this->_keepOnlyValueOfType($answer, $item);
+            if (!$this->_migrationMode) {
+                $this->_keepOnlyValueOfType($answer, $item);
+            }
             $answersByItem[$itemId] = $answer;
         }
 
@@ -316,7 +340,7 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
                 continue;
             }
             $answer = $answersByItem[$item->getId()] ?? null;
-            if (!$this->_isVisible($item, $items, $answersByItem, $visible)) {
+            if (!$this->_migrationMode && !$this->_isVisible($item, $items, $answersByItem, $visible)) {
                 if ($answer) {
                     $answers->removeRecord($answer);
                 }
@@ -324,7 +348,10 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
             }
 
             $type = $item->getItemType();
-            if ($answer && Forms_Model_FormItem::TYPE_FILE_UPLOAD === $item->{Forms_Model_FormItem::FLD_TYPE}) {
+            if (
+                $answer && !$this->_migrationMode
+                && Forms_Model_FormItem::TYPE_FILE_UPLOAD === $item->{Forms_Model_FormItem::FLD_TYPE}
+            ) {
                 $error = $this->_checkFile($response, $item, $answer, $storedAnswers, $filesToStore);
                 if (null !== $error) {
                     $errors[$item->getId()] = $error;
@@ -619,7 +646,7 @@ class Forms_Controller_FormResponse extends Tinebase_Controller_Record_Abstract
         $full = Forms_Controller_Choice::getInstance()->bookPlaces(
             array_diff($newChosenIds, $oldChosenIds),
             array_diff($oldChosenIds, $newChosenIds),
-            !$this->_doValidation
+            !$this->_doValidation || $this->_migrationMode
         );
         if (count($full) > 0) {
             $translate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
