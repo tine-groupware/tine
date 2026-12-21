@@ -396,14 +396,22 @@ class Tinebase_Server_JsonTests extends TestCase
             $this->assertArrayHasKey('results', $result['result']);
 
             foreach ([
-                'disabled' => fn() => Tinebase_User::getInstance()->setStatus($sclever->getId(),
-                    Tinebase_User::STATUS_DISABLED),
-                'expired' => function () use ($sclever) {
+                // too many failed password logins block the password, not the app passwords
+                'blocked' => [function () use ($sclever) {
+                    for ($i = 0; $i < 7; $i++) {
+                        Tinebase_User::getInstance()->setLastLoginFailure($sclever->accountLoginName);
+                    }
+                    $this->assertSame(Tinebase_User::STATUS_BLOCKED,
+                        Tinebase_User::getInstance()->getFullUserById($sclever->getId())->accountStatus);
+                }, true],
+                'disabled' => [fn() => Tinebase_User::getInstance()->setStatus($sclever->getId(),
+                    Tinebase_User::STATUS_DISABLED), false],
+                'expired' => [function () use ($sclever) {
                     Tinebase_User::getInstance()->setStatus($sclever->getId(), Tinebase_User::STATUS_ENABLED);
                     Tinebase_User::getInstance()->setExpiryDate($sclever->getId(),
                         Tinebase_DateTime::now()->subDay(1));
-                },
-            ] as $case => $fn) {
+                }, false],
+            ] as $case => [$fn, $allowed]) {
                 $fn();
                 Tinebase_Core::unsetUser();
                 $session->currentAccount = null;
@@ -411,9 +419,18 @@ class Tinebase_Server_JsonTests extends TestCase
                 $result = Tinebase_Helper::jsonDecode(
                     $this->_handleRequest('Addressbook.searchContacts', [[], []], true, $authHeader, true)
                 );
-                $this->assertSame(401, $result['error']['data']['code'] ?? null, $case . ': ' . print_r($result, true));
+                if ($allowed) {
+                    $this->assertArrayHasKey('results', $result['result'] ?? [], $case . ': ' . print_r($result, true));
+                } else {
+                    $this->assertSame(401, $result['error']['data']['code'] ?? null,
+                        $case . ': ' . print_r($result, true));
+                }
             }
         } finally {
+            $db = Tinebase_Core::getDb();
+            $db->update(SQL_TABLE_PREFIX . 'accounts', [
+                'login_failures' => Tinebase_User::getInstance()->resetLoginFailureCount(),
+            ], $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $sclever->getId()));
             Tinebase_User::getInstance()->setStatus($sclever->getId(), Tinebase_User::STATUS_ENABLED);
             Tinebase_User::getInstance()->setExpiryDate($sclever->getId(), null);
             $session->{Tinebase_Model_AppPassword::class} = null;
