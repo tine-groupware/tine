@@ -131,6 +131,10 @@ Tine.Calendar.AttendeeGridPanel = Ext.extend(Ext.grid.EditorGridPanel, {
                     if (!r2.data.user_id) return direction != 'ASC';
                     
                     var v1 = st(r1.data[f]), v2 = st(r2.data[f]);
+                    if (Ext.isString(v1) && Ext.isString(v2)) {
+                        // names: alphabetically ("Özdemir" before "Zander", "von Bach" among the "V"s)
+                        return v1.localeCompare(v2, undefined, {sensitivity: 'base'});
+                    }
                     return v1 > v2 ? 1 : (v1 < v2 ? -1 : 0);
                 };
                 this.data.sort(direction, fn);
