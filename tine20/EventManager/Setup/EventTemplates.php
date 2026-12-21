@@ -350,7 +350,6 @@ Waldspiele, Schwimmen, Küchen- & Klodienst';
     {
         if ($this->_templateContext === null) {
             $config = EventManager_Config::getInstance();
-            $config->set(EventManager_Config::JWT_SECRET, 'jwtSecretCreatedFromEventManagerTemplates');
 
             $this->_templateContext = [
                 'container_id' => EventManager_Setup_Initialize::_getOrCreateSharedEventContainer(

@@ -366,6 +366,22 @@ class EventManager_Setup_Initialize extends Setup_Initialize
         EventManager_Setup_EventTemplates::getInstance()->createEventForOptionTemplates();
     }
 
+    /**
+     * the secret that signs the tokens of the registrants (e.g. the links of the e-mail verification)
+     */
+    protected function _initializeJwtSecret()
+    {
+        self::setRandomJwtSecret();
+    }
+
+    /**
+     * a new random secret for the tokens of the registrants - tokens signed with the former secret are invalid
+     */
+    public static function setRandomJwtSecret(): void
+    {
+        EventManager_Config::getInstance()->set(EventManager_Config::JWT_SECRET, bin2hex(random_bytes(32)));
+    }
+
     protected function _initializeSchedulerTasks()
     {
         EventManager_Scheduler_Task::addDeleteExpiredParentConsentsTask(Tinebase_Core::getScheduler());
