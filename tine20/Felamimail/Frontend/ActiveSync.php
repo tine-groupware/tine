@@ -550,22 +550,25 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
             'operator'  => 'contains',
             'value'     => $store->query['and']['freeText']
         )));
-        
-        if (isset($store->query['and']['collections'])) {
-            // @todo search for multiple folders
-            $folderId = $store->query['and']['collections'][0];
-        } else {
-            $folderId = Felamimail_Controller_Folder::getInstance()->getByBackendAndGlobalName(
-                Tinebase_Core::getPreference('Felamimail')->{Felamimail_Preference::DEFAULTACCOUNT},
-                'INBOX'
-            )->getId();
+
+        // custom filter gets added when created
+        $filter->createFilter(
+            'account_id',
+            'equals',
+            Tinebase_Core::getPreference('Felamimail')->{Felamimail_Preference::DEFAULTACCOUNT}
+        );
+        $folderIds = $this->_getSearchFolderIds($store);
+        if ($folderIds !== null) {
+            $filter->addFilter($filter->createFilter('folder_id', 'in', $folderIds));
         }
-        $this->_addContainerFilter($filter, $folderId);
-        
+
+        $start = 0;
         if (isset($store->options['range'])) {
+            // the Range "m-n" includes both: 0-9 are 10 results ([MS-ASCMD] 2.2.3.143)
+            $start = (int) $store->options['range'][0];
             $pagination = new Tinebase_Model_Pagination(array(
-                'start' => $store->options['range'][0],
-                'limit' => $store->options['range'][1] - $store->options['range'][0],
+                'start' => $start,
+                'limit' => (int) $store->options['range'][1] - $start + 1,
                 'sort' => $this->_sortField,
                 'dir' => 'DESC',
             ));
@@ -575,33 +578,84 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
                 'dir' => 'DESC',
             ));
         }
-        
-        $serverIds = $this->_contentController->search($filter, $pagination, false, true, 'sync');
+
+        $messages = $this->_contentController->search($filter, $pagination, false, false, 'sync');
         $totalCount = $this->_contentController->searchCount($filter, 'sync');
-        
-        foreach ($serverIds as $serverId) {
+
+        foreach ($messages as $message) {
+            $folderId = $message->folder_id;
             $email = $this->getEntry(
                 new Syncroton_Model_SyncCollection(array(
                     'collectionId' => $folderId,
                     'options'      => $store->options
-                )), 
-                $serverId
+                )),
+                $message->getId()
             );
-    
+
             $storeResponse->result[] = new Syncroton_Model_StoreResponseResult(array(
                 'class'        => 'Email',
-                'longId'       => $folderId . ActiveSync_Frontend_Abstract::LONGID_DELIMITER . $serverId,
+                'longId'       => $folderId . ActiveSync_Frontend_Abstract::LONGID_DELIMITER . $message->getId(),
                 'collectionId' => $folderId,
                 'properties'   => $email
             ));
         }
-        
+
         $storeResponse->total = $totalCount;
         if (is_array($storeResponse->result) && count($storeResponse->result) > 0) {
-            $storeResponse->range = array($store->options['range'][0], $store->options['range'][1]);
+            // the range of the results returned
+            $storeResponse->range = array($start, $start + count($storeResponse->result) - 1);
         }
-        
+
         return $storeResponse;
+    }
+
+    /**
+     * the folders of a mailbox search: the folders of the CollectionIds - with DeepTraversal also their subfolders -;
+     * without CollectionId all folders of the account with DeepTraversal (e.g. the Find command), else its INBOX
+     *
+     * @param Syncroton_Model_StoreRequest $store
+     * @return string[]|null null: all folders of the account
+     * @throws Syncroton_Exception_NotFound an unknown folder (DeepTraversal)
+     */
+    protected function _getSearchFolderIds(Syncroton_Model_StoreRequest $store)
+    {
+        $deepTraversal = ! empty($store->options['deepTraversal']);
+
+        if (empty($store->query['and']['collections'])) {
+            if ($deepTraversal) {
+                return null;
+            }
+
+            return [Felamimail_Controller_Folder::getInstance()->getByBackendAndGlobalName(
+                Tinebase_Core::getPreference('Felamimail')->{Felamimail_Preference::DEFAULTACCOUNT},
+                'INBOX'
+            )->getId()];
+        }
+
+        $folderIds = [];
+        foreach ($store->query['and']['collections'] as $collectionId) {
+            $folderIds[] = $collectionId;
+            if (! $deepTraversal) {
+                continue;
+            }
+
+            try {
+                $folder = Felamimail_Controller_Folder::getInstance()->get($collectionId);
+            } catch (Tinebase_Exception_NotFound $tenf) {
+                throw new Syncroton_Exception_NotFound($tenf->getMessage());
+            }
+            $delimiter = $folder->delimiter ?: ($this->_getAccount() ? $this->_getAccount()->delimiter : '/');
+            $folderIds = array_merge($folderIds, (new Felamimail_Backend_Folder())->search(
+                new Felamimail_Model_FolderFilter([
+                    ['field' => 'account_id', 'operator' => 'equals', 'value' => $folder->account_id],
+                    ['field' => 'globalname', 'operator' => 'startswith', 'value' => $folder->globalname . $delimiter],
+                ]),
+                null,
+                true
+            ));
+        }
+
+        return array_values(array_unique($folderIds));
     }
     
     /**

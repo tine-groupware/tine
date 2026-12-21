@@ -797,4 +797,36 @@ class ActiveSync_Command_SyncTests extends TestCase
 
         return $sync->getResponse();
     }
+
+    /**
+     * 16.1: the Find command ([MS-ASCMD] 2.2.1.2) searches the GAL with the GAL backend of tine
+     */
+    public function testFindGAL()
+    {
+        Syncroton_Registry::setGALDataClass('Addressbook_Frontend_ActiveSync');
+        $this->_device->acsversion = '16.1';
+        $userContact = Addressbook_Controller_Contact::getInstance()
+            ->getContactByUserId(Tinebase_Core::getUser()->getId());
+
+        $doc = new DOMDocument();
+        $doc->loadXML('<?xml version="1.0" encoding="utf-8"?>
+            <!DOCTYPE AirSync PUBLIC "-//AIRSYNC//DTD AirSync//EN" "http://www.microsoft.com/">
+            <Find xmlns="uri:Find"><SearchId>7dc6ffa0-2aa5-43f6-b441-bdda13785428</SearchId><ExecuteSearch>'
+            . '<GALSearchCriterion><Query>' . htmlspecialchars($userContact->n_family) . '</Query>'
+            . '<Options><Range>0-9</Range></Options></GALSearchCriterion></ExecuteSearch></Find>');
+
+        $find = new Syncroton_Command_Find($doc, $this->_device, $this->_device->policykey);
+        $find->handle();
+        $response = $find->getResponse();
+
+        $xpath = new DOMXPath($response);
+        $xpath->registerNamespace('Find', 'uri:Find');
+        $xpath->registerNamespace('GAL', 'uri:GAL');
+        $this->assertSame('1', $xpath->query('/Find:Find/Find:Status')->item(0)?->nodeValue, $response->saveXML());
+        $displayNames = [];
+        foreach ($xpath->query('//Find:Result/Find:Properties/GAL:DisplayName') as $node) {
+            $displayNames[] = $node->nodeValue;
+        }
+        $this->assertContains($userContact->n_fn, $displayNames, $response->saveXML());
+    }
 }

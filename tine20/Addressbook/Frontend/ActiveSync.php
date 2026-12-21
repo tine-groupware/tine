@@ -156,8 +156,70 @@ class Addressbook_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract imple
     {
         $storeResponse = new Syncroton_Model_StoreResponse();
         $storeResponse->total = 0;
-        
+
+        // this backend is the GAL of the Search and Find commands (store "GAL")
+        $query = is_string($store->query) ? trim($store->query) : '';
+        if ($store->name !== Syncroton_Data_Factory::STORE_GAL || $query === '') {
+            return $storeResponse;
+        }
+
+        // the GAL: the accounts of the installation, as far as the user may see their contacts
+        $filter = new Addressbook_Model_ContactFilter([
+            ['field' => 'query', 'operator' => 'contains', 'value' => $query],
+            ['field' => 'type', 'operator' => 'equals', 'value' => Addressbook_Model_Contact::CONTACTTYPE_USER],
+        ]);
+        // the Range "m-n" includes both; the GAL returns up to 100 entries ([MS-ASCMD] 2.2.3.143, 2.2.1.2)
+        $range = $store->options['range'] ?? [0, 99];
+        $start = (int) $range[0];
+        $pagination = new Tinebase_Model_Pagination([
+            'start' => $start,
+            'limit' => min((int) $range[1] - $start + 1, 100),
+            'sort'  => 'n_fileas',
+            'dir'   => 'ASC',
+        ]);
+
+        $contacts = $this->_contentController->search($filter, $pagination);
+        $storeResponse->total = $this->_contentController->searchCount($filter);
+
+        foreach ($contacts as $contact) {
+            $storeResponse->result[] = new Syncroton_Model_StoreResponseResult([
+                'properties' => $this->_toSyncrotonGAL($contact),
+            ]);
+        }
+        if (count($contacts) > 0) {
+            $storeResponse->range = [$start, $start + count($contacts) - 1];
+        }
+
         return $storeResponse;
+    }
+
+    /**
+     * a GAL entry of a contact
+     *
+     * @param Addressbook_Model_Contact $contact
+     * @return Syncroton_Model_GAL
+     */
+    protected function _toSyncrotonGAL(Addressbook_Model_Contact $contact)
+    {
+        $galToContact = [
+            'displayName'  => 'n_fn',
+            'firstName'    => 'n_given',
+            'lastName'     => 'n_family',
+            'company'      => 'org_name',
+            'title'        => 'title',
+            'office'       => 'room',
+            'phone'        => 'tel_work',
+            'mobilePhone'  => 'tel_cell',
+            'emailAddress' => 'email',
+        ];
+        $properties = [];
+        foreach ($galToContact as $galProperty => $contactProperty) {
+            if (! $this->_isEmptyValue($contact->$contactProperty)) {
+                $properties[$galProperty] = (string) $contact->$contactProperty;
+            }
+        }
+
+        return new Syncroton_Model_GAL($properties);
     }
     
     /**

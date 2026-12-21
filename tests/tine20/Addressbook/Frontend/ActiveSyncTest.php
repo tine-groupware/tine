@@ -313,4 +313,51 @@ class Addressbook_Frontend_ActiveSyncTest extends ActiveSync_Controller_Controll
         $this->assertEmpty($syncrotonContact->email2Address, 'without Supported element: deleted');
         $this->assertEmpty($syncrotonContact->birthday, 'without Supported element: deleted');
     }
+
+    /**
+     * the GAL of the Search and Find commands: the accounts of the installation, not other contacts
+     */
+    public function testSearchGAL()
+    {
+        $controller = Syncroton_Data_Factory::factory(
+            $this->_class,
+            $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE),
+            new Tinebase_DateTime(null, null, 'de_DE')
+        );
+        $userContact = Addressbook_Controller_Contact::getInstance()
+            ->getContactByUserId(Tinebase_Core::getUser()->getId());
+        Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'      => 'NotInTheGAL',
+            'n_family'     => $userContact->n_family,
+            'email'        => 'not.in.the.gal@example.org',
+            'container_id' => $this->_getPersonalContainer(Addressbook_Model_Contact::class)->getId(),
+        ]));
+        $search = function (string $query, array $range = [0, 99]) use ($controller) {
+            return $controller->search(new Syncroton_Model_StoreRequest([
+                'name'    => Syncroton_Data_Factory::STORE_GAL,
+                'query'   => $query,
+                'options' => ['range' => $range],
+            ]));
+        };
+
+        $result = $search($userContact->n_family);
+        $entries = [];
+        foreach ((array) $result->result as $storeResult) {
+            $this->assertInstanceOf(Syncroton_Model_GAL::class, $storeResult->properties);
+            $entries[$storeResult->properties->displayName] = $storeResult->properties;
+        }
+        $this->assertArrayHasKey($userContact->n_fn, $entries, 'the account');
+        $this->assertSame($userContact->email, $entries[$userContact->n_fn]->emailAddress);
+        $this->assertSame($userContact->n_family, $entries[$userContact->n_fn]->lastName);
+        foreach ($entries as $entry) {
+            $this->assertNotSame('not.in.the.gal@example.org', $entry->emailAddress ?? null, 'no other contacts');
+        }
+        $this->assertGreaterThanOrEqual(count($entries), $result->total);
+
+        $result = $search($userContact->n_family, [0, 0]);
+        $this->assertCount(1, $result->result, 'the range 0-0 is one entry');
+        $this->assertSame([0, 0], $result->range);
+
+        $this->assertSame(0, $search('')->total, 'an empty query finds nothing');
+    }
 }

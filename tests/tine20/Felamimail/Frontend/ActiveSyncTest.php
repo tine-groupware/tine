@@ -1160,35 +1160,60 @@ ZUBtZXRhd2F5cy5kZT4gc2NocmllYjoKCg==&#13;
     }
     
     /**
-     * test search for emails
+     * test search for emails (Search / Find command): in a folder, without CollectionId in the whole account
+     * (DeepTraversal, e.g. Find) or in the INBOX; the Range includes both ends
      */
     public function testSearch()
     {
         $controller = $this->_getController($this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE));
-        
+
         $message = $this->_createTestMessage();
-        
-        $request = new Syncroton_Model_StoreRequest(array(
-            'query' => array(
-                'and' => array(
-                    'freetext'     => 'Removal',
-                    'classes'      => array('Email'),
-                    'collections'  => array($this->_emailTestClass->getFolder()->getId())
-                )
-            ),
-            'options' => array(
-                'mimeSupport' => 0,
-                'bodyPreferences' => array(
-                    array(
-                        'type' => 2,
-                        'truncationSize' => 20000
-                    )
-                ),
-                'range' => array(0,9)
-            )
-        ));
-        
-        $result = $controller->search($request);
+        $folderId = $message->folder_id;
+        // a word of the subject
+        $words = preg_split('/[^\p{L}\p{N}]+/u', $message->subject, -1, PREG_SPLIT_NO_EMPTY);
+        usort($words, fn($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+        $keyword = $words[0];
+
+        $search = function (array $and, array $options = []) use ($controller, $keyword) {
+            return $controller->search(new Syncroton_Model_StoreRequest([
+                'name'    => Syncroton_Data_Factory::STORE_EMAIL,
+                'query'   => ['and' => $and + ['freeText' => $keyword, 'classes' => ['Email']]],
+                'options' => $options + [
+                    'mimeSupport'     => 0,
+                    'bodyPreferences' => [1 => ['type' => 1, 'truncationSize' => 255]],
+                    'range'           => [0, 9],
+                ],
+            ]));
+        };
+        $findMessage = function (Syncroton_Model_StoreResponse $result) use ($message) {
+            $longIdEnd = ActiveSync_Frontend_Abstract::LONGID_DELIMITER . $message->getId();
+            foreach ((array) $result->result as $storeResult) {
+                if (str_ends_with($storeResult->longId, $longIdEnd)) {
+                    return $storeResult;
+                }
+            }
+            return null;
+        };
+
+        $result = $search(['collections' => [$folderId]]);
+        $found = $findMessage($result);
+        $this->assertNotNull($found, 'the message in its folder');
+        $this->assertSame($folderId, $found->collectionId);
+        $this->assertSame($message->subject, $found->properties->subject);
+        $this->assertSame([0, count($result->result) - 1], $result->range, 'the range of the results');
+
+        $result = $search(['collections' => [$folderId]], ['deepTraversal' => true]);
+        $this->assertNotNull($findMessage($result), 'DeepTraversal: the folder and its subfolders');
+
+        $result = $search([], ['deepTraversal' => true]);
+        $found = $findMessage($result);
+        $this->assertNotNull($found, 'without CollectionId with DeepTraversal: all folders of the account');
+        $this->assertSame($folderId, $found->collectionId);
+
+        $this->assertNull($findMessage($search([])), 'without CollectionId and DeepTraversal: only the INBOX');
+
+        $result = $search(['collections' => [$folderId]], ['range' => [0, 0]]);
+        $this->assertCount(1, $result->result, 'the range 0-0 is one result');
     }
     
     /**
