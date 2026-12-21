@@ -1700,6 +1700,21 @@ fi';
                 . ' json response: ' . $rawResponse);
         }
 
+        // The monitor server reports an error (result.json not writable, run timeout, no valid result).
+        if (is_array($jsonResponse) && !empty($jsonResponse['error'])) {
+            $result = 2;
+            $message = sprintf(
+                'EXTERNAL MONITORING CRIT: monitor error'
+                    . ' | httpCode=%s;error=%s;duration=%d;',
+                $httpCode,
+                $this->_sanitizeMonitoringValue($jsonResponse['error'], 300),
+                (float) ($jsonResponse['durationMs'] ?? 0)
+            );
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
         // Invalid response: curl failed, unexpected HTTP status code, or body is not JSON.
         if ($responseCode > 0 || $httpCode !== 200 || is_null($jsonResponse)) {
             $result = 2;
@@ -1722,7 +1737,7 @@ fi';
         $testsName = $this->_sanitizeMonitoringValue($payload['name'] ?? '');
         $testsStatus = $this->_sanitizeMonitoringValue($payload['status'] ?? '');
         $testsFailed = $this->_sanitizeMonitoringValue($payload['failedTests'] ?? '');
-        $errorMessages = $this->_sanitizeMonitoringValue($payload['errorMessages'] ?? '');
+        $testErrors = $this->_sanitizeMonitoringValue($payload['testErrors'] ?? '');
         $testsDuration = (float) ($jsonResponse['durationMs'] ?? 0);
         $testsTimestamp = $this->_sanitizeMonitoringValue($payload['timestamp'] ?? '');
 
@@ -1730,7 +1745,7 @@ fi';
         if (!$testsOk || $testsStatus !== 'OK' || !empty($testsFailed)) {
             $result = 1;
             $message = 'EXTERNAL MONITORING FAIL: tests with errors';
-            $message .= sprintf(' | name=%s;status=%s;failedTests=%s;errorMessages=%s;duration=%d;timestamp=%s;', $testsName, $testsStatus, $testsFailed, $errorMessages, $testsDuration, $testsTimestamp);
+            $message .= sprintf(' | name=%s;status=%s;failedTests=%s;testErrors=%s;duration=%d;timestamp=%s;', $testsName, $testsStatus, $testsFailed, $testErrors, $testsDuration, $testsTimestamp);
             $this->_logMonitoringResult($result, $message, false);
             echo $message . "\n";
             return $result;
