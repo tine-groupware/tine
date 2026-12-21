@@ -271,6 +271,33 @@ class Tinebase_User_LdapTest extends TestCase
         $this->_backend->getUserById($user, 'Tinebase_Model_FullUser');
     }
 
+    /**
+     * the groups keep no memberUid of a deleted user - LDAP doesn't remove it with the user entry
+     */
+    public function testDeleteUserRemovesGroupMemberships()
+    {
+        $user = $this->_backend->addUser(TestCase::getTestUser());
+        $this->_usernamesToDelete[] = $user->accountLoginName;
+        /** @var Tinebase_Group_Ldap $groupBackend */
+        $groupBackend = Tinebase_Group::getInstance();
+        $group = $this->_createGroup();
+        $groupBackend->addGroupMember($group->getId(), $user->getId());
+        $groupBackend->addGroupMember($groupBackend->getDefaultGroup()->getId(), $user->getId());
+
+        $memberUidFilter = Zend_Ldap_Filter::andFilter(
+            Zend_Ldap_Filter::equals('objectclass', 'posixGroup'),
+            Zend_Ldap_Filter::equals('memberuid', Zend_Ldap::filterEscape($user->accountLoginName))
+        );
+        $groupsDn = Tinebase_User::getBackendConfiguration('groupsDn');
+        self::assertSame(2, $groupBackend->getLdap()->count($memberUidFilter, $groupsDn),
+            'the user should be a member of the new group and of the default group in LDAP');
+
+        $this->_backend->deleteUser($user);
+
+        self::assertSame(0, $groupBackend->getLdap()->count($memberUidFilter, $groupsDn),
+            'the groups should have no memberUid of the deleted user');
+    }
+
     public function testSyncUsersWithoutEmail()
     {
         Tinebase_Config::getInstance()->set(Tinebase_Config::LDAP_OVERWRITE_CONTACT_FIELDS, array(
