@@ -195,7 +195,7 @@
     "symfony/http-client": "5.2 - 7",
     "symfony/http-foundation": "v7.4.1pl1 as v7.4.1",
     "symfony/intl": "^5.4",
-    "syncroton/syncroton": "dev-pu/pm/eas16#c364c5770341ac84d06100f947472720987a6af1",
+    "syncroton/syncroton": "dev-pu/pm/eas16#d116325e3b95831dead74632e6762d0784029a1f",
     "tine-groupware/sddl-parser": "0.0.2",
     "tine-groupware/ubl-invoice": "^0.1",
     "tine20/composerapploader": "1.0.*",
