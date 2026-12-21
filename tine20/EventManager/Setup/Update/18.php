@@ -32,6 +32,8 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
     protected const RELEASE018_UPDATE016 = __CLASS__ . '::update016';
     protected const RELEASE018_UPDATE017 = __CLASS__ . '::update017';
 
+    // update018 is taken on 2026.11
+    protected const RELEASE018_UPDATE019 = __CLASS__ . '::update019';
 
     protected static $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -46,6 +48,10 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
             self::RELEASE018_UPDATE011          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update011',
+            ],
+            self::RELEASE018_UPDATE019          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update019',
             ],
         ],
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -264,6 +270,19 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
         ]);
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '18.16', self::RELEASE018_UPDATE016);
+    }
+
+    /**
+     * the demo data set a fixed JWT secret (it is in the code, so anyone could sign the tokens of the registrants):
+     * replace it with a random one - the links to the registrations sent with it stop working
+     */
+    public function update019()
+    {
+        $config = EventManager_Config::getInstance();
+        if ('jwtSecretCreatedFromEventManagerDemoData' === $config->get(EventManager_Config::JWT_SECRET)) {
+            $config->set(EventManager_Config::JWT_SECRET, bin2hex(random_bytes(32)));
+        }
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '18.19', self::RELEASE018_UPDATE019);
     }
 
     public function update017()
