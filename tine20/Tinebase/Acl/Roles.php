@@ -155,7 +155,13 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
         
         $applicationId = $application->getId();
         
-        $result = isset($rights[$applicationId]) && (isset($rights[$applicationId][$_right]) || isset($rights[$applicationId][Tinebase_Acl_Rights::ADMIN]));
+        // the admin right includes all rights, manage_<resource> includes view_<resource> (also for checkRight())
+        $result = isset($rights[$applicationId]) && (
+            isset($rights[$applicationId][$_right])
+            || isset($rights[$applicationId][Tinebase_Acl_Rights::ADMIN])
+            || (null !== ($manageRight = static::getManageRightOfViewRight((string) $_right))
+                && isset($rights[$applicationId][$manageRight]))
+        );
         if (!$result) {
             $appCtrl = Tinebase_Core::getApplicationInstance($application->name, '', true);
             if (method_exists($appCtrl, 'hasImplicitRight')) {
@@ -242,8 +248,30 @@ class Tinebase_Acl_Roles extends Tinebase_Controller_Record_Abstract
             ->where($this->_getDb()->quoteIdentifier('role_id') . ' IN (?)', $roleMemberships);
         
         $stmt = $this->_getDb()->query($select);
-        
-        return  $stmt->fetchAll(Zend_Db::FETCH_COLUMN);
+        $rights = $stmt->fetchAll(Zend_Db::FETCH_COLUMN);
+
+        // manage_<resource> includes view_<resource> (see hasRight()) - the client gets these view rights, too
+        foreach (Tinebase_Application::getInstance()->getAllRights($application->getId()) as $viewRight) {
+            $manageRight = static::getManageRightOfViewRight((string) $viewRight);
+            if (
+                null !== $manageRight
+                && in_array($manageRight, $rights, true)
+                && !in_array($viewRight, $rights, true)
+            ) {
+                $rights[] = $viewRight;
+            }
+        }
+
+        return $rights;
+    }
+
+    /**
+     * the manage right that includes a view right: manage_<resource> for view_<resource> - also for the old
+     * view<resource> without underscore (Admin viewshared_tags)
+     */
+    public static function getManageRightOfViewRight(string $right): ?string
+    {
+        return preg_match('/^view_?(.+)$/', $right, $matches) ? 'manage_' . $matches[1] : null;
     }
     
     /**

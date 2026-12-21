@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 /**
  * the rights of the applications: role_rights of the roles of a user (directly, via a group or added at runtime),
- * implied by the admin right of the application, MANAGE_X implies VIEW_X (only checkRight()), implicit rights of the
+ * implied by the admin right of the application, MANAGE_X implies VIEW_X, implicit rights of the
  * application (hasImplicitRight()) - like Tinebase_Acl_Roles::hasRight() and Tinebase_Controller_Abstract::checkRight()
  *
  * @package     Tinebase
@@ -214,7 +214,7 @@ class Tinebase_Acl_Provenance_Provider_Rights extends Tinebase_Acl_Provenance_Pr
     }
 
     /**
-     * the admin right implies all rights of the application (hasRight()), MANAGE_X implies VIEW_X (only checkRight())
+     * the admin right implies all rights of the application, MANAGE_X implies VIEW_X (Tinebase_Acl_Roles::hasRight())
      *
      * @param array<string, Tinebase_Acl_Provenance_EffectivePermission> $result
      */
@@ -255,25 +255,25 @@ class Tinebase_Acl_Provenance_Provider_Rights extends Tinebase_Acl_Provenance_Pr
                 continue;
             }
             $application = $appCtrl->getApplicationById($permission->object['id']);
-            $viewRight = 'view_' . substr($right, strlen('manage_'));
-            if (!in_array($viewRight, $appCtrl->getAllRights($application->getId()), true)) {
-                continue;
-            }
-            $implied = $this->_getPermission(
-                $result,
-                $permission->subject,
-                $permission->object,
-                $this->_getRightPermission($application, $viewRight)
-            );
-            foreach ($permission->paths as $path) {
-                $implied->addPath(new Tinebase_Acl_Provenance_Path(
-                    Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED,
-                    $path->chain,
-                    ['kind' => Tinebase_Acl_Provenance_EffectivePermission::KIND_RIGHT,
-                    'name' => $right],
-                    editAt: $path->editAt,
-                    appliedBy: [self::CHECK_CHECK_RIGHT]
-                ));
+            foreach ($appCtrl->getAllRights($application->getId()) as $viewRight) {
+                if (Tinebase_Acl_Roles::getManageRightOfViewRight((string) $viewRight) !== $right) {
+                    continue;
+                }
+                $implied = $this->_getPermission(
+                    $result,
+                    $permission->subject,
+                    $permission->object,
+                    $this->_getRightPermission($application, $viewRight)
+                );
+                foreach ($permission->paths as $path) {
+                    $implied->addPath(new Tinebase_Acl_Provenance_Path(
+                        Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED,
+                        $path->chain,
+                        ['kind' => Tinebase_Acl_Provenance_EffectivePermission::KIND_RIGHT,
+                        'name' => $right],
+                        editAt: $path->editAt
+                    ));
+                }
             }
         }
     }
