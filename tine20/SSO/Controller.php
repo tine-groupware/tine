@@ -578,8 +578,7 @@ class SSO_Controller extends Tinebase_Controller_Event
             'issuer'                                            => static::getOAuthIssuer(),
             'authorization_endpoint'                            => $serverUrl . '/sso/oauth2/authorize',
             'token_endpoint'                                    => $serverUrl . '/sso/oauth2/token',
-            'registration_endpoint'                             => $serverUrl . '/sso/oauth2/register',
-            'userinfo_endpoint'                                 => $serverUrl . '/sso/openidconnect/userinfo',
+            'userinfo_endpoint'                              => $serverUrl . '/sso/openidconnect/userinfo',
             //'revocation_endpoint'                             => $serverUrl . '/sso/oauth2/revocation',
             'jwks_uri'                                          => $serverUrl . '/sso/oauth2/certs',
             "device_authorization_endpoint"                     => $serverUrl . '/sso/oauth2/device/auth',
@@ -590,8 +589,8 @@ class SSO_Controller extends Tinebase_Controller_Event
                 'authorization_code',
                 'urn:ietf:params:oauth:grant-type:device_code',
             ],
-            'token_endpoint_auth_methods_supported'             => ['client_secret_basic', 'private_key_jwt'],
-            'token_endpoint_auth_signing_alg_values_supported'  => ['RS256'],
+            // the client authenticates with its secret: in the Authorization header or in the request body
+            'token_endpoint_auth_methods_supported'             => ['client_secret_basic', 'client_secret_post'],
             'subject_types_supported' => [
                 'public',
             ],
