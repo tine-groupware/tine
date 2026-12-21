@@ -186,6 +186,11 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
      * transaction id of loadData request
      */
     /**
+     * @property {Boolean} loadCommitPending
+     * the record is in the form, but the changes of the roundtrip record -> form -> record are not committed yet (see
+     * onAfterRecordLoad) - they are no changes of the user
+     */
+    /**
      * @property loadMask {Ext.LoadMask}
      */
 
@@ -733,7 +738,7 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
      */
     isModified: async function() {
         if (this.isDestroyed || !this.record) return;
-        await waitFor( () => !this.loadRequest, 250);
+        await waitFor( () => !this.loadRequest && !this.loadCommitPending, 250);
         this.onRecordUpdate();
         return this.record.isModified();
     },
@@ -1259,11 +1264,16 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
 
         this.loadRequest = null;
 
+        this.loadCommitPending = true;
         (function() {
-            this.checkStates();
-            // otherwise we would get modifications in a normal roundtrip record->form->record
-            this.onRecordUpdate();
-            this.record.commit();
+            try {
+                this.checkStates();
+                // otherwise we would get modifications in a normal roundtrip record->form->record
+                this.onRecordUpdate();
+                this.record.commit();
+            } finally {
+                this.loadCommitPending = false;
+            }
         }).defer(100, this);
 
         this.hideLoadMask();
@@ -1385,7 +1395,9 @@ Tine.widgets.dialog.EditDialog = Ext.extend(Ext.FormPanel, {
     },
 
     onBeforeClose: function() {
-        if (this.checkUnsavedChanges && this.window.confirmLeavSite && this.record) {
+        // right after the load (loadCommitPending), the form gives other values than the record (e.g. the id of a record
+        // object), although the user hasn't changed anything yet: then the dialog would ask "Leave site?" on cancel
+        if (this.checkUnsavedChanges && this.window.confirmLeavSite && this.record && !this.loadCommitPending) {
             this.checkStates();
             if (keys(this.record.getChanges()).length) {
                 console.warn('this changes would be lost:');
