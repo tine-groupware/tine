@@ -151,6 +151,7 @@ class Tinebase_ActionQueue_Worker extends Console_Daemon
 
             // check for maintenance mode
             Tinebase_Core::getConfig()->clearMemoryCache(Tinebase_Config::MAINTENANCE_MODE);
+            $configReadAt = time();
             while (Tinebase_Core::inMaintenanceModeAll()) {
                 usleep(10000); // save some trees
                 pcntl_signal_dispatch();
@@ -158,7 +159,13 @@ class Tinebase_ActionQueue_Worker extends Console_Daemon
                     $this->_actionQueue->reschedule($jobId);
                     break 2;
                 }
-                Tinebase_Core::getConfig()->clearMemoryCache(Tinebase_Config::MAINTENANCE_MODE);
+                if (time() !== $configReadAt) {
+                    // read the config again, once a second: clearMemoryCache() alone keeps the config records this
+                    // process has loaded before - it would wait forever, e.g. after the maintenance mode of an install
+                    // (Setup_Controller::_setInstallMaintenanceMode())
+                    Tinebase_Core::getConfig()->clearCache();
+                    $configReadAt = time();
+                }
             }
             
             try {
