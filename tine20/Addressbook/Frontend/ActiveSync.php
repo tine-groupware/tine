@@ -277,7 +277,9 @@ class Addressbook_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract imple
             }
 
             if (!isset($data->$fieldName)) {
-                $obj->$property = null;
+                if (! $entry || ! $this->_isGhosted($fieldName)) {
+                    $obj->$property = null;
+                }
                 continue;
             }
 

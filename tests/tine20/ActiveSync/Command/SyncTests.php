@@ -732,4 +732,69 @@ class ActiveSync_Command_SyncTests extends TestCase
 
         return $responses;
     }
+
+    /**
+     * the Supported element of the initial Sync of a folder ([MS-ASCMD] 2.2.3.179, like its example 4.24.2): syncroton
+     * keeps it for the later syncs; a listed element left out of a Change is deleted, the others keep their value. A new
+     * initial Sync without Supported removes it: no element is ghosted
+     */
+    public function testSupportedContacts()
+    {
+        $container = $this->_getPersonalContainer(Addressbook_Model_Contact::class);
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'      => 'Ghost',
+            'n_family'     => 'Supported',
+            'org_name'     => 'Contoso',
+            'title'        => 'Boss',
+            'container_id' => $container->getId(),
+        ]));
+        $change = '<Commands><Change><ServerId>' . $contact->getId() . '</ServerId><ApplicationData>'
+            . '<Contacts:FirstName>Ghost</Contacts:FirstName><Contacts:LastName>Changed</Contacts:LastName>'
+            . '</ApplicationData></Change></Commands>';
+        $supportedOfFolder = function () use ($container) {
+            return Syncroton_Registry::getFolderBackend()->getFolder($this->_device, $container->getId())
+                ->supportedfields;
+        };
+
+        $this->_syncFolder();
+        $this->_syncContacts($container, 0, '<Supported><Contacts:JobTitle/><Contacts:OfficeLocation/></Supported>');
+        $this->assertSame(['jobTitle', 'officeLocation'], $supportedOfFolder());
+        $this->_syncContacts($container, 1);
+        $this->_syncContacts($container, 2, '<Supported/>' . $change);
+
+        $updated = Addressbook_Controller_Contact::getInstance()->get($contact->getId());
+        $this->assertSame('Changed', $updated->n_family);
+        $this->assertSame('Contoso', $updated->org_name, 'not listed: ghosted');
+        $this->assertEmpty($updated->title, 'listed: deleted');
+        $this->assertSame(['jobTitle', 'officeLocation'], $supportedOfFolder(), 'Supported after SyncKey 0 is ignored');
+
+        $this->_syncContacts($container, 0);
+        $this->assertNull($supportedOfFolder());
+        $this->_syncContacts($container, 1);
+        $this->_syncContacts($container, 2, $change);
+
+        $this->assertEmpty(Addressbook_Controller_Contact::getInstance()->get($contact->getId())->org_name,
+            'without Supported element: deleted');
+    }
+
+    /**
+     * Sync of a contacts folder
+     *
+     * @param string $children e.g. Supported, Commands
+     */
+    protected function _syncContacts(Tinebase_Model_Container $container, int $syncKey, string $children = ''): ?DOMDocument
+    {
+        $doc = new DOMDocument();
+        $doc->loadXML('<?xml version="1.0" encoding="utf-8"?>
+            <!DOCTYPE AirSync PUBLIC "-//AIRSYNC//DTD AirSync//EN" "http://www.microsoft.com/">
+            <Sync xmlns="uri:AirSync" xmlns:AirSyncBase="uri:AirSyncBase" xmlns:Contacts="uri:Contacts">'
+            . '<Collections><Collection><SyncKey>' . $syncKey . '</SyncKey><CollectionId>' . $container->getId()
+            . '</CollectionId>' . $children . '<DeletesAsMoves/><GetChanges/><WindowSize>100</WindowSize>'
+            . '</Collection></Collections></Sync>');
+
+        $sync = new Syncroton_Command_Sync($doc, $this->_device, $this->_device->policykey);
+        $sync->handle();
+
+        return $sync->getResponse();
+    }
 }

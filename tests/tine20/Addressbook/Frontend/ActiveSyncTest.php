@@ -277,4 +277,40 @@ class Addressbook_Frontend_ActiveSyncTest extends ActiveSync_Controller_Controll
             self::assertEquals('No permission to update record.', $sead->getMessage());
         }
     }
+
+    /**
+     * the Supported element of the client ([MS-ASCMD] 2.2.3.179): the listed elements left out of a change are deleted,
+     * the others keep their value; without Supported element no element is ghosted
+     */
+    public function testUpdateEntrySupported()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        [$serverId] = $this->testCreateEntry($syncrotonFolder);
+        $controller = Syncroton_Data_Factory::factory($this->_class,
+            $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE), new Tinebase_DateTime(null, null, 'de_DE'));
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $change = function () {
+            return new Syncroton_Model_Contact(['firstName' => 'asdf', 'lastName' => 'MiniMe']);
+        };
+
+        $controller->setSupported($syncrotonFolder->serverId, ['firstName', 'lastName', 'email1Address']);
+        $controller->updateEntry($syncrotonFolder->serverId, $serverId, $change());
+
+        $syncrotonContact = $controller->getEntry($collection, $serverId);
+        $this->assertSame('MiniMe', $syncrotonContact->lastName);
+        $this->assertEmpty($syncrotonContact->email1Address, 'listed: deleted');
+        $this->assertSame('c.weiss@example.de', $syncrotonContact->email2Address, 'not listed: ghosted');
+        $this->assertSame('20001224T230000Z', $syncrotonContact->birthday->format('Ymd\THis\Z'), 'not listed: ghosted');
+
+        // a new Sync, with a new sync time stamp: an update with the time stamp of before the first update is a
+        // concurrency conflict, as soon as the first update ended in a later second
+        $controller = Syncroton_Data_Factory::factory($this->_class,
+            $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE), new Tinebase_DateTime(null, null, 'de_DE'));
+        $controller->setSupported($syncrotonFolder->serverId, null);
+        $controller->updateEntry($syncrotonFolder->serverId, $serverId, $change());
+
+        $syncrotonContact = $controller->getEntry($collection, $serverId);
+        $this->assertEmpty($syncrotonContact->email2Address, 'without Supported element: deleted');
+        $this->assertEmpty($syncrotonContact->birthday, 'without Supported element: deleted');
+    }
 }

@@ -520,16 +520,31 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
     }
 
     /**
-     * protocol version 16.0 and later: a calendar element the client leaves out of a change keeps its value
-     * ([MS-ASCAL] 3.1.5.3.2) - also the location: the client removes it with an empty airsyncbase:Location
-     * ([MS-ASAIRS] 2.2.2.28). Only the calendar:Location up to 14.1 can't be ghosted ([MS-ASCAL] 2.2.2.27).
+     * a calendar element the client leaves out of a change keeps its value ("ghosted"):
+     * - up to 14.1 the elements the Supported element of the client doesn't list ([MS-ASCMD] 2.2.3.179) - never the
+     *   location ([MS-ASCAL] 2.2.2.27)
+     * - 16.0 and later all elements by default ([MS-ASCAL] 3.1.5.3.2), with a Supported element those it doesn't list;
+     *   the client removes the location with an empty airsyncbase:Location ([MS-ASAIRS] 2.2.2.28). Always the
+     *   exceptions: the client changes them with InstanceId and MUST NOT send the Exceptions element
+     *   ([MS-ASCAL] 2.2.2.22)
      *
      * @param string $syncrotonProperty
      * @return bool
      */
     protected function _isGhosted($syncrotonProperty)
     {
-        return $this->_isProtocolVersion16();
+        if (! $this->_isProtocolVersion16()) {
+            return $syncrotonProperty !== 'location' && parent::_isGhosted($syncrotonProperty);
+        }
+
+        if ($syncrotonProperty === 'exceptions' || null === $this->_supported) {
+            return true;
+        }
+
+        // the text of the location comes from airsyncbase:Location in 16.0 and later
+        $listed = $syncrotonProperty === 'location' ? 'airSyncBaseLocation' : $syncrotonProperty;
+
+        return ! in_array($listed, $this->_supported, true);
     }
 
     /**

@@ -15,7 +15,7 @@
  * @package     ActiveSync
  * @subpackage  Frontend
  */
-abstract class ActiveSync_Frontend_Abstract implements Syncroton_Data_IData
+abstract class ActiveSync_Frontend_Abstract implements Syncroton_Data_IData, Syncroton_Data_IDataSupported
 {
     const LONGID_DELIMITER = "\xe2\x87\x94"; # ⇔
     
@@ -109,6 +109,14 @@ abstract class ActiveSync_Frontend_Abstract implements Syncroton_Data_IData
     protected $_defaultContainerPreferenceName;
     
     protected $_defaultContainerId;
+
+    /**
+     * the elements of the Supported element of the initial Sync of the folder (syncroton property names, e.g.
+     * jobTitle): the client manages them itself ([MS-ASCMD] 2.2.3.179); null: the client sent no Supported element
+     *
+     * @var string[]|null
+     */
+    protected $_supported = null;
     
     /**
      * devices that support multiple folders
@@ -131,6 +139,27 @@ abstract class ActiveSync_Frontend_Abstract implements Syncroton_Data_IData
         'tbsync',
     );
     
+    /**
+     * (non-PHPdoc)
+     * @see Syncroton_Data_IDataSupported::setSupported()
+     */
+    public function setSupported($folderId, ?array $properties)
+    {
+        $this->_supported = $properties;
+    }
+
+    /**
+     * an element the client leaves out of a change keeps its value ("ghosted", [MS-ASCMD] 2.2.3.179): without a
+     * Supported element no element is ghosted, with one all elements it doesn't list
+     *
+     * @param string $syncrotonProperty e.g. jobTitle
+     * @return bool
+     */
+    protected function _isGhosted($syncrotonProperty)
+    {
+        return null !== $this->_supported && ! in_array($syncrotonProperty, $this->_supported, true);
+    }
+
     /**
      * the constructor
      *

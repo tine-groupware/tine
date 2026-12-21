@@ -2135,4 +2135,93 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
                 return (string) $part->getRawContent();
             }, current($counter)->getParts())));
     }
+
+    /**
+     * an event with location and reminder for the tests of the Supported element
+     */
+    protected function _createEventWithLocationAndReminder(): Calendar_Model_Event
+    {
+        $event = $this->_createEvent();
+        $event->location = 'Room 1';
+        $event->alarms = new Tinebase_Record_RecordSet(Tinebase_Model_Alarm::class, [
+            new Tinebase_Model_Alarm(['minutes_before' => 15], true),
+        ]);
+
+        return Calendar_Controller_Event::getInstance()->update($event);
+    }
+
+    /**
+     * 16.1 with the Supported element of the client ([MS-ASCMD] 2.2.3.179): the listed elements left out of a change are
+     * deleted, the others keep their value
+     */
+    public function testUpdateEntry161Supported()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $event = $this->_createEventWithLocationAndReminder();
+        $controller = $this->_getController161();
+
+        $controller->setSupported($syncrotonFolder->serverId, ['body']);
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(),
+            $this->_getApplicationData161('<Calendar:Subject>supported</Calendar:Subject>'));
+
+        $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertSame('supported', $updatedEvent->summary);
+        $this->assertEmpty($updatedEvent->description, 'listed: deleted');
+        $this->assertSame('Room 1', $updatedEvent->location, 'not listed: ghosted');
+        $this->assertSame(15, $controller->getEntry($collection, $event->getId())->reminder, 'not listed: ghosted');
+
+        // the location of 16.x is airsyncbase:Location (a new Sync, with a new sync time stamp)
+        $controller = $this->_getController161();
+        $controller->setSupported($syncrotonFolder->serverId, ['airSyncBaseLocation']);
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(),
+            $this->_getApplicationData161('<Calendar:Subject>supported location</Calendar:Subject>'));
+
+        $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertSame('supported location', $updatedEvent->summary);
+        $this->assertEmpty($updatedEvent->location, 'listed: deleted');
+        $this->assertSame(15, $controller->getEntry($collection, $event->getId())->reminder);
+    }
+
+    /**
+     * up to 14.1: with a Supported element the elements it doesn't list are ghosted - never the location ([MS-ASCAL]
+     * 2.2.2.27); without Supported element no element is ghosted
+     */
+    public function testUpdateEntry141Supported()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $event = $this->_createEventWithLocationAndReminder();
+        $device = ActiveSync_TestCase::getTestDevice('windowsoutlook15');
+        $device->acsversion = '14.1';
+        $device = Syncroton_Registry::getDeviceBackend()->create($device);
+        $controller = Syncroton_Data_Factory::factory($this->_class, $device, Tinebase_DateTime::now());
+        $change = function (string $subject) use ($event) {
+            // up to 14.1 clients send all elements they don't ghost - without a Supported element a missing sensitivity
+            // would clear the class
+            return new Syncroton_Model_Event([
+                'subject'     => $subject,
+                'startTime'   => $event->dtstart,
+                'endTime'     => $event->dtend,
+                'sensitivity' => 0,
+            ]);
+        };
+
+        $controller->setSupported($syncrotonFolder->serverId, ['subject', 'startTime', 'endTime', 'body']);
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(), $change('supported 14.1'));
+
+        $updatedEvent = Calendar_Controller_Event::getInstance()->get($event->getId());
+        $this->assertSame('supported 14.1', $updatedEvent->summary);
+        $this->assertEmpty($updatedEvent->description, 'listed: deleted');
+        $this->assertEmpty($updatedEvent->location, 'the location is never ghosted');
+        $this->assertSame(15, $controller->getEntry($collection, $event->getId())->reminder, 'not listed: ghosted');
+
+        // a new Sync, with a new sync time stamp
+        $controller = Syncroton_Data_Factory::factory($this->_class, $device, Tinebase_DateTime::now());
+        $controller->setSupported($syncrotonFolder->serverId, null);
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(), $change('without Supported'));
+
+        $this->assertFalse(isset($controller->getEntry($collection, $event->getId())->reminder),
+            'without Supported element: deleted');
+    }
 }
