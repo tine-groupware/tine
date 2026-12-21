@@ -392,7 +392,7 @@ class SSO_Controller extends Tinebase_Controller_Event
                 ]))->getFirstRecord();
 
             if ($deviceCode) {
-                $relyingParty = SSO_Controller_RelyingParty::getInstance()->get($deviceCode->{SSO_Model_OAuthDeviceCode::FLD_RELYING_PARTY_ID});
+                $relyingParty = SSO_Controller_RelyingParty::getInstance()->getWithoutRightCheck($deviceCode->{SSO_Model_OAuthDeviceCode::FLD_RELYING_PARTY_ID});
             }
         }
 
@@ -806,7 +806,7 @@ class SSO_Controller extends Tinebase_Controller_Event
             return $response;
 
         } elseif ($message instanceof \SAML2\LogoutResponse) {
-            $rp = SSO_Controller_RelyingParty::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+            $rp = SSO_Controller_RelyingParty::getInstance()->searchWithoutRightCheck(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
                 SSO_Model_RelyingParty::class, [
                 ['field' => 'name', 'operator' => 'equals', 'value' => $spEntityId]
             ]))->getFirstRecord();
@@ -921,7 +921,7 @@ class SSO_Controller extends Tinebase_Controller_Event
         $binding = Binding::getCurrentBinding();
         $samlRequest = $binding->receive();
         /** @var SSO_Model_RelyingParty $rp */
-        $rp = SSO_Controller_RelyingParty::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
+        $rp = SSO_Controller_RelyingParty::getInstance()->searchWithoutRightCheck(Tinebase_Model_Filter_FilterGroup::getFilterForModel(
             SSO_Model_RelyingParty::class, [
             ['field' => 'name', 'operator' => 'equals', 'value' => $samlRequest->getIssuer()->getValue()]
         ]))->getFirstRecord();

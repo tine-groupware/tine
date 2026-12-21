@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * right check for the internal records of the SSO server
+ * right check for the records of the SSO server
  *
  * @package     SSO
  * @subpackage  Controller
@@ -18,8 +18,9 @@ declare(strict_types=1);
  * Tinebase.updateMultipleRecords, ...) - needs the right manage_sso
  *
  * the SSO server itself works on behalf of anonymous clients and of any user: it uses the *WithoutRightCheck()
- * methods - for internal usage only, never to return records to a client. Client input only where it is the
- * credential of the client itself (e.g. the device_code at the token endpoint), never as a filter of a client.
+ * methods - for internal usage only, never to return records to a client. Client input only to find the client
+ * itself (client_id, SAML issuer) or where it is its credential (e.g. the device_code at the token endpoint), never
+ * as a free filter of a client.
  *
  * @package     SSO
  * @subpackage  Controller
