@@ -4124,18 +4124,29 @@ class Tinebase_Config extends Tinebase_Config_Abstract
                         $definition[Tinebase_Config::OPTIONS][Tinebase_Config::MODEL_NAME];
                     if (class_exists($ctrlName)) {
                         $aclProtect = true;
+                        $restoreAcl = null;
                         if (isset($definition[Tinebase_Config::EXPOSETOTEMPLATE]) &&
                             $definition[Tinebase_Config::EXPOSETOTEMPLATE] === true) {
                             $aclProtect = false;
                             if (method_exists($ctrlName, 'doContainerACLChecks')) {
                                 try {
-                                    $ctrlName::getInstance()->doContainerACLChecks(false);
+                                    $ctrl = $ctrlName::getInstance();
+                                    $oldAclChecks = $ctrl->doContainerACLChecks(false);
+                                    $restoreAcl = fn () => $ctrl->doContainerACLChecks($oldAclChecks);
                                 } catch (Exception $e) {
                                     Tinebase_Exception::log($e);
                                 }
                             }
                         }
-                        $val = $ctrlName::getInstance()->get($val, _aclProtect: $aclProtect);
+                        try {
+                            $val = $ctrlName::getInstance()->get($val, _aclProtect: $aclProtect);
+                        } finally {
+                            // only for this record - the controller is a singleton (e.g. the contacts of the public
+                            // GDPR pages)
+                            if ($restoreAcl) {
+                                $restoreAcl();
+                            }
+                        }
                     }
                 }
             } catch (Tinebase_Exception_AccessDenied $tead) {

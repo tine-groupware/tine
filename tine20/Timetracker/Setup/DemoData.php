@@ -47,7 +47,12 @@ class Timetracker_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
      * @var Timetracker_Controller_Timesheet
      */
     protected $_tsController;
-    
+
+    /**
+     * the container ACL checks of the timesheet controller before the demo data (restored in _afterCreate)
+     */
+    protected ?bool $_oldTsAclChecks = null;
+
     /**
      * @var Tinebase_DateTime
      */
@@ -161,7 +166,7 @@ class Timetracker_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
         $this->_taController->sendNotifications(FALSE);
         $this->_tsController  = Timetracker_Controller_Timesheet::getInstance();
         $this->_tsController->sendNotifications(FALSE);
-        $this->_tsController->doContainerACLChecks(false);
+        $this->_oldTsAclChecks = $this->_tsController->doContainerACLChecks(false);
 
         if (Tinebase_Application::getInstance()->isInstalled(Sales_Config::APP_NAME)) {
             $this->_contractController = Sales_Controller_Contract::getInstance();
@@ -193,6 +198,10 @@ class Timetracker_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
     protected function _afterCreate()
     {
         parent::_afterCreate();
+        if (null !== $this->_oldTsAclChecks) {
+            $this->_tsController->doContainerACLChecks($this->_oldTsAclChecks);
+            $this->_oldTsAclChecks = null;
+        }
         if (Tinebase_Application::getInstance()->isInstalled('HumanResources')) {
             HumanResources_Controller_DailyWTReport::getInstance()->resumeEvents();
         }

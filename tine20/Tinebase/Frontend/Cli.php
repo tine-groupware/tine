@@ -2270,7 +2270,9 @@ fi';
 
         // get all persistent filters without grants
         // TODO this could be enhanced by allowing to set default grants for other filters, too
-        Tinebase_PersistentFilter::getInstance()->doContainerACLChecks(false);
+        $filterCtrl = Tinebase_PersistentFilter::getInstance();
+        $oldAclChecks = $filterCtrl->doContainerACLChecks(false);
+        $aclRaii = new Tinebase_RAII(fn () => $filterCtrl->doContainerACLChecks($oldAclChecks));
         $filters = Tinebase_PersistentFilter::getInstance()->search(new Tinebase_Model_PersistentFilterFilter(array(),'', array('ignoreAcl' => true)));
         $filtersWithoutGrants = 0;
 
@@ -2286,6 +2288,7 @@ fi';
                 }
             }
         }
+        unset($aclRaii);
 
         if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
             Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__

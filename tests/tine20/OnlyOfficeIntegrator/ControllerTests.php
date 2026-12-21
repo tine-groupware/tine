@@ -139,6 +139,10 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
                 ['field' => OnlyOfficeIntegrator_Model_AccessToken::FLDS_INVALIDATED, 'operator' => 'equals', 'value' => Tinebase_Model_Filter_Bool::VALUE_NOTSET],
             ]), new Tinebase_Model_Pagination(['limit' => 1]))->getFirstRecord();
         static::assertNotNull($updatedAccessToken);
+        static::assertTrue(
+            OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->doRightChecks(),
+            'updateStatus() switches the right checks of the access tokens on again'
+        );
         static::assertSame(1, (int)$updatedAccessToken->{OnlyOfficeIntegrator_Model_AccessToken::FLDS_NODE_REVISION},
             'revision not set to one');
         static::assertSame('blurb', file_get_contents('tine20://' .
