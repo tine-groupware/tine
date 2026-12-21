@@ -359,7 +359,80 @@ class Tinebase_ContainerTest extends TestCase
             }
         }
     }
-    
+
+    /**
+     * rule Tinebase.ownerKeepsAdmin: the owner of a personal container keeps its admin grant - also when the grants
+     * are set without ACL and fail safe check (Admin module, setup, CLI)
+     */
+    public function testOwnerKeepsAdminGrant()
+    {
+        $container = $this->objects['initialContainer'];
+        $grantsClass = $container->getGrantClass();
+        $ownerId = Tinebase_Core::getUser()->getId();
+        $scleverId = $this->_personas['sclever']->getId();
+        $scleverAdmin = [
+            'account_id' => $scleverId,
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_READ => true,
+            Tinebase_Model_Grants::GRANT_ADMIN => true,
+        ];
+
+        // the owner's row without the admin grant
+        $grants = $this->_instance->setGrants($container, new Tinebase_Record_RecordSet($grantsClass, [[
+            'account_id' => $ownerId,
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_READ => true,
+        ], $scleverAdmin]), true, false);
+        $ownerGrants = $grants->find('account_id', $ownerId);
+        $this->assertNotNull($ownerGrants);
+        $this->assertTrue($ownerGrants->{Tinebase_Model_Grants::GRANT_READ});
+        $this->assertTrue($ownerGrants->{Tinebase_Model_Grants::GRANT_ADMIN}, 'the owner keeps the admin grant');
+        $this->assertTrue($grants->find('account_id', $scleverId)->{Tinebase_Model_Grants::GRANT_ADMIN});
+
+        // no row of the owner at all
+        $grants = $this->_instance->setGrants(
+            $container,
+            new Tinebase_Record_RecordSet($grantsClass, [$scleverAdmin]),
+            true,
+            false
+        );
+        $this->assertCount(2, $grants);
+        $ownerGrants = $grants->find('account_id', $ownerId);
+        $this->assertNotNull($ownerGrants, 'the owner keeps a row with the admin grant');
+        $this->assertTrue($ownerGrants->{Tinebase_Model_Grants::GRANT_ADMIN});
+        $this->assertTrue($this->_instance->hasGrant($ownerId, $container, Tinebase_Model_Grants::GRANT_ADMIN));
+
+        // shared containers have no owner
+        $shared = $this->_getTestContainer('Addressbook', Addressbook_Model_Contact::class, true);
+        $grants = $this->_instance->setGrants(
+            $shared,
+            new Tinebase_Record_RecordSet($grantsClass, [$scleverAdmin]),
+            true,
+            false
+        );
+        $this->assertCount(1, $grants);
+        $this->assertSame($scleverId, $grants->getFirstRecord()->account_id);
+
+        // the account of the owner doesn't exist (any more): the personal containers of deleted users are kept
+        // (Tasks: the Addressbook adds the grants of the owner when its containers are created)
+        $orphan = $this->_instance->addContainer(new Tinebase_Model_Container([
+            'name'              => 'orphanTine20phpunit',
+            'type'              => Tinebase_Model_Container::TYPE_PERSONAL,
+            'owner_id'          => Tinebase_Record_Abstract::generateUID(),
+            'backend'           => 'Sql',
+            'application_id'    => Tinebase_Application::getInstance()->getApplicationByName('Tasks')->getId(),
+            'model'             => Tasks_Model_Task::class,
+        ]), null, true);
+        $grants = $this->_instance->setGrants(
+            $orphan,
+            new Tinebase_Record_RecordSet($orphan->getGrantClass(), [$scleverAdmin]),
+            true,
+            false
+        );
+        $this->assertCount(1, $grants);
+        $this->assertSame($scleverId, $grants->getFirstRecord()->account_id);
+    }
+
     /**
      * testDuplicateGrantsWithSetGrants
      */

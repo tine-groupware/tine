@@ -883,6 +883,36 @@ class Admin_Frontend_JsonTest extends Admin_Frontend_TestCase
     }
 
     /**
+     * the owner of a personal container keeps its admin grant - also in the Admin module
+     */
+    public function testContainerOwnerKeepsAdminGrant()
+    {
+        $container = $this->_saveContainer(Tinebase_Model_Container::TYPE_PERSONAL);
+        $ownerId = Tinebase_Core::getUser()->getId();
+
+        // the admin grant removed from the owner
+        $ownerGrants = $this->_getContainerGrants();
+        $ownerGrants[0][Tinebase_Model_Grants::GRANT_ADMIN] = false;
+        $container['account_grants'] = $ownerGrants;
+        $container = $this->_json->saveContainer($container);
+        $this->assertCount(1, $container['account_grants']);
+        $this->assertSame($ownerId, $container['account_grants'][0]['account_id']['accountId']
+            ?? $container['account_grants'][0]['account_id']);
+        $this->assertTrue($container['account_grants'][0][Tinebase_Model_Grants::GRANT_ADMIN]);
+
+        // the admin grant moved to another user: the owner would keep it - only one owner
+        $container['account_grants'] = $ownerGrants;
+        $container['account_grants'][] = [
+            'account_id'     => $this->_personas['jsmith']->getId(),
+            'account_type'   => 'user',
+            Tinebase_Model_Grants::GRANT_ADMIN     => true,
+        ];
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        $this->expectExceptionMessage('Personal containers can have only one owner!');
+        $this->_json->saveContainer($container);
+    }
+
+    /**
      * test create container with bad xprops
      */
     public function testCreateContainerBadXprops()
