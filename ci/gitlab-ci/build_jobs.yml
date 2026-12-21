@@ -182,6 +182,25 @@ docker_build_helper_image_dovecot:
     - if: $PIPELINE_TYPE =~ /build-helper-image-dovecot/
   interruptible: false
 
+# the postfix image of the test jobs (ci/helperimages/postfix, mail_service in ci/gitlab-ci/abstract_jobs.yml), like the
+# dovecot image above: only in a pipeline started by hand with the variable PIPELINE_TYPE=build-helper-image-postfix, a
+# change of the image needs a new .version
+docker_build_helper_image_postfix:
+  extends: .abstract_jobs.docker
+  stage: build0
+  needs: []
+  script:
+    - docker_registry_login ${CI_REGISTRY} ${CI_REGISTRY_USER} ${CI_REGISTRY_PASSWORD}
+    - ./ci/helperimages/postfix/make.sh -r ${HELPER_IMAGE_REGISTRY} -p
+    # the config of the image: postfix accepts it, with the lookup tables the entrypoint writes (without a database)
+    - >-
+      docker run --rm -e MYSQL_HOST=db -e MYSQL_USER=tine20 -e MYSQL_PASSWORD=tine20pw --entrypoint /bin/sh
+      ${HELPER_IMAGE_REGISTRY}/postfix:$(cat ./ci/helperimages/postfix/.version)
+      -c "/bin/sh /root/docker-entrypoint.sh --config-only && postfix check && postconf -n && postconf -M smtp/inet"
+  rules:
+    - if: $PIPELINE_TYPE =~ /build-helper-image-postfix/
+  interruptible: false
+
 docker_build_packages:
   extends: .abstract_jobs.docker
   stage: build3
