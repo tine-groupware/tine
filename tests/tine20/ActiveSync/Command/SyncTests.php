@@ -662,4 +662,74 @@ class ActiveSync_Command_SyncTests extends TestCase
         $this->assertSame('changed occurrence', $exceptions->getFirstRecord()->summary);
         $this->assertEquals($dtstart->getClone()->addDay(1), $exceptions->getFirstRecord()->getOriginalDtStart());
     }
+
+    /**
+     * 16.1: the response to an Add returns the UID of the new event ([MS-ASCAL] 2.2.2.46) - the ClientUid, or a UID of
+     * the server if another event has this UID already; also when the client sends the Add again
+     */
+    public function testAddEvent161Uid()
+    {
+        $this->_device->acsversion = '16.1';
+        $this->_device = Syncroton_Registry::getDeviceBackend()->update($this->_device);
+
+        $personalContainer = $this->_getPersonalContainer(Calendar_Model_Event::class);
+        $takenUid = Calendar_Controller_Event::getInstance()->create(ActiveSync_TestCase::getTestEvent(
+            $this->_getTestContainer('Calendar', Calendar_Model_Event::class)))->uid;
+        $clientUid = Tinebase_Record_Abstract::generateUID();
+        $dtstart = Tinebase_DateTime::now()->addWeek(1)->setTime(9, 0)->setTimezone('UTC');
+        $add = function (string $clientId, string $uid) use ($dtstart) {
+            return '<Add><ClientId>' . $clientId . '</ClientId><ApplicationData>'
+                . '<Calendar:ClientUid>' . $uid . '</Calendar:ClientUid>'
+                . '<Calendar:Subject>add ' . $clientId . '</Calendar:Subject>'
+                . '<Calendar:StartTime>' . $dtstart->format('Ymd\THis\Z') . '</Calendar:StartTime>'
+                . '<Calendar:EndTime>' . $dtstart->getClone()->addHour(1)->format('Ymd\THis\Z') . '</Calendar:EndTime>'
+                . '</ApplicationData></Add>';
+        };
+        $commands = '<Commands>' . $add('new-uid', $clientUid) . $add('taken-uid', $takenUid) . '</Commands>';
+
+        $this->_syncFolder();
+        $this->_syncCalendar161($personalContainer, 0);
+        $responses = $this->_getAddResponses($this->_syncCalendar161($personalContainer, 1, $commands));
+
+        $this->assertSame(['new-uid', 'taken-uid'], array_keys($responses));
+        $this->assertSame($clientUid, $responses['new-uid']['uid'], 'the ClientUid is the UID of the new event');
+        $this->assertNotSame($takenUid, $responses['taken-uid']['uid'], 'the server generated a UID');
+        foreach ($responses as $response) {
+            $this->assertSame((string) Syncroton_Command_Sync::STATUS_SUCCESS, $response['status']);
+            $this->assertSame(Calendar_Controller_Event::getInstance()->get($response['serverId'])->uid,
+                $response['uid']);
+        }
+
+        // the client didn't get the response: syncroton dropped the previous sync key (the client added items), the
+        // client starts over and sends the Add again - the event of the first Add with its UID, no duplicate
+        $this->_syncCalendar161($personalContainer, 0);
+        $again = $this->_getAddResponses($this->_syncCalendar161($personalContainer, 1,
+            '<Commands>' . $add('new-uid', $clientUid) . '</Commands>'));
+        $this->assertSame(['new-uid' => $responses['new-uid']], $again);
+    }
+
+    /**
+     * the Add responses of a Sync response
+     *
+     * @return array clientId => [serverId, status, uid] (uid: Calendar:UID of the ApplicationData, null without)
+     */
+    protected function _getAddResponses(DOMDocument $syncDoc): array
+    {
+        $xpath = new DomXPath($syncDoc);
+        $xpath->registerNamespace('AirSync', 'uri:AirSync');
+        $xpath->registerNamespace('Calendar', 'uri:Calendar');
+
+        $responses = [];
+        foreach ($xpath->query('//AirSync:Collection/AirSync:Responses/AirSync:Add') as $add) {
+            $uid = $xpath->query('AirSync:ApplicationData/Calendar:UID', $add);
+            $responses[$xpath->query('AirSync:ClientId', $add)->item(0)->nodeValue] = [
+                'serverId' => $xpath->query('AirSync:ServerId', $add)->item(0)?->nodeValue,
+                'status'   => $xpath->query('AirSync:Status', $add)->item(0)?->nodeValue,
+                'uid'      => $uid->length ? $uid->item(0)->nodeValue : null,
+            ];
+        }
+        $this->assertNotEmpty($responses, $syncDoc->saveXML());
+
+        return $responses;
+    }
 }

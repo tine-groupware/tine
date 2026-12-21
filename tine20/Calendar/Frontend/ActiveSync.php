@@ -17,7 +17,8 @@
  */
 class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implements
     Syncroton_Data_IDataCalendar,
-    Syncroton_Data_IDataCalendarInstances
+    Syncroton_Data_IDataCalendarInstances,
+    Syncroton_Data_IDataAddResponse
 {
     /**
      * available filters
@@ -376,6 +377,20 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
         } finally {
             $this->_clientUid = null;
         }
+    }
+
+    /**
+     * protocol version 16.0 and later: the response to an Add returns the UID of the new event - the client sends no
+     * UID, and the UID of the new event differs from its ClientUid if another event has this UID already
+     * ([MS-ASCAL] 2.2.2.46, see createEntry())
+     *
+     * @see Syncroton_Data_IDataAddResponse::getAddResponseData()
+     */
+    public function getAddResponseData($folderId, $serverId)
+    {
+        return new Syncroton_Model_Event([
+            'uID' => $this->_contentController->get($serverId)->uid,
+        ]);
     }
 
     /**

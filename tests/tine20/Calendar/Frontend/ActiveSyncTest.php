@@ -1874,6 +1874,8 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
         $this->assertSame($clientUid, $event->uid, 'the ClientUid is the UID of the new event');
         $this->assertSame('Room 1', $event->location);
         $this->assertCount(0, $event->alarms, 'an empty Reminder element: no reminder');
+        $this->assertSame($clientUid, $controller->getAddResponseData($syncrotonFolder->serverId, $serverId)->uID,
+            'the UID in the response to the Add');
 
         // the client adds the event again, e.g. it didn't get the response of the Add
         $this->assertSame($serverId, $controller->createEntry($syncrotonFolder->serverId, $add));
@@ -1882,9 +1884,13 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
         ])), 'no duplicate');
 
         // the same ClientUid in another folder: a new event with an own UID
-        $otherServerId = $controller->createEntry($this->testCreateFolder('other folder')->serverId, $add);
+        $otherFolder = $this->testCreateFolder('other folder');
+        $otherServerId = $controller->createEntry($otherFolder->serverId, $add);
         $this->assertNotSame($serverId, $otherServerId);
-        $this->assertNotSame($clientUid, Calendar_Controller_Event::getInstance()->get($otherServerId)->uid);
+        $otherUid = Calendar_Controller_Event::getInstance()->get($otherServerId)->uid;
+        $this->assertNotSame($clientUid, $otherUid);
+        $this->assertSame($otherUid, $controller->getAddResponseData($otherFolder->serverId, $otherServerId)->uID,
+            'the device learns the UID of the server');
     }
 
     /**
