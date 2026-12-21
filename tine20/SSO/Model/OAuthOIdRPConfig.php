@@ -23,6 +23,7 @@ class SSO_Model_OAuthOIdRPConfig extends Tinebase_Record_NewAbstract
 
     public const FLD_REDIRECT_URLS = 'redirect_urls';
     public const FLD_SECRET = 'secret';
+    public const FLD_SECRET_CCID = 'secret_ccid';
     public const FLD_IS_CONFIDENTIAL = 'is_confidential';
     public const FLD_OAUTH2_GRANTS = 'oauth2_grants';
 
@@ -60,14 +61,32 @@ class SSO_Model_OAuthOIdRPConfig extends Tinebase_Record_NewAbstract
                 ],
                 self::LABEL                 => 'Redirect URLs', // _('Redirect URLs')
             ],
+            // the secret is stored encrypted in the shared credential cache (Tinebase_Model_Converter_Password), the
+            // record keeps only the reference - it is required on create, an update without a secret keeps it
+            // (SSO_Controller_RelyingParty)
             self::FLD_SECRET            => [
-                self::TYPE                  => self::TYPE_STRING,
+                self::TYPE                  => self::TYPE_PASSWORD,
+                self::CONFIG                => [
+                    self::CREDENTIAL_CACHE      => 'shared',
+                    self::REF_ID_FIELD          => self::FLD_SECRET_CCID,
+                ],
                 self::LENGTH                => 255,
+                self::NULLABLE              => true,
                 self::VALIDATORS            => [
-                    Zend_Filter_Input::ALLOW_EMPTY  => false,
-                    Zend_Filter_Input::PRESENCE     => Zend_Filter_Input::PRESENCE_REQUIRED
+                    Zend_Filter_Input::ALLOW_EMPTY  => true,
                 ],
                 self::LABEL                 => 'Secret', // _('Secret')
+                // _('Not shown: leave it empty to keep it, enter a new one to change it. The context menu reveals it.')
+                self::DESCRIPTION           =>
+                    'Not shown: leave it empty to keep it, enter a new one to change it. The context menu reveals it.',
+            ],
+            self::FLD_SECRET_CCID       => [
+                self::TYPE                  => self::TYPE_STRING,
+                self::DISABLED              => true,
+                self::NULLABLE              => true,
+                self::VALIDATORS            => [
+                    Zend_Filter_Input::ALLOW_EMPTY  => true,
+                ],
             ],
             self::FLD_IS_CONFIDENTIAL   => [
                 self::TYPE                  => self::TYPE_BOOLEAN,
@@ -96,4 +115,9 @@ class SSO_Model_OAuthOIdRPConfig extends Tinebase_Record_NewAbstract
             ],
         ]
     ];
+
+    public function getSecret(): ?string
+    {
+        return $this->getPasswordFromProperty(self::FLD_SECRET);
+    }
 }

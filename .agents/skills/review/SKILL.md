@@ -31,7 +31,8 @@ How to read the merge request and post threads depends on the tools of the dev s
 * Typical things to look for: missing ACL / grant checks, data loss on save (fields emptied, dependent records),
   update scripts (idempotent, big tables, the update number / version of the app), migrations of stored values,
   translations (new strings in the .po files), races (async without waiting, fixed sleeps in tests), copied
-  records (what must not be copied), secrets / hostnames / customer data in the code.
+  records (what must not be copied), secrets / hostnames / customer data in the code, config changes without
+  `@releasenotes` in the commit message and an entry in `tine20/RELEASENOTES.md` (skill `contributing`, "Commit").
 
 ## Write
 

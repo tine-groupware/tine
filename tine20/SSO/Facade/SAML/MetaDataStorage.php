@@ -25,7 +25,7 @@ class SSO_Facade_SAML_MetaDataStorage extends \SimpleSAML\Metadata\MetaDataStora
         switch ($set) {
             // the SP aka relyingparty config
             case 'saml20-sp-remote':
-                $rp = SSO_Controller_RelyingParty::getInstance()->search(
+                $rp = SSO_Controller_RelyingParty::getInstance()->searchWithoutRightCheck(
                     Tinebase_Model_Filter_FilterGroup::getFilterForModel(SSO_Model_RelyingParty::class, [
                         ['field' => SSO_Model_RelyingParty::FLD_NAME, 'operator' => 'equals', 'value' => $index],
                         ['field' => SSO_Model_RelyingParty::FLD_CONFIG_CLASS, 'operator' => 'equals', 'value' =>

@@ -33,10 +33,19 @@ msgstr ""
 msgid "Key rotation enabled"
 msgstr ""
 
+msgid "OAuth2 encryption key"
+msgstr "OAuth2-Verschlüsselungsschlüssel"
+
+msgid "Key that encrypts the OAuth2 authorization codes and refresh tokens"
+msgstr "Schlüssel, der die OAuth2-Autorisierungscodes und Refresh-Tokens verschlüsselt"
+
 msgid "Relying Parties"
 msgstr ""
 
 msgid "External Identity Providers"
+msgstr ""
+
+msgid "SSO"
 msgstr ""
 
 msgid "Authentication Successfully"
@@ -68,9 +77,6 @@ msgstr "Bitte geben Sie den Gerätecode für {0} ein."
 msgid "Please enter the device code provided by external device or program."
 msgstr "Bitte geben Sie den vom externen Gerät oder Programm bereitgestellten Gerätecode ein."
 
-msgid "SSO"
-msgstr ""
-
 #, python-brace-format
 msgid "Login for {0} (external device/program)"
 msgstr "Anmeldung für {0} (externes Gerät/Programm)"
@@ -78,6 +84,18 @@ msgstr "Anmeldung für {0} (externes Gerät/Programm)"
 #, python-brace-format
 msgid "After successful login you will be redirected to {0}"
 msgstr "Nach der erfolgreichen Anmeldung werden Sie zu {0} weitergeleitet"
+
+msgid "Reveal Secret"
+msgstr "Geheimnis anzeigen"
+
+msgid "Reveal Secret?"
+msgstr "Geheimnis anzeigen?"
+
+msgid "You are about to reveal the secret. This action will be logged. Proceed?"
+msgstr "Sie sind im Begriff, das Geheimnis anzuzeigen. Diese Aktion wird protokolliert. Wollen Sie fortfahren?"
+
+msgid "Secret"
+msgstr "Geheimnis"
 
 msgid "External Identity Provider Domain"
 msgid_plural "External Identity Provider Domains"
@@ -141,6 +159,9 @@ msgstr "Erlaube geänderte Zuweisung zu existierenden lokalen Konten"
 
 msgid "Allow creation of new local accounts"
 msgstr "Erlaube das Anlegen von neuen lokalen Konten"
+
+msgid "Username claim"
+msgstr ""
 
 msgid "Allow local login of assigned accounts"
 msgstr "Erlaube lokale Logins bei zugewiesenen Konten"
@@ -220,8 +241,14 @@ msgstr[1] ""
 msgid "Redirect URLs"
 msgstr "Weiterleitungs-URLs"
 
-msgid "Secret"
-msgstr "Geheimnis"
+msgid "Not shown: leave it empty to keep it, enter a new one to change it. The context menu reveals it."
+msgstr "Wird nicht angezeigt: leer lassen, um es zu behalten, ein neues eingeben, um es zu ändern. Das Kontextmenü zeigt es an."
+
+msgid "Confidential"
+msgstr ""
+
+msgid "Secret will only be validated for confidential relying parties"
+msgstr ""
 
 msgid "Relying Party"
 msgid_plural "Relying Parties"
@@ -237,6 +264,9 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "Entity ID"
+msgstr ""
+
+msgid "Consumer Metadata URL: https://my.tine.url/sso/saml2/idpmetadata"
 msgstr ""
 
 msgid "Metadata URL"

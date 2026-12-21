@@ -157,7 +157,7 @@ class SSO_Facade_OpenIdConnect_DeviceCodeGrant extends SSO_Facade_OpenIdConnect_
         $request = new \Laminas\Diactoros\ServerRequest(parsedBody: [
             'code' => $token,
             'client_id' => $clientEntity->getIdentifier(),
-            'client_secret' => $rp->{SSO_Model_RelyingParty::FLD_CONFIG}->{SSO_Model_OAuthOIdRPConfig::FLD_SECRET},
+            'client_secret' => $rp->{SSO_Model_RelyingParty::FLD_CONFIG}->getSecret(),
             'redirect_uri' => '/',
         ]);
 

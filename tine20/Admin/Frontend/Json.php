@@ -2179,4 +2179,20 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             'password'=> $imapConfig['password']
         ];
     }
+
+    /**
+     * reveal the secret of an SSO relying party - needs the right manage_sso, every reveal is noted in the history
+     * of the relying party
+     *
+     * @param string $relyingPartyId
+     * @return array
+     * @throws Tinebase_Exception_AccessDenied
+     * @throws Tinebase_Exception_NotFound
+     */
+    public function revealSSORelyingPartySecret(string $relyingPartyId): array
+    {
+        return [
+            'secret' => SSO_Controller_RelyingParty::getInstance()->revealSecret($relyingPartyId),
+        ];
+    }
 }
