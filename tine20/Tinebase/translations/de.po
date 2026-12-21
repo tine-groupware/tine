@@ -5242,6 +5242,12 @@ msgstr "Hinweis"
 msgid "the first {0}"
 msgstr "die ersten {0}"
 
+msgid "Members not shown: you need the Admin right \"View roles\""
+msgstr "Mitglieder nicht angezeigt: dafür fehlt Ihnen das Admin-Recht „Rollen ansehen“"
+
+msgid "Members not shown: you need the Admin right \"View accounts\""
+msgstr "Mitglieder nicht angezeigt: dafür fehlt Ihnen das Admin-Recht „Benutzer*innenkonten ansehen“"
+
 msgid "counts only for"
 msgstr "zählt nur für"
 

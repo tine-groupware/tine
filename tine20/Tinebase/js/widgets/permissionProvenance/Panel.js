@@ -433,6 +433,22 @@ Tine.widgets.permissionProvenance.Panel = Ext.extend(Ext.Panel, {
     },
 
     getMembersNode: function (members) {
+        if (members.missingRight) {
+            // the admin of a container sees which group / role has a grant, but its members only with the right to
+            // view groups / roles (the server sends no members then, not even their number)
+            const text = members.missingRight === 'view_roles'
+                ? i18n._('Members not shown: you need the Admin right "View roles"')
+                : i18n._('Members not shown: you need the Admin right "View accounts"');
+            return {
+                text: Ext.util.Format.htmlEncode(text),
+                leaf: true,
+                cls: 'x-tree-noicon tine-provenance-members-hidden',
+                grantedHtml: '',
+                previewHtml: '',
+                pathsHtml: '',
+                conditionsHtml: ''
+            };
+        }
         const children = members.results.map((member) => {
             return {
                 text: Ext.util.Format.htmlEncode(member.name || member.id),
