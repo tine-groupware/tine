@@ -49,7 +49,6 @@ class SSO_Model_Token extends Tinebase_Record_Abstract
         self::RECORD_NAME => 'OAuth2 Access Token',
         self::RECORDS_NAME => 'OAuth2 Access Tokens', // ngettext('OAuth2 Access Token', 'OAuth2 Access Tokens', n)
         self::MODLOG_ACTIVE => true,
-        self::EXPOSE_JSON_API => true,
 
         self::CREATE_MODULE => false,
         self::APP_NAME => SSO_Config::APP_NAME,
