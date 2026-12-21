@@ -110,7 +110,7 @@ variables:
   DOCS_S3_BUCKET: docs-tine-groupware-de.s3web.rz1.metaways.net
   DOCS_URL: https://docs.tine-groupware.de
   
-  # the helper images of ci/helperimages that the CI builds itself (e.g. dovecot: job docker_build_helper_image_dovecot)
+  # the helper images of ci/helperimages that the CI builds itself (dovecot / postfix: jobs docker_build_helper_image_*)
   HELPER_IMAGE_REGISTRY: ${CI_REGISTRY}/${CI_PROJECT_NAMESPACE}/tine20/helper
 
   TEST_IMAGE_VERSION: "4"
