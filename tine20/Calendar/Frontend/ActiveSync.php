@@ -18,8 +18,17 @@
 class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implements
     Syncroton_Data_IDataCalendar,
     Syncroton_Data_IDataCalendarInstances,
-    Syncroton_Data_IDataAddResponse
+    Syncroton_Data_IDataAddResponse,
+    Syncroton_Data_IDataChangeResponse
 {
+    /**
+     * the FileReferences of event attachments (16.0) start with this: Calendar⇔<event id>⇔<node id>
+     *
+     * NOTE: the client fetches all attachments with ItemOperations of the store "Mailbox" (or GetAttachment), so the
+     *       mail frontend passes these on to getFileReference()
+     */
+    public const FILE_REFERENCE_PREFIX = 'Calendar' . ActiveSync_Frontend_Abstract::LONGID_DELIMITER;
+
     /**
      * available filters
      * 
@@ -222,6 +231,22 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
     protected $_clientUid = null;
 
     /**
+     * protocol version 16.0 and later: the attachments the client adds with the event it converts right now
+     * (ClientId => name of the new attachment)
+     *
+     * @var array<string, string>
+     */
+    protected $_attachmentClientIds = [];
+
+    /**
+     * the attachments the client added with its last add / change (see getAddResponseData() /
+     * getChangeResponseData()): [<server id> or <server id>⇔<instance id> => [ClientId => name]]
+     *
+     * @var array<string, array<string, string>>
+     */
+    protected $_addedAttachments = [];
+
+    /**
      * (non-PHPdoc)
      * @see ActiveSync_Frontend_Abstract::__construct()
      */
@@ -346,6 +371,9 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
      */
     public function createEntry($folderId, Syncroton_Model_IEntry $entry)
     {
+        $this->_attachmentClientIds = [];
+        $this->_addedAttachments = [];
+
         $clientUid = $entry instanceof Syncroton_Model_Event && $this->_isProtocolVersion16()
             && isset($entry->clientUid) ? trim((string) $entry->clientUid) : '';
 
@@ -373,24 +401,265 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
         }
 
         try {
-            return parent::createEntry($folderId, $entry);
+            $serverId = parent::createEntry($folderId, $entry);
+            $this->_addedAttachments = [$serverId => $this->_attachmentClientIds];
+
+            return $serverId;
         } finally {
             $this->_clientUid = null;
         }
     }
 
     /**
+     * (non-PHPdoc)
+     * @see ActiveSync_Frontend_Abstract::updateEntry()
+     */
+    public function updateEntry($folderId, $serverId, Syncroton_Model_IEntry $entry)
+    {
+        $this->_attachmentClientIds = [];
+        $this->_addedAttachments = [];
+
+        $serverId = parent::updateEntry($folderId, $serverId, $entry);
+        $this->_addedAttachments = [$serverId => $this->_attachmentClientIds];
+
+        return $serverId;
+    }
+
+    /**
      * protocol version 16.0 and later: the response to an Add returns the UID of the new event - the client sends no
      * UID, and the UID of the new event differs from its ClientUid if another event has this UID already
-     * ([MS-ASCAL] 2.2.2.46, see createEntry())
+     * ([MS-ASCAL] 2.2.2.46, see createEntry()) - and the FileReferences of the attachments the client added
      *
      * @see Syncroton_Data_IDataAddResponse::getAddResponseData()
      */
     public function getAddResponseData($folderId, $serverId)
     {
-        return new Syncroton_Model_Event([
-            'uID' => $this->_contentController->get($serverId)->uid,
+        $event = $this->_contentController->get($serverId);
+        $responseData = new Syncroton_Model_Event([
+            'uID' => $event->uid,
         ]);
+
+        $attachments = $this->_getAddedAttachmentsResponse($serverId, $event);
+        if ($attachments) {
+            $responseData->attachments = $attachments;
+        }
+
+        return $responseData;
+    }
+
+    /**
+     * protocol version 16.0 and later: the FileReferences of the attachments the client added to the event or to an
+     * occurrence of the series ([MS-ASAIRS] 2.2.2.7)
+     *
+     * @see Syncroton_Data_IDataChangeResponse::getChangeResponseData()
+     */
+    public function getChangeResponseData($folderId, $serverId, ?DateTime $instanceId = null)
+    {
+        $key = $this->_getAddedAttachmentsKey($serverId, $instanceId);
+        if (empty($this->_addedAttachments[$key])) {
+            return null;
+        }
+
+        $event = $this->_contentController->get($serverId);
+        if ($instanceId) {
+            $originalDtStart = new Tinebase_DateTime($instanceId->format('Y-m-d H:i:s'), 'UTC');
+            $event = $event->exdate instanceof Tinebase_Record_RecordSet
+                ? $event->exdate->find(fn($exception) => $exception->getOriginalDtStart() == $originalDtStart, null)
+                : null;
+            if (! $event) {
+                return null;
+            }
+        }
+
+        $attachments = $this->_getAddedAttachmentsResponse($key, $event);
+
+        return $attachments ? new Syncroton_Model_Event(['attachments' => $attachments]) : null;
+    }
+
+    /**
+     * the content of an attachment of an event (16.0, see FILE_REFERENCE_PREFIX) - only if the user may read the event
+     *
+     * @param string $fileReference  Calendar⇔<event id>⇔<node id>
+     * @return Syncroton_Model_FileReference
+     * @throws Syncroton_Exception_NotFound
+     */
+    public function getFileReference($fileReference)
+    {
+        $parts = explode(self::LONGID_DELIMITER, (string) $fileReference);
+        if (count($parts) !== 3 || $parts[0] . self::LONGID_DELIMITER !== self::FILE_REFERENCE_PREFIX) {
+            throw new Syncroton_Exception_NotFound('invalid file reference ' . $fileReference);
+        }
+        [, $eventId, $nodeId] = $parts;
+
+        try {
+            $event = Calendar_Controller_Event::getInstance()->get($eventId);
+        } catch (Tinebase_Exception_NotFound | Tinebase_Exception_AccessDenied $e) {
+            throw new Syncroton_Exception_NotFound($e->getMessage());
+        }
+        // an event the user only sees as free / busy has no attachments
+        $node = $event->hasGrant(Tinebase_Model_Grants::GRANT_READ)
+            ? Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($event)->getById($nodeId)
+            : null;
+        if (! $node) {
+            throw new Syncroton_Exception_NotFound('attachment ' . $nodeId . ' of event ' . $eventId . ' not found');
+        }
+
+        $path = Tinebase_Model_Tree_Node_Path::STREAMWRAPPERPREFIX
+            . Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachmentPath($event)
+            . '/' . $node->name;
+
+        return new Syncroton_Model_FileReference([
+            'contentType' => $node->contenttype ?: 'application/octet-stream',
+            'data'        => fopen($path, 'r'),
+        ]);
+    }
+
+    /**
+     * the attachments of an event or an exception (resolved by the content controller, else fetched)
+     *
+     * @param Calendar_Model_Event $event
+     * @return Tinebase_Record_RecordSet of Tinebase_Model_Tree_Node
+     */
+    protected function _getAttachments(Calendar_Model_Event $event)
+    {
+        if ($event->attachments instanceof Tinebase_Record_RecordSet) {
+            return $event->attachments;
+        }
+        if (! $event->getId() || ! Tinebase_Core::isFilesystemAvailable()) {
+            return new Tinebase_Record_RecordSet(Tinebase_Model_Tree_Node::class);
+        }
+
+        return Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($event);
+    }
+
+    /**
+     * @param Calendar_Model_Event $event
+     * @param Tinebase_Model_Tree_Node $node  an attachment of the event
+     * @return string
+     */
+    protected function _getFileReference(Calendar_Model_Event $event, Tinebase_Model_Tree_Node $node)
+    {
+        return self::FILE_REFERENCE_PREFIX . $event->getId() . self::LONGID_DELIMITER . $node->getId();
+    }
+
+    /**
+     * protocol version 16.0 and later: the attachments the client adds to / removes from the event
+     * ([MS-ASAIRS] 2.2.2.2, 2.2.2.21) - saved with the event (attachments of the record)
+     *
+     * NOTE: a new exception has the attachments of the series (copied when it is created), so the client removes
+     *       them with the FileReferences of the series
+     *
+     * @param Syncroton_Model_Event $data
+     * @param Calendar_Model_Event $event
+     */
+    protected function _handleAttachmentChanges(Syncroton_Model_Event $data, Calendar_Model_Event $event)
+    {
+        $this->_attachmentClientIds = [];
+        if (! $this->_isProtocolVersion16() || (empty($data->attachmentsAdd) && empty($data->attachmentsDelete))) {
+            return;
+        }
+        if (! Tinebase_Core::isFilesystemAvailable()) {
+            throw new Syncroton_Exception_UnexpectedValue('no filesystem for the attachments of the event');
+        }
+
+        $attachments = $this->_getAttachments($event)->getClone(true);
+
+        foreach ((array) $data->attachmentsDelete as $fileReference) {
+            // the node id is the last part of the FileReference (see _getFileReference())
+            $parts = explode(self::LONGID_DELIMITER, (string) $fileReference);
+            if ($node = $attachments->getById(end($parts))) {
+                $attachments->removeRecord($node);
+            } elseif (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Attachment to delete not found: '
+                    . $fileReference);
+            }
+        }
+
+        /** @var Syncroton_Model_EmailAttachmentAdd $add */
+        foreach ((array) $data->attachmentsAdd as $add) {
+            $name = $this->_getUniqueAttachmentName($attachments, (string) $add->displayName);
+
+            $stream = fopen('php://temp', 'r+');
+            fwrite($stream, (string) $add->content);
+            // the copy into the attachment folder scans the file (like
+            // Calendar_Frontend_CalDAV_PluginManagedAttachments)
+            [$hash] = Tinebase_FileSystem::getInstance()->createFileBlob($stream, null, false);
+            fclose($stream);
+
+            $attachments->addRecord(new Tinebase_Model_Tree_Node([
+                'name'        => $name,
+                'type'        => Tinebase_Model_Tree_FileObject::TYPE_FILE,
+                'contenttype' => (string) $add->contentType ?: 'application/octet-stream',
+                'hash'        => $hash,
+            ], true));
+            $this->_attachmentClientIds[(string) $add->clientId] = $name;
+        }
+
+        $event->attachments = $attachments;
+    }
+
+    /**
+     * the attachments of an event have unique names (the files of its attachment folder)
+     *
+     * @param Tinebase_Record_RecordSet $attachments
+     * @param string $name  name of the client
+     * @return string e.g. "agenda (2).pdf" if the event has an "agenda.pdf" already
+     */
+    protected function _getUniqueAttachmentName(Tinebase_Record_RecordSet $attachments, $name)
+    {
+        $name = trim(str_replace(['/', '\\'], '_', $name));
+        if ('' === $name) {
+            $name = 'attachment';
+        }
+
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+        $baseName = '' === $extension ? $name : substr($name, 0, -strlen($extension) - 1);
+        $uniqueName = $name;
+        for ($i = 2; $attachments->find('name', $uniqueName); $i++) {
+            $uniqueName = $baseName . ' (' . $i . ')' . ('' === $extension ? '' : '.' . $extension);
+        }
+
+        return $uniqueName;
+    }
+
+    /**
+     * @param string $serverId
+     * @param DateTime|null $instanceId
+     * @return string
+     */
+    protected function _getAddedAttachmentsKey($serverId, ?DateTime $instanceId = null)
+    {
+        return $instanceId
+            ? $serverId . self::LONGID_DELIMITER . $instanceId->format('Ymd\THis\Z')
+            : (string) $serverId;
+    }
+
+    /**
+     * the ClientIds of the attachments the client added with their FileReferences
+     *
+     * @param string $key  see _getAddedAttachmentsKey()
+     * @param Calendar_Model_Event $event  the event (or the exception) with the new attachments
+     * @return Syncroton_Model_EmailAttachment[]
+     */
+    protected function _getAddedAttachmentsResponse($key, Calendar_Model_Event $event)
+    {
+        $attachments = [];
+        foreach ($this->_addedAttachments[$key] ?? [] as $clientId => $name) {
+            $node = $this->_getAttachments($event)->find('name', $name);
+            if (! $node) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::WARN)) {
+                    Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' Added attachment ' . $name
+                        . ' not found in event ' . $event->getId());
+                }
+                continue;
+            }
+            $attachments[] = new Syncroton_Model_EmailAttachment([
+                'clientId'      => (string) $clientId,
+                'fileReference' => $this->_getFileReference($event, $node),
+            ]);
+        }
+
+        return $attachments;
     }
 
     /**
@@ -399,6 +668,9 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
      */
     public function updateInstance($folderId, $serverId, DateTime $instanceId, Syncroton_Model_IEntry $entry)
     {
+        $this->_attachmentClientIds = [];
+        $this->_addedAttachments = [];
+
         [$event, $instance] = $this->_getSeriesAndInstance($folderId, $serverId, $instanceId);
 
         if ($instance->is_deleted) {
@@ -411,6 +683,8 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
         $instance->is_deleted = false;
 
         $this->_updateSeries($event);
+        $key = $this->_getAddedAttachmentsKey($serverId, $instanceId);
+        $this->_addedAttachments = [$key => $this->_attachmentClientIds];
 
         return $serverId;
     }
@@ -810,6 +1084,23 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
                 'latitude'    => (float) $entry->adr_lat,
                 'longitude'   => (float) $entry->adr_lon,
             ]);
+        }
+
+        // the attachments (16.0 and later, also of the exceptions) - the client fetches them with getFileReference()
+        if ($this->_isProtocolVersion16() && $entry->getId() && $entry->hasGrant(Tinebase_Model_Grants::GRANT_READ)) {
+            $attachments = [];
+            foreach ($this->_getAttachments($entry) as $node) {
+                $attachments[] = new Syncroton_Model_EmailAttachment([
+                    'displayName'       => $node->name,
+                    'fileReference'     => $this->_getFileReference($entry, $node),
+                    // a normal attachment ([MS-ASAIRS] 2.2.2.31)
+                    'method'            => 1,
+                    'estimatedDataSize' => (int) $node->size,
+                ]);
+            }
+            if ($attachments) {
+                $syncrotonEvent->attachments = $attachments;
+            }
         }
 
         $syncrotonEvent->timezone = $timeZoneConverter->encodeTimezone($entry->originator_tz);
@@ -1268,8 +1559,14 @@ class Calendar_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implemen
         }
         
         $this->_handleAlarms($data, $event, $entry && $this->_isGhosted('reminder'));
-        
+
         $this->_handleBusyStatus($data, $event);
+
+        // NOTE: not for the exceptions of a series the client adds - it adds attachments to an occurrence with a
+        //       change of the occurrence (InstanceId, see updateInstance())
+        if ($data instanceof Syncroton_Model_Event) {
+            $this->_handleAttachmentChanges($data, $event);
+        }
         
         // event should be valid now
         $event->isValid();

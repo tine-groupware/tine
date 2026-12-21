@@ -2224,4 +2224,198 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
         $this->assertFalse(isset($controller->getEntry($collection, $event->getId())->reminder),
             'without Supported element: deleted');
     }
+    protected function _getAttachmentAdd161(string $clientId, string $name, string $content): string
+    {
+        return '<AirSyncBase:Add>
+                <AirSyncBase:ClientId>' . $clientId . '</AirSyncBase:ClientId>
+                <AirSyncBase:DisplayName>' . $name . '</AirSyncBase:DisplayName>
+                <AirSyncBase:Method>1</AirSyncBase:Method>
+                <AirSyncBase:ContentType>text/plain</AirSyncBase:ContentType>
+                <AirSyncBase:Content>' . $content . '</AirSyncBase:Content>
+            </AirSyncBase:Add>';
+    }
+
+    protected function _getAttachmentDelete161(string $fileReference): string
+    {
+        return '<AirSyncBase:Delete><AirSyncBase:FileReference>' . $fileReference
+            . '</AirSyncBase:FileReference></AirSyncBase:Delete>';
+    }
+
+    /**
+     * the FileReferences of the response by ClientId
+     */
+    protected function _getFileReferencesOfResponse(?Syncroton_Model_Event $response): array
+    {
+        $this->assertInstanceOf(Syncroton_Model_Event::class, $response);
+        $fileReferences = [];
+        foreach ($response->attachments as $attachment) {
+            $fileReferences[$attachment->clientId] = $attachment->fileReference;
+        }
+
+        return $fileReferences;
+    }
+
+    /**
+     * the client fetches the attachment with ItemOperations / GetAttachment of the store Mailbox: the mail frontend
+     * passes it on to the calendar frontend
+     */
+    protected function _fetchAttachment(string $fileReference): string
+    {
+        $mailFrontend = new Felamimail_Frontend_ActiveSync($this->_getDevice161(), Tinebase_DateTime::now());
+
+        return stream_get_contents($mailFrontend->getFileReference($fileReference)->data);
+    }
+
+    protected function _getAttachmentNames(string $eventId): array
+    {
+        return array_values(Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments(
+            Calendar_Controller_Event::getInstance()->get($eventId))->name);
+    }
+
+    /**
+     * 16.1: the client adds attachments with an Add / Change (airsyncbase:Attachments/Add) and gets their
+     * FileReferences in the response, fetches them, gets them with the event and removes them (Delete)
+     */
+    public function testAttachments161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $dtstart = Tinebase_DateTime::now()->addWeek(1)->setTime(10, 0);
+
+        $controller = $this->_getController161();
+        $serverId = $controller->createEntry($syncrotonFolder->serverId, $this->_getApplicationData161('
+            <Calendar:Subject>with attachments</Calendar:Subject>
+            <Calendar:StartTime>' . $dtstart->format('Ymd\THis\Z') . '</Calendar:StartTime>
+            <Calendar:EndTime>' . $dtstart->getClone()->addHour(1)->format('Ymd\THis\Z') . '</Calendar:EndTime>
+            <AirSyncBase:Attachments>' . $this->_getAttachmentAdd161('client-1', 'agenda.txt', 'the agenda')
+            . '</AirSyncBase:Attachments>'));
+
+        $this->assertSame(['agenda.txt'], $this->_getAttachmentNames($serverId));
+        $addResponse = $controller->getAddResponseData($syncrotonFolder->serverId, $serverId);
+        $this->assertNotEmpty($addResponse->uID);
+        $fileReferences = $this->_getFileReferencesOfResponse($addResponse);
+        $this->assertSame(['client-1'], array_keys($fileReferences));
+        $this->assertStringStartsWith(Calendar_Frontend_ActiveSync::FILE_REFERENCE_PREFIX . $serverId,
+            $fileReferences['client-1']);
+        $this->assertSame('the agenda', $this->_fetchAttachment($fileReferences['client-1']));
+
+        // an attachment with the same name gets a new name
+        $controller = $this->_getController161();
+        $controller->updateEntry($syncrotonFolder->serverId, $serverId, $this->_getApplicationData161(
+            '<AirSyncBase:Attachments>' . $this->_getAttachmentAdd161('client-2', 'agenda.txt', 'another agenda')
+            . '</AirSyncBase:Attachments>'));
+        $this->assertSame(['agenda (2).txt', 'agenda.txt'], $this->_getAttachmentNames($serverId));
+        $changeResponse = $this->_getFileReferencesOfResponse(
+            $controller->getChangeResponseData($syncrotonFolder->serverId, $serverId));
+        $this->assertSame(['client-2'], array_keys($changeResponse));
+        $this->assertSame('another agenda', $this->_fetchAttachment($changeResponse['client-2']));
+        $this->assertSame('with attachments', Calendar_Controller_Event::getInstance()->get($serverId)->summary,
+            'ghosted');
+
+        // the attachments of the event in the Sync (16.1)
+        $syncrotonEvent = $this->_getController161()->getEntry($collection, $serverId);
+        $this->assertCount(2, $syncrotonEvent->attachments);
+        $attachment = array_values(array_filter($syncrotonEvent->attachments,
+            fn(Syncroton_Model_EmailAttachment $attachment) => $attachment->displayName === 'agenda.txt'))[0];
+        $this->assertSame($fileReferences['client-1'], $attachment->fileReference);
+        $this->assertEquals(strlen('the agenda'), $attachment->estimatedDataSize);
+        $this->assertEquals(1, $attachment->method);
+
+        // the client removes the first attachment
+        $controller = $this->_getController161();
+        $controller->updateEntry($syncrotonFolder->serverId, $serverId, $this->_getApplicationData161(
+            '<AirSyncBase:Attachments>' . $this->_getAttachmentDelete161($fileReferences['client-1'])
+            . '</AirSyncBase:Attachments>'));
+        $this->assertSame(['agenda (2).txt'], $this->_getAttachmentNames($serverId));
+        $this->assertNull($controller->getChangeResponseData($syncrotonFolder->serverId, $serverId),
+            'no attachment added');
+
+        $this->expectException(Syncroton_Exception_NotFound::class);
+        $this->_fetchAttachment($fileReferences['client-1']);
+    }
+
+    /**
+     * 16.1: attachments of an occurrence (Change with InstanceId): the exception gets them, the series keeps its own
+     */
+    public function testAttachmentsOfOccurrence161()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $event = $this->_createDailySeries();
+        $instanceId = new DateTime('2026-12-08 09:00:00', new DateTimeZone('UTC'));
+
+        $this->_getController161()->updateEntry($syncrotonFolder->serverId, $event->getId(),
+            $this->_getApplicationData161('<AirSyncBase:Attachments>'
+                . $this->_getAttachmentAdd161('client-1', 'series.txt', 'of the series') . '</AirSyncBase:Attachments>'));
+
+        $controller = $this->_getController161();
+        $controller->updateInstance($syncrotonFolder->serverId, $event->getId(), $instanceId,
+            $this->_getApplicationData161('<Calendar:Subject>moved</Calendar:Subject><AirSyncBase:Attachments>'
+                . $this->_getAttachmentAdd161('client-2', 'minutes.txt', 'of the occurrence')
+                . '</AirSyncBase:Attachments>'));
+
+        $exception = Calendar_Controller_Event::getInstance()->getRecurExceptions($event)->getFirstRecord();
+        $this->assertSame('moved', $exception->summary);
+        $this->assertSame(['minutes.txt', 'series.txt'], $this->_getAttachmentNames($exception->getId()),
+            'the new exception has the attachments of the series too');
+        $this->assertSame(['series.txt'], $this->_getAttachmentNames($event->getId()));
+
+        $this->assertNull($controller->getChangeResponseData($syncrotonFolder->serverId, $event->getId()),
+            'nothing added to the series');
+        $fileReferences = $this->_getFileReferencesOfResponse(
+            $controller->getChangeResponseData($syncrotonFolder->serverId, $event->getId(), $instanceId));
+        $this->assertSame(['client-2'], array_keys($fileReferences));
+        $this->assertStringStartsWith(Calendar_Frontend_ActiveSync::FILE_REFERENCE_PREFIX . $exception->getId(),
+            $fileReferences['client-2']);
+        $this->assertSame('of the occurrence', $this->_fetchAttachment($fileReferences['client-2']));
+
+        // the Sync of the series: the exception with its own attachments
+        $syncrotonEvent = $this->_getController161()->getEntry($collection, $event->getId());
+        $this->assertCount(1, $syncrotonEvent->attachments);
+        $this->assertCount(1, $syncrotonEvent->exceptions);
+        $exceptionAttachments = [];
+        foreach ($syncrotonEvent->exceptions[0]->attachments as $attachment) {
+            $exceptionAttachments[$attachment->displayName] = $attachment->fileReference;
+        }
+        $this->assertSame(['minutes.txt', 'series.txt'], array_keys($exceptionAttachments));
+        $this->assertSame('of the series', $this->_fetchAttachment($exceptionAttachments['series.txt']));
+
+        // the client removes the attachment of the series from the occurrence
+        $this->_getController161()->updateInstance($syncrotonFolder->serverId, $event->getId(), $instanceId,
+            $this->_getApplicationData161('<AirSyncBase:Attachments>'
+                . $this->_getAttachmentDelete161($exceptionAttachments['series.txt']) . '</AirSyncBase:Attachments>'));
+        $this->assertSame(['minutes.txt'], $this->_getAttachmentNames($exception->getId()));
+        $this->assertSame(['series.txt'], $this->_getAttachmentNames($event->getId()));
+    }
+
+    /**
+     * the attachments of an event the user can't read can't be fetched, also with a valid FileReference
+     */
+    public function testFetchAttachmentWithoutReadGrant()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        $event = $this->_createEvent();
+        $controller = $this->_getController161();
+        $controller->updateEntry($syncrotonFolder->serverId, $event->getId(), $this->_getApplicationData161(
+            '<AirSyncBase:Attachments>' . $this->_getAttachmentAdd161('client-1', 'secret.txt', 'secret')
+            . '</AirSyncBase:Attachments>'));
+        $fileReference = $this->_getFileReferencesOfResponse(
+            $controller->getChangeResponseData($syncrotonFolder->serverId, $event->getId()))['client-1'];
+        $this->assertSame('secret', $this->_fetchAttachment($fileReference));
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        $this->assertFalse(Tinebase_Core::getUser()->hasGrant($event->container_id, Tinebase_Model_Grants::GRANT_READ),
+            'precondition: sclever can\'t read the calendar of the test user');
+
+        try {
+            $this->_fetchAttachment($fileReference);
+            $this->fail('sclever fetched the attachment');
+        } catch (Syncroton_Exception_NotFound) {
+        }
+
+        // an invalid FileReference
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $this->expectException(Syncroton_Exception_NotFound::class);
+        $this->_fetchAttachment(Calendar_Frontend_ActiveSync::FILE_REFERENCE_PREFIX . $event->getId());
+    }
 }

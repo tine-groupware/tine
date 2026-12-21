@@ -255,6 +255,8 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
     }
     
     /**
+     * NOTE: the client fetches the attachments of calendar items (16.0) with the store "Mailbox" as well
+     *
      * @param string $fileReference
      * @return Syncroton_Model_FileReference
      */
@@ -262,6 +264,11 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
     {
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(
             __METHOD__ . '::' . __LINE__ . " fileReference " . $fileReference);
+
+        if (str_starts_with((string) $fileReference, Calendar_Frontend_ActiveSync::FILE_REFERENCE_PREFIX)) {
+            return (new Calendar_Frontend_ActiveSync($this->_device, $this->_syncTimeStamp))
+                ->getFileReference($fileReference);
+        }
 
         if (strpos($fileReference, ActiveSync_Frontend_Abstract::LONGID_DELIMITER) !== false) {
             list($messageId, $partId) = explode(ActiveSync_Frontend_Abstract::LONGID_DELIMITER, $fileReference, 2);
@@ -960,9 +967,10 @@ class Felamimail_Frontend_ActiveSync extends ActiveSync_Frontend_Abstract implem
      *
      * @param string $folderId
      * @param string $serverId
+     * @param DateTime|null $instanceId  only for occurrences of calendar series - not for emails
      * @return Syncroton_Model_Email|null
      */
-    public function getChangeResponseData($folderId, $serverId)
+    public function getChangeResponseData($folderId, $serverId, ?DateTime $instanceId = null)
     {
         return $this->_getDraftResponseData($serverId);
     }
