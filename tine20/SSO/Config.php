@@ -28,6 +28,7 @@ class SSO_Config extends Tinebase_Config_Abstract
     public const OAUTH2_GRANTS = 'grants';
     public const OAUTH2_GRANTS_AUTHORIZATION_CODE = 'authorization_code';
     public const OAUTH2_GRANTS_DEVICE_CODE = 'device_code';
+    public const OAUTH2_ENCRYPTION_KEY = 'oauth2EncryptionKey';
 
     public const SAML2 = 'saml2';
     public const SAML2_ENTITYID = 'entityid';
@@ -148,6 +149,19 @@ class SSO_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE => false,
             self::SETBYADMINMODULE      => true,
             self::DEFAULT_STR           => true,
+        ],
+        // secret, random per instance - created by setup / update or on first use (see
+        // SSO_Controller::getOAuth2EncryptionKey()), may be moved to the config file
+        self::OAUTH2_ENCRYPTION_KEY => [
+            //_('OAuth2 encryption key')
+            self::LABEL                 => 'OAuth2 encryption key',
+            //_('Key that encrypts the OAuth2 authorization codes and refresh tokens')
+            self::DESCRIPTION           => 'Key that encrypts the OAuth2 authorization codes and refresh tokens',
+            self::TYPE                  => self::TYPE_STRING,
+            self::DEFAULT_STR           => null,
+            self::CLIENTREGISTRYINCLUDE => false,
+            self::SETBYADMINMODULE      => false,
+            self::SETBYSETUPMODULE      => false,
         ],
     ];
 

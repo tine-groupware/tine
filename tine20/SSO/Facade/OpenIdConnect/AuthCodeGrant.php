@@ -12,6 +12,7 @@
 
 use Idaas\OpenID\Entities\IdToken;
 use Idaas\OpenID\Grant\AuthCodeGrant;
+use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -32,6 +33,10 @@ class SSO_Facade_OpenIdConnect_AuthCodeGrant extends AuthCodeGrant
         if ($ttl = $client->getRelyingPart()->{SSO_Model_RelyingParty::FLD_ACCESS_TOKEN_TTL}) {
             $this->idTokenTTL = $accessTokenTTL = new DateInterval('PT' . $ttl . 'M');
         }
+        if ($client->isConfidential()) {
+            $this->validateClient($request);
+        }
+        $this->_assertAuthCodeIssuedTo($request);
 
         /** @var \Idaas\OpenID\ResponseTypes\BearerTokenResponse $result */
         $result = parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
@@ -48,6 +53,34 @@ class SSO_Facade_OpenIdConnect_AuthCodeGrant extends AuthCodeGrant
         }
 
         return $result;
+    }
+
+    /**
+     * the auth code is bound server side to the user and the client it was issued for - the encrypted payload
+     * alone does not do
+     */
+    protected function _assertAuthCodeIssuedTo(ServerRequestInterface $request): void
+    {
+        $encryptedAuthCode = $this->getRequestParameter('code', $request, null);
+        if (!is_string($encryptedAuthCode)) {
+            throw OAuthServerException::invalidRequest('code');
+        }
+        try {
+            $payload = json_decode($this->decrypt($encryptedAuthCode));
+        } catch (LogicException $e) {
+            throw OAuthServerException::invalidRequest('code', 'Cannot decrypt the authorization code', $e);
+        }
+
+        /** @var SSO_Facade_OAuth2_AuthCodeRepository $authCodeRepository */
+        $authCodeRepository = $this->authCodeRepository;
+        if (
+            !is_object($payload)
+            || !isset($payload->auth_code_id, $payload->user_id, $payload->client_id)
+            || !$authCodeRepository->isAuthCodeIssuedTo((string) $payload->auth_code_id, (string) $payload->user_id,
+                (string) $payload->client_id)
+        ) {
+            throw OAuthServerException::invalidGrant('Authorization code was not issued to this user and client');
+        }
     }
 
     protected function makeIdTokenInstance()
