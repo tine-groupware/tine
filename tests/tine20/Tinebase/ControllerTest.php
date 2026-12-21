@@ -1,11 +1,11 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
+ * tine Groupware - https://www.tine-groupware.de/
  * 
  * @package     Tinebase
  * @subpackage  Account
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2010-2023 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2010-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
  */
 
@@ -691,5 +691,104 @@ class Tinebase_ControllerTest extends TestCase
 
         $result = $this->_instance->removeObsoleteData(null, ['addressbook', 'cal_events']);
         self::assertTrue($result);
+    }
+
+    /**
+     * the images of the vfs and their watermarks: the same checks of the virus scan as the downloads of the
+     * Filemanager - a quarantined file and a file whose scan is pending are refused, a new file hidden by the scan is
+     * not found; for a user who is not the uploader. The watermark is a copy of the image: blocked as long as the
+     * image is
+     */
+    public function testGetImageChecksTheVirusScan(): void
+    {
+        $recordAttachments = Tinebase_FileSystem_RecordAttachments::getInstance();
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => Tinebase_Record_Abstract::generateUID(),
+            'container_id' => Addressbook_Controller::getDefaultInternalAddressbook(),
+        ]));
+        $imageNode = $recordAttachments->addRecordAttachment(
+            $contact,
+            'image.png',
+            fopen(__DIR__ . '/files/tine_logo.png', 'r')
+        );
+        // the watermark where createWatermark() puts it (without the text: its font is not part of the source)
+        $fs = Tinebase_FileSystem::getInstance();
+        $watermarkDir = dirname($fs->getPathOfNode($imageNode, true)) . '/watermarks';
+        $fs->mkdir($watermarkDir);
+        $handle = $fs->fopen($watermarkDir . '/image.png', 'w');
+        fwrite($handle, file_get_contents(__DIR__ . '/files/tine_logo.png'));
+        $fs->fclose($handle);
+        $watermarkId = $recordAttachments->getWatermark($imageNode)->getId();
+        self::assertNotSame($imageNode->getId(), $watermarkId);
+
+        $pending = ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION];
+        $newFile = ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE];
+        $quarantined = ['is_quarantined' => 1];
+        $denied = Tinebase_Exception_AccessDenied::class;
+        $notFound = Tinebase_Exception_NotFound::class;
+        // flags of the image, flags of the watermark, expected exception of the image, ... of the watermark
+        $cases = [
+            'clean'                             => [[], [], null, null],
+            'image quarantined'                 => [$quarantined, [], $denied, $denied],
+            'image scan pending'                => [$pending, [], $denied, $denied],
+            'new image hidden by the scan'      => [$newFile, [], $notFound, $notFound],
+            'watermark quarantined'             => [[], $quarantined, null, $denied],
+            'watermark scan pending'            => [[], $pending, null, $denied],
+            'new watermark hidden by the scan'  => [[], $newFile, null, $notFound],
+        ];
+        $unset = ['is_quarantined' => 0, 'avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE];
+        $uploader = Tinebase_Core::getUser();
+        try {
+            foreach ($cases as $case => [$imageFlags, $watermarkFlags, $expectedImage, $expectedWatermark]) {
+                $this->_setAvScanFlags($imageNode->getId(), $imageFlags + $unset);
+                $this->_setAvScanFlags($watermarkId, $watermarkFlags + $unset);
+                Tinebase_Core::setUser($this->_personas['sclever']);
+                $expectations = [
+                    Tinebase_Model_Image::LOCATION_VFS => $expectedImage,
+                    Tinebase_Model_Image::LOCATION_VFS_WATERMARK => $expectedWatermark,
+                ];
+                foreach ($expectations as $location => $expected) {
+                    try {
+                        $image = $this->_instance->getImage('Tinebase', $imageNode->getId(), $location);
+                        self::assertNull($expected, $case . ' (' . $location . '): no ' . $expected);
+                        self::assertSame('image/png', $image->mime, $case . ' (' . $location . ')');
+                    } catch (Tinebase_Exception_AccessDenied | Tinebase_Exception_NotFound $e) {
+                        self::assertSame($expected, $e::class, $case . ' (' . $location . '): ' . $e->getMessage());
+                    }
+                }
+
+                // the uploader gets the image while its scan is pending
+                Tinebase_Core::setUser($uploader);
+                if ($imageFlags !== $quarantined) {
+                    $image = $this->_instance->getImage(
+                        'Tinebase',
+                        $imageNode->getId(),
+                        Tinebase_Model_Image::LOCATION_VFS
+                    );
+                    self::assertSame('image/png', $image->mime, $case . ' (uploader)');
+                }
+            }
+        } finally {
+            Tinebase_Core::setUser($uploader);
+        }
+    }
+
+    /**
+     * sets the flags of the virus scan of the current revision of the node (as the scan does)
+     *
+     * @param array<string, int> $flags
+     */
+    protected function _setAvScanFlags(string $nodeId, array $flags): void
+    {
+        $fs = Tinebase_FileSystem::getInstance();
+        $node = $fs->get($nodeId);
+        $db = Tinebase_Core::getDb();
+        $db->update(
+            SQL_TABLE_PREFIX . 'tree_filerevisions',
+            $flags,
+            $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $node->object_id) . ' AND '
+                . $db->quoteInto($db->quoteIdentifier('revision') . ' = ?', (int) $node->revision)
+        );
+        $fs->clearStatCache();
     }
 }

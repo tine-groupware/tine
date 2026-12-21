@@ -1,10 +1,10 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
+ * tine Groupware - https://www.tine-groupware.de/
  *
  * @package     EventManagers
- * @license     https://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2025-2026 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2025-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Tonia Wulff <t.leuschel@metaways.de>
  *
  */
@@ -600,6 +600,74 @@ class EventManager_ControllerTest extends TestCase
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertStringContainsString('image not found', (string) $response->getBody());
+    }
+
+    /**
+     * the event images: the checks of the virus scan of the image and its watermark (Tinebase_Controller::getImage())
+     * - for a visitor of the public page who is not the uploader of the image
+     */
+    public function testPublicGetImageChecksTheVirusScan(): void
+    {
+        $event = EventManager_Controller_Event::getInstance()->create($this->_getEvent());
+        $imageFile = dirname(__DIR__) . '/Tinebase/files/tine_logo.png';
+        $imageNode = Tinebase_FileSystem_RecordAttachments::getInstance()->addRecordAttachment(
+            $event,
+            'image.png',
+            fopen($imageFile, 'r')
+        );
+        EventManager_Controller_ImageMetadata::getInstance()->create(new EventManager_Model_ImageMetadata([
+            EventManager_Model_ImageMetadata::FLD_NODE_ID => $imageNode->getId(),
+            EventManager_Model_ImageMetadata::FLD_EVENT => $event->getId(),
+        ]));
+        // the watermark where createWatermark() puts it (without the text: its font is not part of the source)
+        $fs = Tinebase_FileSystem::getInstance();
+        $watermarkDir = dirname($fs->getPathOfNode($imageNode, true)) . '/watermarks';
+        $fs->mkdir($watermarkDir);
+        $handle = $fs->fopen($watermarkDir . '/image.png', 'w');
+        fwrite($handle, file_get_contents($imageFile));
+        $fs->fclose($handle);
+        $watermarkId = Tinebase_FileSystem_RecordAttachments::getInstance()->getWatermark($imageNode)->getId();
+
+        $quarantined = ['is_quarantined' => 1];
+        // flags of the image, flags of the watermark, status
+        $cases = [
+            'clean'                         => [[], [], 200],
+            'image quarantined'             => [$quarantined, [], 403],
+            'image scan pending'            => [
+                ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION],
+                [],
+                403,
+            ],
+            'new image hidden by the scan'  => [
+                ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE],
+                [],
+                404,
+            ],
+            'watermark quarantined'         => [[], $quarantined, 403],
+        ];
+        $unset = ['is_quarantined' => 0, 'avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NONE];
+        $testUser = Tinebase_Core::getUser();
+        try {
+            foreach ($cases as $case => [$imageFlags, $watermarkFlags, $expectedStatus]) {
+                $this->_setAvScanFlags($imageNode->getId(), $imageFlags + $unset);
+                $this->_setAvScanFlags($watermarkId, $watermarkFlags + $unset);
+                // without a login: the route runs as the anonymous system user, not the uploader of the image
+                Tinebase_Core::unsetUser();
+                $response = EventManager_Controller_Event::getInstance()->publicApiGetImage($imageNode->getId());
+                Tinebase_Core::setUser($testUser);
+                $body = (string) $response->getBody();
+                self::assertSame($expectedStatus, $response->getStatusCode(), $case . ': ' . $body);
+                if (200 === $expectedStatus) {
+                    self::assertSame('image/png', $response->getHeaderLine('Content-Type'), $case);
+                    self::assertSame(file_get_contents($imageFile), $body, $case);
+                } else {
+                    self::assertSame('application/json', $response->getHeaderLine('Content-Type'), $case);
+                    self::assertStringNotContainsString('PNG', $body, $case);
+                }
+            }
+        } finally {
+            Tinebase_Core::setUser($testUser);
+        }
     }
 
     public function testFileUploadToRegistration()
