@@ -22,6 +22,7 @@ class SSO_Setup_Update_18 extends Setup_Update_Abstract
     protected const RELEASE018_UPDATE006 = __CLASS__ . '::update006';
     protected const RELEASE018_UPDATE007 = __CLASS__ . '::update007';
     protected const RELEASE018_UPDATE008 = __CLASS__ . '::update008';
+    protected const RELEASE018_UPDATE009 = __CLASS__ . '::update009';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -66,6 +67,10 @@ class SSO_Setup_Update_18 extends Setup_Update_Abstract
             self::RELEASE018_UPDATE005          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update005',
+            ],
+            self::RELEASE018_UPDATE009          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update009',
             ],
         ],
     ];
@@ -154,5 +159,18 @@ class SSO_Setup_Update_18 extends Setup_Update_Abstract
         ]);
 
         $this->addApplicationUpdate(SSO_Config::APP_NAME, '18.8', self::RELEASE018_UPDATE008);
+    }
+
+    /**
+     * a random OAuth2 encryption key per instance - the authorization codes issued before are invalid then (they
+     * are valid for some minutes only)
+     */
+    public function update009(): void
+    {
+        if (empty(SSO_Config::getInstance()->{SSO_Config::OAUTH2_ENCRYPTION_KEY})) {
+            SSO_Controller::createOAuth2EncryptionKey();
+        }
+
+        $this->addApplicationUpdate(SSO_Config::APP_NAME, '18.9', self::RELEASE018_UPDATE009);
     }
 }

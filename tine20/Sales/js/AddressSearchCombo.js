@@ -85,8 +85,11 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
             // handle customer changes
             this.clearValue();
         }
-        if (customer_id && customer && !this.selectedRecord) {
-            const debitors = _.cloneDeep(_.filter(customer.data.debitors, (deb) => { return isLegacy || _.get(deb, 'division_id.id', deb) === division?.id}));
+        // null while the debitors of the original customer load (checkState runs again then)
+        const customerDebitors = customer_id && customer && !this.selectedRecord && !this.isExplicitlyCleared ?
+            this.getCustomerDebitors(customer, () => this.checkState(editDialog, record)) : null;
+        if (customerDebitors) {
+            const debitors = _.cloneDeep(_.filter(customerDebitors, (deb) => { return isLegacy || _.get(deb, 'division_id.id', deb) === division?.id}));
             let typeRecord = null;
             
             if (type === 'postal') {
@@ -114,7 +117,7 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
                 typeRecord = preferred || typeRecords[0];
 
                 if (!typeRecord && !division) {
-                    const addrs =  _.flatten(_.map(_.cloneDeep(customer.data.debitors), (debitor) => {
+                    const addrs =  _.flatten(_.map(_.cloneDeep(customerDebitors), (debitor) => {
                         return debitor['billing'];
                     }));
                     typeRecord = addrs[0];
@@ -157,6 +160,32 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
                 }
             }
         }
+    },
+
+    /**
+     * the debitors of the customer - the customer of a saved document is a copy without debitors: the debitors of the
+     * original customer then, null while they load (onLoad is called when they are there)
+     */
+    getCustomerDebitors: function(customer, onLoad) {
+        const originalId = customer.json?.original_id;
+        if (!originalId || customer.data.debitors?.length) {
+            return customer.data.debitors || [];
+        }
+        if (this.originalCustomer?.id === originalId) {
+            return this.originalCustomer.debitors || [];
+        }
+        if (this.loadingCustomerId !== originalId) {
+            this.loadingCustomerId = originalId;
+            Tine.Sales.getCustomer(originalId).then((originalCustomer) => {
+                this.loadingCustomerId = null;
+                this.originalCustomer = originalCustomer;
+                if (!this.isDestroyed) onLoad();
+            }).catch(() => {
+                // no recipient is picked then, the user picks one
+                this.loadingCustomerId = null;
+            });
+        }
+        return null;
     },
 
     setValue: function () {

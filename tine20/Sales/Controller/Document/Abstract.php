@@ -297,6 +297,39 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
         }
     }
 
+    /**
+     * the debitor and the category of a document belong to different divisions - e.g. the category was moved to another
+     * division after the document was created: tell the user which ones and what to do
+     *
+     * @throws Tinebase_Exception_SystemGeneric
+     */
+    protected function _throwDivisionMismatch(Sales_Model_Document_Abstract $_record): void
+    {
+        $debitor = $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID};
+        $category = $_record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_CATEGORY};
+        $divisionTitle = function ($division): string {
+            if ($division instanceof Sales_Model_Division) {
+                return (string) $division->{Sales_Model_Division::FLD_TITLE};
+            }
+            try {
+                return (string) Sales_Controller_Division::getInstance()->get($division)
+                    ->{Sales_Model_Division::FLD_TITLE};
+            } catch (Exception) {
+                return (string) $division;
+            }
+        };
+        $message = Tinebase_Translation::getTranslation(Sales_Config::APP_NAME)->_(
+            'The debitor "%1$s" belongs to the division "%2$s", the category "%3$s" to the division "%4$s": please select a recipient of the division "%4$s" or a category of the division "%2$s".'
+        );
+        throw new Tinebase_Exception_SystemGeneric(sprintf(
+            $message,
+            trim($debitor->{Sales_Model_Debitor::FLD_NUMBER} . ' ' . $debitor->{Sales_Model_Debitor::FLD_NAME}),
+            $divisionTitle($debitor->{Sales_Model_Debitor::FLD_DIVISION_ID}),
+            $category->{Sales_Model_Document_Category::FLD_NAME},
+            $divisionTitle($category->{Sales_Model_Document_Category::FLD_DIVISION_ID})
+        ));
+    }
+
     protected function _inspectCategoryDebitor(Sales_Model_Document_Abstract $_record)
     {
         // set default category
@@ -316,7 +349,7 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
             }
             if ($_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}->getIdFromProperty(Sales_Model_Debitor::FLD_DIVISION_ID) !==
                 $_record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_CATEGORY}->getIdFromProperty(Sales_Model_Document_Category::FLD_DIVISION_ID)) {
-                throw new Tinebase_Exception_Record_Validation('debitor division does not match category division');
+                $this->_throwDivisionMismatch($_record);
             }
             $orgDebitorId = $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}->{Tinebase_ModelConfiguration_Const::FLD_ORIGINAL_ID};
         } else {

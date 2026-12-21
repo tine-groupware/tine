@@ -883,6 +883,10 @@ msgstr "Der Leistungszeitraum der Rechnung wurde erweitert so dass er nun die Le
 msgid "No Matching Debitor"
 msgstr "Passender Debitor fehlt"
 
+#, php-format
+msgid "The division of the category \"%1$s\" can't be changed as documents use it (%2$d): please create a new category for the other division."
+msgstr "Der Geschäftsbereich der Kategorie „%1$s“ kann nicht geändert werden, da Dokumente sie verwenden (%2$d): bitte eine neue Kategorie für den anderen Geschäftsbereich anlegen."
+
 #, python-brace-format
 msgid "The category <b>{category}</b> can't be selected as the customer <b>{customer}</b> has no debitor for the division <b>{division.title}</b> of the category."
 msgstr "Die Kategorie <b>{category}</b> kann nicht ausgewählt werden, da der/die Kund*in <b>{customer}</b> keinen Debitor im Geschäftsbereich <b>{division.title}</b> dieser Kategorie hat."
@@ -2926,3 +2930,7 @@ msgstr "Verknüpftes Produkt: {name}"
 #, php-format
 msgid "The position \"%1$s\" has a price but no sales tax rate: please enter the sales tax rate."
 msgstr "Die Position „%1$s“ hat einen Preis, aber keinen Mehrwertsteuersatz: bitte den Mehrwertsteuersatz eingeben."
+
+#, php-format
+msgid "The debitor \"%1$s\" belongs to the division \"%2$s\", the category \"%3$s\" to the division \"%4$s\": please select a recipient of the division \"%4$s\" or a category of the division \"%2$s\"."
+msgstr "Der Debitor „%1$s“ gehört zum Geschäftsbereich „%2$s“, die Kategorie „%3$s“ zum Geschäftsbereich „%4$s“: bitte eine*n Empfänger*in des Geschäftsbereichs „%4$s“ oder eine Kategorie des Geschäftsbereichs „%2$s“ wählen."

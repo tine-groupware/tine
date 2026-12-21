@@ -14,9 +14,10 @@
       alias: postfix
       # fix service service discovery https://gitlab.com/gitlab-org/gitlab-runner/issues/1042#note_144420147
       entrypoint: ["/bin/sh", "-c", "postconf -e 'smtp_host_lookup = native' 'lmtp_host_lookup = native' && /bin/sh /root/docker-entrypoint.sh"]
-    # dovecot without the delays of failed logins (ci/helperimages/dovecot, built by the job
-    # docker_build_helper_image_dovecot). No entrypoint: the CMD of the image (tine-dev's dovecot image) starts it.
-    - name: ${HELPER_IMAGE_REGISTRY}/dovecot:1.0.10-r1
+    # dovecot without the delays of failed logins, with the config of tine-dev on Alpine 3.21 (ci/helperimages/dovecot,
+    # built by the job docker_build_helper_image_dovecot). No entrypoint: the CMD of the image (the entrypoint of
+    # tine-dev's dovecot image) starts it.
+    - name: ${HELPER_IMAGE_REGISTRY}/dovecot:1.0.10-r2
       alias: dovecot
   ldap_service:
     - name: ${UTIL_REGISTRY}/ldap:1.2.5-r0
