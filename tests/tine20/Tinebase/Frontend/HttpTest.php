@@ -65,4 +65,38 @@ class Tinebase_Frontend_HttpTest extends \PHPUnit\Framework\TestCase
         $appId = Tinebase_Application::getInstance()->getApplicationByName(Filemanager_Config::APP_NAME)->getId();
         $uit->downloadPreview('undefinedfile.docx', $appId, 'thumbnail');
     }
+
+    /**
+     * the disposition of the request is inline only for exactly "inline" (browsers read e.g. "Inline" as inline, too)
+     */
+    public function testDownloadTempFileDisposition(): void
+    {
+        $path = Tinebase_TempFile::getTempPath();
+        file_put_contents($path, 'temp file content');
+        $tempFile = new Tinebase_Model_TempFile(['name' => 'a.html', 'type' => 'text/html', 'path' => $path], true);
+        $uit = new class extends Tinebase_Frontend_Http {
+            public array $dispositions = [];
+
+            protected function _prepareHeader($filename, $contentType, $disposition = 'attachment', $additionalHeaders = [])
+            {
+                $this->dispositions[] = $disposition;
+            }
+
+            public function download(Tinebase_Model_TempFile $tempFile, string $disposition): string
+            {
+                ob_start();
+                $this->_downloadTempFile($tempFile, $tempFile->path, $disposition);
+                return ob_get_clean();
+            }
+        };
+
+        try {
+            foreach (['inline', 'Inline', '', "inline\r\n", 'attachment'] as $disposition) {
+                self::assertSame('temp file content', $uit->download($tempFile, $disposition));
+            }
+        } finally {
+            unlink($path);
+        }
+        self::assertSame(['inline', 'attachment', 'attachment', 'attachment', 'attachment'], $uit->dispositions);
+    }
 }

@@ -54,6 +54,35 @@ class Filemanager_Frontend_HttpTest extends TestCase
         self::assertEquals('test file content', $out);
     }
 
+    /**
+     * the disposition of the request is inline (read grant, sandboxed) only for exactly "inline" - for anything else
+     * the header says attachment, like the grant check and the missing sandbox assume (browsers read e.g. "Inline" or
+     * a missing disposition as inline)
+     */
+    public function testDownloadFileDisposition(): void
+    {
+        $jsonTests = new Filemanager_Frontend_JsonTests();
+        $file = $jsonTests->testCreateFileNodeWithTempfile();
+
+        $uit = new class extends Filemanager_Frontend_Http {
+            public array $dispositions = [];
+
+            protected function _prepareHeader($filename, $contentType, $disposition = 'attachment', $additionalHeaders = [])
+            {
+                $this->dispositions[] = $disposition;
+            }
+        };
+        $download = $this->getProtectedMethod(Filemanager_Frontend_Http::class, '_downloadFileNodeByPathOrId');
+        // (exactly "inline" would send the sandbox header with header() - not possible after the output of phpunit)
+        $dispositions = ['Inline', '', "inline\r\n", 'attachment'];
+        foreach ($dispositions as $disposition) {
+            ob_start();
+            $download->invokeArgs($uit, [$file['path'], null, null, $disposition]);
+            self::assertSame('test file content', ob_get_clean());
+        }
+        self::assertSame(array_fill(0, count($dispositions), 'attachment'), $uit->dispositions);
+    }
+
     protected function _createDownloadFolderStruct(): string
     {
         $fs = Tinebase_FileSystem::getInstance();
