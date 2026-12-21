@@ -225,6 +225,50 @@ class Admin_Frontend_Json_ProvenanceTest extends TestCase
     }
 
     /**
+     * the three groups of the object view: the people with the right of a rule that gives access or lets them give
+     * themselves grants (right → role → members), the rules that depend on the single record as a hint - the people
+     * only with the right to view roles
+     */
+    public function testObjectViewGroupsOfRules(): void
+    {
+        $response = $this->_json->getObjectPermissions('container', $this->_container->getId());
+        $effects = array_column($response['rules'], 'effect', 'id');
+        // the rules of the container itself and of its contents (contacts)
+        $this->assertSame(Tinebase_Acl_Provenance_Rule::EFFECT_CAN_GET_ACCESS, $effects['Admin.manageContainers']);
+        $this->assertSame(Tinebase_Acl_Provenance_Rule::EFFECT_NONE, $effects['Admin.viewContainers']);
+        $this->assertSame(Tinebase_Acl_Provenance_Rule::EFFECT_PER_RECORD, $effects['Addressbook.ownContact']);
+
+        // the admin group holds all Admin rights (admin role) - its members can give themselves grants
+        $holders = [];
+        foreach ($response['ruleAccess'] as $access) {
+            $this->assertArrayNotHasKey('missingRight', $access);
+            if ('Admin.manageContainers' === $access['rule']) {
+                $this->assertSame(Tinebase_Acl_Provenance_Rule::EFFECT_CAN_GET_ACCESS, $access['effect']);
+                $this->assertTrue($access['permission']['granted']);
+                $this->assertSame(Admin_Acl_Rights::MANAGE_CONTAINERS, $access['permission']['permission']['name']);
+                $holders[] = $access['permission']['subject']['type'] . ':' . $access['permission']['subject']['id'];
+            }
+        }
+        $this->assertContains('group:' . Tinebase_Group::getInstance()->getDefaultAdminGroup()->getId(), $holders);
+
+        // the admin of the container without the right to view roles: the rule, not the people
+        Tinebase_Core::setUser($this->_users[1]);
+        try {
+            $response = (new Tinebase_Frontend_Json_Container())->getContainerPermissions($this->_container->getId());
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+        $this->assertContains([
+            'rule' => 'Admin.manageContainers',
+            'effect' => Tinebase_Acl_Provenance_Rule::EFFECT_CAN_GET_ACCESS,
+            'missingRight' => Admin_Acl_Rights::VIEW_ROLES,
+        ], $response['ruleAccess']);
+        foreach ($response['ruleAccess'] as $access) {
+            $this->assertArrayNotHasKey('permission', $access);
+        }
+    }
+
+    /**
      * the JSON server offers the methods - a docblock type it doesn't know (e.g. string|null) makes it skip the
      * method and all methods of the class after it
      */

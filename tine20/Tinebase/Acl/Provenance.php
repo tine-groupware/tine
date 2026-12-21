@@ -335,7 +335,9 @@ class Tinebase_Acl_Provenance
                 Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
                 Tinebase_Model_Container::class,
                 [Tinebase_Model_Grants::GRANT_ADMIN],
-                requiredRight: ['Admin', Admin_Acl_Rights::MANAGE_CONTAINERS]
+                requiredRight: ['Admin', Admin_Acl_Rights::MANAGE_CONTAINERS],
+                // sets the grants of every container - not access to the contents
+                effect: Tinebase_Acl_Provenance_Rule::EFFECT_CAN_GET_ACCESS
             ),
             new Tinebase_Acl_Provenance_Rule(
                 'Admin.viewContainers',
@@ -345,7 +347,8 @@ class Tinebase_Acl_Provenance
                 Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
                 Tinebase_Model_Container::class,
                 [],
-                requiredRight: ['Admin', Admin_Acl_Rights::VIEW_CONTAINERS]
+                requiredRight: ['Admin', Admin_Acl_Rights::VIEW_CONTAINERS],
+                effect: Tinebase_Acl_Provenance_Rule::EFFECT_NONE
             ),
             new Tinebase_Acl_Provenance_Rule(
                 'Admin.manageSharedTags',

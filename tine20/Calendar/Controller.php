@@ -861,10 +861,13 @@ class Calendar_Controller extends Tinebase_Controller_Event implements
                 'Calendar.manageResources',
                 'Calendar',
                 'Manage resources', // _('Manage resources')
-                'All grants on all resources.', // _('All grants on all resources.')
+                'Create resources - and delete them with a grant on the resource.', // _('Create resources - and delete them with a grant on the resource.')
                 Tinebase_Acl_Provenance_Rule::SOURCE_RIGHT_IMPLIES_GRANT,
                 Calendar_Model_Resource::class,
-                requiredRight: ['Calendar', Calendar_Acl_Rights::MANAGE_RESOURCES]
+                requiredRight: ['Calendar', Calendar_Acl_Rights::MANAGE_RESOURCES],
+                // reading, changing and the grants of an existing resource need resource grants
+                // (Calendar_Controller_Resource::_checkGrant()): neither access nor a way to get it
+                effect: Tinebase_Acl_Provenance_Rule::EFFECT_NONE
             ),
         ];
     }

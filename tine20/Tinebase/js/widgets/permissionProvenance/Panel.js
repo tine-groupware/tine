@@ -276,15 +276,32 @@ Tine.widgets.permissionProvenance.Panel = Ext.extend(Ext.Panel, {
      * @return {Array} [{permission, alreadyThere?}] of the response
      */
     getItems: function () {
-        return ((this.response && this.response.results) || []).map((result) => {
+        const items = ((this.response && this.response.results) || []).map((result) => {
             return this.mode === 'membership' ? result : {permission: result};
         });
+        if (this.mode === 'object') {
+            // the people with the right of a rule (right → role → members), e.g. "manage timeaccounts"
+            ((this.response && this.response.ruleAccess) || []).forEach((ruleAccess) => {
+                if (ruleAccess.permission) {
+                    items.push({permission: ruleAccess.permission, ruleAccess: ruleAccess});
+                }
+            });
+        }
+        return items;
+    },
+
+    /**
+     * @return {Object} the rule of the response with the given id
+     */
+    getRule: function (id) {
+        return _.find((this.response && this.response.rules) || [], {id: id}) || {id: id, label: id};
     },
 
     initFilterStores: function () {
         const apps = {};
         const types = {};
-        this.getItems().forEach(({permission}) => {
+        // the permissions of rules are rights of applications, not permissions on the object
+        this.getItems().filter((item) => !item.ruleAccess).forEach(({permission}) => {
             const app = permission.object.app || '';
             apps[app] = this.getAppTitle(app);
             types[permission.object.type] = this.getObjectTypeLabel(permission.object.type);
@@ -304,16 +321,17 @@ Tine.widgets.permissionProvenance.Panel = Ext.extend(Ext.Panel, {
         const objectType = this.objectTypeFilter.getValue();
         const search = String(this.searchField.getValue() || '').trim().toLowerCase();
 
-        const items = this.getItems().filter(({permission}) => {
-            if (app && (permission.object.app || '') !== app) return false;
-            if (objectType && permission.object.type !== objectType) return false;
+        const items = this.getItems().filter(({permission, ruleAccess}) => {
+            if (app && !ruleAccess && (permission.object.app || '') !== app) return false;
+            if (objectType && !ruleAccess && permission.object.type !== objectType) return false;
             if (search) {
                 const text = [
                     this.getAppTitle(permission.object.app),
                     this.getObjectText(permission.object),
                     this.getSubjectText(permission.subject),
                     this.getPermissionLabel(permission.permission),
-                    permission.permission.name
+                    permission.permission.name,
+                    ruleAccess ? this.getRule(ruleAccess.rule).label : ''
                 ].concat(permission.paths.map((path) => this.getPathLabel(path))).join(' ').toLowerCase();
                 if (text.indexOf(search) < 0) return false;
             }
@@ -355,9 +373,64 @@ Tine.widgets.permissionProvenance.Panel = Ext.extend(Ext.Panel, {
     },
 
     /**
-     * recipient → permission (+ members of groups / roles)
+     * the three groups of the object view, so nobody stays invisible:
+     * - "Has access": the recipients of grants and the people with a right that gives access (rules)
+     * - "Can get access": the people with a right that lets them give themselves grants (rules)
+     * - a hint line with the rules that depend on the single record (e.g. the attendees of an event)
      */
     buildObjectTree: function (items) {
+        const ruleAccess = (this.response && this.response.ruleAccess) || [];
+        const groupNodes = [];
+        const addGroup = (text, effect) => {
+            const children = this.buildRecipientNodes(items.filter((item) => {
+                return effect === 'access'
+                    ? !item.ruleAccess || item.ruleAccess.effect === effect
+                    : item.ruleAccess && item.ruleAccess.effect === effect;
+            })).concat(ruleAccess.filter((entry) => entry.missingRight && entry.effect === effect).map((entry) => {
+                return this.getHintNode(String.format(
+                    i18n._('Rule "{0}": the people are not shown - you need the Admin right "View roles"'),
+                    this.getRule(entry.rule).label
+                ), 'tine-provenance-members-hidden');
+            }));
+            if (children.length || effect === 'access') {
+                const node = this.getGroupNode(text, children);
+                node.expanded = true;
+                node.cls = 'tine-provenance-effect-' + effect;
+                groupNodes.push(node);
+            }
+        };
+        addGroup(i18n._('Has access'), 'access');
+        addGroup(i18n._('Can get access'), 'can_get_access');
+
+        const perRecord = ((this.response && this.response.rules) || []).filter((rule) => rule.effect === 'per_record');
+        if (perRecord.length) {
+            groupNodes.push(this.getHintNode(String.format(
+                i18n._('Also, depending on the single record: {0}'),
+                perRecord.map((rule) => rule.label).join(', ')
+            ), 'tine-provenance-per-record'));
+        }
+        return groupNodes;
+    },
+
+    /**
+     * a line of text in the tree, e.g. a hint
+     */
+    getHintNode: function (text, cls) {
+        return {
+            text: Ext.util.Format.htmlEncode(text),
+            leaf: true,
+            cls: 'x-tree-noicon ' + (cls || ''),
+            grantedHtml: '',
+            previewHtml: '',
+            pathsHtml: '',
+            conditionsHtml: ''
+        };
+    },
+
+    /**
+     * recipient → permission (+ members of groups / roles)
+     */
+    buildRecipientNodes: function (items) {
         const recipients = {};
         items.forEach((item) => {
             const subject = item.permission.subject;
@@ -405,7 +478,11 @@ Tine.widgets.permissionProvenance.Panel = Ext.extend(Ext.Panel, {
 
     getPermissionNode: function (item) {
         const permission = item.permission;
-        const label = this.getPermissionLabel(permission.permission);
+        let label = this.getPermissionLabel(permission.permission);
+        if (item.ruleAccess) {
+            // the right of a rule, e.g. 'Manage timeaccounts (rule "Manage timeaccounts")'
+            label = String.format(i18n._('{0} (rule "{1}")'), label, this.getRule(item.ruleAccess.rule).label);
+        }
         let previewHtml = '';
         if (item.alreadyThere === true) {
             previewHtml = '<span class="tine-provenance-already">' + i18n._('already there') + '</span>';
