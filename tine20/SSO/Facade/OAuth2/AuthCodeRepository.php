@@ -23,6 +23,11 @@ class SSO_Facade_OAuth2_AuthCodeRepository implements \League\OAuth2\Server\Repo
         $token = new SSO_Model_Token([
             'token' => $authCodeEntity->getIdentifier(),
             SSO_Model_Token::FLD_TYPE => SSO_Model_Token::TYPE_AUTH,
+            // the code is bound server side to the user and the client it is issued for
+            SSO_Model_Token::FLD_DATA => [
+                'user_id' => (string) $authCodeEntity->getUserIdentifier(),
+                'client_id' => (string) $authCodeEntity->getClient()->getIdentifier(),
+            ],
             SSO_Model_Token::FLD_TTL    => (new Tinebase_DateTime($authCodeEntity->getExpiryDateTime()))->setTimezone('UTC'),
         ]);
 
@@ -40,6 +45,21 @@ class SSO_Facade_OAuth2_AuthCodeRepository implements \League\OAuth2\Server\Repo
     public function revokeAuthCode($codeId): void
     {
         SSO_Controller_Token::getInstance()->deleteByFilterWithoutRightCheck($this->getFilterForToken($codeId));
+    }
+
+    /**
+     * the user and the client of the encrypted code payload have to match the ones the code was issued to
+     */
+    public function isAuthCodeIssuedTo(string $codeId, string $userId, string $clientId): bool
+    {
+        /** @var ?SSO_Model_Token $token */
+        $token = SSO_Controller_Token::getInstance()->searchWithoutRightCheck($this->getFilterForToken($codeId))
+            ->getFirstRecord();
+        if (null === $token) {
+            return false;
+        }
+        $data = $token->xprops(SSO_Model_Token::FLD_DATA);
+        return $userId === ($data['user_id'] ?? null) && $clientId === ($data['client_id'] ?? null);
     }
 
     public function isAuthCodeRevoked($codeId): bool

@@ -473,6 +473,81 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
+     * the auth codes are encrypted with a random key of the instance and bound server side to user and client
+     */
+    public function testOAuthAuthCodeEncryptionKeyAndBinding(): void
+    {
+        $redirectUri = 'https://unittest.test/uri';
+        $relyingParty = SSO_Controller_RelyingParty::getInstance()->create(new SSO_Model_RelyingParty([
+            SSO_Model_RelyingParty::FLD_NAME => 'unittest',
+            SSO_Model_RelyingParty::FLD_CONFIG_CLASS => SSO_Model_OAuthOIdRPConfig::class,
+            SSO_Model_RelyingParty::FLD_CONFIG => new SSO_Model_OAuthOIdRPConfig([
+                SSO_Model_OAuthOIdRPConfig::FLD_REDIRECT_URLS => [$redirectUri],
+                SSO_Model_OAuthOIdRPConfig::FLD_SECRET => 'unittest',
+            ]),
+        ]));
+        $sclever = $this->_getPersona('sclever');
+
+        Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+            (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala', 'GET'))
+                ->withQueryParams([
+                    'response_type' => 'code',
+                    'scope' => 'openid profile email',
+                    'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
+                    'state' => 'af0ifjsldkj',
+                    'nonce' => 'nonce',
+                    'redirect_uri' => $redirectUri,
+                ])
+        );
+        Tinebase_Core::setUser($sclever);
+        $response = SSO_Controller::publicAuthorize();
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertTrue((bool)preg_match('/code=([^&]+)/', $response->getHeader('Location')[0], $m));
+        $code = $m[1];
+
+        $tokenRequest = function (string $code) use ($relyingParty, $redirectUri): array {
+            Tinebase_Core::getContainer()->set(\Psr\Http\Message\RequestInterface::class,
+                (new \Laminas\Diactoros\ServerRequest([], [], 'https://unittest/shalala', 'POST'))
+                    ->withParsedBody([
+                        'grant_type' => 'authorization_code',
+                        'code' => $code,
+                        'client_id' => $relyingParty->{SSO_Model_RelyingParty::FLD_NAME},
+                        'client_secret' => 'unittest',
+                        'redirect_uri' => $redirectUri,
+                    ])
+            );
+            $response = SSO_Controller::publicToken();
+            Tinebase_Core::setUser($this->_originalTestUser); // publicToken sets the anonymous user
+            $response->getBody()->rewind();
+            return [$response->getStatusCode(), json_decode($response->getBody()->getContents(), true)];
+        };
+
+        // the encryption key is random and kept in the config - not derived from the signing keys
+        $key = SSO_Controller::getOAuth2EncryptionKey();
+        $this->assertSame($key->saveToAsciiSafeString(),
+            SSO_Config::getInstance()->{SSO_Config::OAUTH2_ENCRYPTION_KEY});
+        $payload = json_decode(\Defuse\Crypto\Crypto::decrypt($code, $key), true);
+        $this->assertSame($sclever->getId(), $payload['user_id'] ?? null);
+        try {
+            \Defuse\Crypto\Crypto::decryptWithPassword($code, SSO_Controller::getActiveOAuth2Key()['publickey']);
+            $this->fail('the auth code must not be encrypted with the path of the public key');
+        } catch (\Defuse\Crypto\Exception\WrongKeyOrModifiedCiphertextException) {
+        }
+
+        // even with the key, the code can not be redeemed for another user
+        $payload['user_id'] = $this->_originalTestUser->getId();
+        [$status, $result] = $tokenRequest(\Defuse\Crypto\Crypto::encrypt(json_encode($payload), $key));
+        $this->assertSame(400, $status, print_r($result, true));
+        $this->assertSame('invalid_grant', $result['error'] ?? null);
+
+        [$status, $result] = $tokenRequest($code);
+        $this->assertSame(200, $status, print_r($result, true));
+        $idToken = json_decode(base64_decode(strtr(explode('.', $result['id_token'])[1], '-_', '+/')), true);
+        $this->assertSame($sclever->getId(), $idToken['sub'] ?? null);
+    }
+
+    /**
      * testOAuthGetLoginMask
      *
      * @group needsbuild

@@ -710,6 +710,33 @@ class SSO_Controller extends Tinebase_Controller_Event
         throw new Tinebase_Exception('No active OAuth2 key found');
     }
 
+    /**
+     * the key that encrypts the authorization codes (and refresh tokens): random per instance, independent of the
+     * signing keys and their rotation
+     */
+    public static function getOAuth2EncryptionKey(): \Defuse\Crypto\Key
+    {
+        if (empty($asciiKey = SSO_Config::getInstance()->{SSO_Config::OAUTH2_ENCRYPTION_KEY})) {
+            $asciiKey = static::createOAuth2EncryptionKey();
+        }
+        return \Defuse\Crypto\Key::loadFromAsciiSafeString($asciiKey);
+    }
+
+    /**
+     * creates a new encryption key - the authorization codes issued with the old key are invalid then
+     */
+    public static function createOAuth2EncryptionKey(): string
+    {
+        $asciiKey = \Defuse\Crypto\Key::createNewRandomKey()->saveToAsciiSafeString();
+        SSO_Config::getInstance()->set(SSO_Config::OAUTH2_ENCRYPTION_KEY, $asciiKey);
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                . ' Created a new OAuth2 encryption key. It is saved in the db, for enhanced security'
+                . ' you may move it to the config file.');
+        }
+        return $asciiKey;
+    }
+
     public static function getOAuthIssuer(): string
     {
         return Tinebase_Core::getUrl(Tinebase_Core::GET_URL_NOPATH);
