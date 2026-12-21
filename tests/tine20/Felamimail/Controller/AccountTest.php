@@ -117,6 +117,37 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
     }
 
     /**
+     * the reset of the IMAP backends closes a lost connection (e.g. closed by the server after its idle timeout)
+     * without a new login - its credentials may no longer be valid (e.g. a temporary master password) - and always
+     * removes the backends
+     */
+    public function testResetWithLostConnection()
+    {
+        $imap = Felamimail_Backend_ImapFactory::factory($this->_account);
+        $imap->noop();
+
+        // the server closes the connection, and the credentials of the connection are no longer valid
+        $backend = (function () {
+            return $this->_backend;
+        })->call($imap);
+        $protocol = (function () {
+            return $this->_protocol;
+        })->call($backend);
+        (function () {
+            stream_socket_shutdown($this->_socket, STREAM_SHUT_RDWR);
+        })->call($protocol);
+        (function () {
+            $this->_params->password = 'no longer valid';
+        })->call($imap);
+
+        Felamimail_Backend_ImapFactory::reset();
+
+        $newImap = Felamimail_Backend_ImapFactory::factory($this->_account);
+        $this->assertNotSame($imap, $newImap, 'the backend of the lost connection is removed');
+        $newImap->noop();
+    }
+
+    /**
      * check if default account pref is set
      */
     public function testDefaultAccountPreference()
