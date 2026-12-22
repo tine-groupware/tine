@@ -15,8 +15,13 @@ const Poll = Record.create([], {
     appName: 'CrewScheduling',
     modelName: 'Poll',
 
+    /**
+     * @param {String|Object|Tine.Tinebase.data.Record} [participantId] the participant (record, data or id): the
+     *   personal link of the participant, else the link of the poll
+     * @return {String}
+     */
     getUrl: function (participantId) {
-        return common.getUrl() + 'CrewScheduling/view/Poll/' + this.id + (participantId ? ('/' + participantId.data?.id || participantId.id || participantId) : '');
+        return common.getUrl() + 'CrewScheduling/view/Poll/' + this.id + (participantId ? ('/' + (participantId.data?.id || participantId.id || participantId)) : '');
     }
 })
 
