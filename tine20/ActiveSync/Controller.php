@@ -142,6 +142,9 @@ class ActiveSync_Controller extends Tinebase_Controller_Event
         Syncroton_Registry::set(Syncroton_Registry::CONTENTSTATEBACKEND, new Syncroton_Backend_Content(Tinebase_Core::getDb(), SQL_TABLE_PREFIX . 'acsync_'));
         Syncroton_Registry::set(Syncroton_Registry::POLICYBACKEND,       new Syncroton_Backend_Policy(Tinebase_Core::getDb(), SQL_TABLE_PREFIX . 'acsync_'));
         Syncroton_Registry::set(Syncroton_Registry::LOGGERBACKEND,       Tinebase_Core::getLogger());
+        // devices with an empty max_protocol_version use this version (OPTIONS, Syncroton_ProtocolVersion)
+        Syncroton_Registry::set(Syncroton_Registry::MAX_PROTOCOL_VERSION, ActiveSync_Config::getInstance()
+            ->get(ActiveSync_Config::DEFAULT_MAX_PROTOCOL_VERSION));
         Syncroton_Registry::set(Syncroton_Registry::SESSION_VALIDATOR,   function() {
             return Tinebase_Core::inMaintenanceMode() ?
                 (Tinebase_Core::inMaintenanceModeAll() ? false :

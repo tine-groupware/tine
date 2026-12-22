@@ -277,4 +277,87 @@ class Addressbook_Frontend_ActiveSyncTest extends ActiveSync_Controller_Controll
             self::assertEquals('No permission to update record.', $sead->getMessage());
         }
     }
+
+    /**
+     * the Supported element of the client ([MS-ASCMD] 2.2.3.179): the listed elements left out of a change are deleted,
+     * the others keep their value; without Supported element no element is ghosted
+     */
+    public function testUpdateEntrySupported()
+    {
+        $syncrotonFolder = $this->testCreateFolder();
+        [$serverId] = $this->testCreateEntry($syncrotonFolder);
+        $controller = Syncroton_Data_Factory::factory($this->_class,
+            $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE), new Tinebase_DateTime(null, null, 'de_DE'));
+        $collection = new Syncroton_Model_SyncCollection(['collectionId' => $syncrotonFolder->serverId]);
+        $change = function () {
+            return new Syncroton_Model_Contact(['firstName' => 'asdf', 'lastName' => 'MiniMe']);
+        };
+
+        $controller->setSupported($syncrotonFolder->serverId, ['firstName', 'lastName', 'email1Address']);
+        $controller->updateEntry($syncrotonFolder->serverId, $serverId, $change());
+
+        $syncrotonContact = $controller->getEntry($collection, $serverId);
+        $this->assertSame('MiniMe', $syncrotonContact->lastName);
+        $this->assertEmpty($syncrotonContact->email1Address, 'listed: deleted');
+        $this->assertSame('c.weiss@example.de', $syncrotonContact->email2Address, 'not listed: ghosted');
+        $this->assertSame('20001224T230000Z', $syncrotonContact->birthday->format('Ymd\THis\Z'), 'not listed: ghosted');
+
+        // a new Sync, with a new sync time stamp: an update with the time stamp of before the first update is a
+        // concurrency conflict, as soon as the first update ended in a later second
+        $controller = Syncroton_Data_Factory::factory($this->_class,
+            $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE), new Tinebase_DateTime(null, null, 'de_DE'));
+        $controller->setSupported($syncrotonFolder->serverId, null);
+        $controller->updateEntry($syncrotonFolder->serverId, $serverId, $change());
+
+        $syncrotonContact = $controller->getEntry($collection, $serverId);
+        $this->assertEmpty($syncrotonContact->email2Address, 'without Supported element: deleted');
+        $this->assertEmpty($syncrotonContact->birthday, 'without Supported element: deleted');
+    }
+
+    /**
+     * the GAL of the Search and Find commands: the accounts of the installation, not other contacts
+     */
+    public function testSearchGAL()
+    {
+        $controller = Syncroton_Data_Factory::factory(
+            $this->_class,
+            $this->_getDevice(Syncroton_Model_Device::TYPE_IPHONE),
+            new Tinebase_DateTime(null, null, 'de_DE')
+        );
+        $userContact = Addressbook_Controller_Contact::getInstance()
+            ->getContactByUserId(Tinebase_Core::getUser()->getId());
+        Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_given'      => 'NotInTheGAL',
+            'n_family'     => $userContact->n_family,
+            'email'        => 'not.in.the.gal@example.org',
+            'container_id' => $this->_getPersonalContainer(Addressbook_Model_Contact::class)->getId(),
+        ]));
+        $search = function (string $query, array $range = [0, 99]) use ($controller) {
+            return $controller->search(new Syncroton_Model_StoreRequest([
+                'name'    => Syncroton_Data_Factory::STORE_GAL,
+                'query'   => $query,
+                'options' => ['range' => $range],
+            ]));
+        };
+
+        $result = $search($userContact->n_family);
+        $entries = [];
+        foreach ((array) $result->result as $storeResult) {
+            $this->assertInstanceOf(Syncroton_Model_GAL::class, $storeResult->properties);
+            $entries[$storeResult->properties->displayName] = $storeResult->properties;
+        }
+        $this->assertArrayHasKey($userContact->n_fn, $entries, 'the account');
+        $this->assertSame($userContact->email, $entries[$userContact->n_fn]->emailAddress);
+        $this->assertSame($userContact->n_family, $entries[$userContact->n_fn]->lastName);
+        foreach ($entries as $entry) {
+            $this->assertNotSame('not.in.the.gal@example.org', $entry->emailAddress ?? null, 'no other contacts');
+        }
+        $this->assertGreaterThanOrEqual(count($entries), $result->total);
+
+        $result = $search($userContact->n_family, [0, 0]);
+        $this->assertCount(1, $result->result, 'the range 0-0 is one entry');
+        $this->assertSame([0, 0], $result->range);
+
+        $this->assertSame(0, $search('')->total, 'an empty query finds nothing');
+    }
 }

@@ -77,6 +77,12 @@ msgstr "Maximales Alter für Termine"
 msgid "For how long in the past the events should be synchronized."
 msgstr "Maximales Alter für Termine, die synchronisiert werden dürfen."
 
+msgid "Default ActiveSync protocol version"
+msgstr "Standard-Protokollversion für ActiveSync"
+
+msgid "Highest ActiveSync protocol version of the devices without a version of their own (14.1, 16.0 or 16.1)."
+msgstr "Höchste ActiveSync-Protokollversion der Geräte ohne eigene Einstellung (14.1, 16.0 oder 16.1)."
+
 msgid "%1$s ActiveSync failure"
 msgstr "%1$s ActiveSync Fehler"
 
@@ -123,6 +129,15 @@ msgstr "Richtlinie"
 
 msgid "ActiveSync Version"
 msgstr "ActiveSync-Version"
+
+msgid "Protocol version"
+msgstr "Protokollversion"
+
+msgid "{0} (preview)"
+msgstr "{0} (Vorschau)"
+
+msgid "Default ({0})"
+msgstr "Standard ({0})"
 
 msgid "User agent"
 msgstr "User Agent"

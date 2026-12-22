@@ -101,4 +101,40 @@ class ActiveSync_Frontend_JsonTests extends ActiveSync_TestCase
         }
         static::assertTrue($catched, 'misuse of saveSyncDevice to create a new device must not be possible');
     }
+
+    /**
+     * the admin sets the protocol version of a device - the versions the device got are kept by Syncroton only
+     */
+    public function testSaveSyncDeviceProtocolVersion()
+    {
+        $uit = $this->_getUit();
+        $device = $this->testGetSyncDevice();
+        static::assertEmpty($device['max_protocol_version'], 'new devices use the default of the config');
+
+        $device['owner_id'] = $device['owner_id']['accountId'];
+        $device['max_protocol_version'] = ActiveSync_Config::PROTOCOL_VERSION_16_1;
+        $device['announced_protocol_versions'] = 'spoofed';
+        $updatedDevice = $uit->saveSyncDevice($device);
+
+        static::assertSame(ActiveSync_Config::PROTOCOL_VERSION_16_1, $updatedDevice['max_protocol_version']);
+        static::assertEmpty($updatedDevice['announced_protocol_versions']);
+
+        $syncrotonDevice = Syncroton_Registry::getDeviceBackend()->get($device['id']);
+        static::assertSame('2.5,12.0,12.1,14.0,14.1,16.0,16.1',
+            Syncroton_ProtocolVersion::getVersionsHeader($syncrotonDevice));
+
+        $updatedDevice['max_protocol_version'] = '';
+        $updatedDevice['owner_id'] = $updatedDevice['owner_id']['accountId'];
+        $updatedDevice = $uit->saveSyncDevice($updatedDevice);
+        static::assertEmpty($updatedDevice['max_protocol_version'], 'back to the default');
+
+        $updatedDevice['max_protocol_version'] = '15.0';
+        $updatedDevice['owner_id'] = $updatedDevice['owner_id']['accountId'];
+        try {
+            $uit->saveSyncDevice($updatedDevice);
+            static::fail('an unknown protocol version must not be saved');
+        } catch (Tinebase_Exception_Record_Validation $terv) {
+            static::assertStringContainsString('max_protocol_version', $terv->getMessage());
+        }
+    }
 }

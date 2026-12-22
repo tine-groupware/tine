@@ -68,6 +68,12 @@ msgstr "Filter timeslot for events"
 msgid "For how long in the past the events should be synchronized."
 msgstr "For how long in the past the events should be synchronized."
 
+msgid "Default ActiveSync protocol version"
+msgstr "Default ActiveSync protocol version"
+
+msgid "Highest ActiveSync protocol version of the devices without a version of their own (14.1, 16.0 or 16.1)."
+msgstr "Highest ActiveSync protocol version of the devices without a version of their own (14.1, 16.0 or 16.1)."
+
 msgid "%1$s ActiveSync failure"
 msgstr "%1$s ActiveSync failure"
 
@@ -114,6 +120,15 @@ msgstr "Policy"
 
 msgid "ActiveSync Version"
 msgstr "ActiveSync Version"
+
+msgid "Protocol version"
+msgstr "Protocol version"
+
+msgid "{0} (preview)"
+msgstr "{0} (preview)"
+
+msgid "Default ({0})"
+msgstr "Default ({0})"
 
 msgid "User agent"
 msgstr "User agent"

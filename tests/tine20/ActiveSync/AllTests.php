@@ -31,6 +31,7 @@ class ActiveSync_AllTests
         $suite->addTestSuite(ActiveSync_TimezoneConverterTest::class);
         $suite->addTestSuite(ActiveSync_Frontend_JsonTests::class);
         $suite->addTestSuite(ActiveSync_Server_PluginTests::class);
+        $suite->addTestSuite(ActiveSync_Server_ProtocolVersionTest::class);
         
         return $suite;
     }
