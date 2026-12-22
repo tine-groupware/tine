@@ -213,6 +213,44 @@ class Forms_Frontend_JsonTest extends TestCase
     }
 
     /**
+     * the client reads its filter from the result (the folder selected in the tree, the rows of the filter toolbar,
+     * see Tine.widgets.grid.FilterPanel::setValue()): it gets its filter back on the root level - the restriction to
+     * the forms of the app goes next to it, and applies to an OR group of the client as well
+     */
+    public function testSearchReturnsTheFilterOfTheClient(): void
+    {
+        $appForm = $this->_createAppForm();
+        $sharedForm = $this->_createAppForm($this->_getSharedFormContainer('sclever', [])->getId());
+        $ownerForm = $this->_createOwnerForm();
+        $personalPath = '/personal/' . Tinebase_Core::getUser()->getId();
+
+        // the filter of the grid: the OR group of the filter panel, the folder of the tree in its AND group
+        $filter = [[
+            'condition' => 'OR',
+            'filters'   => [[
+                'condition' => 'AND',
+                'filters'   => [['field' => 'container_id', 'operator' => 'in', 'value' => [['path' => $personalPath]]]],
+            ], [
+                // an alternative of the client doesn't get forms of owners either
+                'condition' => 'AND',
+                'filters'   => [['field' => 'id', 'operator' => 'equals', 'value' => $ownerForm->getId()]],
+            ]],
+        ]];
+        $result = $this->_json->searchForms($filter, []);
+
+        $ids = array_column($result['results'], 'id');
+        self::assertContains($appForm->getId(), $ids);
+        self::assertNotContains($sharedForm->getId(), $ids);
+        self::assertNotContains($ownerForm->getId(), $ids);
+
+        // the tree and the filter toolbar find the OR group and the folder on the root level
+        self::assertSame('OR', $result['filter'][0]['condition'] ?? null, print_r($result['filter'], true));
+        $folderFilter = $result['filter'][0]['filters'][0]['filters'][0];
+        self::assertSame('container_id', $folderFilter['field']);
+        self::assertSame($personalPath, rtrim($folderFilter['value'][0]['path'], '/'));
+    }
+
+    /**
      * the forms of owners are read and written through their owner only: the json api refuses them - also for a user
      * with all grants of the owner record, whose grants the form has
      */
