@@ -54,6 +54,7 @@ class AreaLocks extends Ext.util.Observable {
     this.presenceObservers = {}
     this.timers = {}
     this.maskElCollection = []
+    this.pendingAreaLockExceptions = {}
 
     postal.subscribe({ channel: 'areaLocks', topic: '#', callback: _.bind(this.onRemoteLockStateChange, this) })
 
@@ -477,10 +478,21 @@ class AreaLocks extends Ext.util.Observable {
     // return _.assign(overrides || {}, _.pick(opts, _.keys(overrides)));
   }
 
-  async handleAreaLockException (exception) {
+  handleAreaLockException (exception) {
+    const areaName = exception.area
+    // parallel requests: one check / dialog per area, the other requests wait for it
+    // NOTE: the check below asks the server (async) - without this, each request would open its own dialog
+    if (!this.pendingAreaLockExceptions[areaName]) {
+      this.pendingAreaLockExceptions[areaName] = this.doHandleAreaLockException(exception)
+        .finally(() => { delete this.pendingAreaLockExceptions[areaName] })
+    }
+    return this.pendingAreaLockExceptions[areaName]
+  }
+
+  async doHandleAreaLockException (exception) {
     const areaName = exception.area
     const mfaDevices = exception.mfaUserConfigs
-    // dialog already open (parallel requests) or request was sent before the unlock -> no second dialog
+    // dialog already open or request was sent before the unlock -> no second dialog
     if (this.getLockState(areaName).isUnlocking) return
     if (!this.isLocked(areaName) && !await this.isLocked(areaName, true).catch(() => true)) return
 
