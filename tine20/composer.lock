@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ab2aa7227f218fd4e393a67662efc54d",
+    "content-hash": "ebfc0767ed58fda99a578efd38bb1621",
     "packages": [
         {
             "name": "antibodies-online/bootstrap-email",
@@ -12269,11 +12269,11 @@
         },
         {
             "name": "syncroton/syncroton",
-            "version": "dev-pu/pm/eas16",
+            "version": "1.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tine20/syncroton.git",
-                "reference": "2d1bfad5259350b5b55d024737271bc2e72f52df"
+                "reference": "f876bf56d8dd9deb7a0078438967a186c9bb7575"
             },
             "require": {
                 "ext-ctype": "*",
@@ -12317,7 +12317,7 @@
             ],
             "description": "Library to sync mobile devices",
             "homepage": "https://github.com/tine20/syncroton/",
-            "time": "2026-12-21T17:07:44+00:00"
+            "time": "2026-12-22T09:23:05+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
@@ -15782,7 +15782,6 @@
         "jumbojett/openid-connect-php": 20,
         "simplesamlphp/xml-common": 20,
         "strobotti/php-jwk": 20,
-        "syncroton/syncroton": 20,
         "validator/livr": 20
     },
     "prefer-stable": false,
