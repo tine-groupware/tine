@@ -670,4 +670,81 @@ class Tinebase_Frontend_Json_PersistentFilterTest extends TestCase
         $this->assertEquals(1, $searchResult['totalcount']);
 
     }
+
+    /**
+     * a user with only the read grant of a shared favorite (and without the right to manage shared favorites) can't
+     * change it
+     */
+    public function testReaderCannotUpdateSharedFilter(): void
+    {
+        $shared = $this->_getSharedFilterAsReader();
+        $shared['name'] = 'PHPUnit changed by a reader';
+
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->_uit->savePersistentFilter($shared);
+    }
+
+    /**
+     * a user with only the read grant of a shared favorite (and without the right to manage shared favorites) can't
+     * give themselves more grants
+     */
+    public function testReaderCannotGrantThemselvesSharedFilter(): void
+    {
+        $shared = $this->_getSharedFilterAsReader();
+        $shared['grants'][] = [
+            'account_id' => Tinebase_Core::getUser()->getId(),
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_READ => true,
+            Tinebase_Model_Grants::GRANT_EDIT => true,
+            Tinebase_Model_Grants::GRANT_DELETE => true,
+        ];
+
+        $this->expectException(Tinebase_Exception_AccessDenied::class);
+        $this->_uit->savePersistentFilter($shared);
+    }
+
+    /**
+     * a shared favorite of the test user, and jsmith as current user: only the read grant (anyone) and without the
+     * right to manage shared task favorites
+     */
+    protected function _getSharedFilterAsReader(): array
+    {
+        $shared = $this->testSaveSharedFilter();
+        $jsmith = $this->_personas['jsmith'];
+        $this->assertFalse(
+            $jsmith->hasRight('Tasks', Tasks_Acl_Rights::MANAGE_SHARED_TASK_FAVORITES),
+            'precondition: jsmith must not have the right to manage shared task favorites'
+        );
+
+        Tinebase_Core::set(Tinebase_Core::USER, $jsmith);
+        $controller = Tinebase_PersistentFilter::getInstance();
+        $filter = $controller->get($shared['id']);
+        $this->assertTrue($controller->hasGrant($filter, Tinebase_Model_Grants::GRANT_READ));
+        $this->assertFalse($controller->hasGrant($filter, Tinebase_Model_Grants::GRANT_EDIT));
+
+        return $shared;
+    }
+
+    /**
+     * the edit grant of a shared favorite is enough to change it (without the right to manage shared favorites)
+     */
+    public function testEditorCanUpdateSharedFilter(): void
+    {
+        $shared = $this->testSaveSharedFilter();
+        $jsmith = $this->_personas['jsmith'];
+        $shared['grants'][] = [
+            'account_id' => $jsmith->getId(),
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_READ => true,
+            Tinebase_Model_Grants::GRANT_EDIT => true,
+        ];
+        $shared = $this->_uit->savePersistentFilter($shared);
+
+        Tinebase_Core::set(Tinebase_Core::USER, $jsmith);
+        $shared['name'] = 'PHPUnit changed by an editor';
+        $saved = $this->_uit->savePersistentFilter($shared);
+
+        $this->assertSame('PHPUnit changed by an editor', $saved['name']);
+        $this->assertEmpty($saved['account_id'], 'the favorite stays shared');
+    }
 }
