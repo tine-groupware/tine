@@ -253,8 +253,18 @@ async function getAppConfigDialog(text) {
  * gone before puppeteer gets the answer to it. The click then fails with "Protocol error
  * (Input.dispatchMouseEvent): Target closed", although it did what it should. So a "Target closed" error of the
  * click doesn't count, only whether the popup closes.
+ *
+ * On a slow machine the button appears only after the pauses of the test, while the loading mask still covers the dialog:
+ * the mask would get the click, and the popup would stay open. So wait until the button itself can be clicked.
  */
 async function clickAndWaitForPopupClose(popup, selector, options, timeout = 10000) {
+    await popup.waitForFunction((sel, text) => {
+        const button = [...document.querySelectorAll(sel)]
+            .find((el) => el.textContent.includes(text) && el.getBoundingClientRect().width > 0);
+        if (!button) return false;
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }, {timeout: 30000}, selector, options.text);
     const closed = new Promise((resolve) => popup.once('close', resolve));
     try {
         await expect(popup).toClick(selector, options);
