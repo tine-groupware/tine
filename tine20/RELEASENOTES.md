@@ -10,6 +10,8 @@ TINE RELEASE NOTES
 ## IMAP config allowExternalEmail has been refactored to SMTP allowAnyExternalDomains
 - imap.allowExternalEmail -> smtp.allowAnyExternalDomains
 - smtp.additionaldomains -> smtp.additionalexternaldomains
+## SSO: OAuth2 / OpenID Connect clients without secret (public clients) need PKCE with S256
+- new config SSO.pkcePlainAllowed (default false): allows the PKCE method plain for clients that can't do S256
 
 ## PHP Support
 
