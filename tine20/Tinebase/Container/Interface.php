@@ -23,14 +23,14 @@
 interface Tinebase_Container_Interface
 {
     /**
-     * check if the given user user has a certain grant
+     * check if the given user user has a certain grant - several grants: hasAnyGrant() / hasAllGrants() of the
+     * implementation
      *
-     * @param   string|Tinebase_Model_User          $_accountId
-     * @param   int|Tinebase_Record_Interface        $_containerId
-     * @param   array|string                        $_grant
-     * @return  boolean
+     * @param   string|int|Tinebase_Model_User      $_accountId
+     * @param   mixed                               $_containerId  the container / node or its id
+     * @param   string                              $_grant
      */
-    public function hasGrant($_accountId, $_containerId, $_grant);
+    public function hasGrant(string|int|Tinebase_Model_User $_accountId, mixed $_containerId, string $_grant): bool;
 
     /**
      * return users which made personal containers accessible to given account

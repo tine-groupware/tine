@@ -3651,12 +3651,11 @@ class Tinebase_FileSystem implements
     /**
      * check if the given user user has a certain grant
      *
-     * @param   string|Tinebase_Model_User   $_accountId
-     * @param   int|Tinebase_Record_Interface $_containerId
-     * @param   array|string                 $_grant
-     * @return  boolean
+     * @param   string|int|Tinebase_Model_User $_accountId
+     * @param   mixed                          $_containerId  the node or its id
+     * @param   string                         $_grant
      */
-    public function hasGrant($_accountId, $_containerId, $_grant)
+    public function hasGrant(string|int|Tinebase_Model_User $_accountId, mixed $_containerId, string $_grant): bool
     {
         // always refetch node to have current acl_node & pin_protected_node value
         $node = $this->get($_containerId);

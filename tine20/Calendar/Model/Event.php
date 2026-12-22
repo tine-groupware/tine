@@ -926,11 +926,8 @@ class Calendar_Model_Event extends Tinebase_Record_Abstract
     
     /**
      * checks event for given grant
-     * 
-     * @param  string $_grant
-     * @return bool
      */
-    public function hasGrant($_grant)
+    public function hasGrant(string $_grant): bool
     {
         $hasGrant = isset($this->_properties[$_grant]) && (bool)$this->{$_grant};
 

@@ -186,12 +186,10 @@ abstract class Tinebase_Controller_Record_Container extends Tinebase_Controller_
     /**
      * wrapper for Tinebase_Container::hasGrant()
      *
-     * @param Tinebase_Record_Interface $_record
-     * @param array|string $_grant one grant - several grants are deprecated (one of them is enough): use
-     *                             hasAnyGrant() / hasAllGrants()
-     * @return boolean
+     * @param Tinebase_Record_Interface|string $_record the record or its id
+     * @param string $_grant one grant - several grants: hasAnyGrant() / hasAllGrants()
      */
-    public function hasGrant($_record, $_grant)
+    public function hasGrant(Tinebase_Record_Interface|string $_record, string $_grant): bool
     {
         $record = $this->_backend->get($_record);
 

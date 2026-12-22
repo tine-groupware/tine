@@ -1546,26 +1546,19 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
      * the admin grant includes all other grants except the private grant (isImpliedByAdmin() of the grants model of
      * the container)
      *
-     * @param   string|Tinebase_Model_User          $_accountId
-     * @param   int|Tinebase_Record_Interface        $_containerId
-     * @param   array|string                        $_grant  one grant - several grants are deprecated (one of them is
-     *                                                       enough): use hasAnyGrant() / hasAllGrants()
-     * @return  boolean
+     * @param   string|int|Tinebase_Model_User      $_accountId
+     * @param   mixed                               $_containerId  int|string|Tinebase_Model_Container - an invalid
+     *                                                             id (e.g. null) gives false
+     * @param   string                              $_grant  one grant - several grants: hasAnyGrant() / hasAllGrants()
      */
-    public function hasGrant($_accountId, $_containerId, $_grant)
+    public function hasGrant(string|int|Tinebase_Model_User $_accountId, mixed $_containerId, string $_grant): bool
     {
-        if (is_array($_grant) && count($_grant) > 1 && Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
-            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Several grants are deprecated here'
-                . ' (one of them is enough) - use hasAnyGrant() / hasAllGrants(): ' . implode(', ', $_grant));
-        }
-
-        $allGrants = $this->_getAccountGrantsOfContainer($_accountId, $_containerId, (array)$_grant);
+        $allGrants = $this->_getAccountGrantsOfContainer($_accountId, $_containerId, [$_grant]);
         if (null === $allGrants) {
             return false;
         }
 
-        $matchingGrants = array_intersect((array)$_grant, $allGrants);
-        if (count($matchingGrants)) {
+        if (in_array($_grant, $allGrants)) {
             return true;
         }
 
@@ -1575,7 +1568,7 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         }
         $grantsModel = $this->getContainerById(Tinebase_Model_Container::convertContainerId($_containerId), true)
             ->getGrantClass();
-        return count(array_filter((array)$_grant, $grantsModel::isImpliedByAdmin(...))) > 0;
+        return $grantsModel::isImpliedByAdmin($_grant);
     }
 
     /**
