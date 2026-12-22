@@ -271,15 +271,20 @@ describe('settings of crew scheduling', () => {
 
     // a node of the tree of CoreData that shows a grid of records: a click right after its parent node expanded may
     // get lost (the tree is rendered again) - so click again until the grid shows the record
-    const openTreeGrid = async (text, record) => {
+    // records: one name or several - then the first one of them the grid shows, the name is returned
+    const openTreeGrid = async (text, records) => {
         const deadline = Date.now() + timeout();
-        let row = null;
-        while (!row && Date.now() < deadline) {
+        let record = null;
+        while (!record && Date.now() < deadline) {
             await clickTreeNode(text);
-            row = await global.page.waitForFunction((record) => [...document.querySelectorAll('.t-app-coredata .x-grid3-row .x-grid3-cell-inner')]
-                .find((el) => el.offsetParent && el.textContent.trim() === record) || null, {timeout: 3000}, record).catch(() => null);
+            record = await global.page.waitForFunction((records) => {
+                const shown = [...document.querySelectorAll('.t-app-coredata .x-grid3-row .x-grid3-cell-inner')]
+                    .filter((el) => el.offsetParent).map((el) => el.textContent.trim());
+                return records.find((name) => shown.includes(name)) || null;
+            }, {timeout: 3000}, [].concat(records)).then((handle) => handle.jsonValue()).catch(() => null);
         }
-        expect(row).not.toBeNull();
+        expect(record).not.toBeNull();
+        return record;
     };
 
     test('a scheduling role', async () => {
@@ -295,8 +300,11 @@ describe('settings of crew scheduling', () => {
 
     test('an event type', async () => {
         await clickTreeNode('Kalender');
-        await openTreeGrid('Terminarten', 'Konzert');
-        const dialog = await lib.getEditDialog('Konzert', global.page, {selector: '.t-app-coredata .x-grid3-row .x-grid3-cell-inner', clickCount: 2});
+        // the event type "Konzert" of the demo data of crew scheduling: an app may have created an event type with that
+        // name already (e.g. ChurchEdition its church event types, without these roles), then the demo data appends the
+        // venue (CrewScheduling_Setup_DemoData::_getFreeEventTypeName)
+        const eventType = await openTreeGrid('Terminarten', ['Konzert (Kulturhalle)', 'Konzert']);
+        const dialog = await lib.getEditDialog(eventType, global.page, {selector: '.t-app-coredata .x-grid3-row .x-grid3-cell-inner', clickCount: 2});
         await setWindowSize(dialog, 1920, 1080);
         await expectPuppeteer(dialog).toMatchElement('.x-grid3-row', {text: 'Stagehand'});
         await lib.makeScreenshot(dialog, {path: `${DIR}/11_dienstplanung_terminart.png`});
