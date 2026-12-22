@@ -260,6 +260,26 @@ class Felamimail_Controller_FolderTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
+     * a folder created while the cache of its parent is empty (e.g. a system folder created before the folders were
+     * listed the first time): the cache of the parent gets all folders of the server, not only the new one - else
+     * search() returns the new folder only and the INBOX is missing
+     */
+    public function testCreateFolderFillsTheCacheOfTheParent()
+    {
+        $folderName = 'test' . Tinebase_Record_Abstract::generateUID(8);
+        $this->_createdFolders[] = $folderName;
+        Felamimail_Controller_Cache_Folder::getInstance()->clear($this->_account);
+
+        $newFolder = $this->_controller->create($this->_account->getId(), $folderName, '');
+        $this->assertSame($folderName, $newFolder->globalname);
+        $this->assertNotEmpty($newFolder->getId());
+
+        $globalNames = $this->_controller->search($this->_getFolderFilter(''))->globalname;
+        $this->assertContains('INBOX', $globalNames);
+        $this->assertContains($folderName, $globalNames);
+    }
+
+    /**
      * create a mail folder on the server
      */
     public function testCreateFolderUmlaut()
