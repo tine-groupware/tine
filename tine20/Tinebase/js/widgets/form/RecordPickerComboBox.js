@@ -62,6 +62,13 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
     selectedRecord: null,
 
     /**
+     * @type String noAccessId
+     * @property noAccessId
+     * id of a record the user can't read (e.g. a contact of the personal addressbook of someone else), see setNoAccessValue
+     */
+    noAccessId: null,
+
+    /**
      * sort by field
      *
      * @type String
@@ -475,8 +482,8 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
 
                 value = value.get(this.valueField);
             } else if (Ext.isPrimitive(value) && (value === this.getValue() || value === this.selectedRecord?.id)) {
-                if (!this.selectedRecord && !this.forceSelection) {
-                    // value is a raw string, no record exists
+                if (!this.selectedRecord && (!this.forceSelection || value === this.noAccessId)) {
+                    // value is a raw string, no record exists - or the id of a record the user can't read
                     return;
                 } else {
                     // value is the current id
@@ -489,7 +496,7 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
                         this.suspendEvents();
                         this.setValue(record);
                         this.resumeEvents();
-                    }).catch()
+                    }).catch(error => this.onLoadValueFailure(value, error))
                 } catch (e) {/* do nothing */}
             }
         }
@@ -552,6 +559,37 @@ Tine.Tinebase.widgets.form.RecordPickerComboBox = Ext.extend(Ext.ux.form.Clearab
 
         this.value = value;
         return this;
+    },
+
+    /**
+     * the record of an id set as value couldn't be loaded
+     *
+     * @param {String} id
+     * @param {ServerError} error
+     */
+    onLoadValueFailure: function (id, error) {
+        if (error?.code === 403 && this.value === id && !this.selectedRecord) {
+            this.setNoAccessValue(id);
+        } else {
+            Tine.log.info('Tine.Tinebase.widgets.form.RecordPickerComboBox::onLoadValueFailure - could not load ' + id, error);
+        }
+    },
+
+    /**
+     * sets the id of a record the user can't read (no grant) as value: saving keeps it, the field shows "No Access"
+     * instead of the id - another record can be selected, or the value cleared
+     *
+     * @param {String} id
+     */
+    setNoAccessValue: function (id) {
+        this.selectedRecord = null;
+        this.noAccessId = id;
+        Tine.Tinebase.widgets.form.RecordPickerComboBox.superclass.setValue.call(this, i18n._('No Access'));
+        this.value = id;
+        if (this.el) {
+            this.el.addClass(this.emptyClass);
+            this.el.set({qtip: ''});
+        }
     },
 
     clearValue: function () {
