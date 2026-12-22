@@ -2865,10 +2865,10 @@ class Calendar_Controller_Event extends Tinebase_Controller_Record_Abstract impl
         }
         
         if ($_action == 'get') {
+            // the admin grant includes them (the grants of the events are resolved in Calendar_Backend_Sql::search())
             $_filter->setRequiredGrants(array(
                 Calendar_Model_EventPersonalGrants::GRANT_FREEBUSY,
                 Tinebase_Model_Grants::GRANT_READ,
-                Tinebase_Model_Grants::GRANT_ADMIN,
             ));
         }
     }

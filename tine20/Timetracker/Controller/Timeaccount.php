@@ -377,7 +377,8 @@ class Timetracker_Controller_Timeaccount extends Tinebase_Controller_Record_Cont
 
     /**
      * Removes containers where current user has no access to
-     * 
+     * - one of the grants, the admin grant includes them (Tinebase_Container::addGrantsSql())
+     *
      * @param Tinebase_Model_Filter_FilterGroup $_filter
      * @param string $_action
      * @throws Timetracker_Exception_UnexpectedValue
@@ -397,7 +398,6 @@ class Timetracker_Controller_Timeaccount extends Tinebase_Controller_Record_Cont
                     Timetracker_Model_TimeaccountGrants::READ_OWN,
                     Timetracker_Model_TimeaccountGrants::REQUEST_OWN,
                     Timetracker_Model_TimeaccountGrants::VIEW_ALL,
-                    Tinebase_Model_Grants::GRANT_ADMIN,
                 ));
                 break;
             case 'update':
@@ -408,7 +408,6 @@ class Timetracker_Controller_Timeaccount extends Tinebase_Controller_Record_Cont
             case 'export':
                 $_filter->setRequiredGrants(array(
                     Tinebase_Model_Grants::GRANT_EXPORT,
-                    Tinebase_Model_Grants::GRANT_ADMIN,
                 ));
                 break;
             default:

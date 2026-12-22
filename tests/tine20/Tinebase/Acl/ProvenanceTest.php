@@ -664,6 +664,147 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
     }
 
     /**
+     * one path, one result: a path counts for all checks of its provider (or, e.g. via anyone if grants for anyone
+     * are disabled, for none) - except the known differences of _isKnownCheckDifference()
+     */
+    public function testPathsCountForAllChecks(): void
+    {
+        $provenance = Tinebase_Acl_Provenance::getInstance();
+        $permissions = $provenance->forObject(
+            Tinebase_Acl_Provenance_Provider_Container::OBJECT_TYPE,
+            $this->_container->getId()
+        );
+        foreach ($this->_users as $user) {
+            $permissions = array_merge(
+                $permissions,
+                $provenance->forSubject(Tinebase_Acl_Provenance_Subject::user($user))
+            );
+        }
+
+        $differences = [];
+        foreach ($permissions as $permission) {
+            foreach ($permission->paths as $path) {
+                if (null !== $path->appliedBy && [] !== $path->appliedBy && !$this->_isKnownCheckDifference($path)) {
+                    $differences[] = $permission->getKey() . ' (' . $path->source . '): only '
+                        . implode(', ', $path->appliedBy);
+                }
+            }
+        }
+        $this->assertSame([], $differences, 'a path has to count for all checks of its provider: change the checks'
+            . ' so that they agree, or add the difference with its reason to _isKnownCheckDifference()');
+    }
+
+    /**
+     * the known differences between the checks of a provider (a path that counts only for some of them), each with
+     * its reason
+     */
+    protected function _isKnownCheckDifference(Tinebase_Acl_Provenance_Path $path): bool
+    {
+        // the roles added at runtime count only in the search: Tinebase_Model_Grants::appliesToUser() doesn't know
+        // them - it isn't decided yet whether they count in every check
+        if (
+            Tinebase_Acl_Provenance_Path::SOURCE_RUNTIME === $path->source
+            && [Tinebase_Acl_Provenance_Provider_RecordGrants::CHECK_SEARCH] === $path->appliedBy
+        ) {
+            return true;
+        }
+        // MANAGE_X implies VIEW_X only in checkRight() - as long as Tinebase_Acl_Roles::hasRight() doesn't apply it
+        return Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED === $path->source
+            && str_starts_with((string)($path->impliedBy['name'] ?? ''), 'manage_')
+            && [Tinebase_Acl_Provenance_Provider_Rights::CHECK_CHECK_RIGHT] === $path->appliedBy;
+    }
+
+    /**
+     * every check the provenance explains (Tinebase_Acl_Provenance_ProviderInterface::getChecks()) with the methods
+     * that decide it and a fingerprint of their code (_getFingerprint())
+     *
+     * A changed fingerprint means a changed check: explain every new gate / condition of it in the provenance - as a
+     * path of the permission or as a condition (Tinebase_Acl_Provenance_EffectivePermission::addCondition()) that is
+     * the same for all checks of the provider -, cover it in the tests above, then put the new fingerprint here.
+     */
+    protected const CHECKS = [
+        'Tinebase_Acl_Roles::hasRight' => [
+            'Tinebase_Acl_Roles::hasRight' => 'afeb69c34833',
+        ],
+        'Tinebase_Controller_Abstract::checkRight' => [
+            'Tinebase_Controller_Abstract::checkRight' => '504acc460953',
+        ],
+        'Tinebase_Container::addGrantsSql' => [
+            'Tinebase_Container::addGrantsSql' => 'f816cbd05302',
+        ],
+        'Tinebase_Container::hasGrant' => [
+            'Tinebase_Container::hasGrant' => 'f6cbc1f3fa08',
+            'Tinebase_Container::_getAccountGrantsOfContainer' => 'bf1d130a0806',
+        ],
+        'Tinebase_Model_User::hasGrant' => [
+            'Tinebase_Model_User::hasGrant' => '0fecaa56638e',
+        ],
+        'Tinebase_Controller_Record_Grants::hasGrant' => [
+            'Tinebase_Controller_Record_Grants::hasGrant' => '438d02af1c02',
+            'Tinebase_Model_Grants::userHasGrant' => '60e5aaf4297e',
+            'Tinebase_Model_Grants::appliesToUser' => '64402b49a7fe',
+            // the nodes (Tinebase_Acl_Provenance_Provider_Node): the grants of the acl node and the area lock (PIN)
+            'Tinebase_FileSystem::hasGrant' => '5520803cbfa0',
+            'Tinebase_FileSystem::_checkAreaLock' => '45ada5a43d02',
+        ],
+        'Tinebase_Model_TagRight::applyAclSql' => [
+            'Tinebase_Model_TagRight::applyAclSql' => 'f950f5fd5ddc',
+        ],
+        'Tinebase_CustomField_Config::getByAcl' => [
+            'Tinebase_CustomField_Config::getByAcl' => 'e70429efeb73',
+        ],
+    ];
+
+    /**
+     * a new gate of a check without an explanation fails: every check of the providers is in self::CHECKS, and the
+     * code that decides it is unchanged
+     */
+    public function testChecksAreExplained(): void
+    {
+        $problems = [];
+        foreach (Tinebase_Acl_Provenance::getInstance()->getProviders() as $provider) {
+            foreach ($provider->getChecks() as $check) {
+                if (!isset(self::CHECKS[$check])) {
+                    $problems[$check] = $check . ' (' . $provider::class . '): new check, add it with the methods that'
+                        . ' decide it to self::CHECKS';
+                }
+            }
+        }
+        foreach (self::CHECKS as $check => $methods) {
+            foreach ($methods as $method => $fingerprint) {
+                $actual = $this->_getFingerprint($method);
+                if ($actual !== $fingerprint) {
+                    $problems[$method] = $check . ': ' . $method . ' changed, fingerprint now ' . $actual;
+                }
+            }
+        }
+        $this->assertSame([], array_values($problems), 'explain every new gate / condition of the changed checks in'
+            . ' the provenance, then update self::CHECKS (see its description)');
+    }
+
+    /**
+     * the first 12 characters of the sha1 of the code of the method, without comments and whitespace
+     */
+    protected function _getFingerprint(string $method): string
+    {
+        [$class, $name] = explode('::', $method);
+        $reflection = new ReflectionMethod($class, $name);
+        $lines = array_slice(
+            file((string)$reflection->getFileName()),
+            $reflection->getStartLine() - 1,
+            $reflection->getEndLine() - $reflection->getStartLine() + 1
+        );
+        $code = [];
+        foreach (token_get_all('<?php ' . implode('', $lines)) as $token) {
+            if (is_array($token) && in_array($token[0], [T_OPEN_TAG, T_COMMENT, T_DOC_COMMENT, T_WHITESPACE], true)) {
+                continue;
+            }
+            $code[] = is_array($token) ? $token[1] : $token;
+        }
+        return substr(sha1(implode(' ', $code)), 0, 12);
+    }
+
+    /**
      * the rules: declared by Tinebase and the applications, generated from the model configurations (delegated acl,
      * field grants) - each one complete and consistent with the applications, models and rights
      */
