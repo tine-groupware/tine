@@ -151,6 +151,17 @@ const Attendee = Record.create([], {
     }
 });
 
+// NOTE: the fields come from the model config (lazy init): user_id is a record field there, without a sortType its
+//       values (contact, account, group or resource data) are compared as objects - nothing gets sorted
+const init = Attendee.init;
+Attendee.init = function() {
+    init.apply(this, arguments);
+    const userIdField = Attendee.prototype.fields?.get('user_id');
+    if (userIdField) {
+        userIdField.sortType = accountSortType;
+    }
+};
+
 Attendee.getSortOrder = function(user_type) {
     var sortOrders = {
         'user': 1,
