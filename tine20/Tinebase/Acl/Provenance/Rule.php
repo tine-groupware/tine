@@ -36,6 +36,19 @@ class Tinebase_Acl_Provenance_Rule
     public const SOURCE_SPECIAL = 'special';
 
     /**
+     * the three groups of the object view ("who has access, and why"):
+     * - access: the users with the required right have access to the objects ("has access")
+     * - can_get_access: the users with the required right don't see the contents, but can give themselves grants
+     *   ("can get access")
+     * - per_record: depends on the single record, can't be resolved to people (a hint line, e.g. the attendees)
+     * - none: not shown in the groups (e.g. restrictions, info)
+     */
+    public const EFFECT_ACCESS = 'access';
+    public const EFFECT_CAN_GET_ACCESS = 'can_get_access';
+    public const EFFECT_PER_RECORD = 'per_record';
+    public const EFFECT_NONE = 'none';
+
+    /**
      * @param string $id unique, e.g. 'Calendar.organizer'
      * @param string $app the application that declares it - its translations translate the texts
      * @param string $label untranslated (marked for gettext where it is declared)
@@ -46,6 +59,7 @@ class Tinebase_Acl_Provenance_Rule
      * @param string|null $condition when it applies, untranslated (generated rules: not translated)
      * @param array{0: string, 1: string}|null $requiredRight [application, right]: the rule applies to the users with
      *   this right (right_implies_grant)
+     * @param string|null $effect one of the EFFECT_* constants, null: derived from the source (getEffect())
      */
     public function __construct(
         public readonly string $id,
@@ -57,7 +71,8 @@ class Tinebase_Acl_Provenance_Rule
         public readonly array $permissions = [],
         public readonly ?string $condition = null,
         public readonly ?array $requiredRight = null,
-        public readonly bool $translateCondition = true
+        public readonly bool $translateCondition = true,
+        public readonly ?string $effect = null
     ) {
         if (
             !in_array($source, [self::SOURCE_RECORD_DATA, self::SOURCE_RIGHT_IMPLIES_GRANT, self::SOURCE_DELEGATED,
@@ -65,6 +80,28 @@ class Tinebase_Acl_Provenance_Rule
         ) {
             throw new Tinebase_Exception_InvalidArgument('invalid source: ' . $source);
         }
+        if (
+            null !== $effect && !in_array($effect, [self::EFFECT_ACCESS, self::EFFECT_CAN_GET_ACCESS,
+            self::EFFECT_PER_RECORD, self::EFFECT_NONE], true)
+        ) {
+            throw new Tinebase_Exception_InvalidArgument('invalid effect: ' . $effect);
+        }
+    }
+
+    /**
+     * the group of the object view: a right that gives rights on the objects gives access (most "manage X" rights
+     * give real access to the contents), the data of the record depends on the single record
+     */
+    public function getEffect(): string
+    {
+        if (null !== $this->effect) {
+            return $this->effect;
+        }
+        return match (true) {
+            self::SOURCE_RIGHT_IMPLIES_GRANT === $this->source && null !== $this->requiredRight => self::EFFECT_ACCESS,
+            self::SOURCE_RECORD_DATA === $this->source => self::EFFECT_PER_RECORD,
+            default => self::EFFECT_NONE,
+        };
     }
 
     public function toArray(bool $translate = true): array
@@ -81,6 +118,7 @@ class Tinebase_Acl_Provenance_Rule
             'permissions'   => $this->permissions,
             'condition'     => $this->translateCondition ? $translateFn($this->condition) : $this->condition,
             'requiredRight' => $this->requiredRight,
+            'effect'        => $this->getEffect(),
         ];
     }
 }

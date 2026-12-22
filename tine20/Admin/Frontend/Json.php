@@ -33,6 +33,13 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     protected $_hasMasterSieveAccess = null;
 
     /**
+     * who holds which right of an application (the object view of the origin of rights and grants), per application id
+     *
+     * @var array<string, Tinebase_Acl_Provenance_EffectivePermission[]>
+     */
+    protected array $_provenanceRightHolders = [];
+
+    /**
      * the models handled by this frontend
      * @var array
      */
@@ -2281,14 +2288,34 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             $recipients[$permission->subject->type . ':' . $permission->subject->id] = $permission->subject;
         }
 
-        $rules = [];
+        $ruleObjects = [];
+        if (Tinebase_Acl_Provenance_Provider_Container::OBJECT_TYPE === $objectType) {
+            // the rules of the containers themselves (e.g. Admin "manage containers") - and of their contents, also
+            // when the container has no grant rows
+            $model ??= Tinebase_Container::getInstance()->getContainerById((string)$objectId)->model;
+            $ruleObjects = $provenance->getRulesForModel(Tinebase_Model_Container::class);
+        }
         if ($model) {
-            foreach ($provenance->getRulesForModel($model) as $rule) {
-                $rules[] = $rule->toArray();
+            $ruleObjects = array_merge($ruleObjects, $provenance->getRulesForModel($model));
+        }
+        $rules = [];
+        $ruleAccess = [];
+        foreach ($ruleObjects as $rule) {
+            $rules[] = $rule->toArray();
+            foreach ($this->_getProvenanceRuleAccess($rule) as [$access, $subject]) {
+                $ruleAccess[] = $access;
+                if (null !== $subject) {
+                    $recipients[$subject->type . ':' . $subject->id] = $subject;
+                }
             }
         }
 
-        $response = ['results' => $results, 'totalcount' => count($results), 'rules' => $rules];
+        $response = [
+            'results' => $results,
+            'totalcount' => count($results),
+            'rules' => $rules,
+            'ruleAccess' => $ruleAccess,
+        ];
         if ($expandMembers) {
             $response['members'] = [];
             foreach ($recipients as $key => $subject) {
@@ -2325,6 +2352,47 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             : Admin_Acl_Rights::VIEW_ROLES;
         // checkRight() lets MANAGE_X count as VIEW_X
         return Admin_Controller::getInstance()->checkRight($right, false) ? null : $right;
+    }
+
+    /**
+     * the people behind a rule of the object view who have access (effect access) or can give themselves access
+     * (effect can_get_access) through the right the rule requires: right → role → members. Who holds a right is a
+     * role membership - without the right to view roles only the rule is sent, like the members of a role.
+     *
+     * @return array<array{0: array, 1: ?Tinebase_Acl_Provenance_Subject}> [entry of ruleAccess, its subject]
+     */
+    protected function _getProvenanceRuleAccess(Tinebase_Acl_Provenance_Rule $rule): array
+    {
+        $effect = $rule->getEffect();
+        if (
+            null === $rule->requiredRight
+            || !in_array($effect, [Tinebase_Acl_Provenance_Rule::EFFECT_ACCESS,
+                Tinebase_Acl_Provenance_Rule::EFFECT_CAN_GET_ACCESS], true)
+        ) {
+            return [];
+        }
+        $entry = ['rule' => $rule->id, 'effect' => $effect];
+        if (!Admin_Controller::getInstance()->checkRight(Admin_Acl_Rights::VIEW_ROLES, false)) {
+            return [[$entry + ['missingRight' => Admin_Acl_Rights::VIEW_ROLES], null]];
+        }
+
+        [$appName, $right] = $rule->requiredRight;
+        try {
+            $applicationId = Tinebase_Application::getInstance()->getApplicationByName($appName)->getId();
+        } catch (Tinebase_Exception_NotFound) {
+            return [];
+        }
+        $this->_provenanceRightHolders[$applicationId] ??= Tinebase_Acl_Provenance::getInstance()->forObject(
+            Tinebase_Acl_Provenance_Provider_Rights::OBJECT_TYPE,
+            $applicationId
+        );
+        $result = [];
+        foreach ($this->_provenanceRightHolders[$applicationId] as $permission) {
+            if ($right === $permission->permission['name'] && $permission->isGranted()) {
+                $result[] = [$entry + ['permission' => $permission->toArray()], $permission->subject];
+            }
+        }
+        return $result;
     }
 
     /**

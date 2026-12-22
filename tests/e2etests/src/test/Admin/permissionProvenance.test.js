@@ -135,6 +135,16 @@ describe('who has access to a container', () => {
         await lib.clickOnElementWithLabel(dialog, '.x-btn-text', 'Wer hat Zugriff, und warum');
         await dialog.waitForSelector('.tine-provenance-tree .x-tree-node', {visible: true, timeout: timeout()});
 
+        // three groups: the recipients of the grants; the people who can give themselves grants (the Admin right to
+        // manage containers - the test user has it through the admin role); the rules that depend on the single
+        // contact as a hint line
+        await dialog.waitForFunction(() => Array.from(
+            document.querySelectorAll('.tine-provenance-tree .x-tree-node-anchor span')
+        ).some((span) => span.textContent.trim() === 'Kann sich Zugriff verschaffen'), {timeout: timeout()});
+        const groupRows = await rowTexts(dialog);
+        expect(groupRows).toContain('Hat Zugriff');
+        expect(groupRows.some((text) => text.startsWith('Außerdem, abhängig vom einzelnen Datensatz:'))).toBe(true);
+
         // both recipients have grant rows of their own; the admin grant of the test user implies the other grants
         await search(dialog, 'Users', 'direct');
         expect(await rowTexts(dialog)).toContain('Gruppe: Users');

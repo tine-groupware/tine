@@ -5248,6 +5248,21 @@ msgstr "Mitglieder nicht angezeigt: dafür fehlt Ihnen das Admin-Recht „Rollen
 msgid "Members not shown: you need the Admin right \"View accounts\""
 msgstr "Mitglieder nicht angezeigt: dafür fehlt Ihnen das Admin-Recht „Benutzer*innenkonten ansehen“"
 
+msgid "Has access"
+msgstr "Hat Zugriff"
+
+msgid "Can get access"
+msgstr "Kann sich Zugriff verschaffen"
+
+msgid "Rule \"{0}\": the people are not shown - you need the Admin right \"View roles\""
+msgstr "Regel „{0}“: Personen nicht angezeigt - dafür fehlt Ihnen das Admin-Recht „Rollen ansehen“"
+
+msgid "Also, depending on the single record: {0}"
+msgstr "Außerdem, abhängig vom einzelnen Datensatz: {0}"
+
+msgid "{0} (rule \"{1}\")"
+msgstr "{0} (Regel „{1}“)"
+
 msgid "counts only for"
 msgstr "zählt nur für"
 
