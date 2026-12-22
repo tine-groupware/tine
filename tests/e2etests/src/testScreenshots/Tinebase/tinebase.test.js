@@ -55,13 +55,22 @@ describe('mainScreen', () => {
 
 describe('usersettings', () => {
     let newPage;
-    let settings;
+
+    // the item "Einstellungen" of the account menu, the menu opened if it is closed
+    const getSettingsItem = async () => {
+        const isOpen = await page.$$eval('.main-menu-item', (items) => items.some((item) => item.offsetParent
+            && item.textContent.includes('Einstellungen')));
+        if (!isOpen) {
+            await page.click('.account-user-avatar');
+        }
+        return expectPuppeteer(page).toMatchElement('.main-menu-item', {text: 'Einstellungen', visible: true});
+    };
+
     test('open usersettings', async () => {
         await new Promise(r => setTimeout(r, 2000));
         await page.click('.account-user-avatar');
         await new Promise(r => setTimeout(r, 2000));
-        settings = await expectPuppeteer(page).toMatchElement('.main-menu-item', {text: 'Einstellungen', visible: true});
-        // settings = await expectPuppeteer(page).toMatchElement('.main-menu-item.px-3.py-1.d-flex.align-items-center.pe-5 .ms-2', {text: 'Einstellungen', visible: true});
+        const settings = await expectPuppeteer(page).toMatchElement('.main-menu-item', {text: 'Einstellungen', visible: true});
         await settings.hover();
         await lib.makeScreenshot(
             page, {path: 'screenshots/Benutzereinstellungen/1_benutzereinstellungen_link.png',
@@ -69,9 +78,12 @@ describe('usersettings', () => {
         );
     });
     test('usersettings', async () => {
-        newPage = lib.getNewWindow();
+        // the item is looked up again: the menu may have closed since the test before (e.g. a notification took the
+        // focus) - the item kept from there wasn't clickable then ("Node is either not clickable or not an Element")
+        const settings = await getSettingsItem();
+        const newPagePromise = lib.getNewWindow();
         await settings.click();
-        newPage = await newPage;
+        newPage = await newPagePromise;
         await new Promise(r => setTimeout(r, 5000));
         await lib.makeScreenshot(newPage, {path: 'screenshots/Benutzereinstellungen/2_benutzereinstellungen_generelle_einstellungen.png'});
     });

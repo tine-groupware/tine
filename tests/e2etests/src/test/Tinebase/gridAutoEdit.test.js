@@ -68,21 +68,31 @@ describe('Start of the inline editor of grids', () => {
     test('a key pressed right after the click is no edit click', async () => {
         await waitForSelected();
         // the grid has the focus (the cancelled editor gives it back): a click and a key within the 300ms before the
-        // editor starts, like space for the preview of a selected file. A browser under load may need longer for the
-        // click and the key - then the editor may have started already, the try doesn't count: cancel it, try again
+        // editor starts, like space for the preview of a selected file. A browser under load may handle the click and
+        // the key further apart - then the editor starts rightly, the try doesn't count: cancel it, try again. The
+        // page measures when it handles them: the time of the test process doesn't tell (the key may wait in the
+        // browser while the timer of the editor runs out)
         let editor;
-        for (let attempt = 1; attempt <= 3; attempt++) {
+        let inTime = false;
+        for (let attempt = 1; attempt <= 5; attempt++) {
             const cell = await getSummaryCell();
-            const start = Date.now();
+            const times = await global.page.evaluateHandle(() => {
+                const times = {};
+                document.addEventListener('click', () => { times.click = performance.now(); }, {capture: true, once: true});
+                document.addEventListener('keydown', () => { times.key = performance.now(); }, {capture: true, once: true});
+                return times;
+            });
             await cell.click();
             // ' ' instead of 'Space': Firefox (WebDriver BiDi) knows the key by its value only
             await global.page.keyboard.press(' ');
-            const inTime = Date.now() - start < 250;
             editor = await waitForEditor(1000);
-            if (inTime || !editor || attempt === 3) break;
+            inTime = await times.evaluate((times) => times.key - times.click < 250);
+            if (inTime || !editor) break;
             await global.page.keyboard.press('Escape');
             await lib.waitForElement(global.page, EDITOR, {hidden: true});
         }
+        // an editor after a key in time is the bug - after a key too late in all tries the test couldn't try
+        expect(editor && !inTime ? 'the browser handled the key too late in all tries' : '').toBe('');
         expect(editor).toBeNull();
 
         const summary = await global.page.evaluate(async (id) => (await Tine.Tasks.getTask(id)).summary, taskId);
