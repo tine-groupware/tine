@@ -293,7 +293,12 @@ class Tinebase_PersistentFilter extends Tinebase_Controller_Record_Grants
             return true;
         }
         
-        if ($oldRecord && $oldRecord->account_id === $record->account_id && $this->_checkGrant($record, 'update')) {
+        // the edit grant of the stored favorite - _checkGrant() doesn't check it: the ACL checks of this controller
+        // are off ($_doContainerACLChecks), so it always returns true
+        if (
+            $oldRecord && $oldRecord->account_id === $record->account_id
+            && $this->hasGrant($oldRecord, Tinebase_Model_Grants::GRANT_EDIT)
+        ) {
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
                 . ' Edit grant is sufficient to change record if account id does not change');
             return true;
