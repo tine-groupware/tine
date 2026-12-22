@@ -68,8 +68,7 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
     },
     // NOTE: customer selection logic is here because customer is no select combo in old invoices module
     checkState: function(editDialog, record) {
-        const mc = editDialog?.recordClass?.getModelConfiguration();
-        const type = this.type || _.get(mc, `fields.${this.fieldName}.config.type`, 'billing');
+        const type = this.getAddressType(editDialog?.recordClass);
 
         const customerField = editDialog.getForm().findField('customer_id') || editDialog.getForm().findField('customer')
         const customer = customerField?.selectedRecord;
@@ -162,6 +161,16 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
                 }
             }
         }
+    },
+
+    /**
+     * the address type of the field: billing, delivery or postal - billing for a field without an address type (the
+     * recipient of offers and orders: the FieldManager puts the field type "record" into this.type)
+     */
+    getAddressType: function(recordClass) {
+        const mc = recordClass?.getModelConfiguration?.();
+        return _.find([this.type, _.get(mc, `fields.${this.fieldName}.config.type`)],
+            (type) => ['billing', 'delivery', 'postal'].indexOf(type) >= 0) || 'billing';
     },
 
     /**
