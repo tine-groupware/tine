@@ -2660,4 +2660,32 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
             $this->assertStringContainsString('"unittest category renamed"', $tesg->getMessage());
         }
     }
+
+    /**
+     * the debitor as an id (e.g. via the api): of the customer in a new document, of the copy of the document in an
+     * update
+     */
+    public function testDebitorAsId(): void
+    {
+        $customer = $this->_createCustomer();
+        $debitor = $customer->{Sales_Model_Customer::FLD_DEBITORS}->getFirstRecord();
+        $invoiceCtrl = Sales_Controller_Document_Invoice::getInstance();
+
+        $invoice = $invoiceCtrl->create(new Sales_Model_Document_Invoice([
+            Sales_Model_Document_Invoice::FLD_CUSTOMER_ID => $customer,
+            Sales_Model_Document_Invoice::FLD_DEBITOR_ID => $debitor->getId(),
+            Sales_Model_Document_Invoice::FLD_RECIPIENT_ID => $customer->postal,
+        ]));
+        Tinebase_Record_Expander::expandRecord($invoice);
+        $documentDebitor = $invoice->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID};
+        $this->assertInstanceOf(Sales_Model_Document_Debitor::class, $documentDebitor);
+        $this->assertSame($debitor->getId(), $documentDebitor->{Sales_Model_Document_Debitor::FLD_ORIGINAL_ID});
+
+        $invoice->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID} = $documentDebitor->getId();
+        $invoice = $invoiceCtrl->update($invoice);
+        Tinebase_Record_Expander::expandRecord($invoice);
+        $this->assertSame($documentDebitor->getId(), $invoice->getIdFromProperty(Sales_Model_Document_Invoice::FLD_DEBITOR_ID));
+        $this->assertSame($debitor->getId(), $invoice->{Sales_Model_Document_Invoice::FLD_DEBITOR_ID}
+            ->{Sales_Model_Document_Debitor::FLD_ORIGINAL_ID});
+    }
 }
