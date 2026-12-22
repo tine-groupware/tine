@@ -252,13 +252,26 @@ prevent_dot_agents_changes:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 prevent-wrong-branch:
-  image: alpine
+  image: ${TEST_IMAGE}
   stage: test
   needs: []
+  before_script: []
   script:
     - |
-      if [[ "$MAJOR_COMMIT_REF_NAME" != "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" ]]; then
-        echo Wrong target branch detected. Expected: $MAJOR_COMMIT_REF_NAME, but target branch is: $CI_MERGE_REQUEST_TARGET_BRANCH_NAME.
+      target="$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      target_major="$target"
+      if [[ "$MAJOR_COMMIT_REF_NAME" != "$target" ]]; then
+        # the target is no major branch, e.g. the branch of another merge request (stacked merge requests): its major
+        # branch is the one of its ci/ci-config.yml
+        if git fetch --quiet --depth=1 origin "$target" && config="$(git show FETCH_HEAD:ci/ci-config.yml)"; then
+          base="$(echo "$config" | sed -n 's/^ *BASE_MAJOR_COMMIT_REF_NAME: *"\(.*\)".*/\1/p' | head -n 1)"
+          customer="$(echo "$config" | sed -n 's/^ *CUSTOMER_MAJOR_COMMIT_REF_NAME: *"\(.*\)".*/\1/p' | head -n 1)"
+          target_major="${customer}${base}"
+          echo "The target branch $target belongs to the major branch $target_major (its ci/ci-config.yml)."
+        fi
+      fi
+      if [[ "$MAJOR_COMMIT_REF_NAME" != "$target_major" ]]; then
+        echo Wrong target branch detected. Expected: $MAJOR_COMMIT_REF_NAME or a branch of it, but target branch is: $target.
         echo If this is intentional you can merge the merge request manually or add the label allow-failure-prevent-wrong-branch to allow fail of this check.
         exit 1
       fi
