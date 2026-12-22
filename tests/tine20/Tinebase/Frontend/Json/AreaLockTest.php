@@ -73,6 +73,31 @@ class Tinebase_Frontend_Json_AreaLockTest extends TestCase
         ]], $registryException['mfaUserConfigs']);
     }
 
+    public function testUnlockWithWrongPin()
+    {
+        $this->_createAreaLockConfig();
+        $this->_setPin();
+        $userMfaId = Tinebase_Core::getUser()->mfa_configs
+            ->find(Tinebase_Model_MFA_UserConfig::FLD_MFA_CONFIG_ID, 'pin')->getId();
+
+        try {
+            $state = (new Tinebase_Frontend_Json_AreaLock())->unlock('login', $userMfaId, '5678');
+            $this->fail(Tinebase_Exception_AreaUnlockFailed::class . ' expected, got state ' . print_r($state, true));
+        } catch (Tinebase_Exception_AreaUnlockFailed $e) {
+            $this->assertSame('login', $e->getArea());
+        }
+    }
+
+    public function testUnlockWithUnknownMFAUserConfig()
+    {
+        $this->_createAreaLockConfig();
+        $this->_setPin();
+
+        $state = (new Tinebase_Frontend_Json_AreaLock())->unlock('login', 'unknownUserMfaId', $this->_pin);
+        $this->assertSame('login', $state['area']);
+        $this->assertStringStartsWith('1970-01-01', $state['expires']);
+    }
+
     public function testGetPossibleMFAs()
     {
         $this->_createAreaLockConfig();
