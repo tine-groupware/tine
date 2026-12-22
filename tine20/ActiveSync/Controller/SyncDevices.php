@@ -114,7 +114,9 @@ class ActiveSync_Controller_SyncDevices extends Tinebase_Controller_Record_Abstr
         // spoofing protection
         $fieldsToUnset = array('id', 'deviceid', 'devicetype', 'policy_id', 'acsversion', 'useragent',
             'model', 'os', 'oslanguage', 'pinglifetime', 'pingfolder', 'calendarfilter_id',
-            'contactsfilter_id', 'emailfilter_id', 'tasksfilter_id', 'lastping');
+            'contactsfilter_id', 'emailfilter_id', 'tasksfilter_id', 'lastping',
+            // kept by Syncroton - the admin sets max_protocol_version
+            'announced_protocol_versions');
         if (false === $this->_allowRemoteWipeFlag) {
             $fieldsToUnset[] = 'remotewipe';
         }

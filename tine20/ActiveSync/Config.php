@@ -51,6 +51,15 @@ class ActiveSync_Config extends Tinebase_Config_Abstract
      */
     const MAX_FILTER_TYPE_CALENDAR = 'maxfiltertypecalendar';
 
+    /**
+     * highest ActiveSync protocol version of the devices without a version of their own (device max_protocol_version)
+     */
+    const DEFAULT_MAX_PROTOCOL_VERSION = 'defaultMaxProtocolVersion';
+
+    const PROTOCOL_VERSION_14_1 = '14.1';
+    const PROTOCOL_VERSION_16_0 = '16.0';
+    const PROTOCOL_VERSION_16_1 = '16.1';
+
     const LAST_PING_MONITORING_THRESHOLD_DAYS = 'lastPingMonitoringThresholdDays';
     const LAST_PING_MONITORING_NOTIFICATION_EMAILS = 'lastPingMonitoringNotificationEmails';
     const LAST_PING_MONITORING_NOTIFICATION_TO_USER = 'lastPingMonitoringNotificationToUser';
@@ -161,6 +170,24 @@ class ActiveSync_Config extends Tinebase_Config_Abstract
             'setBySetupModule'      => TRUE,
             'default'               => Syncroton_Command_Sync::FILTER_6_MONTHS_BACK,
         ),
+        self::DEFAULT_MAX_PROTOCOL_VERSION => [
+            //_('Default ActiveSync protocol version')
+            'label'                 => 'Default ActiveSync protocol version',
+            //_('Highest ActiveSync protocol version of the devices without a version of their own (14.1, 16.0 or 16.1).')
+            'description'           => 'Highest ActiveSync protocol version of the devices without a version of their own (14.1, 16.0 or 16.1).',
+            'type'                  => Tinebase_Config_Abstract::TYPE_STRING,
+            // @todo options is not used yet (only for TYPE_KEYFIELD_CONFIG configs), but shows the possible values
+            'options'               => [
+                self::PROTOCOL_VERSION_14_1,
+                self::PROTOCOL_VERSION_16_0,
+                self::PROTOCOL_VERSION_16_1,
+            ],
+            // the device dialog of the admin shows the default
+            'clientRegistryInclude' => true,
+            'setByAdminModule'      => false,
+            'setBySetupModule'      => true,
+            'default'               => self::PROTOCOL_VERSION_14_1,
+        ],
         self::LAST_PING_MONITORING_THRESHOLD_DAYS => array(
             'label'                 => 'Last ping monitoring threshold',
             'description'           => 'Last ping monitoring threshold (in days)',

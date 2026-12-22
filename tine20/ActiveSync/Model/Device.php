@@ -24,6 +24,8 @@
  * @property  string  $tasksfilter_id     the tasks filter id
  * @property  boolean $remotewipe
  * @property  boolean $monitor_lastping
+ * @property  string  $max_protocol_version  highest ActiveSync protocol version of the device (empty: config default)
+ * @property  string  $announced_protocol_versions  protocol versions the device got last (kept by Syncroton)
  */
 class ActiveSync_Model_Device extends Tinebase_Record_Abstract
 {
@@ -98,6 +100,12 @@ class ActiveSync_Model_Device extends Tinebase_Record_Abstract
         'tasksfilter_id'        => array(Zend_Filter_Input::ALLOW_EMPTY => true),
         'lastping'              => array(Zend_Filter_Input::ALLOW_EMPTY => true),
         'monitor_lastping'      => array(Zend_Filter_Input::ALLOW_EMPTY => true),
+        // highest ActiveSync protocol version the device may use - empty: config defaultMaxProtocolVersion
+        'max_protocol_version'  => array(Zend_Filter_Input::ALLOW_EMPTY => true, array('InArray', array(
+            '', ActiveSync_Config::PROTOCOL_VERSION_14_1, ActiveSync_Config::PROTOCOL_VERSION_16_0,
+            ActiveSync_Config::PROTOCOL_VERSION_16_1))),
+        // protocol versions the device got last (OPTIONS / X-MS-RP) - kept by Syncroton
+        'announced_protocol_versions' => array(Zend_Filter_Input::ALLOW_EMPTY => true),
     );
     
     /**
