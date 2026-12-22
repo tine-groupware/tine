@@ -50,7 +50,8 @@ class SSO_Facade_OpenIdConnect_AuthorizationServer extends \League\OAuth2\Server
             new SSO_Facade_OpenIdConnect_ClaimRepository(),
             new \Idaas\OpenID\Session(),
             new \DateInterval('PT10M'), // authorization codes will expire after 10 minutes
-            new \DateInterval('PT1H') // id tokens will expire after 1 hour
+            new \DateInterval('PT1H'), // id tokens will expire after 1 hour
+            false // public clients (without secret) need PKCE (RFC 7636, RFC 9700 2.1.1)
         );
 
         $grant->setUserRepository(new SSO_Facade_OpenIdConnect_UserRepository());

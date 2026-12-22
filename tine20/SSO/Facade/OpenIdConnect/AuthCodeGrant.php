@@ -13,6 +13,7 @@
 use Idaas\OpenID\Entities\IdToken;
 use Idaas\OpenID\Grant\AuthCodeGrant;
 use League\OAuth2\Server\Exception\OAuthServerException;
+use League\OAuth2\Server\RequestTypes\AuthorizationRequest;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -21,6 +22,22 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 class SSO_Facade_OpenIdConnect_AuthCodeGrant extends AuthCodeGrant
 {
+    /**
+     * PKCE (RFC 7636): the code challenge method plain only if the config allows it (SSO_Config::PKCE_PLAIN_ALLOWED),
+     * else only S256 (RFC 9700 2.1.1, OAuth 2.1). Without code_challenge_method the method is plain (RFC 7636 4.3).
+     */
+    public function validateAuthorizationRequest(ServerRequestInterface $request): AuthorizationRequest
+    {
+        if (null !== $this->getQueryStringParameter('code_challenge', $request)
+            && 'plain' === $this->getQueryStringParameter('code_challenge_method', $request, 'plain')
+            && !SSO_Config::getInstance()->{SSO_Config::PKCE_PLAIN_ALLOWED}
+        ) {
+            throw OAuthServerException::invalidRequest('code_challenge_method', 'Code challenge method must be S256');
+        }
+
+        return parent::validateAuthorizationRequest($request);
+    }
+
     public function respondToAccessTokenRequest(
         ServerRequestInterface $request,
         ResponseTypeInterface $responseType,
