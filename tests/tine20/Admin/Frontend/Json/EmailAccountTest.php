@@ -1032,8 +1032,11 @@ Ich bin vom 22.04.2023 bis zum 23.04.2023 im Urlaub. Bitte kontaktieren Sie&lt;b
             ['field' => 'account_id', 'operator' => 'equals', 'value' => $sharedAccount['id']],
             ['field' => 'globalname', 'operator' => 'equals', 'value' => ''],
         ]);
-        self::assertEquals(4, $folders['totalcount'], 'should find 5 initial folders. got: '
+        // the INBOX and the 4 system folders created with the account (drafts, sent, templates, trash) - before, the
+        // cache had the system folders only (Felamimail_Controller_Folder::create() didn't list the server)
+        self::assertEquals(5, $folders['totalcount'], 'should find 5 initial folders. got: '
             . print_r($folders, true));
+        self::assertContains('INBOX', array_column($folders['results'], 'globalname'));
     }
 
     public function testRevealEmailAccountPassword()
