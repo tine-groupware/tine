@@ -22,7 +22,7 @@ describe('MainScreen', () => {
         }
         await new Promise(r => setTimeout(r, 1000));
         await lib.makeScreenshot(page
-            , {path: 'screenshots/Kalender/2_kalender_favoriten_ausschnit.png', clip: {x: 0, y: 0, width: 200, height: 300}}
+            , {path: 'screenshots/Kalender/2_kalender_favoriten_ausschnit.png', clipTo: '.t-app-calendar .tine-mainscreen-centerpanel-west-treecards'}
         );
     });
 
@@ -34,7 +34,8 @@ describe('MainScreen', () => {
         await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Woche'});
         await lib.makeScreenshot(
             page, {path: 'screenshots/Kalender/14_kalender_ansicht.png',
-            clip: {x: 900, y: 0, width: 1366 - 900, height: 150}}
+            // the buttons of the views (Tag, Woche, Monat) at the right of the toolbar of the calendar
+            clipTo: '.t-app-calendar .tine-mainscreen-centerpanel-center .x-toolbar-right-row', clipPadding: 40}
         );
         await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Monat'});
         await new Promise(r => setTimeout(r, 2000));
@@ -55,7 +56,7 @@ describe('MainScreen', () => {
     test('mini calendar', async () => {
         await lib.makeScreenshot(
             page, {path: 'screenshots/Kalender/4_kalender_minikalender.png',
-                clip: {x: 0, y: 768 / 3, width: 250, height: 400}}
+                clipTo: '.t-app-calendar .tine-mainscreen-centerpanel-west .x-date-picker'}
         );
     });
 
@@ -66,7 +67,8 @@ describe('MainScreen', () => {
         await new Promise(r => setTimeout(r, 500));
         await lib.makeScreenshot(
             page, {path: 'screenshots/Kalender/Kalender_teilnehmer_hinzu.png',
-            clip: {x: 0, y: 768 / 4, width: 500, height: 500}}
+            // the attendee filter with the list of the attendee types
+            clipTo: ['.t-app-calendar .x-cal-attendee-filter-grid', '.x-combo-list']}
         );
     });
 
