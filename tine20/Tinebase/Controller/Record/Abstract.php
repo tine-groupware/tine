@@ -3018,12 +3018,33 @@ abstract class Tinebase_Controller_Record_Abstract
         return $ctrl->checkGrant(
             $_record->{$mc->delegateAclField} instanceof Tinebase_Record_Interface ?
                 $_record->{$mc->delegateAclField} :
-                $ctrl->get($_record->{$mc->delegateAclField}),
+                $this->_getAclDelegate($ctrl, $_record->{$mc->delegateAclField}),
             $_action, $_throw, $_errorMessage,
             $_oldRecord?->{$mc->delegateAclField} instanceof Tinebase_Record_Interface ?
                 $_oldRecord?->{$mc->delegateAclField} :
-                ($_oldRecord?->{$mc->delegateAclField} ? $ctrl->get($_oldRecord?->{$mc->delegateAclField}) : null)
+                ($_oldRecord?->{$mc->delegateAclField} ?
+                    $this->_getAclDelegate($ctrl, $_oldRecord?->{$mc->delegateAclField}) : null)
         );
+    }
+
+    /**
+     * the delegate of a record for its grant check: whether the user may read the delegate does not matter, only the
+     * grant check of the delegate for the action decides - e.g. who may read the absences of the employees of a
+     * division (HumanResources) needs no grant to read the employees. The rights of the application of the delegate
+     * (and its area lock) are checked as before.
+     *
+     * @param string|int $_id
+     */
+    protected function _getAclDelegate(
+        Tinebase_Controller_Record_Abstract $_ctrl,
+        $_id
+    ): Tinebase_Record_Interface {
+        $oldValue = $_ctrl->doContainerACLChecks(false);
+        try {
+            return $_ctrl->get($_id);
+        } finally {
+            $_ctrl->doContainerACLChecks($oldValue);
+        }
     }
 
     /**
