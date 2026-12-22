@@ -68,6 +68,25 @@ const openEditor = async () => {
     expect(label).not.toBeNull();
 };
 
+// Saving a config makes the grid load all configs twice: when the config is saved
+// (Tine.widgets.grid.GridPanel.onStoreUpdate) and 100 ms after the message that the record changed (onUpdateRecord).
+// Each load renders all rows again: a cell looked up before is detached from the document by the time of the click.
+// Call this before the action that saves, then await the returned function: it waits until both loads have started and
+// none is running anymore.
+const watchConfigGridLoads = async () => {
+    await popup.evaluate(() => {
+        const grid = Ext.ComponentMgr.all.items.find((c) => c instanceof Tine.Admin.config.GridPanel && c.rendered && c.store);
+        if (!grid) throw new Error('watchConfigGridLoads: config grid not found');
+        window.e2eConfigGridLoads = {started: 0, finished: 0};
+        grid.store.on('beforeload', () => { window.e2eConfigGridLoads.started++; });
+        grid.store.on('load', () => { window.e2eConfigGridLoads.finished++; });
+    });
+    return () => popup.waitForFunction(() => {
+        const {started, finished} = window.e2eConfigGridLoads;
+        return started >= 2 && finished === started;
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')});
+};
+
 // the input of a field of the form of the editor by its label
 const getLayerInput = (label) => popup.waitForFunction((layer, label) => {
     const item = [...document.querySelectorAll(`${layer} .x-form-item`)].find((i) => {
@@ -133,6 +152,7 @@ test('a struct with a map: the line breaks of markdown and an override of a mode
     await valueInput.asElement().click();
     await clickListItem('Ja');
 
+    const waitForConfigGridLoads = await watchConfigGridLoads();
     await lib.clickOnElementWithLabel(popup, `${LAYER} .x-btn-text`, 'Ok');
     // a changed config asks to restart the application - not needed here
     await lib.answerMessageBox(popup, 'no', {title: 'Bestätigen'});
@@ -148,6 +168,7 @@ test('a struct with a map: the line breaks of markdown and an override of a mode
     expect(saved).toEqual({breaks: true, breaksOverrides: {[MODEL]: true}});
 
     // opened again: the form shows the config
+    await waitForConfigGridLoads();
     await openEditor();
     expect(await (await getLayerInput('Zeilenumbrüche:')).evaluate((input) => input.value)).toBe('Ja');
     await popup.waitForFunction((layer, model) => [...document.querySelectorAll(`${layer} .x-grid3-row`)]
