@@ -16,8 +16,8 @@
 class Sales_Model_ProductAggregate extends Sales_Model_Accountable_Abstract
 {
     /**
-     * auto invoices: the number (pos_number) of the invoice position that gets the quantity of the billables of this
-     * product aggregate (see Sales_Controller_Invoice::_fillPositionQuantitiesOfProductAggregates())
+     * auto invoices: the number (pos_number) of the invoice position that gets the quantity and the service period of
+     * the billables of this product aggregate (see Sales_Controller_Invoice::_fillPositionsOfProductAggregates())
      */
     public const FLD_INVOICE_POSITION_NUMBER = 'invoice_position_number';
 

@@ -554,7 +554,9 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             $invoicePositions = $invoicePositions->merge($ba['invoicePositions']);
         
             list($startDate, $endDate) = $ba['ac']->getInterval();
-        
+            // service period of the invoice position the product aggregate fills (_fillPositionsOfProductAggregates)
+            $ba['interval'] = [$startDate ? clone $startDate : null, $endDate ? clone $endDate : null];
+
             if (! $latestEndDate) {
                 $latestEndDate = $endDate;
             } elseif ($endDate > $latestEndDate) {
@@ -776,7 +778,8 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             // replaces the invoice positions (dependent records)
             $invoice->invoice_positions = $invoicePositions;
 
-            // the positions the product aggregates point to get the quantities of the recreated invoice positions
+            // the positions the product aggregates point to get the quantities and service periods of the recreated
+            // invoice positions
             if (!empty($this->_getProductAggregatesFillingPositions($productAggregates))) {
                 if (!$invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS} instanceof Tinebase_Record_RecordSet) {
                     (new Tinebase_Record_Expander(Sales_Model_Document_Invoice::class, [
@@ -785,7 +788,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                         ],
                     ]))->expand(new Tinebase_Record_RecordSet(Sales_Model_Document_Invoice::class, [$invoice]));
                 }
-                $this->_fillPositionQuantitiesOfProductAggregates(
+                $this->_fillPositionsOfProductAggregates(
                     $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS},
                     $productAggregates,
                     $billableAccountables
@@ -1236,7 +1239,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 }
 
                 if ($positions instanceof Tinebase_Record_RecordSet) {
-                    $this->_fillPositionQuantitiesOfProductAggregates(
+                    $this->_fillPositionsOfProductAggregates(
                         $positions,
                         $productAggregates,
                         $billableAccountables,
@@ -1518,20 +1521,25 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
      * product aggregates pointing to the same position add up. The filled positions get the shared tag 'auto filled'
      * (also if 0 is set).
      *
-     * if a unit can't be converted, the position keeps its quantity and gets the check tag
+     * the service period of the position is the one of the billables of its product aggregates in this invoice: the
+     * earliest start and the latest end of their intervals (like the service period of the invoice). Without billables
+     * in this invoice the position keeps its service period.
+     *
+     * if a unit can't be converted, the position keeps its quantity and gets the check tag (the service period is set)
      *
      * @param Tinebase_Record_RecordSet<Sales_Model_DocumentPosition_Invoice> $positions positions of the invoice
      * @param Tinebase_Record_RecordSet<Sales_Model_ProductAggregate> $productAggregates of the contract
      * @param array $billableAccountables see _findInvoicePositionsAndInvoiceInterval()
      * @param Tinebase_Model_Tag|null $checkTag
      */
-    protected function _fillPositionQuantitiesOfProductAggregates(
+    protected function _fillPositionsOfProductAggregates(
         Tinebase_Record_RecordSet $positions,
         Tinebase_Record_RecordSet $productAggregates,
         array $billableAccountables,
         ?Tinebase_Model_Tag $checkTag = null
     ): void {
         $quantities = [];
+        $periods = [];
         $targets = [];
         $failed = [];
         foreach ($this->_getProductAggregatesFillingPositions($productAggregates) as $paId => $productAggregate) {
@@ -1546,12 +1554,21 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
             }
             $targets[$posNumber] = $position;
             $unitCode = $this->_getUnitOfMeasureCode($position->{Sales_Model_DocumentPosition_Invoice::FLD_UNIT});
+            $billedAccountables = array_filter($billableAccountables, fn($ba) => ($ba['partOfInvoice'] ?? false)
+                && $ba['pa']->getId() === $paId);
+
+            foreach ($billedAccountables as $ba) {
+                [$start, $end] = $ba['interval'] ?? [null, null];
+                if ($start && (!isset($periods[$posNumber][0]) || $start < $periods[$posNumber][0])) {
+                    $periods[$posNumber][0] = $start;
+                }
+                if ($end && (!isset($periods[$posNumber][1]) || $end > $periods[$posNumber][1])) {
+                    $periods[$posNumber][1] = $end;
+                }
+            }
 
             $quantity = 0.0;
-            foreach ($billableAccountables as $ba) {
-                if (!($ba['partOfInvoice'] ?? false) || $ba['pa']->getId() !== $paId) {
-                    continue;
-                }
+            foreach ($billedAccountables as $ba) {
                 /** @var Sales_Model_InvoicePosition $invoicePosition */
                 foreach ($ba['invoicePositions'] as $invoicePosition) {
                     $factor = $this->_getUnitConversionFactor(
@@ -1576,7 +1593,18 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
         }
 
         $autoFilledTag = null;
+        $periodFields = [
+            0 => Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START,
+            1 => Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END,
+        ];
         foreach ($targets as $posNumber => $position) {
+            foreach ($periodFields as $idx => $field) {
+                if (isset($periods[$posNumber][$idx])) {
+                    $date = clone $periods[$posNumber][$idx];
+                    $date->hasTime(false);
+                    $position->{$field} = $date;
+                }
+            }
             if (isset($failed[$posNumber])) {
                 $this->_addTagToPosition($position, $checkTag ??= $this->_getOrCreateCheckTag());
                 continue;
@@ -1585,7 +1613,9 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' contract '
                     . $this->_currentBillingContract?->getId() . ': quantity of invoice position ' . $posNumber . ': '
                     . $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} . ' -> '
-                    . $quantities[$posNumber]);
+                    . $quantities[$posNumber] . ', service period '
+                    . $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START} . ' - '
+                    . $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END});
             }
             $position->{Sales_Model_DocumentPosition_Invoice::FLD_QUANTITY} = round($quantities[$posNumber], 4);
             // also if 0 is set
