@@ -597,6 +597,8 @@ class SSO_Controller extends Tinebase_Controller_Event
             'id_token_signing_alg_values_supported' => [
                 'RS256',
             ],
+            'code_challenge_methods_supported' => SSO_Config::getInstance()->{SSO_Config::PKCE_PLAIN_ALLOWED}
+                ? ['S256', 'plain'] : ['S256'],
         ];
 
         $response->getBody()->write(json_encode($config));
