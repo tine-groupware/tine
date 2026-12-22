@@ -220,6 +220,25 @@ class Tinebase_Model_Grants extends Tinebase_Record_Abstract
     }
 
     /**
+     * the grants of hasAnyGrant() / hasAllGrants(): at least one, each a plain grant name (no prefixes of
+     * Tinebase_Container::addGrantsSql())
+     *
+     * @param array $grants
+     * @throws Tinebase_Exception_InvalidArgument
+     */
+    public static function assertGrantList(array $grants): void
+    {
+        if (empty($grants)) {
+            throw new Tinebase_Exception_InvalidArgument('no grants to check');
+        }
+        foreach ($grants as $grant) {
+            if (! is_string($grant) || '' === $grant || strlen($grant) !== strcspn($grant, '&|()')) {
+                throw new Tinebase_Exception_InvalidArgument('invalid grant to check: ' . print_r($grant, true));
+            }
+        }
+    }
+
+    /**
      * label and description of each grant of getAllGrants() - subclasses add (or replace) theirs with
      * array_merge(parent::getAllGrantsMC(), [...])
      *

@@ -372,6 +372,109 @@ class Tinebase_ContainerTest extends TestCase
     }
 
     /**
+     * a shared calendar with the given grants of the account
+     */
+    protected function _createCalendarWithGrants(string $accountId, array $grants): Tinebase_Model_Container
+    {
+        return $this->_instance->addContainer(new Tinebase_Model_Container([
+            'name' => 'phpunit grants ' . Tinebase_Record_Abstract::generateUID(5),
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'Sql',
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Calendar')->getId(),
+            'model' => Calendar_Model_Event::class,
+        ]), new Tinebase_Record_RecordSet(Calendar_Model_EventPersonalGrants::class, [
+            array_merge(
+                ['account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'account_id' => $accountId],
+                array_fill_keys($grants, true)
+            ),
+        ]), true);
+    }
+
+    /**
+     * hasAnyGrant(): one of the grants, hasAllGrants(): each of them - the admin grant includes all others except the
+     * private grant
+     */
+    public function testHasAnyAndAllGrants()
+    {
+        $user = $this->_createTestUser();
+        $read = Tinebase_Model_Grants::GRANT_READ;
+        $add = Tinebase_Model_Grants::GRANT_ADD;
+        $edit = Tinebase_Model_Grants::GRANT_EDIT;
+        $delete = Tinebase_Model_Grants::GRANT_DELETE;
+        $private = Calendar_Model_EventPersonalGrants::GRANT_PRIVATE;
+        $readEdit = $this->_createCalendarWithGrants($user->getId(), [$read, $edit]);
+        $admin = $this->_createCalendarWithGrants($user->getId(), [Tinebase_Model_Grants::GRANT_ADMIN]);
+
+        $cases = [
+            ['read + edit', $readEdit, 'hasAnyGrant', [$add, $edit], true],
+            ['read + edit', $readEdit, 'hasAnyGrant', [$add, $delete], false],
+            ['read + edit', $readEdit, 'hasAllGrants', [$read, $edit], true],
+            ['read + edit', $readEdit, 'hasAllGrants', [$read, $add], false],
+            ['admin', $admin, 'hasAllGrants', [$read, $edit, Tinebase_Model_Grants::GRANT_SYNC], true],
+            ['admin', $admin, 'hasAllGrants', [$read, $private], false],
+            ['admin', $admin, 'hasAnyGrant', [$private, $edit], true],
+            ['admin', $admin, 'hasAnyGrant', [$private], false],
+        ];
+        foreach ($cases as [$containerName, $container, $method, $grants, $expected]) {
+            $name = $containerName . ': ' . $method . ' ' . implode(', ', $grants);
+            $this->assertSame($expected, $this->_instance->{$method}($user, $container, $grants), $name);
+            $this->assertSame($expected, $user->{$method}($container, $grants), $name);
+        }
+
+        // all grants of the account in the container are cached once - for every grant to check
+        $this->assertTrue($this->_instance->hasGrant($user, $readEdit, $read));
+        $this->assertFalse($this->_instance->hasGrant($user, $readEdit, $add));
+
+        foreach ([[], ['&' . Tinebase_Model_Grants::GRANT_SYNC]] as $invalidGrants) {
+            try {
+                $this->_instance->hasAnyGrant($user, $readEdit, $invalidGrants);
+                $this->fail('grants should be invalid: ' . print_r($invalidGrants, true));
+            } catch (Tinebase_Exception_InvalidArgument) {
+                // expected
+            }
+        }
+    }
+
+    /**
+     * the container filter checks the required grants of a single container (its path) like the search of the
+     * other paths (e.g. "/shared"): a grant expression with "&" needs all its parts
+     */
+    public function testContainerFilterRequiredGrantsOfPath()
+    {
+        $read = Tinebase_Model_Grants::GRANT_READ;
+        $add = Tinebase_Model_Grants::GRANT_ADD;
+        $sync = Tinebase_Model_Grants::GRANT_SYNC;
+        $calendar = $this->_createCalendarWithGrants(Tinebase_Core::getUser()->getId(), [$read]);
+
+        $isFound = function (array $requiredGrants) use ($calendar): bool {
+            $filter = new Tinebase_Model_Filter_Container('container_id', 'equals', '/shared/' . $calendar->getId(), [
+                'applicationName' => 'Calendar',
+                'modelName' => Calendar_Model_Event::class,
+            ]);
+            $filter->setRequiredGrants($requiredGrants);
+            return in_array($calendar->getId(), $filter->getContainerIds());
+        };
+
+        $this->assertTrue($isFound([$read]), 'read');
+        $this->assertTrue($isFound([$add, $read]), 'add or read');
+        $this->assertFalse($isFound([$add]), 'add');
+        $this->assertFalse($isFound([$read, '&' . $sync]), 'read and sync');
+        $this->assertFalse($isFound(['(' . $add, '|' . $read . ')', '&' . $sync]), '(add or read) and sync');
+
+        $this->_instance->setGrants($calendar, new Tinebase_Record_RecordSet(
+            Calendar_Model_EventPersonalGrants::class,
+            [[
+                'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+                'account_id' => Tinebase_Core::getUser()->getId(),
+                $read => true,
+                $sync => true,
+            ]]
+        ), true, false);
+        $this->assertTrue($isFound([$read, '&' . $sync]), 'read and sync');
+        $this->assertTrue($isFound(['(' . $add, '|' . $read . ')', '&' . $sync]), '(add or read) and sync');
+    }
+
+    /**
      * try to set grants
      */
     public function testSetGrants()

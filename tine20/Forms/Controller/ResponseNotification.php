@@ -244,7 +244,8 @@ class Forms_Controller_ResponseNotification
         return Tinebase_Container::getInstance()->hasGrant(
             $user->getId(),
             $form->getIdFromProperty(Forms_Model_Form::FLD_CONTAINER_ID),
-            [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_ADMIN]
+            // the admin grant includes the read grant
+            Tinebase_Model_Grants::GRANT_READ
         );
     }
 

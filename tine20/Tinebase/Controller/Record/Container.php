@@ -187,7 +187,8 @@ abstract class Tinebase_Controller_Record_Container extends Tinebase_Controller_
      * wrapper for Tinebase_Container::hasGrant()
      *
      * @param Tinebase_Record_Interface $_record
-     * @param array|string $_grant
+     * @param array|string $_grant one grant - several grants are deprecated (one of them is enough): use
+     *                             hasAnyGrant() / hasAllGrants()
      * @return boolean
      */
     public function hasGrant($_record, $_grant)
@@ -198,6 +199,42 @@ abstract class Tinebase_Controller_Record_Container extends Tinebase_Controller_
             Tinebase_Core::getUser()->getId(),
             $record->container_id,
             $_grant
+        );
+    }
+
+    /**
+     * wrapper for Tinebase_Container::hasAnyGrant()
+     *
+     * @param Tinebase_Record_Interface|string $record the record or its id
+     * @param string[] $grants
+     * @throws Tinebase_Exception_InvalidArgument no grants
+     */
+    public function hasAnyGrant(Tinebase_Record_Interface|string $record, array $grants): bool
+    {
+        $record = $this->_backend->get($record);
+
+        return Tinebase_Container::getInstance()->hasAnyGrant(
+            Tinebase_Core::getUser()->getId(),
+            $record->container_id,
+            $grants
+        );
+    }
+
+    /**
+     * wrapper for Tinebase_Container::hasAllGrants()
+     *
+     * @param Tinebase_Record_Interface|string $record the record or its id
+     * @param string[] $grants
+     * @throws Tinebase_Exception_InvalidArgument no grants
+     */
+    public function hasAllGrants(Tinebase_Record_Interface|string $record, array $grants): bool
+    {
+        $record = $this->_backend->get($record);
+
+        return Tinebase_Container::getInstance()->hasAllGrants(
+            Tinebase_Core::getUser()->getId(),
+            $record->container_id,
+            $grants
         );
     }
 

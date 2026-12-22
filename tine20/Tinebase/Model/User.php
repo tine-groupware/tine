@@ -396,7 +396,8 @@ class Tinebase_Model_User extends Tinebase_Record_Abstract
      * node grants)
      *
      * @param int|string|Tinebase_Model_Container|Tinebase_Model_Tree_Node $_containerId the container / node or its id
-     * @param string|string[] $_grant
+     * @param string|string[] $_grant one grant - several grants are deprecated (one of them is enough): use
+     *                                hasAnyGrant() / hasAllGrants()
      * @param class-string $_aclModel Tinebase_Model_Container or Tinebase_Model_Tree_Node, used if $_containerId is
      *                                an id
      * @throws Tinebase_Exception_InvalidArgument unsupported acl model
@@ -435,7 +436,69 @@ class Tinebase_Model_User extends Tinebase_Record_Abstract
 
         return $result;
     }
-    
+
+    /**
+     * the user has at least one of the grants (the admin grant includes all others except the private grant)
+     *
+     * @param int|string|Tinebase_Model_Container|Tinebase_Model_Tree_Node $containerId the container / node or its id
+     * @param string[] $grants
+     * @param class-string $aclModel Tinebase_Model_Container or Tinebase_Model_Tree_Node, used if $containerId is an id
+     * @throws Tinebase_Exception_InvalidArgument no grants / unsupported acl model
+     */
+    public function hasAnyGrant(
+        mixed $containerId,
+        array $grants,
+        string $aclModel = Tinebase_Model_Container::class
+    ): bool {
+        Tinebase_Model_Grants::assertGrantList($grants);
+        foreach ($grants as $grant) {
+            if ($this->hasGrant($containerId, $grant, $aclModel)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * the user has all of the grants (the admin grant includes all others except the private grant)
+     *
+     * @param int|string|Tinebase_Model_Container|Tinebase_Model_Tree_Node $containerId the container / node or its id
+     * @param string[] $grants
+     * @param class-string $aclModel Tinebase_Model_Container or Tinebase_Model_Tree_Node, used if $containerId is an id
+     * @throws Tinebase_Exception_InvalidArgument no grants / unsupported acl model
+     */
+    public function hasAllGrants(
+        mixed $containerId,
+        array $grants,
+        string $aclModel = Tinebase_Model_Container::class
+    ): bool {
+        Tinebase_Model_Grants::assertGrantList($grants);
+        foreach ($grants as $grant) {
+            if (! $this->hasGrant($containerId, $grant, $aclModel)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * the user meets the required grants of a container search, also a grant expression with "&", "|" and
+     * brackets (Tinebase_Container::meetsRequiredGrants())
+     *
+     * @param int|string|Tinebase_Model_Container $containerId the container or its id
+     * @param string[] $requiredGrants grants, also with the prefixes of Tinebase_Container::addGrantsSql()
+     */
+    public function meetsRequiredGrants(mixed $containerId, array $requiredGrants): bool
+    {
+        if (true === static::$_forceSuperUser) {
+            return true;
+        }
+
+        return Tinebase_Container::getInstance()->meetsRequiredGrants($this->accountId, $containerId, $requiredGrants);
+    }
+
     /**
      * converts a int, string or Tinebase_Model_User to an accountid
      *
