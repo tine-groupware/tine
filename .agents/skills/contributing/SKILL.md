@@ -2,15 +2,15 @@
 name: contributing
 description: >-
   How a change gets into tine: target branch (features: main, fixes: oldest supported major, merged forward), own
-  topic branch, which tests to run locally, commit, merge request description, new e2e tests (merged only after 2
-  passing pipelines in a row), and what to do when the pipeline of a merge request failed (rebase first, random
-  fails are fixed).
-  Use when fixing a bug / implementing a feature, before committing, when creating a merge request, when a merge
+  topic branch, test first (TDD - also in plans / plan mode), which tests to run locally, commit, merge request
+  description, new e2e tests (merged only after 2 passing pipelines in a row), and what to do when the pipeline of a
+  merge request failed (rebase first, random fails are fixed).
+  Use when planning or starting a bug fix / feature, before committing, when creating a merge request, when a merge
   request adds an e2e test, or when a pipeline failed.
 license: AGPL-3.0
 metadata:
   author: Cornelius Weiss with Claude Code
-  version: "1.6"
+  version: "1.7"
 ---
 
 # Contributing a change
@@ -53,6 +53,26 @@ expectations". Reviews: skill `review`.
   (`TINE_VERSION_LTS`), merged forward. The CI job `prevent_dot_agents_changes` fails merge requests into newer major
   branches that change `.agents`; if a change is needed only there, set the label
   `allow-failure-prevent-dot-agents-changes` and say why in the description.
+
+## Test first (TDD)
+
+Bug fixes and features start with the test, the code comes after it - also in a plan (plan mode, a plan agent): a
+plan of a change starts with its test, not with the code.
+
+1. **Red:** write the test that shows the bug or describes the new behaviour, where the repo has tests for it
+   (PHPUnit for PHP, Jest for JS logic, e2e for a UI flow). Run it and check that it fails - for the expected reason,
+   not because of a typo, a missing fixture or the setup.
+2. **Green:** make the change, as small as it can be. Run the test again: it passes. Then the tests of the code you
+   changed directly (see "Which tests to run locally").
+3. **Refactor** if needed, with the tests green.
+
+* A plan names the test(s) written first - file, class / method or test case, what it checks - and the step that
+  runs them and sees them fail, before the steps of the implementation.
+* A changed behaviour: change the existing test first (it fails), then the code.
+* No automated test possible (e.g. a pure layout / css change, the timing of an external service, a template only):
+  say so in the plan and in the merge request, with the reason, and reproduce instead (a temporary script, measured
+  values or screenshots) - it shows the bug before and its absence after the change.
+* The merge request says that the test failed without the change and passes with it.
 
 ## Which tests to run locally
 

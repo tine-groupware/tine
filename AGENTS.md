@@ -189,7 +189,7 @@ Edit with poedit, then remove line numbers: `./console src:langHelper -- '-u -l 
 
 ## Agent workflow checklist
 
-1. Read relevant code and `docs/developers/` pages before changing behavior.
+1. Read relevant code and `docs/developers/` pages before changing behavior; then write the test first and see it fail (TDD, also in plans - skill `contributing`, "Test first").
 2. Match existing patterns (naming, layers: `Model`, `Controller`, `Frontend`, etc.).
 3. Keep changes focused; avoid unrelated refactors.
 4. Run targeted tests via `cd $TINE_DOCKER_PATH && ./console tine:test …` when tine-dev is available.
