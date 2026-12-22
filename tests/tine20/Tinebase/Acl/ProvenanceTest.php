@@ -83,7 +83,8 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
     }
 
     /**
-     * the explanation of every right of every application matches hasRight() - and checkRight() for Admin
+     * the explanation of every right of every application matches hasRight() - and checkRight() for Admin (both let
+     * MANAGE_X imply VIEW_X)
      */
     public function testRightsMatchTheChecks(): void
     {
@@ -106,7 +107,7 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
                 }
             }
 
-            // checkRight() also lets MANAGE_X imply VIEW_X
+            // checkRight() of the controllers
             $adminId = $appCtrl->getApplicationByName('Admin')->getId();
             Tinebase_Core::setUser($user);
             try {
@@ -130,7 +131,7 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
     }
 
     /**
-     * the paths of the rights: via group and role, implied by manage (only checkRight) and by admin
+     * the paths of the rights: via group and role, implied by manage and by admin
      */
     public function testRightPaths(): void
     {
@@ -147,7 +148,7 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
         $view = $explained['application:' . $adminId . ':right:' . Admin_Acl_Rights::VIEW_ACCOUNTS];
         $this->assertSame(Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED, $view->paths[0]->source);
         $this->assertSame(Admin_Acl_Rights::MANAGE_ACCOUNTS, $view->paths[0]->impliedBy['name']);
-        $this->assertFalse($view->isGranted(Tinebase_Acl_Provenance_Provider_Rights::CHECK_HAS_RIGHT));
+        $this->assertTrue($view->isGranted(Tinebase_Acl_Provenance_Provider_Rights::CHECK_HAS_RIGHT));
         $this->assertTrue($view->isGranted(Tinebase_Acl_Provenance_Provider_Rights::CHECK_CHECK_RIGHT));
 
         $explained = $this->_byKey(Tinebase_Acl_Provenance::getInstance()->forSubject(

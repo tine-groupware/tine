@@ -265,6 +265,49 @@ class Tinebase_Acl_RolesTest extends TestCase
     }
 
     /**
+     * manage_<resource> includes view_<resource> - in hasRight(), checkRight() of the controllers and in the rights
+     * the client gets
+     */
+    public function testManageRightIncludesViewRight(): void
+    {
+        $roles = Tinebase_Acl_Roles::getInstance();
+        $user = $this->objects['user'];
+        $adminAppId = Tinebase_Application::getInstance()->getApplicationByName('Admin')->getId();
+        $role = $roles->createRole($this->objects['role']);
+        foreach (
+            [Tinebase_Acl_Rights::RUN, Admin_Acl_Rights::MANAGE_ACCOUNTS, Admin_Acl_Rights::MANAGE_SHARED_TAGS] as $right
+        ) {
+            $roles->addRoleRight($role->getId(), $adminAppId, $right);
+        }
+        $roles->addRoleMember(
+            $role->getId(),
+            ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'id' => $user->getId()]
+        );
+
+        $this->assertTrue($roles->hasRight('Admin', $user->getId(), Admin_Acl_Rights::VIEW_ACCOUNTS));
+        // the old right name without underscore (viewshared_tags)
+        $this->assertTrue($roles->hasRight('Admin', $user->getId(), Admin_Acl_Rights::VIEW_SHARED_TAGS));
+        $this->assertFalse($roles->hasRight('Admin', $user->getId(), Admin_Acl_Rights::VIEW_ROLES));
+        $this->assertFalse($roles->hasRight('Admin', $user->getId(), Admin_Acl_Rights::VIEW_QUOTA_USAGE));
+
+        $rights = $roles->getApplicationRights('Admin', $user->getId());
+        $this->assertContains(Admin_Acl_Rights::VIEW_ACCOUNTS, $rights);
+        $this->assertContains(Admin_Acl_Rights::VIEW_SHARED_TAGS, $rights);
+        $this->assertNotContains(Admin_Acl_Rights::VIEW_ROLES, $rights);
+
+        // checkRight() - also of a view right that has no manage right
+        $currentUser = Tinebase_Core::getUser();
+        Tinebase_Core::setUser($user);
+        try {
+            $this->assertTrue(Admin_Controller::getInstance()->checkRight(Admin_Acl_Rights::VIEW_ACCOUNTS, false));
+            $this->assertFalse(Admin_Controller::getInstance()->checkRight(Admin_Acl_Rights::VIEW_ROLES, false));
+            $this->assertFalse(Admin_Controller::getInstance()->checkRight(Admin_Acl_Rights::VIEW_QUOTA_USAGE, false));
+        } finally {
+            Tinebase_Core::setUser($currentUser);
+        }
+    }
+
+    /**
      * try to delete a role
      *
      */

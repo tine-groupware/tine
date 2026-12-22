@@ -136,12 +136,8 @@ abstract class Tinebase_Controller_Abstract implements Tinebase_Controller_Inter
         if (!$result) {
             // array with the rights that should be checked, ADMIN is in it per default
             $rightsToCheck = ($_includeTinebaseAdmin) ? array(Tinebase_Acl_Rights::ADMIN) : array();
-            
-            if (preg_match("/VIEW_([A-Z_]*)/", $right, $matches)) {
-                // manage right includes view right
-                $rightsToCheck[] = constant($applicationRightsClass. '::MANAGE_' . $matches[1]);
-            } 
-            
+
+            // the manage right includes the view right: Tinebase_Acl_Roles::hasRight()
             $rightsToCheck[] = constant($applicationRightsClass. '::' . $right);
             
             $result = false;

@@ -889,11 +889,33 @@ const common = {
             return false;
         }
         // NOTE: peek instead of get -> no (deep) clones, we only read here
-        var userRights = Tine[application].registry.peek('rights'),
-            allAppRights = Tine[application].registry.peek('allrights');
+        return common.rightsInclude(
+            Tine[application].registry.peek('rights'),
+            Tine[application].registry.peek('allrights'),
+            right,
+            resource
+        );
+    },
 
-        if (allAppRights && right === 'view' && allAppRights.indexOf('view') < 0) {
-            // switch to run as app has no view right
+    /**
+     * the right check of hasRight() for the given rights (no registry access)
+     *
+     * - admin includes all rights
+     * - manage_<resource> includes view_<resource>
+     * - "view" is the run right if neither the application has a view right nor the resource a view_<resource> right
+     *   (e.g. timeaccounts: only manage_timeaccounts is a right, everybody who runs the app may view them)
+     *
+     * @param   {String[]}    userRights the rights of the user in the application
+     * @param   {String[]}    allAppRights all rights of the application (optional)
+     * @param   {String}      right (view, admin, manage)
+     * @param   {String}      resource (for example roles, accounts, ...)
+     * @returns {Boolean}
+     */
+    rightsInclude: function (userRights, allAppRights, right, resource) {
+        if (allAppRights && right === 'view' && allAppRights.indexOf('view') < 0
+            && !(resource && allAppRights.indexOf('view_' + resource) >= 0)
+        ) {
+            // switch to run as neither the app nor the resource has a view right
             right = 'run';
         }
 
