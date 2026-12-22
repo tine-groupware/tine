@@ -17,8 +17,8 @@ declare(strict_types=1);
  * timeaccounts, scheduling roles, calendar resources)
  *
  * For a user it runs the query of Tinebase_Container::hasGrant() (Tinebase_Container::addGrantsSql() with '*'), plus
- * the recipient of each row. The checks differ in one point: the admin grant implies all other grants in
- * addGrantsSql() (searches) and Tinebase_Model_User::hasGrant(), but not in Tinebase_Container::hasGrant().
+ * the recipient of each row. The admin grant implies all other grants except the private grant - in all checks
+ * (Tinebase_Model_Grants::isImpliedByAdmin()).
  *
  * @package     Tinebase
  * @subpackage  Acl
@@ -156,8 +156,8 @@ class Tinebase_Acl_Provenance_Provider_Container extends Tinebase_Acl_Provenance
     }
 
     /**
-     * the admin grant implies all other grants of the grants model - in addGrantsSql() and
-     * Tinebase_Model_User::hasGrant(), not in Tinebase_Container::hasGrant()
+     * the admin grant implies all other grants of the grants model, except the private grant - in all checks
+     * (Tinebase_Model_Grants::isImpliedByAdmin())
      *
      * @param array<string, Tinebase_Acl_Provenance_EffectivePermission> $result
      */
@@ -175,7 +175,10 @@ class Tinebase_Acl_Provenance_Provider_Container extends Tinebase_Acl_Provenance
             }
             $grantsModel = $container->getGrantClass();
             foreach ($grantsModel::getAllGrants() as $grant) {
-                if (Tinebase_Model_Grants::GRANT_ADMIN === $grant) {
+                if (
+                    Tinebase_Model_Grants::GRANT_ADMIN === $grant
+                    || ! $grantsModel::isImpliedByAdmin($grant)
+                ) {
                     continue;
                 }
                 $implied = $this->_getPermission(
@@ -191,9 +194,7 @@ class Tinebase_Acl_Provenance_Provider_Container extends Tinebase_Acl_Provenance
                         ['kind' => Tinebase_Acl_Provenance_EffectivePermission::KIND_GRANT,
                             'name' => Tinebase_Model_Grants::GRANT_ADMIN],
                         editAt: $path->editAt,
-                        appliedBy: null === $path->appliedBy
-                            ? [self::CHECK_SEARCH, self::CHECK_USER_HAS_GRANT]
-                        : array_values(array_diff($path->appliedBy, [self::CHECK_CONTAINER_HAS_GRANT]))
+                        appliedBy: $path->appliedBy
                     ));
                 }
             }

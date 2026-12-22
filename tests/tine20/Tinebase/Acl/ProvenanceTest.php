@@ -262,13 +262,20 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
         $explained = $this->_byKey($provenance->forSubject(Tinebase_Acl_Provenance_Subject::user($this->_users[3])));
         $read = $explained[$containerKey . Tinebase_Model_Grants::GRANT_READ];
         $this->assertSame(Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED, $read->paths[0]->source);
-        $this->assertFalse(
-            $read->isGranted(Tinebase_Acl_Provenance_Provider_Container::CHECK_CONTAINER_HAS_GRANT),
-            'Tinebase_Container::hasGrant() does not apply the admin grant'
+        foreach (
+            [Tinebase_Acl_Provenance_Provider_Container::CHECK_SEARCH,
+                Tinebase_Acl_Provenance_Provider_Container::CHECK_CONTAINER_HAS_GRANT,
+                Tinebase_Acl_Provenance_Provider_Container::CHECK_USER_HAS_GRANT] as $check
+        ) {
+            $this->assertTrue($read->isGranted($check), 'the admin grant includes read in ' . $check);
+        }
+        $this->assertArrayNotHasKey(
+            $containerKey . Calendar_Model_EventPersonalGrants::GRANT_PRIVATE,
+            $explained,
+            'the admin grant does not include the private grant'
         );
-        $this->assertTrue($read->isGranted(Tinebase_Acl_Provenance_Provider_Container::CHECK_USER_HAS_GRANT));
 
-        // the recipients of the container
+        // the recipients of the container (the rows, without the grants implied by the admin grant)
         $recipients = [];
         foreach (
             $provenance->forObject(
@@ -276,7 +283,14 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
                 $this->_container->getId()
             ) as $permission
         ) {
-            if ($permission->isGranted(Tinebase_Acl_Provenance_Provider_Container::CHECK_CONTAINER_HAS_GRANT)) {
+            $rows = array_filter(
+                $permission->paths,
+                fn ($path) => Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED !== $path->source
+            );
+            if (
+                $rows
+                && $permission->isGranted(Tinebase_Acl_Provenance_Provider_Container::CHECK_CONTAINER_HAS_GRANT)
+            ) {
                 $recipients[] = $permission->subject->type . ':' . $permission->permission['name'];
             }
         }

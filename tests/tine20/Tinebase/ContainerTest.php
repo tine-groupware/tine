@@ -298,7 +298,79 @@ class Tinebase_ContainerTest extends TestCase
         $this->assertTrue($grants->{Tinebase_Model_Grants::GRANT_DELETE});
         $this->assertTrue($grants->{Tinebase_Model_Grants::GRANT_ADMIN});
     }
-    
+
+    /**
+     * one rule in all checks: the admin grant includes all other grants - except the private grant of the calendar
+     * (Tinebase_Model_Grants::isImpliedByAdmin())
+     */
+    public function testAdminGrantIncludesAllButPrivate()
+    {
+        $user = $this->_createTestUser();
+        $calendar = $this->_instance->addContainer(new Tinebase_Model_Container([
+            'name' => 'phpunit admin grant ' . Tinebase_Record_Abstract::generateUID(5),
+            'type' => Tinebase_Model_Container::TYPE_SHARED,
+            'backend' => 'Sql',
+            'application_id' => Tinebase_Application::getInstance()->getApplicationByName('Calendar')->getId(),
+            'model' => Calendar_Model_Event::class,
+        ]), new Tinebase_Record_RecordSet(Calendar_Model_EventPersonalGrants::class, [
+            ['account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'account_id' => $user->getId(),
+                Tinebase_Model_Grants::GRANT_ADMIN => true],
+        ]), true);
+        $private = Calendar_Model_EventPersonalGrants::GRANT_PRIVATE;
+
+        $implied = [Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_SYNC,
+            Calendar_Model_EventPersonalGrants::GRANT_FREEBUSY];
+        foreach ($implied as $grant) {
+            $this->assertTrue($this->_instance->hasGrant($user, $calendar, $grant), $grant);
+            $this->assertTrue($user->hasGrant($calendar, $grant), $grant);
+        }
+        $this->assertTrue($this->_instance->hasGrant($user, $calendar, [$private, Tinebase_Model_Grants::GRANT_EDIT]));
+        $this->assertTrue($user->hasGrant($calendar, [$private, Tinebase_Model_Grants::GRANT_EDIT]));
+        $this->assertFalse($this->_instance->hasGrant($user, $calendar, $private));
+        $this->assertFalse($user->hasGrant($calendar, $private));
+
+        // the grants of the account (also for the client)
+        $grants = $this->_instance->getGrantsOfAccount($user, $calendar);
+        $this->assertTrue($grants->{Tinebase_Model_Grants::GRANT_EDIT});
+        $this->assertTrue($grants->{Calendar_Model_EventPersonalGrants::GRANT_FREEBUSY});
+        $this->assertFalse((bool)$grants->{$private});
+
+        // the search - the admin grant counts where it satisfies the grant expression ("&" = and, "|" = or, brackets)
+        $read = Tinebase_Model_Grants::GRANT_READ;
+        $edit = Tinebase_Model_Grants::GRANT_EDIT;
+        $searches = [
+            'read' => [$read, true],
+            'private' => [$private, false],
+            'read and private' => [[$read, '&' . $private], false],
+            'read or private' => [[$read, '|' . $private], true],
+            'private or read' => [[$private, '|' . $read], true],
+            '(read or private) and edit' => [['(' . $read, '|' . $private . ')', '&' . $edit], true],
+            '(read or edit) and private' => [['(' . $read, '|' . $edit . ')', '&' . $private], false],
+        ];
+        foreach ($searches as $name => [$grant, $expected]) {
+            $select = Tinebase_Core::getDb()->select()
+                ->from(['container' => SQL_TABLE_PREFIX . 'container'], ['id'])
+                ->join(
+                    ['container_acl' => SQL_TABLE_PREFIX . 'container_acl'],
+                    'container_acl.container_id = container.id',
+                    []
+                )
+                ->where('container.id = ?', $calendar->getId());
+            Tinebase_Container::addGrantsSql($select, $user->getId(), $grant);
+            $found = !empty(Tinebase_Core::getDb()->query($select)->fetchAll());
+            $this->assertSame($expected, $found, 'search ' . $name);
+        }
+
+        // the grants of a record with own grants (favorites, mail accounts, file nodes)
+        $recordGrant = new Tinebase_Model_Grants([
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            'account_id' => $user->getId(),
+            Tinebase_Model_Grants::GRANT_ADMIN => true,
+        ]);
+        $this->assertTrue($recordGrant->userHasGrant(Tinebase_Model_Grants::GRANT_DOWNLOAD, $user));
+        $this->assertFalse($recordGrant->userHasGrant($private, $user));
+    }
+
     /**
      * try to set grants
      */
