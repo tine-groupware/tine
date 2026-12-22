@@ -185,9 +185,12 @@ class Crm_Setup_DemoData extends Tinebase_Setup_DemoData_Abstract
         }
 
         $tc = Tasks_Controller_Task::getInstance();
-        $tc->doContainerACLChecks(false);
-        $task = $tc->create($task);
-        return $task;
+        $oldAclChecks = $tc->doContainerACLChecks(false);
+        try {
+            return $tc->create($task);
+        } finally {
+            $tc->doContainerACLChecks($oldAclChecks);
+        }
     }
 
     /**

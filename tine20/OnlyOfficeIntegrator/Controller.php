@@ -329,7 +329,8 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
 
         // even in Maintenance Mode we still need to update document status, so that we can actually enter the full
         // maintenance mode state (all documents closed / all tokens resolved)
-        OnlyOfficeIntegrator_Controller_AccessToken::getInstance()->doRightChecks(false);
+        $tokenCtrl = OnlyOfficeIntegrator_Controller_AccessToken::getInstance();
+        $oldRightChecks = $tokenCtrl->doRightChecks(false);
 
         try {
             switch ((int)$requestData['status']) {
@@ -444,6 +445,8 @@ class OnlyOfficeIntegrator_Controller extends Tinebase_Controller_Event
                 $this->sendSaveFailureEmail($token, $trgtPath);
             }
             throw $t;
+        } finally {
+            $tokenCtrl->doRightChecks($oldRightChecks);
         }
     }
 

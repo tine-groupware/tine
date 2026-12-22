@@ -1555,6 +1555,9 @@ class Admin_Frontend_JsonTest extends Admin_Frontend_TestCase
                     'id' => 'quickFilter',
                 ]];
         $this->_json->searchImportExportDefinitions($filter, []);
+
+        // the Admin controller has the container ACL of its own instance off, not of the one everybody else uses
+        $this->assertTrue(Tinebase_ImportExportDefinition::getInstance()->doContainerACLChecks());
     }
 
     public function testSearchUsersShowEmailUsage()

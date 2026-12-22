@@ -971,6 +971,10 @@ class Sales_Document_ControllerTest extends Sales_Document_Abstract
         });
 
         $this->assertTrue(Sales_Controller_Document_DispatchHistory::getInstance()->readEmailDispatchResponses());
+        $this->assertTrue(
+            Felamimail_Controller_Cache_Message::getInstance()->doContainerACLChecks(),
+            'the ACL of the message cache is on again after reading the dispatch responses'
+        );
         $cleanMsgsRaii();
 
         Sales_Controller_Document_DispatchHistory::clearOnCommitCallbackCache();
