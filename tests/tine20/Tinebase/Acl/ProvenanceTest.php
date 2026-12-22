@@ -702,16 +702,8 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
     {
         // the roles added at runtime count only in the search: Tinebase_Model_Grants::appliesToUser() doesn't know
         // them - it isn't decided yet whether they count in every check
-        if (
-            Tinebase_Acl_Provenance_Path::SOURCE_RUNTIME === $path->source
-            && [Tinebase_Acl_Provenance_Provider_RecordGrants::CHECK_SEARCH] === $path->appliedBy
-        ) {
-            return true;
-        }
-        // MANAGE_X implies VIEW_X only in checkRight() - as long as Tinebase_Acl_Roles::hasRight() doesn't apply it
-        return Tinebase_Acl_Provenance_Path::SOURCE_IMPLIED === $path->source
-            && str_starts_with((string)($path->impliedBy['name'] ?? ''), 'manage_')
-            && [Tinebase_Acl_Provenance_Provider_Rights::CHECK_CHECK_RIGHT] === $path->appliedBy;
+        return Tinebase_Acl_Provenance_Path::SOURCE_RUNTIME === $path->source
+            && [Tinebase_Acl_Provenance_Provider_RecordGrants::CHECK_SEARCH] === $path->appliedBy;
     }
 
     /**
@@ -724,10 +716,10 @@ class Tinebase_Acl_ProvenanceTest extends TestCase
      */
     protected const CHECKS = [
         'Tinebase_Acl_Roles::hasRight' => [
-            'Tinebase_Acl_Roles::hasRight' => 'afeb69c34833',
+            'Tinebase_Acl_Roles::hasRight' => '86ccd18edc05',
         ],
         'Tinebase_Controller_Abstract::checkRight' => [
-            'Tinebase_Controller_Abstract::checkRight' => '504acc460953',
+            'Tinebase_Controller_Abstract::checkRight' => 'ec895377665e',
         ],
         'Tinebase_Container::addGrantsSql' => [
             'Tinebase_Container::addGrantsSql' => 'f816cbd05302',
