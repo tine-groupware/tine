@@ -181,6 +181,21 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
     {
         $invoiceId = $this->_createProductAggregateInvoiceFixtures();
         $this->_assertInvoicePositions($invoiceId, ['1' => [1.0, []], '2' => [150.0, ['auto fill test', 'auto filled']]]);
+
+        // position 2 gets the service period of its billables (the month of the timesheets) - here the one of the
+        // invoice, its only billables. Position 1 isn't filled and has none.
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoiceId);
+        Tinebase_Record_Expander::expandRecord($invoice);
+        $period = fn($record) => [
+            $record->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START}?->format('Y-m-d'),
+            $record->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_END}?->format('Y-m-d'),
+        ];
+        $positions = $invoice->{Sales_Model_Document_Invoice::FLD_POSITIONS};
+        $this->assertNotNull($invoice->{Sales_Model_Document_Invoice::FLD_SERVICE_PERIOD_START});
+        $this->assertSame($period($invoice),
+            $period($positions->find(Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER, '2')));
+        $this->assertSame([null, null],
+            $period($positions->find(Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER, '1')));
     }
 
     /**
@@ -393,9 +408,9 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
 
     /**
      * units (also those of other apps), quota, not below 0, several product aggregates for one position, units that
-     * can't be converted
+     * can't be converted - and the service period of the billables
      */
-    public function testFillPositionQuantitiesOfProductAggregates(): void
+    public function testFillPositionsOfProductAggregates(): void
     {
         $units = Sales_Controller_EDocument_UnitOfMeasure::getInstance()->getAll();
         $unitId = fn($code) => $units->find(Sales_Model_EDocument_UnitOfMeasure::FLD_CODE, $code)->getId();
@@ -414,26 +429,38 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
             $this->_getInvoicePosition('12', 'memory MB hours', 9, $unitId('HUR')),
             $this->_getInvoicePosition('13', 'storage in GB', 9, $unitId('E34')),
         ]);
+        // positions without billables in this invoice keep their service period
+        foreach (['6', '7'] as $posNumber) {
+            $position = $positions->find(Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER, $posNumber);
+            $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START} =
+                new Tinebase_DateTime('2025-12-01 00:00:00');
+            $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} =
+                new Tinebase_DateTime('2025-12-31 00:00:00');
+        }
         $productAggregates = new Tinebase_Record_RecordSet(Sales_Model_ProductAggregate::class);
         $billableAccountables = [];
-        $addProductAggregate = function (string $posNumber, ?float $quota, array $invoicePositions)
-                use ($productAggregates, &$billableAccountables) {
+        // $month: the interval of the billables (see _findInvoicePositionsAndInvoiceInterval())
+        $addProductAggregate = function (string $posNumber, ?float $quota, array $invoicePositions,
+                string $month = '2026-01') use ($productAggregates, &$billableAccountables) {
             $productAggregate = new Sales_Model_ProductAggregate([
                 'id' => Tinebase_Record_Abstract::generateUID(),
                 Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER => $posNumber,
                 Sales_Model_ProductAggregate::FLD_QUOTA => $quota,
             ], true);
             $productAggregates->addRecord($productAggregate);
+            $start = new Tinebase_DateTime($month . '-01 00:00:00');
             $billableAccountables[] = [
                 'pa' => $productAggregate,
                 'partOfInvoice' => !empty($invoicePositions),
                 'invoicePositions' => new Tinebase_Record_RecordSet(Sales_Model_InvoicePosition::class, array_map(
                     fn($ip) => ['quantity' => $ip[0], 'unit' => $ip[1], 'model' => $ip[2] ?? null], $invoicePositions)),
+                'interval' => [$start, $start->getClone()->addMonth(1)->subSecond(1)],
             ];
         };
         $addProductAggregate('1', 0.5, [[1.75, 'hour'], [2.0, 'hour']]);
         $addProductAggregate('2', 5, [[1.75, 'hour']]);
-        $addProductAggregate('3', 30, [[1.5, 'hour']]);
+        // two product aggregates of different months: from the start of the first to the end of the second
+        $addProductAggregate('3', 30, [[1.5, 'hour']], '2026-02');
         $addProductAggregate('3', null, [[0.25, 'hour']]);
         $addProductAggregate('4', null, [[8, 'hour']]);
         $addProductAggregate('5', 1, [[3, 'Piece']]);
@@ -449,7 +476,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         $addProductAggregate('13', null, [[1500, 'Data Volume', 'WebAccounting_Model_StoragePath']]);
         $checkTag = new Tinebase_Model_Tag(['id' => Tinebase_Record_Abstract::generateUID(), 'name' => 'check']);
 
-        $this->getProtectedMethod(Sales_Controller_Invoice::class, '_fillPositionQuantitiesOfProductAggregates')
+        $this->getProtectedMethod(Sales_Controller_Invoice::class, '_fillPositionsOfProductAggregates')
             ->invoke($this->_invoiceController, $positions, $productAggregates, $billableAccountables, $checkTag);
 
         $quantities = [];
@@ -495,6 +522,31 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
         ], $tags);
         $autoFilledTag = Tinebase_Tags::getInstance()->getTagByName(Sales_Controller_Invoice::AUTO_FILLED_TAG);
         $this->assertSame(Tinebase_Model_Tag::TYPE_SHARED, $autoFilledTag->type);
+
+        // the service period of the billables, also for units that can't be converted
+        $periods = [];
+        foreach ($positions as $position) {
+            $start = $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START};
+            $end = $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END};
+            $periods[$position->{Sales_Model_DocumentPosition_Invoice::FLD_POS_NUMBER}] =
+                $start ? $start->format('Y-m-d') . ' - ' . $end->format('Y-m-d') : null;
+        }
+        $january = '2026-01-01 - 2026-01-31';
+        $this->assertSame([
+            '1' => $january,
+            '2' => $january,
+            '3' => '2026-01-01 - 2026-02-28',
+            '4' => $january,
+            '5' => $january,
+            '6' => '2025-12-01 - 2025-12-31', // nothing billed: kept
+            '7' => '2025-12-01 - 2025-12-31', // not pointed to: kept
+            '8' => $january,
+            '9' => $january,
+            '10' => $january,
+            '11' => $january,
+            '12' => $january,
+            '13' => $january,
+        ], $periods);
     }
 
     public function testXRechnungAttachment()
