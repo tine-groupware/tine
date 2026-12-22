@@ -230,6 +230,67 @@ class HumanResources_JsonTests extends HumanResources_TestCase
         $this->_json->recalculateEmployeesWTReports($savedEmployee['id']);
     }
 
+    /**
+     * the grant to read the change requests of a division is enough to read an absence of its employees - reading the
+     * employee is no requirement (the search found the absence, reading it failed with "No Permission.")
+     */
+    public function testGetFreeTimeWithReadChangeRequestGrant()
+    {
+        $date = new Tinebase_DateTime();
+        $date->subMonth(1);
+
+        $costCenter1 = $this->_getCostCenter($date);
+        $savedEmployee = $this->_saveEmployee($costCenter1, $date->getClone(), 'jsmith');
+        HumanResources_Controller_Account::getInstance()->createMissingAccounts((int) $date->format('Y'));
+        $division = $this->_json->getDivision($savedEmployee['division_id']);
+        $account = HumanResources_Controller_Account::getInstance()->search(new HumanResources_Model_AccountFilter([
+            ['field' => 'employee_id', 'operator' => 'equals', 'value' => $savedEmployee['id']],
+            ['field' => 'year', 'operator' => 'equals', 'value' => $date->format('Y')],
+        ]))->getFirstRecord();
+        $freeTime = $this->_json->saveFreeTime([
+            'employee_id' => $savedEmployee['id'],
+            'account_id' => $account->getId(),
+            'type' => 'vacation',
+            HumanResources_Model_FreeTime::FLD_PROCESS_STATUS =>
+                HumanResources_Config::FREE_TIME_PROCESS_STATUS_REQUESTED,
+            'firstday_date' => $date->toString(),
+            'freedays' => [['duration' => '1', 'date' => $date->toString()]],
+        ]);
+        $searchFilter = [['field' => 'employee_id', 'operator' => 'equals', 'value' => $savedEmployee['id']]];
+        $freeTimeRecord = HumanResources_Controller_FreeTime::getInstance()->get($freeTime['id']);
+
+        Tinebase_Core::setUser($this->_personas['pwulf']);
+        $this->assertSame(0, $this->_json->searchFreeTimes($searchFilter, [])['totalcount']);
+        // no exception if none is asked for
+        $this->assertFalse(HumanResources_Controller_FreeTime::getInstance()->checkGrant($freeTimeRecord, 'get', false));
+        try {
+            $this->_json->getFreeTime($freeTime['id']);
+            $this->fail('expect to throw ' . Tinebase_Exception_AccessDenied::class);
+        } catch (Tinebase_Exception_AccessDenied) {
+            // no grant of the division
+        }
+
+        Tinebase_Core::setUser($this->_originalTestUser);
+        Tinebase_Container::getInstance()->addGrants(
+            $division['container_id'],
+            Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            $this->_personas['pwulf']->getId(),
+            [HumanResources_Model_DivisionGrants::READ_CHANGE_REQUEST],
+            true
+        );
+
+        Tinebase_Core::setUser($this->_personas['pwulf']);
+        $this->assertSame(1, $this->_json->searchFreeTimes($searchFilter, [])['totalcount']);
+        $this->assertSame($freeTime['id'], $this->_json->getFreeTime($freeTime['id'])['id']);
+        // the employee stays unreadable
+        try {
+            $this->_json->getEmployee($savedEmployee['id']);
+            $this->fail('expect to throw ' . Tinebase_Exception_AccessDenied::class);
+        } catch (Tinebase_Exception_AccessDenied) {
+            // no grant to read the employee
+        }
+    }
+
     public function testCalculateAllDailyWTReportsGrants()
     {
         $date = new Tinebase_DateTime();

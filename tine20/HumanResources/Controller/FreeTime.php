@@ -98,7 +98,11 @@ class HumanResources_Controller_FreeTime extends Tinebase_Controller_Record_Abst
                 break;
         }
 
-        throw new Tinebase_Exception_AccessDenied($_errorMessage);
+        if (! $_throw) {
+            return false;
+        }
+        // the grant check of a free day passes no message (delegated acl)
+        throw new Tinebase_Exception_AccessDenied($_errorMessage ?: 'No Permission.');
     }
 
     protected function _checkOwnEmployee(HumanResources_Model_FreeTime $record): bool
