@@ -184,6 +184,46 @@ class MatrixSynapseIntegrator_Controller_MatrixAccountTests extends TestCase
         $this->_assertContactMatrixId($matrixAccount);
     }
 
+    /**
+     * a matrix account without a contact (e.g. a user hidden from the addressbook) - the acl of the contact controller
+     * (a singleton) is on again afterwards
+     */
+    public function testSetContactMatrixIdWithoutContactRestoresAcl(): void
+    {
+        $contactController = Addressbook_Controller_Contact::getInstance();
+        $this->_addCleanup(fn() => $contactController->doContainerACLChecks(true));
+        $matrixAccount = new MatrixSynapseIntegrator_Model_MatrixAccount([
+            MatrixSynapseIntegrator_Model_MatrixAccount::FLD_ACCOUNT_ID => Tinebase_Record_Abstract::generateUID(),
+            MatrixSynapseIntegrator_Model_MatrixAccount::FLD_MATRIX_ID => '@nocontact:matrix.domain',
+        ], true);
+
+        MatrixSynapseIntegrator_Controller_MatrixAccount::getInstance()->setContactMatrixId($matrixAccount);
+
+        self::assertTrue($contactController->doContainerACLChecks(), 'contact acl is still off');
+    }
+
+    /**
+     * a failed update of the own matrix account - the right checks of the controller are on again afterwards
+     */
+    public function testSaveOwnMatrixAccountFailedUpdateRestoresRightChecks(): void
+    {
+        $matrixAccountController = MatrixSynapseIntegrator_Controller_MatrixAccount::getInstance();
+        $this->_addCleanup(fn() => $matrixAccountController->doRightChecks(true));
+        $matrixAccount = $matrixAccountController->create(new MatrixSynapseIntegrator_Model_MatrixAccount(
+            MatrixSynapseIntegrator_ControllerTests::getMatrixAccountData()
+        ));
+        // the update fails: no matrix account with this id
+        $matrixAccount->setId(Tinebase_Record_Abstract::generateUID());
+
+        try {
+            $matrixAccountController->saveOwnMatrixAccount($matrixAccount);
+            self::fail('the update of an unknown matrix account should fail');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+
+        self::assertTrue($matrixAccountController->doRightChecks(), 'right checks are still off');
+    }
+
     protected function _assertContactMatrixId(MatrixSynapseIntegrator_Model_MatrixAccount $matrixAccount)
     {
         $contact = Addressbook_Controller_Contact::getInstance()->getContactByUserId(

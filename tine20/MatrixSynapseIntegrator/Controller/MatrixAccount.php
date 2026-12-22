@@ -259,21 +259,26 @@ class MatrixSynapseIntegrator_Controller_MatrixAccount extends MatrixSynapseInte
 
     public function setContactMatrixId(MatrixSynapseIntegrator_Model_MatrixAccount $matrixAccount): void
     {
+        // the acl of the contact controller (a singleton) is switched on again on every path - also without a contact
         $aclCheck = Addressbook_Controller_Contact::getInstance()->doContainerACLChecks(false);
         try {
-            $contact = Addressbook_Controller_Contact::getInstance()->getContactByUserId(
-                $matrixAccount->{MatrixSynapseIntegrator_Model_MatrixAccount::FLD_ACCOUNT_ID});
-        } catch (Exception $e) {
-            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
-                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
-                    . ' ' . $e->getMessage());
+            try {
+                $contact = Addressbook_Controller_Contact::getInstance()->getContactByUserId(
+                    $matrixAccount->{MatrixSynapseIntegrator_Model_MatrixAccount::FLD_ACCOUNT_ID}
+                );
+            } catch (Exception $e) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                    Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                        . ' ' . $e->getMessage());
+                }
+                return;
             }
-            return;
+            $contact->{MatrixSynapseIntegrator_Config::ADDRESSBOOK_CF_NAME_MATRIX_ID} =
+                $matrixAccount->{MatrixSynapseIntegrator_Model_MatrixAccount::FLD_MATRIX_ID};
+            Addressbook_Controller_Contact::getInstance()->update($contact);
+        } finally {
+            Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($aclCheck);
         }
-        $contact->{MatrixSynapseIntegrator_Config::ADDRESSBOOK_CF_NAME_MATRIX_ID} =
-            $matrixAccount->{MatrixSynapseIntegrator_Model_MatrixAccount::FLD_MATRIX_ID};
-        Addressbook_Controller_Contact::getInstance()->update($contact);
-        Addressbook_Controller_Contact::getInstance()->doContainerACLChecks($aclCheck);
     }
 
     public function saveOwnMatrixAccount(MatrixSynapseIntegrator_Model_MatrixAccount $matrixAccount): MatrixSynapseIntegrator_Model_MatrixAccount
@@ -290,12 +295,14 @@ class MatrixSynapseIntegrator_Controller_MatrixAccount extends MatrixSynapseInte
             $matrixAccount->$field = $currentRecord->{$field};
         }
 
-        // TODO use RAII
+        // try / finally: the right checks and the push are on again also after a failed update
         $this->_doPushToCorporal = false;
         $checks = $this->doRightChecks(false);
-        $updatedAccount = $this->update($matrixAccount);
-        $this->doRightChecks($checks);
-        $this->_doPushToCorporal = true;
-        return $updatedAccount;
+        try {
+            return $this->update($matrixAccount);
+        } finally {
+            $this->doRightChecks($checks);
+            $this->_doPushToCorporal = true;
+        }
     }
 }
