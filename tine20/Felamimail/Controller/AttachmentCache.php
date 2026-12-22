@@ -170,6 +170,15 @@ class Felamimail_Controller_AttachmentCache extends Tinebase_Controller_Record_A
         } else if (! $te instanceof Tinebase_Exception_UnexpectedValue) {
             Tinebase_Exception::log($te);
         }
+        if ($this->_backend->has([$id])) {
+            // get() failed although the cache exists (e.g. in the preview creation) - creating it again fails with
+            // a duplicate entry: return the cache as it is stored
+            if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                    . ' cache ' . $id . ' exists, get() failed: ' . $te->getMessage());
+            }
+            return parent::get($id);
+        }
 
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {
             Tinebase_Core::getLogger()->debug(
