@@ -96,7 +96,9 @@ Tine.Sales.AddressSearchCombo = Ext.extend(Tine.Tinebase.widgets.form.RecordPick
                 // order/offer recipients
                 typeRecord = _.cloneDeep(customer.data?.postal);
                 typeRecord.debitor_id = _.assign({... debitors[0]}, {billing: null, delivery: null});
-            } else {
+            } else if (type === 'billing' || type === 'delivery') {
+                // NOTE: only address types pick an address of the debitors - the recipient of offers and orders has
+                //       the type "record" (no address type), it is chosen by the user
                 const addrs = _.map(debitors, (debitor) => { return debitor[type].concat(type === 'delivery' ? debitor['billing'] : []) });
                 const typeRecords = _.flatten(_.each(addrs, (addrs, idx) => {
                     // have postal addr in each debitor
