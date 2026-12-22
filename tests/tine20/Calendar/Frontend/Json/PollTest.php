@@ -188,6 +188,9 @@ class Calendar_Frontend_Json_PollTest extends Calendar_TestCase
 
     public function testGetPollAcl()
     {
+        // a shared calendar: the owner of a personal calendar keeps its admin grant
+        $this->_testCalendar = $this->_getTestContainer('Calendar', Calendar_Model_Event::class, true);
+        $this->_testCalendars->addRecord($this->_testCalendar);
         list($persistentEvent, $poll) = $this->testGetPoll();
         $container = Tinebase_Container::getInstance()->setGrants($poll['container_id']['id'],
             new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class), true, false);

@@ -270,6 +270,16 @@ class Tinebase_Acl_Provenance
                 'The user is the owner of the favorite.'
             ), // _('The user is the owner of the favorite.')
             new Tinebase_Acl_Provenance_Rule(
+                'Tinebase.ownerKeepsAdmin',
+                $tinebase,
+                'Owner of a personal container', // _('Owner of a personal container')
+                'The owner of a personal container keeps its admin grant - nobody can remove it, an admin neither.', // _('The owner of a personal container keeps its admin grant - nobody can remove it, an admin neither.')
+                Tinebase_Acl_Provenance_Rule::SOURCE_RECORD_DATA,
+                Tinebase_Model_Container::class,
+                [Tinebase_Model_Grants::GRANT_ADMIN],
+                'The user is the owner of the personal container.'
+            ), // _('The user is the owner of the personal container.')
+            new Tinebase_Acl_Provenance_Rule(
                 'Tinebase.personalTags',
                 $tinebase,
                 'Personal tags', // _('Personal tags')

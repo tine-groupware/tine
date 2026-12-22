@@ -119,7 +119,8 @@ class Crm_Export_OdsTest extends Crm_Export_AbstractTest
      */
     public function testExportOdsWithoutGrant()
     {
-        $this->_container = $this->_getTestContainer('Crm', Crm_Model_Lead::class);
+        // a shared container: the owner of a personal container keeps its admin grant (which includes export)
+        $this->_container = $this->_getTestContainer('Crm', Crm_Model_Lead::class, true);
         $this->_objects['lead']['container_id'] = $this->_container->getId();
         $this->_objects['lead'] = $this->_json->saveLead(Zend_Json::encode($this->_objects['lead']));
         Tinebase_Container::getInstance()->setGrants($this->_container, new Tinebase_Record_RecordSet($this->_container->getGrantClass(), array(array(

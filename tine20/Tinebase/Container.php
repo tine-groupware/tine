@@ -1866,6 +1866,8 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
             }
         }
         
+        $this->_keepAdminGrantOfOwner($_containerId, $_grants);
+
         // do failsafe check
         /** @var Tinebase_Model_Grants $grantsClass */
         $grantsClass = $_grants->getRecordClassName();
@@ -1936,7 +1938,88 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
         
         return $this->getGrantsOfContainer($containerId, $_ignoreAcl);
     }
-    
+
+    /**
+     * the owner of a personal container keeps its admin grant (rule Tinebase.ownerKeepsAdmin) - whoever sets the
+     * grants: the owner, the Admin module, the setup or the CLI
+     *
+     * @param Tinebase_Model_Container|string $_container a record: with the type it gets (Admin module)
+     */
+    protected function _keepAdminGrantOfOwner($_container, Tinebase_Record_RecordSet $_grants): void
+    {
+        $ownerId = $this->_getExistingOwnerId($_container);
+        if (null === $ownerId) {
+            return;
+        }
+
+        foreach ($_grants as $grant) {
+            if ($this->_isGrantOfUser($grant, $ownerId)) {
+                if (! $grant->{Tinebase_Model_Grants::GRANT_ADMIN}) {
+                    if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+                        Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                            . ' The owner keeps the admin grant of the personal container ' . $ownerId);
+                    }
+                    $grant->{Tinebase_Model_Grants::GRANT_ADMIN} = true;
+                }
+                return;
+            }
+        }
+
+        if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
+            Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
+                . ' The owner keeps the admin grant of the personal container - adding the grants of ' . $ownerId);
+        }
+        $grantsClass = $_grants->getRecordClassName();
+        $_grants->addRecord(new $grantsClass([
+            'account_id' => $ownerId,
+            'account_type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_ADMIN => true,
+        ]));
+    }
+
+    /**
+     * the owner (owner_id) of a personal container - null for shared containers, a container without owner and when
+     * the account of the owner doesn't exist (any more, e.g. the personal containers of deleted users are kept)
+     *
+     * @param Tinebase_Model_Container|string $_container a record: with the type it gets (Admin module)
+     */
+    protected function _getExistingOwnerId($_container): ?string
+    {
+        try {
+            $stored = $this->getContainerById(Tinebase_Model_Container::convertContainerId($_container));
+        } catch (Tinebase_Exception_NotFound) {
+            return null;
+        }
+        $type = $_container instanceof Tinebase_Model_Container && $_container->type
+            ? $_container->type
+            : $stored->type;
+        if (Tinebase_Model_Container::TYPE_PERSONAL !== $type || empty($stored->owner_id)) {
+            return null;
+        }
+
+        $ownerId = Tinebase_Model_User::convertUserIdToInt($stored->owner_id);
+        try {
+            Tinebase_User::getInstance()->getUserById($ownerId);
+        } catch (Tinebase_Exception_NotFound) {
+            return null;
+        }
+        return $ownerId;
+    }
+
+    protected function _isGrantOfUser(Tinebase_Model_Grants $_grant, string $_accountId): bool
+    {
+        if (Tinebase_Acl_Rights::ACCOUNT_TYPE_USER !== $_grant->account_type) {
+            return false;
+        }
+        $accountId = $_grant->account_id;
+        if (is_array($accountId)) {
+            $accountId = $accountId['id'] ?? $accountId['accountId'] ?? null;
+        } elseif ($accountId instanceof Tinebase_Model_User) {
+            $accountId = $accountId->getId();
+        }
+        return $_accountId === (string) $accountId;
+    }
+
     /**
      * get owner (account_id) of container
      * 
@@ -1997,7 +2080,12 @@ class Tinebase_Container extends Tinebase_Backend_Sql_Abstract implements Tineba
 
         $_container->account_grants->addIndices(array(Tinebase_Model_Grants::GRANT_ADMIN));
         $adminGrants = $_container->account_grants->filter(Tinebase_Model_Grants::GRANT_ADMIN, TRUE);
-        if (count($adminGrants) > 1) {
+        // the owner keeps the admin grant (see setGrants()) - also if the grants don't give it to the owner
+        $ownerId = $this->_getExistingOwnerId($_container);
+        if (null !== $ownerId) {
+            $adminGrants = $adminGrants->filter(fn ($grant) => ! $this->_isGrantOfUser($grant, $ownerId));
+        }
+        if (count($adminGrants) + (null === $ownerId ? 0 : 1) > 1) {
             Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' Multiple admin grants detected in container "' . $_container->name . '"');
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ . ' ' . print_r($adminGrants->toArray(), TRUE));
             throw new Tinebase_Exception_SystemGeneric('Personal containers can have only one owner!'); // _('Personal containers can have only one owner!')
