@@ -109,7 +109,8 @@ class HumanResources_Setup_Update_20 extends Setup_Update_Abstract
     public function update003(): void
     {
         $contractCtrl = HumanResources_Controller_Contract::getInstance();
-        $raii = $contractCtrl->assertPublicUsage();
+        // assertPublicUsage() returns a plain closure - unset() restores the checks only through Tinebase_RAII
+        $raii = new Tinebase_RAII($contractCtrl->assertPublicUsage());
         $contracts = $contractCtrl->getAll();
         (new Tinebase_Record_Expander(HumanResources_Model_Contract::class, [
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
