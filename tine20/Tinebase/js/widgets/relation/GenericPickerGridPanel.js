@@ -1348,7 +1348,13 @@ Tine.widgets.relation.GenericPickerGridPanel = Ext.extend(Tine.widgets.grid.Pick
     onAdd: function(store, records) {
         Ext.each(records, function(record) {
             Ext.each(this.editDialog.relationPickers, function(picker) {
-                if(record.get('related_record') && picker.relationType == record.get('type') && record.get('related_id') != picker.getValue() && picker.fullModelName == record.get('related_model')) {
+                if (! record.get('related_record') && picker.relationType == record.get('type') && ! picker.getValue() && picker.fullModelName == record.get('related_model') && Ext.isFunction(picker.combo.setNoAccessValue)) {
+                    // related record removed by acl / area lock: the picker shows that there is one, selecting another
+                    // record replaces the relation (instead of adding a second one)
+                    picker.combo.startRecord = null;
+                    picker.combo.setNoAccessValue(record.get('related_id'));
+                    picker.combo.startValue = record.get('related_id');
+                } else if(record.get('related_record') && picker.relationType == record.get('type') && record.get('related_id') != picker.getValue() && picker.fullModelName == record.get('related_model')) {
                     var split = picker.fullModelName.split('_Model_');
                     picker.combo.selectedRecord = new Tine[split[0]].Model[split[1]](record.get('related_record'));
                     picker.combo.startRecord = new Tine[split[0]].Model[split[1]](record.get('related_record'));
