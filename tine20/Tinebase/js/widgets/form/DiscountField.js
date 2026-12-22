@@ -22,6 +22,14 @@ Tine.widgets.form.DiscountField = Ext.extend(Ext.ux.form.MoneyField, {
      */
     singleField: false,
 
+    /**
+     * @cfg {String} editMode
+     * single field mode: the kind of discount the field shows - SUM (the amount) or PERCENTAGE, e.g. the one of a
+     * column of a grid. A symbol typed (% / currency) switches the kind (stripSuffix). null: the kind of the discount
+     * type of the record
+     */
+    editMode: null,
+
     allowNegative: false,
     validateOnBlur: true,
 
@@ -51,7 +59,15 @@ Tine.widgets.form.DiscountField = Ext.extend(Ext.ux.form.MoneyField, {
     setValue: function(value, record) {
         this.autoConfig(record);
 
-        if (this.type_field && this.record.get(this.type_field) && this.singleField) {
+        if (this.editMode && this.singleField && this.record) {
+            // the kind and value shown - only when the edit starts (with the record), not when the value typed is
+            // formatted or the field is reset (the kind typed stays, see getKind)
+            if (record) {
+                this.suffix = ' ' + (this.editMode === 'PERCENTAGE' ? '%' :
+                    (!_.isNull(this.currencySymbol) ? this.currencySymbol : Tine.Tinebase.registry.get('currencySymbol')));
+                value = this.editMode === 'PERCENTAGE' ? this.getPercentage(record) : record.get(this.sum_field);
+            }
+        } else if (this.type_field && this.record.get(this.type_field) && this.singleField) {
             this.suffix = ' ' + (this.record.get(this.type_field) === 'PERCENTAGE' ? '%' :
                 (!_.isNull(this.currencySymbol) ? this.currencySymbol : Tine.Tinebase.registry.get('currencySymbol')));
             // this.decimalPrecision = this.suffix === ' %' ? 0 : 2;
@@ -62,6 +78,25 @@ Tine.widgets.form.DiscountField = Ext.extend(Ext.ux.form.MoneyField, {
         }
 
         const rtn = Tine.widgets.form.DiscountField.superclass.setValue.call(this, value, record)
+    },
+
+    /**
+     * @return {String} the kind of the value (typed): PERCENTAGE / SUM
+     */
+    getKind: function() {
+        return this.suffix === ' %' ? 'PERCENTAGE' : 'SUM';
+    },
+
+    /**
+     * @param {Tine.Tinebase.data.Record} record
+     * @return {Number} the percentage of the discount - computed from the amount for a discount of the type SUM
+     */
+    getPercentage: function(record) {
+        if (record.get(this.type_field) === 'PERCENTAGE') {
+            return record.get(this.percentage_field) || 0;
+        }
+        const price = record.get(this.price_field) || 0;
+        return price ? AbstractMixin.statics.toFixed((record.get(this.sum_field) || 0) / price * 100) : 0;
     },
 
     checkState: function(editDialog, record) {
@@ -86,9 +121,13 @@ Tine.widgets.form.DiscountField = Ext.extend(Ext.ux.form.MoneyField, {
     stripSuffix: function(value) {
         if (! this.singleField) return value;
         const parts = String(value).trim().match(/([0-9,.]*)\s*([^0-9,.]*)/);
-        this.suffix = parts.length && ['%', Tine.Tinebase.registry.get('currencySymbol')].indexOf(parts[2]) >=0 ? ` ${parts[2]}` : this.suffix;
+        // % or a currency symbol (the one of the field, e.g. of the document, or the default one) typed
+        const symbols = ['%', this.currencySymbol, Tine.Tinebase.registry.get('currencySymbol')].filter(Boolean);
+        this.suffix = parts.length && symbols.indexOf(parts[2]) >=0 ? ` ${parts[2]}` : this.suffix;
         // this.decimalPrecision = this.suffix === ' %' ? 0 : 2;
-        if (this.type_field && this.record) {
+        // NOTE: with editMode the one who takes the value sets the type (getKind) - the validation (also when the edit
+        //       starts / the field is reset) must not change the record
+        if (this.type_field && this.record && !this.editMode) {
             const type = this.suffix === ' %' ? 'PERCENTAGE' : 'SUM';
             this.record.set(this.type_field, type);
             this.findParentBy((ct) => {return ct.getForm})?.getForm().findField(this.type_field)?.setValue(type);
