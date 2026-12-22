@@ -5,7 +5,7 @@
  * @package     Tinebase
  * @subpackage  Record
  * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2007-2017 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
  * @author      Cornelius Weiss <c.weiss@metaways.de>
  */
 
@@ -27,7 +27,7 @@ class Tinebase_Record_PersistentObserver
     protected $_table;
 
     /**
-     * @var Zend_Db
+     * @var Zend_Db_Adapter_Abstract
      */
     protected $_db;
 
@@ -78,7 +78,63 @@ class Tinebase_Record_PersistentObserver
         
         return self::$instance;
     }
-    
+
+    /**
+     * cache id of the observed events: [observable model => [event => true]]
+     */
+    public const OBSERVED_EVENTS_CACHE_ID = 'persistentObserverObservedEvents';
+
+    /**
+     * seconds the observed events are cached - they are cleaned when observers change, the lifetime only limits a
+     * missed clean (e.g. a change directly in the database)
+     */
+    public const OBSERVED_EVENTS_CACHE_LIFETIME = 300;
+
+    /**
+     * is there an observer of the event for records of the model (of all its records or of a certain one)? Cheap:
+     * the pairs of model and event are cached, so a controller can ask before it creates an event
+     */
+    public function hasObservers(string $_observableModel, string $_event): bool
+    {
+        return isset($this->_getObservedEvents()[$_observableModel][$_event]);
+    }
+
+    /**
+     * @return array<string, array<string, true>> observable model => [event => true]
+     */
+    protected function _getObservedEvents(): array
+    {
+        $cache = Tinebase_Core::getCache();
+        $observedEvents = $cache->load(self::OBSERVED_EVENTS_CACHE_ID);
+        if (is_array($observedEvents)) {
+            return $observedEvents;
+        }
+
+        $observedEvents = [];
+        $select = $this->_db->select()->distinct()
+            ->from(SQL_TABLE_PREFIX . 'record_observer', ['observable_model', 'observed_event']);
+        foreach ($this->_db->fetchAll($select) as $row) {
+            $observedEvents[$row['observable_model']][$row['observed_event']] = true;
+        }
+        $cache->save($observedEvents, self::OBSERVED_EVENTS_CACHE_ID, [], self::OBSERVED_EVENTS_CACHE_LIFETIME);
+        return $observedEvents;
+    }
+
+    /**
+     * the observers changed: now, and at the end of the transaction - meanwhile the cache may get the uncommitted state
+     * (this process) or the old one (another process)
+     */
+    protected function _clearObservedEventsCache(): void
+    {
+        $clear = fn() => Tinebase_Core::getCache()->remove(self::OBSERVED_EVENTS_CACHE_ID);
+        $clear();
+        $transactionManager = Tinebase_TransactionManager::getInstance();
+        if ($transactionManager->hasOpenTransactions()) {
+            $transactionManager->registerAfterCommitCallback($clear);
+            $transactionManager->registerOnRollbackCallback($clear);
+        }
+    }
+
     /**
      *
      * @param Tinebase_Event_Observer_Abstract $_event
@@ -169,6 +225,7 @@ class Tinebase_Record_PersistentObserver
             $data['do_acl'] = (isset($data['do_acl']) && false === $data['do_acl']) ? 0 : 1;
             
             $identifier = $this->_table->insert($data);
+            $this->_clearObservedEventsCache();
 
             $persistentObserver = $this->_table->fetchRow("id = $identifier");
             
@@ -192,6 +249,7 @@ class Tinebase_Record_PersistentObserver
         );
 
         $this->_table->delete($where);
+        $this->_clearObservedEventsCache();
     }
 
     /**
@@ -206,6 +264,7 @@ class Tinebase_Record_PersistentObserver
         );
 
         $this->_table->delete($where);
+        $this->_clearObservedEventsCache();
     }
 
 
@@ -223,6 +282,7 @@ class Tinebase_Record_PersistentObserver
         );
 
         $this->_table->delete($where);
+        $this->_clearObservedEventsCache();
     }
 
     /**
@@ -307,6 +367,8 @@ class Tinebase_Record_PersistentObserver
             $this->_db->quoteIdentifier('observable_model') . ' ' . $likeQName . ' OR ' .
             $this->_db->quoteIdentifier('observer_model')   . ' ' . $likeQName;
 
-        return $this->_table->delete($where);
+        $count = $this->_table->delete($where);
+        $this->_clearObservedEventsCache();
+        return $count;
     }
 }

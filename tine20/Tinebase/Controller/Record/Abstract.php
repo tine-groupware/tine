@@ -924,6 +924,7 @@ abstract class Tinebase_Controller_Record_Abstract
             $this->_inspectAfterCreate($createdRecord, $_record);
             $createdRecordWithRelated = $this->_setRelatedData($createdRecord, $_record, null, true, true);
             $this->_inspectAfterSetRelatedDataCreate($createdRecordWithRelated, $_record);
+            $this->_fireRecordEventAfterCommit(Tinebase_Event_Record_Created::class, $createdRecordWithRelated);
             $mods = $this->_writeModLog($createdRecordWithRelated, null);
             $this->_setSystemNotes($createdRecordWithRelated, Tinebase_Model_Note::SYSTEM_NOTE_NAME_CREATED, $mods);
 
@@ -1428,6 +1429,29 @@ abstract class Tinebase_Controller_Record_Abstract
     }
 
     /**
+     * the event (Tinebase_Event_Record_Created / _Updated / _Deleted) goes to the persistent observers of the model
+     * after the commit - only created if the model has an observer of the event, so models without one pay nothing
+     */
+    protected function _fireRecordEventAfterCommit(
+        string $_eventClass,
+        Tinebase_Record_Interface $_record,
+        ?Tinebase_Record_Interface $_oldRecord = null
+    ): void {
+        $observers = Tinebase_Record_PersistentObserver::getInstance();
+        if (! $observers->hasObservers($_record::class, $_eventClass)) {
+            return;
+        }
+        /** @var Tinebase_Event_Observer_Abstract $event */
+        $event = new $_eventClass(['observable' => clone $_record]);
+        if ($event instanceof Tinebase_Event_Record_Updated) {
+            $event->oldRecord = $_oldRecord;
+        }
+        Tinebase_TransactionManager::getInstance()->registerAfterCommitCallback(
+            fn() => $observers->fireEvent($event)
+        );
+    }
+
+    /**
      * inspect creation of one record (after create)
      *
      * @param   Tinebase_Record_Interface $_createdRecord
@@ -1636,6 +1660,14 @@ abstract class Tinebase_Controller_Record_Abstract
             $this->_inspectAfterSetRelatedDataUpdate($updatedRecordWithRelatedData, $_record, $currentRecord);
 
             $currentMods = $this->_writeModLog($updatedRecordWithRelatedData, $currentRecord);
+            // without modlog (null) every update counts
+            if (null === $currentMods || count($currentMods) > 0) {
+                $this->_fireRecordEventAfterCommit(
+                    Tinebase_Event_Record_Updated::class,
+                    $updatedRecordWithRelatedData,
+                    $currentRecord
+                );
+            }
             $this->_setSystemNotes($updatedRecordWithRelatedData, Tinebase_Model_Note::SYSTEM_NOTE_NAME_CHANGED, $currentMods);
             
             if ($this->_sendNotifications && count($currentMods) > 0) {
@@ -2514,6 +2546,7 @@ abstract class Tinebase_Controller_Record_Abstract
                 $this->_getRelatedData($record);
                 $this->_deleteRecord($record);
                 $this->_inspectAfterDelete($record);
+                $this->_fireRecordEventAfterCommit(Tinebase_Event_Record_Deleted::class, $record);
             }
 
             if (true === $this->_isRecordPathFeatureEnabled()) {
