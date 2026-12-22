@@ -46,9 +46,19 @@ const getFirstEventCell = (roleKey) => global.page.waitForFunction((grid, roleKe
     ?.querySelector(roleKey ? `td[class~="x-grid3-td-:${roleKey}"]` : 'td.cs-members-event-wrap') || null,
 {timeout: timeout()}, GRID, roleKey);
 
+// the overflow menu » of the toolbar - its button opens no menu while the last one fades out and for 250 ms after it
+// (Ext.Button), the tests are fast enough to click it in that time
+const openOverflowMenu = async () => {
+    await global.page.waitForFunction((selector) => {
+        const button = Ext.getCmp(document.querySelector(selector)?.id);
+        return button && !button.hasVisibleMenu() && !button.ignoreNextClick;
+    }, {timeout: timeout()}, `${APP} .x-toolbar-more`);
+    await lib.clickOnElement(global.page, `${APP} .x-toolbar-more .x-btn-text`);
+};
+
 // the item "more actions" of the overflow menu » of the toolbar: Export, Automatische Planung
 const openMoreActions = async () => {
-    await lib.clickOnElement(global.page, `${APP} .x-toolbar-more .x-btn-text`);
+    await openOverflowMenu();
     const item = await global.page.waitForFunction(() => [...document.querySelectorAll('.x-menu-list-item')]
         .find((el) => el.getBoundingClientRect().width > 0 && el.querySelector('.x-menu-item-arrow, a.x-menu-item-arrow')
             || (el.getBoundingClientRect().width > 0 && !el.textContent.trim())) || null, {timeout: timeout()});
@@ -58,7 +68,7 @@ const openMoreActions = async () => {
 
 // the dialog of the polls - the toolbar of the narrow left panel shows the button in its overflow menu
 const openPollsDialog = async () => {
-    await lib.clickOnElement(global.page, `${APP} .x-toolbar-more .x-btn-text`);
+    await openOverflowMenu();
     const polls = await lib.getEditDialog('Umfragen', global.page, {selector: '.x-menu-item-text'});
     await setWindowSize(polls, 1920, 1080);
     await polls.waitForFunction(() => [...document.querySelectorAll('.x-grid3-row')]
@@ -71,8 +81,25 @@ const getPollRow = (polls, role) => polls.waitForFunction((role) => [...document
     .find((row) => row.querySelector('.x-grid3-cell-inner')?.textContent.trim() === role
         && /nein/.test(row.textContent)) || null, {timeout: timeout()}, role);
 
+// The period and the shown role columns are saved for the user, crew scheduling starts with them.
+// test/CrewScheduling/crewScheduling.test.js changes both at the same time as the same user: without the columns of the
+// demo data the tests below find no cell. So this client starts without them, and keeps its own ones to itself (crew
+// scheduling saves the columns when it builds them): the other test would start with them.
+const useOwnView = () => global.page.evaluate(() => {
+    const provider = Ext.state.Manager.getProvider();
+    delete provider.state['CrewScheduling-MainScreen-period'];
+    delete provider.state['CrewScheduling-EventMembersGrid'];
+    provider.set = async (name, value) => {
+        provider.state[name] = value;
+    };
+});
+
 beforeAll(async () => {
-    await lib.getBrowser('Dienstplanung');
+    await lib.getBrowser();
+    await useOwnView();
+    await lib.openAppMenu(global.page);
+    await expectPuppeteer(global.page).toClick('div.application-menu-item__text', {text: 'Dienstplanung'});
+    await lib.closeModalDialogs(global.page);
     await global.page.waitForFunction((grid, panel) => document.querySelectorAll(`${grid} .x-grid3-row`).length
         && document.querySelectorAll(`${panel} .cs-member-token`).length, {timeout: timeout()}, GRID, PANEL);
     await lib.waitForAppReady(global.page);
