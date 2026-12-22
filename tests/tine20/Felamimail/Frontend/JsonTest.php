@@ -1437,7 +1437,35 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
     }
 
 
-    public function testAttachmentCache()
+    /**
+     * a get() that fails for an existing cache must not create it again - that failed with "Duplicate entry"
+     */
+    public function testAttachmentCacheGetFailsForExistingCache()
+    {
+        $id = $this->_getPdfAttachmentCacheId();
+        $cachedAttachment = $this->_json->getAttachmentCache($id);
+        $this->assertCount(1, $cachedAttachment['attachments']);
+        $this->assertSame(0, (int)$cachedAttachment['attachments'][0]['preview_count']);
+
+        // get() fails in the synchronous preview creation: it must not run inside an open transaction
+        $treeNodeBackend = Tinebase_FileSystem::getInstance()->_getTreeNodeBackend();
+        $oldSync = $treeNodeBackend->doSynchronousPreviewCreation(true);
+        // without the fix, create() failed and rolled back all transactions: keep them, so the failure shows
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
+        try {
+            $cache = Felamimail_Controller_AttachmentCache::getInstance()->get($id);
+        } finally {
+            Tinebase_TransactionManager::getInstance()->commitTransaction($transactionId);
+            $treeNodeBackend->doSynchronousPreviewCreation($oldSync);
+        }
+
+        $this->assertSame($id, $cache->getId());
+        $this->assertCount(1, $cache->attachments);
+        $this->assertSame($cachedAttachment['attachments'][0]['id'], $cache->attachments->getFirstRecord()->getId());
+    }
+
+    protected function _getPdfAttachmentCacheId(): string
     {
         $pdfFile = $this->_createTestNode(
             'newline.pdf',
@@ -1457,13 +1485,19 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
             )
         );
         $this->_json->saveMessage($messageToSend);
-        $forwardMessage = $this->_searchForMessageBySubject($subject);
+        $message = $this->_searchForMessageBySubject($subject);
         $this->_foldersToClear = array('INBOX', $this->_account->sent_folder);
 
-        $fullMessage = Felamimail_Controller_Message::getInstance()->getCompleteMessage($forwardMessage['id']);
-        self::assertTrue(count($fullMessage->attachments) === 1, 'attachment not found: ' . print_r($fullMessage->toArray(), true));
+        $fullMessage = Felamimail_Controller_Message::getInstance()->getCompleteMessage($message['id']);
+        self::assertCount(1, $fullMessage->attachments,
+            'attachment not found: ' . print_r($fullMessage->toArray(), true));
 
-        $id = get_class($fullMessage) . ':' . $fullMessage->getId() . ':' . $fullMessage->attachments[0]['partId'];
+        return get_class($fullMessage) . ':' . $fullMessage->getId() . ':' . $fullMessage->attachments[0]['partId'];
+    }
+
+    public function testAttachmentCache()
+    {
+        $id = $this->_getPdfAttachmentCacheId();
         $cachedAttachment = $this->_json->getAttachmentCache($id);
 
         $this->assertCount(1, $cachedAttachment['attachments']);
@@ -1520,9 +1554,6 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
         // cache is created by the owner of the account
         $this->_json->getAttachmentCache($id);
 
-        // the access denied exception in create() rolls back all transactions - that would remove the message and
-        // cache of this test (created in the test transaction) and the next call would fail with not found
-        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
         Tinebase_Core::setUser($this->_personas['sclever']);
         try {
             Felamimail_Controller_AttachmentCache::getInstance()->get($id);

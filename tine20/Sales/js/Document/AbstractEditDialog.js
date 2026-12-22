@@ -499,7 +499,7 @@ Tine.Sales.Document_AbstractEditDialog = Ext.extend(Tine.widgets.dialog.EditDial
                         // the billing address of the contract comes before the default one of the debitor
                         const billingAddressId = _.get(record, 'data.billing_address_id.id', _.get(record, 'data.billing_address_id')) || null
                         const billingCombos = _.filter(this.fields, (field) => field instanceof Tine.Sales.AddressSearchCombo
-                            && 'billing' === (field.type || _.get(this.recordClass.getModelConfiguration(), `fields.${field.fieldName}.config.type`, 'billing')))
+                            && 'billing' === field.getAddressType(this.recordClass))
                         billingCombos.forEach((field) => { field.preferredAddressId = billingAddressId })
 
                         const customer_id = _.get(record, 'data.customer.id')
