@@ -1024,8 +1024,13 @@ class Calendar_Backend_Sql extends Tinebase_Backend_Sql_Abstract
         $danglingContacts = Addressbook_Controller_Contact::getInstance()->getMultiple($danglingContactIds, TRUE);
         $danglingResourceAttendee = $danglingAttendee->filter('user_type', Calendar_Model_Attender::USERTYPE_RESOURCE);
         $danglingResourceIds =  array_unique($danglingResourceAttendee->user_id);
-        Calendar_Controller_Resource::getInstance()->doContainerACLChecks(false);
-        $danglingResources = Calendar_Controller_Resource::getInstance()->getMultiple($danglingResourceIds, TRUE);
+        $resourceCtrl = Calendar_Controller_Resource::getInstance();
+        $oldAclChecks = $resourceCtrl->doContainerACLChecks(false);
+        try {
+            $danglingResources = $resourceCtrl->getMultiple($danglingResourceIds, true);
+        } finally {
+            $resourceCtrl->doContainerACLChecks($oldAclChecks);
+        }
         
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ 
             . ' Processing ' . count($danglingContactIds) . ' dangling contact ids...');

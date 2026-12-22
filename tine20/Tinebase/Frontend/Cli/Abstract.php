@@ -185,7 +185,9 @@ class Tinebase_Frontend_Cli_Abstract
     {
         $this->_checkAdminRight();
         $data = $this->_parseArgs($_opts);
-        Tinebase_Container::getInstance()->doSearchAclFilter(false);
+        $containerCtrl = Tinebase_Container::getInstance();
+        $oldSearchAclFilter = $containerCtrl->doSearchAclFilter(false);
+        $aclRaii = new Tinebase_RAII(fn () => $containerCtrl->doSearchAclFilter($oldSearchAclFilter));
         $containers = $this->_getContainers($data);
         $adminGroup = Tinebase_Group::getInstance()->getDefaultAdminGroup();
         $counter = 0;
@@ -227,6 +229,7 @@ class Tinebase_Frontend_Cli_Abstract
             }
             $counter++;
         }
+        unset($aclRaii);
         if ($_opts->d) {
             echo "[DRY-RUN]";
         }

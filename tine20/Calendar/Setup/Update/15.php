@@ -126,7 +126,9 @@ class Calendar_Setup_Update_15 extends Setup_Update_Abstract
 
     public function update005()
     {
-        Tinebase_Container::getInstance()->doSearchAclFilter(false);
+        $containerCtrl = Tinebase_Container::getInstance();
+        $oldSearchAclFilter = $containerCtrl->doSearchAclFilter(false);
+        $aclRaii = new Tinebase_RAII(fn () => $containerCtrl->doSearchAclFilter($oldSearchAclFilter));
         foreach (Tinebase_Container::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_Container::class, [
                     ['field' => 'application_id', 'operator' => 'equals', 'value' => Tinebase_Application::getInstance()->getApplicationByName(Calendar_Config::APP_NAME)->getId()],
                     ['field' => 'model', 'operator' => 'equals', 'value' => Calendar_Model_Resource::class],
@@ -134,6 +136,7 @@ class Calendar_Setup_Update_15 extends Setup_Update_Abstract
             $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($id, true);
             Tinebase_Container::getInstance()->setGrants($id, $grants, true, false);
         }
+        unset($aclRaii);
         $this->addApplicationUpdate('Calendar', '15.5', self::RELEASE015_UPDATE005);
     }
 }

@@ -510,7 +510,8 @@ class Sales_Setup_Update_17 extends Setup_Update_Abstract
         $stdCat = Sales_Config::getInstance()->{Sales_Config::DOCUMENT_CATEGORY_DEFAULT};
         $flds = Sales_Model_Document_Debitor::getConfiguration()->fields;
         $ctrl = Sales_Controller_Document_Debitor::getInstance();
-        $ctrl->doContainerACLChecks(false);
+        $oldAclChecks = $ctrl->doContainerACLChecks(false);
+        $aclRaii = new Tinebase_RAII(fn () => $ctrl->doContainerACLChecks($oldAclChecks));
         foreach ([
                      Sales_Model_Document_Delivery::TABLE_NAME,
                      Sales_Model_Document_Invoice::TABLE_NAME,
@@ -544,6 +545,7 @@ class Sales_Setup_Update_17 extends Setup_Update_Abstract
                 $ctrl->create(new Sales_Model_Document_Debitor($data));
             }
         }
+        unset($aclRaii);
 
         $this->addApplicationUpdate(Sales_Config::APP_NAME, '17.7', self::RELEASE017_UPDATE007);
     }
