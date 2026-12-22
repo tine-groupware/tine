@@ -278,6 +278,10 @@ class Tinebase_AuthTest extends TestCase
             $this->assertStringNotContainsStringIgnoringCase('md5', $sql, $type);
         }
 
+        if (Tinebase_Auth::SQL !== Tinebase_Auth::getConfiguredBackend()) {
+            // the passwords are in the configured backend (e.g. LDAP): the SQL table has none to check them against
+            return;
+        }
         $adapter = Tinebase_Auth_Factory::factory(Tinebase_Auth::SQL);
         $adapter->setIdentity($credentials['username'])->setCredential($credentials['password']);
         $this->assertTrue($adapter->authenticate()->isValid(), 'the right password');
