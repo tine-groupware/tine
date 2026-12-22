@@ -104,7 +104,9 @@ class Addressbook_Setup_Initialize extends Setup_Initialize
     {
         Tinebase_Core::getCache()->clean();
         Tinebase_Group::getInstance()->resetClassCache();
-        Addressbook_Controller_List::getInstance()->doContainerACLChecks(false);
+        $listCtrl = Addressbook_Controller_List::getInstance();
+        $oldAclChecks = $listCtrl->doContainerACLChecks(false);
+        $aclRaii = new Tinebase_RAII(fn () => $listCtrl->doContainerACLChecks($oldAclChecks));
         foreach (Tinebase_Group::getInstance()->getGroups() as $group) {
             $group->members = Tinebase_Group::getInstance()->getGroupMembers($group);
             $group->container_id = $this->_getInternalAddressbook()->getId();
@@ -113,6 +115,7 @@ class Addressbook_Setup_Initialize extends Setup_Initialize
 
             Tinebase_Group::getInstance()->updateGroup($group);
         }
+        unset($aclRaii);
     }
     
     /**

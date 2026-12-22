@@ -64,6 +64,11 @@ class Tinebase_ImportExportDefinition extends Tinebase_Controller_Record_Abstrac
         return self::$_instance;
     }
 
+    public static function destroyInstance(): void
+    {
+        self::$_instance = null;
+    }
+
     /**
      * creating, changing and deleting definitions needs the admin right that is checked in
      * Admin_Controller_ImportExportDefinition, too. definitions name the plugin class and its options for the

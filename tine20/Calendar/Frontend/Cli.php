@@ -90,10 +90,15 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     {
         $this->_checkAdminRight();
 
-        Calendar_Controller_Resource::getInstance()->doContainerACLChecks(false);
-        $this->_export(Calendar_Export_Resource_Csv::class, null, [
-            'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName('cal_resource_csv')
-        ]);
+        $resourceCtrl = Calendar_Controller_Resource::getInstance();
+        $oldAclChecks = $resourceCtrl->doContainerACLChecks(false);
+        try {
+            $this->_export(Calendar_Export_Resource_Csv::class, null, [
+                'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName('cal_resource_csv')
+            ]);
+        } finally {
+            $resourceCtrl->doContainerACLChecks($oldAclChecks);
+        }
     }
 
     /**
@@ -108,7 +113,9 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     {
         $this->_checkAdminRight();
 
-        Tinebase_Container::getInstance()->doSearchAclFilter(false);
+        $containerCtrl = Tinebase_Container::getInstance();
+        $oldSearchAclFilter = $containerCtrl->doSearchAclFilter(false);
+        $aclRaii = new Tinebase_RAII(fn () => $containerCtrl->doSearchAclFilter($oldSearchAclFilter));
         $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_Container::class, [
            ['field' => 'type', 'operator' => 'equals', 'value' => Tinebase_Model_Container::TYPE_SHARED],
            ['field' => 'model', 'operator' => 'equals', 'value' => Calendar_Model_Event::class],
@@ -123,6 +130,7 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
             'definitionId' => Tinebase_ImportExportDefinition::getInstance()->getByName('cal_shared_calendar_csv'),
             'ignoreAcl' => true,
         ]);
+        unset($aclRaii);
     }
 
     /**
@@ -780,7 +788,9 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
         // TODO find out calendar attachments parent node id
         // TODO allow to define BIG (size param)
 
-        Calendar_Controller_Event::getInstance()->doContainerACLChecks(false);
+        $eventCtrl = Calendar_Controller_Event::getInstance();
+        $oldAclChecks = $eventCtrl->doContainerACLChecks(false);
+        $aclRaii = new Tinebase_RAII(fn () => $eventCtrl->doContainerACLChecks($oldAclChecks));
 
         $eventAttachmentsParentId = '5c77378e3091bb4047df608ab4b7f5a326b09ca4';
 
@@ -858,6 +868,7 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
             }
         }
 
+        unset($aclRaii);
         fclose($csvhandle);
         echo "exported csv data to file " . $tempFileName . "\n";
     }
@@ -925,9 +936,10 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     {
         $this->_checkAdminRight();
         $count = 0;
-        Calendar_Controller_Resource::getInstance()->doContainerACLChecks(false);
         $adbCtrl = Addressbook_Controller_Contact::getInstance();
         $resCtrl = Calendar_Controller_Resource::getInstance();
+        $oldAclChecks = $resCtrl->doContainerACLChecks(false);
+        $aclRaii = new Tinebase_RAII(fn () => $resCtrl->doContainerACLChecks($oldAclChecks));
 
         $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel('Calendar_Model_Resource', [
 
@@ -944,6 +956,7 @@ class Calendar_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
                 $count++;
             }
         }
+        unset($aclRaii);
         echo "Changed ressources: " . $count . "\n";
 
         return 0;

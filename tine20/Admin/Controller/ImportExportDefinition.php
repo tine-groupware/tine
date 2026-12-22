@@ -31,8 +31,12 @@ class Admin_Controller_ImportExportDefinition extends Tinebase_Controller_Record
         $this->_purgeRecords          = false;
 
 
+        // we need to avoid that anybody else gets this instance ... as it has acl turned off!
+        Tinebase_ImportExportDefinition::destroyInstance();
         $this->_backend = Tinebase_ImportExportDefinition::getInstance();
         $this->_backend->doContainerACLChecks(false);
+        // unset internal reference to prevent others to get instance without acl
+        Tinebase_ImportExportDefinition::destroyInstance();
     }
 
     /**

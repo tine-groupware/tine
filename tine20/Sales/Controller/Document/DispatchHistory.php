@@ -87,53 +87,60 @@ class Sales_Controller_Document_DispatchHistory extends Tinebase_Controller_Reco
             }
             $newSkipMsgCache = [];
 
-            Felamimail_Controller_Cache_Message::getInstance()->doContainerACLChecks(false);
-            foreach (Felamimail_Controller_Cache_Message::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Felamimail_Model_Message::class, [
-                        [TMFA::FIELD => 'folder_id', TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => $inbox->getId()],
-                    ]), _onlyIds: ['id', 'messageuid']) as $msgId => $msgUid) {
-                if ($skipMsgCache[$msgUid] ?? 0 > 2) {
-                    $newSkipMsgCache[$msgUid] = 3;
-                    continue;
-                }
-
-                try {
-                    $msg = new Felamimail_Model_Message([
-                        'id' => $msgId,
-                        'messageuid' => $msgUid,
-                        'folder_id' => $inbox->getId(),
-                    ], true);
-                    $headers = Felamimail_Controller_Message::getInstance()->getMessageHeaders($msg);
-
-                    if ('accepted' !== strtolower($headers['x-zre-state'] ?? '') || !($msgDispatchHistories[$inReplyTo = ($headers['in-reply-to'] ?? null)] ?? false)) {
-                        $newSkipMsgCache[$msgUid] = ($skipMsgCache[$msgUid] ?? 0) + 1;
+            // the messages of the dispatch account - only for this loop, later tasks of the scheduler run check again
+            $msgCacheCtrl = Felamimail_Controller_Cache_Message::getInstance();
+            $oldAclChecks = $msgCacheCtrl->doContainerACLChecks(false);
+            try {
+                $msgFilter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Felamimail_Model_Message::class, [
+                    [TMFA::FIELD => 'folder_id', TMFA::OPERATOR => TMFA::OP_EQUALS, TMFA::VALUE => $inbox->getId()],
+                ]);
+                foreach ($msgCacheCtrl->search($msgFilter, _onlyIds: ['id', 'messageuid']) as $msgId => $msgUid) {
+                    if ($skipMsgCache[$msgUid] ?? 0 > 2) {
+                        $newSkipMsgCache[$msgUid] = 3;
                         continue;
                     }
 
-                    $dispatchHistory = $dHistories->getById($msgDispatchHistories[$inReplyTo]);
-                    $transaction = Tinebase_RAII::getTransactionManagerRAII();
+                    try {
+                        $msg = new Felamimail_Model_Message([
+                            'id' => $msgId,
+                            'messageuid' => $msgUid,
+                            'folder_id' => $inbox->getId(),
+                        ], true);
+                        $headers = Felamimail_Controller_Message::getInstance()->getMessageHeaders($msg);
 
-                    $dispatchHistory = $this->get($dispatchHistory->getId());
-                    $dispatchHistory->{DispatchHistory::FLD_FEEDBACK_RECEIVED} = true;
-                    $this->update($dispatchHistory);
-                    $dispatchHistory = clone $dispatchHistory;
-                    $dispatchHistory->setId(null);
-                    $dispatchHistory->{DispatchHistory::FLD_FEEDBACK_RECEIVED} = false;
-                    $dispatchHistory->{DispatchHistory::FLD_TYPE} = DispatchHistory::DH_TYPE_SUCCESS;
-                    $dispatchHistory->attachments = null;
-                    $dispatchHistory->xprops = null;
-                    $addedHistoryId = $this->create($dispatchHistory)->getId();
+                        if ('accepted' !== strtolower($headers['x-zre-state'] ?? '') || !($msgDispatchHistories[$inReplyTo = ($headers['in-reply-to'] ?? null)] ?? false)) {
+                            $newSkipMsgCache[$msgUid] = ($skipMsgCache[$msgUid] ?? 0) + 1;
+                            continue;
+                        }
 
-                    Sales_Controller_Document_DispatchHistory::getInstance()->fileMessageAttachment(
-                        ['record_id' => $addedHistoryId],
-                        Felamimail_Controller_Cache_Message::getInstance()->get($msg->getId()),
-                        ['partId' => null, 'filename' => 'email.eml']
-                    );
+                        $dispatchHistory = $dHistories->getById($msgDispatchHistories[$inReplyTo]);
+                        $transaction = Tinebase_RAII::getTransactionManagerRAII();
 
-                    $transaction->release();
-                    $newSkipMsgCache[$msgUid] = 3;
-                } catch (Throwable $t) {
-                    Tinebase_Exception::log($t);
+                        $dispatchHistory = $this->get($dispatchHistory->getId());
+                        $dispatchHistory->{DispatchHistory::FLD_FEEDBACK_RECEIVED} = true;
+                        $this->update($dispatchHistory);
+                        $dispatchHistory = clone $dispatchHistory;
+                        $dispatchHistory->setId(null);
+                        $dispatchHistory->{DispatchHistory::FLD_FEEDBACK_RECEIVED} = false;
+                        $dispatchHistory->{DispatchHistory::FLD_TYPE} = DispatchHistory::DH_TYPE_SUCCESS;
+                        $dispatchHistory->attachments = null;
+                        $dispatchHistory->xprops = null;
+                        $addedHistoryId = $this->create($dispatchHistory)->getId();
+
+                        Sales_Controller_Document_DispatchHistory::getInstance()->fileMessageAttachment(
+                            ['record_id' => $addedHistoryId],
+                            Felamimail_Controller_Cache_Message::getInstance()->get($msg->getId()),
+                            ['partId' => null, 'filename' => 'email.eml']
+                        );
+
+                        $transaction->release();
+                        $newSkipMsgCache[$msgUid] = 3;
+                    } catch (Throwable $t) {
+                        Tinebase_Exception::log($t);
+                    }
                 }
+            } finally {
+                $msgCacheCtrl->doContainerACLChecks($oldAclChecks);
             }
             $cache->save($newSkipMsgCache, $cacheId);
         }

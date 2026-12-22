@@ -190,6 +190,30 @@ class Tinebase_ConfigTest extends TestCase
     }
 
     /**
+     * a record config exposed to the templates (e.g. the GDPR contacts of the public privacy / imprint pages) is read
+     * without the container ACL - only that record, the controller checks the ACL again afterwards
+     */
+    public function testResolveRecordValueExposedToTemplateRestoresAcl()
+    {
+        $contactCtrl = Addressbook_Controller_Contact::getInstance();
+        $contactId = Tinebase_Core::getUser()->contact_id;
+        $this->assertTrue($contactCtrl->doContainerACLChecks());
+
+        $contact = Tinebase_Config::resolveRecordValue($contactId, [
+            Tinebase_Config::TYPE => Tinebase_Config::TYPE_RECORD,
+            Tinebase_Config::OPTIONS => [
+                Tinebase_Config::APPLICATION_NAME => Addressbook_Config::APP_NAME,
+                Tinebase_Config::MODEL_NAME => 'Contact',
+            ],
+            Tinebase_Config::EXPOSETOTEMPLATE => true,
+        ]);
+
+        $this->assertInstanceOf(Addressbook_Model_Contact::class, $contact);
+        $this->assertSame($contactId, $contact->getId());
+        $this->assertTrue($contactCtrl->doContainerACLChecks(), 'the contact ACL is on again');
+    }
+
+    /**
      * testApplicationDefaultConfig
      *
      * @group nodockerci
