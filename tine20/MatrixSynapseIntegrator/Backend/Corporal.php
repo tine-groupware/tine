@@ -74,11 +74,14 @@ class MatrixSynapseIntegrator_Backend_Corporal
 
     protected function _getPolicy(): array
     {
-        // prevent acls from being checked
+        // prevent acls from being checked - on again also after an exception (the room controller is a singleton)
         $roomAcl = MatrixSynapseIntegrator_Controller_Room::getInstance()->doRightChecks(false);
-        $users = $this->_getUserPolicy();
-        $rooms = $this->_getManagedRooms();
-        MatrixSynapseIntegrator_Controller_Room::getInstance()->doRightChecks($roomAcl);
+        try {
+            $users = $this->_getUserPolicy();
+            $rooms = $this->_getManagedRooms();
+        } finally {
+            MatrixSynapseIntegrator_Controller_Room::getInstance()->doRightChecks($roomAcl);
+        }
 
         return [
             "schemaVersion" => 2,
