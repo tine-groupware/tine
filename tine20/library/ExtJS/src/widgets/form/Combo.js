@@ -987,7 +987,17 @@ var menu = new Ext.menu.Menu({
     assertValue  : function(){
 
         var val = this.getRawValue(),
+            rec;
+
+        // NOTE: several records may show the same text (e.g. a personal and a shared tag with the same name) - keep the
+        //       record of the current value if it shows the text of the field, the lookup by the text takes the first
+        //       one (as Ext 3.3 does)
+        if(this.valueField && Ext.isDefined(this.value)){
+            rec = this.findRecord(this.valueField, this.value);
+        }
+        if(!rec || rec.get(this.displayField) != val){
             rec = this.findRecord(this.displayField, val);
+        }
 
         if(!rec && this.forceSelection){
             if(val.length > 0 && val != this.emptyText){
