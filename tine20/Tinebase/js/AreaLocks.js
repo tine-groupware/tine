@@ -294,10 +294,14 @@ class AreaLocks extends Ext.util.Observable {
         }
       }
     } else if (validity === 'lifetime') {
-      if (!this.timer[areaName]) {
-        const timeout = Math.min(Date.parseDate(lockState.expires, Date.patterns.ISO8601Long).getTime() - new Date().getTime(), conf.lifetime * 60000)
-        this.timer[areaName] = setTimeout(_.bind(this.lock, this, areaName), timeout)
-        expires = new Date(new Date().getTime() + timeout).format(Date.patterns.ISO8601Long)
+      // lock the area when the lifetime of the (last) unlock is over - expires comes from the server
+      clearTimeout(this.timers[areaName])
+      delete this.timers[areaName]
+      const expiresDate = lockState.expires && Date.parseDate(lockState.expires, Date.patterns.ISO8601Long)
+      const timeout = expiresDate ? expiresDate.getTime() - new Date().getTime() : 0
+      if (timeout > 0) {
+        // NOTE: setTimeout fires at once for more than 2^31-1 ms (~24 days)
+        this.timers[areaName] = setTimeout(_.bind(this.lock, this, areaName), Math.min(timeout, 2147483647))
       }
     }
 

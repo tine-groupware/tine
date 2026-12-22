@@ -190,6 +190,21 @@ class Felamimail_Controller_AccountTest extends Felamimail_TestCase
     }
 
     /**
+     * getMultiple() returns the accounts of the ids - not all accounts the user can see
+     */
+    public function testGetMultiple(): void
+    {
+        $account = clone $this->_account;
+        $account->type = Felamimail_Model_Account::TYPE_USER_EXTERNAL;
+        $account->setId(null);
+        $this->_controller->create($account);
+
+        $accounts = $this->_controller->getMultiple([$this->_account->getId()]);
+        $this->assertSame([$this->_account->getId()], $accounts->getArrayOfIds());
+        $this->assertCount(0, $this->_controller->getMultiple(['not-an-account-id']));
+    }
+
+    /**
      * test reset account capabilities
      */
     public function testResetAccountCapabilities()
