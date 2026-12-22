@@ -2247,14 +2247,15 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      * who has which permission on an object, and why - with the rules that can apply to it. The members of group /
      * role recipients are added on request (paginated).
      *
-     * The admins of a container may see the permissions of their container.
+     * The admins of a container may see the permissions of their container. The members of a group / role only with
+     * the right to view groups / roles - otherwise only the right that is missing (the view is no bridge to them).
      *
      * @param string $objectType e.g. application, container, node, favorite, tag, customfield, mailaccount
      * @param string $objectId
      * @param bool $expandMembers
      * @param int $membersStart
      * @param int $membersLimit
-     * @return array {results, totalcount, rules, members?: {<type>:<id>: {results, totalcount}}}
+     * @return array {results, totalcount, rules, members?: {<type>:<id>: {results, totalcount} | {missingRight}}}
      */
     public function getObjectPermissions(
         $objectType,
@@ -2297,11 +2298,33 @@ class Admin_Frontend_Json extends Tinebase_Frontend_Json_Abstract
                 ) {
                     continue;
                 }
+                $missingRight = $this->_getMissingRightForProvenanceMembers($subject);
+                if (null !== $missingRight) {
+                    // not even the number of members
+                    $response['members'][$key] = ['missingRight' => $missingRight];
+                    continue;
+                }
                 $start = (int)$membersStart;
                 $response['members'][$key] = $this->_getProvenanceMembers($subject, $start, (int)$membersLimit);
             }
         }
         return $response;
+    }
+
+    /**
+     * the members of a group need the right to view groups (accounts), the members of a role the right to view roles
+     * - like in the group / role dialogs. The admin of a container without these rights sees only which group / role
+     * has a grant.
+     *
+     * @return string|null the right that is missing
+     */
+    protected function _getMissingRightForProvenanceMembers(Tinebase_Acl_Provenance_Subject $subject): ?string
+    {
+        $right = Tinebase_Acl_Provenance_Subject::TYPE_GROUP === $subject->type
+            ? Admin_Acl_Rights::VIEW_ACCOUNTS
+            : Admin_Acl_Rights::VIEW_ROLES;
+        // checkRight() lets MANAGE_X count as VIEW_X
+        return Admin_Controller::getInstance()->checkRight($right, false) ? null : $right;
     }
 
     /**

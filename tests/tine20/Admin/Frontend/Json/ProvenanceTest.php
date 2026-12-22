@@ -163,6 +163,68 @@ class Admin_Frontend_Json_ProvenanceTest extends TestCase
     }
 
     /**
+     * The object view is no bridge to the rights to view groups and roles: the admin of a container (only the admin
+     * grant, no Admin rights) sees which group / role has a grant, but not their members - only the right that is
+     * missing. With the right to view accounts (and groups) the members of the group are shown, the role still needs
+     * the right to view roles.
+     */
+    public function testMembersNeedTheViewRights(): void
+    {
+        $roles = Tinebase_Acl_Roles::getInstance();
+        $role = $roles->createRole(new Tinebase_Model_Role([
+            'name' => 'phpunit provenance members ' . Tinebase_Record_Abstract::generateUID(5),
+        ]));
+        $roles->setRoleMembers($role->getId(), [
+            ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'id' => $this->_users[4]->getId()],
+        ]);
+        Tinebase_Container::getInstance()->addGrants(
+            $this->_container,
+            Tinebase_Acl_Rights::ACCOUNT_TYPE_ROLE,
+            $role->getId(),
+            [Tinebase_Model_Grants::GRANT_READ],
+            true
+        );
+        $groupKey = 'group:' . $this->_group->getId();
+        $roleKey = 'role:' . $role->getId();
+        $members = function (): array {
+            Tinebase_Core::setUser($this->_users[1]);
+            try {
+                return (new Tinebase_Frontend_Json_Container())
+                    ->getContainerPermissions($this->_container->getId(), true)['members'];
+            } finally {
+                Tinebase_Core::setUser($this->_originalTestUser);
+            }
+        };
+
+        $response = $members();
+        $this->assertSame(['missingRight' => Admin_Acl_Rights::VIEW_ACCOUNTS], $response[$groupKey]);
+        $this->assertSame(['missingRight' => Admin_Acl_Rights::VIEW_ROLES], $response[$roleKey]);
+
+        // the right to view accounts (and groups) for user 1
+        $viewAccounts = $roles->createRole(new Tinebase_Model_Role([
+            'name' => 'phpunit provenance view accounts ' . Tinebase_Record_Abstract::generateUID(5),
+        ]));
+        $roles->setRoleMembers($viewAccounts->getId(), [
+            ['type' => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER, 'id' => $this->_users[1]->getId()],
+        ]);
+        $adminId = Tinebase_Application::getInstance()->getApplicationByName('Admin')->getId();
+        $roles->setRoleRights($viewAccounts->getId(), [
+            ['application_id' => $adminId, 'right' => Tinebase_Acl_Rights::RUN],
+            ['application_id' => $adminId, 'right' => Admin_Acl_Rights::VIEW_ACCOUNTS],
+        ]);
+        $roles->resetClassCache();
+
+        $response = $members();
+        $this->assertSame(3, $response[$groupKey]['totalcount']);
+        $this->assertSame(['missingRight' => Admin_Acl_Rights::VIEW_ROLES], $response[$roleKey]);
+
+        // with all Admin rights (the test user): the members of the role too
+        $response = $this->_json->getObjectPermissions('container', $this->_container->getId(), true);
+        $this->assertSame(1, $response['members'][$roleKey]['totalcount']);
+        $this->assertSame($this->_users[4]->getId(), $response['members'][$roleKey]['results'][0]['id']);
+    }
+
+    /**
      * the JSON server offers the methods - a docblock type it doesn't know (e.g. string|null) makes it skip the
      * method and all methods of the class after it
      */
@@ -200,7 +262,11 @@ class Admin_Frontend_Json_ProvenanceTest extends TestCase
             }
             $this->assertContains('group:' . $this->_group->getId(), $subjects);
             $this->assertContains('user:' . $this->_users[1]->getId(), $subjects);
-            $this->assertSame(3, $response['members']['group:' . $this->_group->getId()]['totalcount']);
+            // without the right to view groups: the group, but not its members (testMembersNeedTheViewRights)
+            $this->assertSame(
+                ['missingRight' => Admin_Acl_Rights::VIEW_ACCOUNTS],
+                $response['members']['group:' . $this->_group->getId()]
+            );
         } finally {
             Tinebase_Core::setUser($this->_originalTestUser);
         }
