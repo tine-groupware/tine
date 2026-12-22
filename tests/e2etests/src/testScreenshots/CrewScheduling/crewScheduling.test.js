@@ -6,12 +6,18 @@ import lib from '../../lib/browser.js';
 // NOTE: the other test files run at the same time with the same user: the test changes nothing - no period chosen
 //       (it is saved as a state of the user), no role column hidden, dialogs are cancelled, a dragged token is dropped
 //       on the event (no change).
+// NOTE: the demo data has the events of the weeks around the day it was created (two weeks back, some weeks ahead,
+//       see CrewScheduling_Setup_DemoData): which event is the first one of the period depends on the date - the test
+//       doesn't expect a certain event.
 
 const APP = '.t-app-crewscheduling';
 const GRID = `${APP} .cs-event-member-grid`;
 const PANEL = `${APP} .cs-member-selection-panel`;
 const DIR = 'screenshots/Dienstplanung';
 const timeout = () => lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY');
+// the event types of the demo data (German names)
+const EVENT_TYPES = ['Clubnacht', 'Partynacht', 'Konzert', 'Clubkonzert', 'Aftershow-Party', 'Aufbau', 'Poetry Slam',
+    'Private Veranstaltung', 'Hallenflohmarkt'];
 
 // headless Chrome opens windows with 640 x 402 px outside, whatever their viewport - the grids of a window that small
 // show the details of a clicked row in the whole window (isSmallLayout()) instead of selecting it
@@ -135,10 +141,12 @@ describe('crew scheduling', () => {
         await dialog.waitForFunction(() => [...document.querySelectorAll('.x-grid3-row')]
             .some((row) => row.offsetParent && /Bar|Schichtleitung|Security|Technik/.test(row.textContent)), {timeout: timeout()});
         await lib.makeScreenshot(dialog, {path: `${DIR}/4_dienstplanung_terminarten.png`});
-        // the tab of an event with an event type of crew scheduling
+        // the tab of an event with an event type of crew scheduling: the configuration of the roles of its event types
+        // (the rows of the tab shown before are hidden now)
         await lib.clickOnElementWithLabel(dialog, '.x-tab-strip-text', 'Dienstplanung');
-        await dialog.waitForFunction(() => [...document.querySelectorAll('.x-grid3-row')]
-            .some((row) => row.offsetParent && /Poetry Slam/.test(row.textContent)), {timeout: timeout()});
+        await dialog.waitForFunction((types) => [...document.querySelectorAll('.x-grid3-row')]
+            .some((row) => row.offsetParent && types.some((type) => row.textContent.includes(type))),
+        {timeout: timeout()}, EVENT_TYPES);
         await lib.makeScreenshot(dialog, {path: `${DIR}/5_dienstplanung_termineinstellungen_dienstplanungsreiter.png`});
         await lib.clickOnElementWaitPageClosed(dialog, '.x-btn-text', 'Abbrechen');
     });
