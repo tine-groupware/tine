@@ -11,15 +11,21 @@ beforeAll(async () => {
 
 let appointmentHasConflict = false;
 
+// Clicks a button of the calendar toolbar. If the window is too narrow for all buttons, the button is an item of the
+// overflow menu (») instead. Ext renders menus into the body, so the item can't be scoped to .t-app-calendar.
+const clickToolbarButton = async (text) => {
+    try {
+        await expectPuppeteer(page).toClick('.t-app-calendar button', {text});
+    } catch (e) {
+        await expectPuppeteer(page).toClick('.t-app-calendar .x-btn-image.x-toolbar-more-icon', {visible: true});
+        await expectPuppeteer(page).toClick('.x-menu.x-menu-floating:not(.x-hide-offsets) .x-menu-item-text', {text, visible: true});
+    }
+};
+
 describe('MainScreen', () => {
     test('favorite', async () => {
         await new Promise(r => setTimeout(r, 2000));
-        try {
-            await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Blatt'});
-        } catch (e) {
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-btn-image.x-toolbar-more-icon',{visible: true});
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-menu-item-text', {text: 'Blatt', visible: true});
-        }
+        await clickToolbarButton('Blatt');
         await new Promise(r => setTimeout(r, 1000));
         await lib.makeScreenshot(page
             , {path: 'screenshots/Kalender/2_kalender_favoriten_ausschnit.png', clipTo: '.t-app-calendar .tine-mainscreen-centerpanel-west-treecards'}
@@ -73,12 +79,7 @@ describe('MainScreen', () => {
     });
 
     test('time beam', async () => {
-        try {
-            await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Zeitstrahl'});
-        } catch (e) {
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-btn-image.x-toolbar-more-icon',{visible: true});
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-menu-item-text', {text: 'Zeitstrahl', visible: true});
-        }
+        await clickToolbarButton('Zeitstrahl');
         await new Promise(r => setTimeout(r, 1000));
         await lib.makeScreenshot(page, {path: 'screenshots/Kalender/5_kalender_termine_listenansicht.png'});
         await new Promise(r => setTimeout(r, 1000));
@@ -174,12 +175,7 @@ const showWeekOfTestEvent = async () => {
 describe('context menu', () => {
     test('email', async () => {
         if (appointmentHasConflict) throw new Error('appointment conflict, skipping this test');
-        try {
-            await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Blatt'});
-        } catch (e) {
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-btn-image.x-toolbar-more-icon',{visible: true});
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-menu-item-text', {text: 'Blatt', visible: true});
-        }
+        await clickToolbarButton('Blatt');
         await new Promise(r => setTimeout(r, 2000));
         await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Woche'});
         await new Promise(r => setTimeout(r, 2000));
@@ -202,12 +198,7 @@ describe('context menu', () => {
 
     test('delete event', async () => {
         if (appointmentHasConflict) throw new Error('appointment conflict, skipping this test');
-        try {
-            await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Blatt'});
-        } catch (e) {
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-btn-image.x-toolbar-more-icon',{visible: true});
-            await expectPuppeteer(page).toClick('.t-app-calendar .x-menu-item-text', {text: 'Blatt', visible: true});
-        }
+        await clickToolbarButton('Blatt');
         await page.waitForSelector('.ext-el-mask', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
         await expectPuppeteer(page).toClick('.t-app-calendar button', {text: 'Woche'});
         await page.waitForSelector('.ext-el-mask', {hidden: true, timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
