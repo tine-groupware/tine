@@ -1221,6 +1221,8 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                         Tinebase_Tags::getInstance()->getMultipleTagsOfRecords($positions);
                         $positions->{Sales_Model_DocumentPosition_Invoice::ID} = null;
                         $positions->{Sales_Model_DocumentPosition_Invoice::FLD_DOCUMENT_ID} = null;
+                        Sales_Model_Document_Invoice::movePositionsAPeriodAhead($positions, $earliestStartDate,
+                            $latestEndDate, $checkTag);
                         foreach ($positions as $position) {
                             /** @var Tinebase_Model_Tag $tag */
                             foreach ($position->tags ?? [] as $tag) {
