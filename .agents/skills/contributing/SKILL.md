@@ -1,15 +1,16 @@
 ---
 name: contributing
 description: >-
-  How a change gets into tine: target branch (oldest supported major, merged forward), own topic branch, which
-  tests to run locally, commit, merge request description, new e2e tests (merged only after 2 passing pipelines
-  in a row), and what to do when the pipeline of a merge request failed (rebase first, random fails are fixed).
+  How a change gets into tine: target branch (features: main, fixes: oldest supported major, merged forward), own
+  topic branch, which tests to run locally, commit, merge request description, new e2e tests (merged only after 2
+  passing pipelines in a row), and what to do when the pipeline of a merge request failed (rebase first, random
+  fails are fixed).
   Use when fixing a bug / implementing a feature, before committing, when creating a merge request, when a merge
   request adds an e2e test, or when a pipeline failed.
 license: AGPL-3.0
 metadata:
   author: Cornelius Weiss with Claude Code
-  version: "1.5"
+  version: "1.6"
 ---
 
 # Contributing a change
@@ -20,20 +21,31 @@ expectations". Reviews: skill `review`.
 
 ## Target branch
 
-* Find out which branches have the bug / need the change. A feature may exist only on newer branches, e.g.
-  `git log origin/2026.11..origin/main -S<symbol>`. Ask the user if unclear.
-* The target is the **oldest supported major branch** that needs it (e.g. `2025.11` for a bug that exists there).
-  The supported major branches are defined by the CI variables `TINE_VERSION_LTS` (oldest), `TINE_VERSION_BE`,
-  `TINE_VERSION_BETA` (optional) and `TINE_VERSION_NEXT` (`main`), see the job `merge` in
-  `ci/gitlab-ci/merge_jobs.yml`; older branches are out of support. Major branches are merged forward into the
-  newer ones (`2025.11` → `2026.11` → `main`), so the change reaches them without cherry-picks. Never target a newer
-  branch to "save" the merge.
-* The LTS branch (`TINE_VERSION_LTS`) is the stable branch: it gets **bug fixes and security fixes only**, and only
-  if the risk to break something is low. Target the next major branch (`TINE_VERSION_BE`) instead for everything
-  else - features, tweaks, refactorings, and fixes with a higher risk, e.g. a change in shared code that many apps
+* The supported major branches and their roles are the CI variables of the gitlab project (job `merge` in
+  `ci/gitlab-ci/merge_jobs.yml`); older branches are out of support:
+  * `TINE_VERSION_NEXT` = `main`: the development branch.
+  * `TINE_VERSION_BETA` (only between the feature freeze and the release of the next major version): its beta.
+  * `TINE_VERSION_BE`: the current release, e.g. `2026.11` - stable.
+  * `TINE_VERSION_LTS`: the release before, e.g. `2025.11` - stable, long term support.
+
+  The values: the log of the latest job `merge` names the steps (`*** merge 2025.11 -> 2026.11`, `*** merge
+  2026.11 -> main`; one more step: a beta). A major branch with release tags (`git tag -l '2026.11.*'`, e.g.
+  `2026.11.2`) is released.
+* **Features, tweaks and refactorings target `main`.** The released branches, and a beta, are stable: they get
+  bug fixes and security fixes - and the completion of a feature of their release that isn't finished yet (a
+  missing part of it, not something new on top of it). Judge it from the history of the feature (which branches
+  have it, since when, its merge requests) and the request; ask the user if in doubt, and say in the merge request
+  why it targets a stable branch. Also ask in other borderline cases (a fix that changes the behaviour, a small
+  tweak users of the stable version need).
+* **Fixes target the oldest supported major branch that has the bug** (e.g. `2025.11`). Find out which branches
+  have it - code may exist only on newer branches, e.g. `git log origin/2026.11..origin/main -S<symbol>`. Major
+  branches are merged forward into the newer ones (`2025.11` → `2026.11` → `main`), so the fix reaches them
+  without cherry-picks. Never target a newer branch to "save" the merge.
+* The LTS branch gets only fixes with a low risk to break something. A fix with a higher risk targets
+  `TINE_VERSION_BE` (or `main`, if it is too risky for a stable branch), e.g. a change in shared code that many apps
   use (export engine, Tinebase base classes, ExtJS library) or a fix of a misconfiguration / bad template rather
-  than of a bug of tine. In borderline cases ask the user, and say in the merge request why it doesn't target the
-  LTS branch.
+  than of a bug of tine. Say in the merge request why it doesn't target the oldest branch with the bug. Ask the
+  user if unclear.
 * Work on an own topic branch on top of it (`pu/<you>/<topic>`), never directly on a major branch or on someone
   else's branch. For a fix on top of someone else's merge request: an own branch on top of theirs, merge request
   into their branch.
