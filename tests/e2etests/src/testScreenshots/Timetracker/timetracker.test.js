@@ -7,7 +7,7 @@ beforeAll(async () => {
     await lib.getBrowser('Zeiterfassung');
     await lib.makeScreenshot(
         global.page, {path: 'screenshots/Zeiterfassung/1_zeiterfassung_module.png',
-        clip: {x: 0, y: 0, width: 150, height: 300}}
+        clipTo: '.t-app-timetracker .tine-mainscreen-centerpanel-west-modules'}
     )
 });
 

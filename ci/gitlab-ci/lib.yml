@@ -554,19 +554,50 @@
           docker push $target:$tag
       }
       
+      # the sizes of the screenshots of the job: the names of TEST_SCREENSHOT_RESOLUTIONS (one test run for all sizes, the
+      # screenshots in screenshots/<size>/), else CI_RESOLUTION (one test run per size, the screenshots in screenshots/)
+      function docs_screenshot_resolutions() {
+          if [ -n "${CI_RESOLUTION}" ]; then
+              echo ${CI_RESOLUTION}
+          elif [ -n "${TEST_SCREENSHOT_RESOLUTIONS}" ]; then
+              echo "${TEST_SCREENSHOT_RESOLUTIONS}" | grep --only-matching --perl-regexp '(?<=")\w+(?="\s*:\s*\{)'
+          fi
+      }
+      
+      function docs_screenshot_dir() {
+          if [ -n "${CI_RESOLUTION}" ]; then
+              echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots
+          else
+              echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$1
+          fi
+      }
+      
       function docs_find_missing_screenshots() {
           touch ${CI_PROJECT_DIR}/missing-screenshots.txt
       
-          for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
-              if ! [[ -f ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$f ]]; then
-                  echo ${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
-              fi
+          for resolution in $(docs_screenshot_resolutions); do
+              dir=$(docs_screenshot_dir ${resolution})
+              for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
+                  if ! [[ -f ${dir}/$f ]]; then
+                      echo ${CI_COMMIT_REF_NAME}/${resolution}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
+                  fi
+              done
           done
       }
       
       function docs_update_screenshots() {
-          if [ "${CI_COMMIT_REF_NAME}" == "${MAJOR_COMMIT_REF_NAME}" ] && [ -n "${CI_RESOLUTION}" ]; then
-              s3cmd sync ${CI_PROJECT_DIR}/tests/e2etests/screenshots/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/ \
+          if [ "${CI_COMMIT_REF_NAME}" != "${MAJOR_COMMIT_REF_NAME}" ] || [ -z "$(docs_screenshot_resolutions)" ]; then
+              echo skipping screenshot upload
+              return
+          fi
+      
+          for resolution in $(docs_screenshot_resolutions); do
+              dir=$(docs_screenshot_dir ${resolution})
+              if ! [[ -d ${dir} ]]; then
+                  echo "no screenshots of ${resolution}"
+                  continue
+              fi
+              s3cmd sync ${dir}/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${resolution}/ \
                   --access_key=${SCREENSHOTS_S3_ACCESS_KEY} \
                   --secret_key=${SCREENSHOTS_S3_SECRET_KEY} \
                   --host ${SCREENSHOTS_S3_HOST} \
@@ -574,10 +605,9 @@
                   --acl-public \
                   --no-mime-magic \
                   --no-delete-removed
-          else
-              echo skipping screenshot upload
-          fi
+          done
       }
+
 
     - |
       # lib/scripts/git_repo.sh
@@ -2356,19 +2386,50 @@
             docker push $target:$tag
         }
         
+        # the sizes of the screenshots of the job: the names of TEST_SCREENSHOT_RESOLUTIONS (one test run for all sizes, the
+        # screenshots in screenshots/<size>/), else CI_RESOLUTION (one test run per size, the screenshots in screenshots/)
+        function docs_screenshot_resolutions() {
+            if [ -n "${CI_RESOLUTION}" ]; then
+                echo ${CI_RESOLUTION}
+            elif [ -n "${TEST_SCREENSHOT_RESOLUTIONS}" ]; then
+                echo "${TEST_SCREENSHOT_RESOLUTIONS}" | grep --only-matching --perl-regexp '(?<=")\w+(?="\s*:\s*\{)'
+            fi
+        }
+        
+        function docs_screenshot_dir() {
+            if [ -n "${CI_RESOLUTION}" ]; then
+                echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots
+            else
+                echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$1
+            fi
+        }
+        
         function docs_find_missing_screenshots() {
             touch ${CI_PROJECT_DIR}/missing-screenshots.txt
         
-            for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
-                if ! [[ -f ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$f ]]; then
-                    echo ${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
-                fi
+            for resolution in $(docs_screenshot_resolutions); do
+                dir=$(docs_screenshot_dir ${resolution})
+                for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
+                    if ! [[ -f ${dir}/$f ]]; then
+                        echo ${CI_COMMIT_REF_NAME}/${resolution}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
+                    fi
+                done
             done
         }
         
         function docs_update_screenshots() {
-            if [ "${CI_COMMIT_REF_NAME}" == "${MAJOR_COMMIT_REF_NAME}" ] && [ -n "${CI_RESOLUTION}" ]; then
-                s3cmd sync ${CI_PROJECT_DIR}/tests/e2etests/screenshots/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/ \
+            if [ "${CI_COMMIT_REF_NAME}" != "${MAJOR_COMMIT_REF_NAME}" ] || [ -z "$(docs_screenshot_resolutions)" ]; then
+                echo skipping screenshot upload
+                return
+            fi
+        
+            for resolution in $(docs_screenshot_resolutions); do
+                dir=$(docs_screenshot_dir ${resolution})
+                if ! [[ -d ${dir} ]]; then
+                    echo "no screenshots of ${resolution}"
+                    continue
+                fi
+                s3cmd sync ${dir}/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${resolution}/ \
                     --access_key=${SCREENSHOTS_S3_ACCESS_KEY} \
                     --secret_key=${SCREENSHOTS_S3_SECRET_KEY} \
                     --host ${SCREENSHOTS_S3_HOST} \
@@ -2376,10 +2437,9 @@
                     --acl-public \
                     --no-mime-magic \
                     --no-delete-removed
-            else
-                echo skipping screenshot upload
-            fi
+            done
         }
+
 
         # lib/scripts/git_repo.sh
         git_repo_clone () {
@@ -4152,19 +4212,50 @@
             docker push $target:$tag
         }
         
+        # the sizes of the screenshots of the job: the names of TEST_SCREENSHOT_RESOLUTIONS (one test run for all sizes, the
+        # screenshots in screenshots/<size>/), else CI_RESOLUTION (one test run per size, the screenshots in screenshots/)
+        function docs_screenshot_resolutions() {
+            if [ -n "${CI_RESOLUTION}" ]; then
+                echo ${CI_RESOLUTION}
+            elif [ -n "${TEST_SCREENSHOT_RESOLUTIONS}" ]; then
+                echo "${TEST_SCREENSHOT_RESOLUTIONS}" | grep --only-matching --perl-regexp '(?<=")\w+(?="\s*:\s*\{)'
+            fi
+        }
+        
+        function docs_screenshot_dir() {
+            if [ -n "${CI_RESOLUTION}" ]; then
+                echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots
+            else
+                echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$1
+            fi
+        }
+        
         function docs_find_missing_screenshots() {
             touch ${CI_PROJECT_DIR}/missing-screenshots.txt
         
-            for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
-                if ! [[ -f ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$f ]]; then
-                    echo ${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
-                fi
+            for resolution in $(docs_screenshot_resolutions); do
+                dir=$(docs_screenshot_dir ${resolution})
+                for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
+                    if ! [[ -f ${dir}/$f ]]; then
+                        echo ${CI_COMMIT_REF_NAME}/${resolution}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
+                    fi
+                done
             done
         }
         
         function docs_update_screenshots() {
-            if [ "${CI_COMMIT_REF_NAME}" == "${MAJOR_COMMIT_REF_NAME}" ] && [ -n "${CI_RESOLUTION}" ]; then
-                s3cmd sync ${CI_PROJECT_DIR}/tests/e2etests/screenshots/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/ \
+            if [ "${CI_COMMIT_REF_NAME}" != "${MAJOR_COMMIT_REF_NAME}" ] || [ -z "$(docs_screenshot_resolutions)" ]; then
+                echo skipping screenshot upload
+                return
+            fi
+        
+            for resolution in $(docs_screenshot_resolutions); do
+                dir=$(docs_screenshot_dir ${resolution})
+                if ! [[ -d ${dir} ]]; then
+                    echo "no screenshots of ${resolution}"
+                    continue
+                fi
+                s3cmd sync ${dir}/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${resolution}/ \
                     --access_key=${SCREENSHOTS_S3_ACCESS_KEY} \
                     --secret_key=${SCREENSHOTS_S3_SECRET_KEY} \
                     --host ${SCREENSHOTS_S3_HOST} \
@@ -4172,10 +4263,9 @@
                     --acl-public \
                     --no-mime-magic \
                     --no-delete-removed
-            else
-                echo skipping screenshot upload
-            fi
+            done
         }
+
 
         # lib/scripts/git_repo.sh
         git_repo_clone () {
@@ -5987,19 +6077,50 @@
             docker push $target:$tag
         }
         
+        # the sizes of the screenshots of the job: the names of TEST_SCREENSHOT_RESOLUTIONS (one test run for all sizes, the
+        # screenshots in screenshots/<size>/), else CI_RESOLUTION (one test run per size, the screenshots in screenshots/)
+        function docs_screenshot_resolutions() {
+            if [ -n "${CI_RESOLUTION}" ]; then
+                echo ${CI_RESOLUTION}
+            elif [ -n "${TEST_SCREENSHOT_RESOLUTIONS}" ]; then
+                echo "${TEST_SCREENSHOT_RESOLUTIONS}" | grep --only-matching --perl-regexp '(?<=")\w+(?="\s*:\s*\{)'
+            fi
+        }
+        
+        function docs_screenshot_dir() {
+            if [ -n "${CI_RESOLUTION}" ]; then
+                echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots
+            else
+                echo ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$1
+            fi
+        }
+        
         function docs_find_missing_screenshots() {
             touch ${CI_PROJECT_DIR}/missing-screenshots.txt
         
-            for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
-                if ! [[ -f ${CI_PROJECT_DIR}/tests/e2etests/screenshots/$f ]]; then
-                    echo ${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
-                fi
+            for resolution in $(docs_screenshot_resolutions); do
+                dir=$(docs_screenshot_dir ${resolution})
+                for f in $(grep --recursive --no-filename --only-matching --perl-regexp '(?<=img_url_desktop }}).*(?=#only-light)' ${CI_PROJECT_DIR}/docs | tail -n +2 | sort | uniq ); do
+                    if ! [[ -f ${dir}/$f ]]; then
+                        echo ${CI_COMMIT_REF_NAME}/${resolution}/$f >> ${CI_PROJECT_DIR}/missing-screenshots.txt
+                    fi
+                done
             done
         }
         
         function docs_update_screenshots() {
-            if [ "${CI_COMMIT_REF_NAME}" == "${MAJOR_COMMIT_REF_NAME}" ] && [ -n "${CI_RESOLUTION}" ]; then
-                s3cmd sync ${CI_PROJECT_DIR}/tests/e2etests/screenshots/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${CI_RESOLUTION}/ \
+            if [ "${CI_COMMIT_REF_NAME}" != "${MAJOR_COMMIT_REF_NAME}" ] || [ -z "$(docs_screenshot_resolutions)" ]; then
+                echo skipping screenshot upload
+                return
+            fi
+        
+            for resolution in $(docs_screenshot_resolutions); do
+                dir=$(docs_screenshot_dir ${resolution})
+                if ! [[ -d ${dir} ]]; then
+                    echo "no screenshots of ${resolution}"
+                    continue
+                fi
+                s3cmd sync ${dir}/ s3://${SCREENSHOTS_S3_BUCKET}/${CI_COMMIT_REF_NAME}/${resolution}/ \
                     --access_key=${SCREENSHOTS_S3_ACCESS_KEY} \
                     --secret_key=${SCREENSHOTS_S3_SECRET_KEY} \
                     --host ${SCREENSHOTS_S3_HOST} \
@@ -6007,10 +6128,9 @@
                     --acl-public \
                     --no-mime-magic \
                     --no-delete-removed
-            else
-                echo skipping screenshot upload
-            fi
+            done
         }
+
 
         # lib/scripts/git_repo.sh
         git_repo_clone () {

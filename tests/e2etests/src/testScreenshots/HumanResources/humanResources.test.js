@@ -95,7 +95,7 @@ beforeAll(async () => {
     await lib.getBrowser('Human Resources');
     await lib.makeScreenshot(global.page, {
         path: SHOT + '1_humanresources_module.png',
-        clip: {x: 0, y: 0, width: 150, height: 300}
+        clipTo: '.t-app-humanresources .tine-mainscreen-centerpanel-west-modules'
     });
 
     testData = await global.page.evaluate(async (uid, employeeName, sharedWtsTitle) => {
@@ -248,9 +248,11 @@ describe('employee', () => {
 
         // the magic wand applying the contact data of the user account
         await editDialog.hover('.applyContactData');
+        // the upper third of the dialog
+        const viewport = editDialog.viewport() || lib.getEnvJson('TEST_RESOLUTION');
         await lib.makeScreenshot(editDialog, {
             path: SHOT + '7_humanresources_mitarbeiter_kontaktdaten_zauberstab.png',
-            clip: {x: 0, y: 0, width: 1366, height: 256}
+            clip: {x: 0, y: 0, width: viewport.width, height: viewport.height / 3}
         });
 
         await clickTab(editDialog, 'Auswertungsdimensionen');
