@@ -6,6 +6,8 @@ const PositionGridPanel = Ext.extend(AbstractGridPanel, {
     recordClass: 'Sales.DocumentPosition_PurchaseInvoice',
     fieldName: 'positions',
     dataIndex: 'positions',
+    // the discount is entered as amount (the percentage follows, see onAfterEditPosition)
+    editDiscountPercentage: false,
 
     onAfterEditPosition(e) {
         if (! e.field) {

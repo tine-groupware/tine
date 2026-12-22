@@ -1,11 +1,11 @@
 <?php
 /**
- * Tine 2.0
+ * tine Groupware - https://www.tine-groupware.de/
  * 
  * @package     Tinebase
  * @subpackage  Server
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
- * @copyright   Copyright (c) 2007-2019 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  */
 
@@ -393,8 +393,10 @@ class Tinebase_Frontend_Http extends Tinebase_Frontend_Http_Abstract
 
         try {
             $image = Tinebase_Controller::getInstance()->getImage($application, $id, $location);
-        } catch (Tinebase_Exception_UnexpectedValue) {
+        } catch (Tinebase_Exception_UnexpectedValue | Tinebase_Exception_NotFound) {
             $this->_handleFailure(404);
+        } catch (Tinebase_Exception_AccessDenied) {
+            $this->_handleFailure(403);
         }
 
         $serverETag = sha1($image->blob . $width . $height . $ratiomode);

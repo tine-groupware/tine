@@ -4,7 +4,7 @@
  * 
  * @package     Tinebase
  * @subpackage  Server
- * @license     https://www.gnu.org/licenses/agpl.html
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
  * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Lars Kneschke <l.kneschke@metaways.de>
  * 
@@ -670,18 +670,23 @@ class Tinebase_Controller extends Tinebase_Controller_Event
      * @param   string $location optional additional identifier
      * @return  Tinebase_Model_Image
      * @throws  Tinebase_Exception_NotFound
+     * @throws  Tinebase_Exception_AccessDenied the virus scan blocks the file (quarantined or scan pending)
      * @throws  Tinebase_Exception_UnexpectedValue
      */
     public function getImage($application, $identifier, $location = '')
     {
         if ($location === Tinebase_Model_Image::LOCATION_VFS) {
             $node = Tinebase_FileSystem::getInstance()->get($identifier);
+            $this->_assertImageNotBlockedByAvScan($node);
             $path = Tinebase_Model_Tree_Node_Path::STREAMWRAPPERPREFIX . Tinebase_FileSystem::getInstance()->getPathOfNode($node, /* $getPathAsString */ true);
             $image = Tinebase_ImageHelper::getImageInfoFromBlob(file_get_contents($path));
 
         } else if ($location === Tinebase_Model_Image::LOCATION_VFS_WATERMARK) {
             $parentNode = Tinebase_FileSystem::getInstance()->get($identifier);
+            // the watermark is a copy of the image: blocked as long as the image is
+            $this->_assertImageNotBlockedByAvScan($parentNode);
             $watermark = Tinebase_FileSystem_RecordAttachments::getInstance()->getWatermark($parentNode);
+            $this->_assertImageNotBlockedByAvScan($watermark);
             $path = Tinebase_Model_Tree_Node_Path::STREAMWRAPPERPREFIX . Tinebase_FileSystem::getInstance()->getPathOfNode($watermark, /* $getPathAsString */ true);
             $image = Tinebase_ImageHelper::getImageInfoFromBlob(file_get_contents($path));
 
@@ -710,6 +715,25 @@ class Tinebase_Controller extends Tinebase_Controller_Event
         }
 
         return $image;
+    }
+
+    /**
+     * the same checks as the downloads of the Filemanager and WebDAV
+     *
+     * @throws Tinebase_Exception_NotFound the first virus scan of a new file is pending (only its uploader sees it)
+     * @throws Tinebase_Exception_AccessDenied
+     */
+    protected function _assertImageNotBlockedByAvScan(Tinebase_Model_Tree_Node $node): void
+    {
+        if ($node->isHiddenByAvScan()) {
+            throw new Tinebase_Exception_NotFound('image not found');
+        }
+        if ($node->isContentBlockedByAvScan()) {
+            throw new Tinebase_Exception_AccessDenied('The file is being scanned for viruses, please try again later.');
+        }
+        if ($node->is_quarantined) {
+            throw new Tinebase_Exception_AccessDenied('The file is quarantined.');
+        }
     }
     
     /**

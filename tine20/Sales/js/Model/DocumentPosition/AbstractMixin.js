@@ -147,6 +147,10 @@ const AbstractMixin = {
             this.set('position_price', price);
             const discount = this.get('position_discount_type') === 'SUM' ? this.get('position_discount_sum') :
                 (price / 100 * this.get('position_discount_percentage'));
+            // the amount of a percentage discount (like the server), e.g. after the quantity or the percentage changed
+            if (this.get('position_discount_type') === 'PERCENTAGE') {
+                this.set('position_discount_sum', this.constructor.toFixed(discount));
+            }
             const total = price - discount;
             let tax = 0
             const taxRate = this.get('sales_tax_rate') || 0;

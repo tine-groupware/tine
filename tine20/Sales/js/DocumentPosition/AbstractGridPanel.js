@@ -35,6 +35,10 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
     isFormField: true,
     // context of the user manual e.g. /Sales/EditDialog/Document_Offer/Positions
     canonicalName: 'Positions',
+    /**
+     * @cfg {Boolean} editDiscountPercentage the column of the discount percentage is edited inline as well
+     */
+    editDiscountPercentage: true,
 
     initComponent() {
         this.app = Tine.Tinebase.appMgr.get('Sales');
@@ -424,6 +428,55 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             e.cancel = true;
         }
 
+        // the discount columns edit the amount / the percentage - the one of the discount type if only one of them is
+        // shown; a % / currency symbol typed switches the type (see Tine.widgets.form.DiscountField.stripSuffix)
+        // NOTE: not in grids without the editor of the percentage (purchase invoice): the field sets the type itself there
+        if (!e.cancel && this.editDiscountPercentage && ['position_discount_sum', 'position_discount_percentage'].indexOf(e.field) >= 0) {
+            const field = this.colModel.getCellEditor(e.column, e.row)?.field;
+            if (field) {
+                field.editMode = this.isDiscountColumnShown('SUM') && this.isDiscountColumnShown('PERCENTAGE') ?
+                    (e.field === 'position_discount_sum' ? 'SUM' : 'PERCENTAGE') : this.getDiscountType(e.record);
+            }
+        }
+    },
+
+    /**
+     * @param {Tine.Tinebase.data.Record} position
+     * @return {String} SUM / PERCENTAGE
+     */
+    getDiscountType(position) {
+        return position.get('position_discount_type') === 'PERCENTAGE' ? 'PERCENTAGE' : 'SUM';
+    },
+
+    /**
+     * @param {String} kind SUM (the column of the amount: Rabatt) / PERCENTAGE
+     * @return {Boolean}
+     */
+    isDiscountColumnShown(kind) {
+        const idx = this.colModel.findColumnIndex(kind === 'SUM' ? 'position_discount_sum' : 'position_discount_percentage');
+        return idx >= 0 && !this.colModel.isHidden(idx);
+    },
+
+    /**
+     * a discount column was edited: the value is of the kind typed (a symbol) or shown (see onBeforeEditPosition) - it
+     * is the discount type now. The amount of a percentage discount is computed by computePrice.
+     *
+     * @param {Object} e afteredit event
+     */
+    onDiscountEdited(e) {
+        const position = e.record;
+        const value = e.value || 0;
+        const kind = this.colModel.getCellEditor(e.column, e.row)?.field?.getKind?.();
+        if (kind) {
+            position.set('position_discount_type', kind);
+        }
+        if (this.getDiscountType(position) === 'PERCENTAGE') {
+            position.set('position_discount_percentage', value);
+        } else {
+            position.set('position_discount_sum', value);
+            const price = position.get('position_price') || 0;
+            position.set('position_discount_percentage', price ? position.constructor.toFixed(value / price * 100) : 0);
+        }
     },
 
     // NOTE: clicksToEdit 1 starts the editor with the first click - the second click of a double click then lands in
@@ -594,8 +647,11 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
             // a number edited by hand: its range is no longer numbered automatically (unless it fits)
             this.autoRanges = getAutoRanges(this.getNumberingPositions());
         }
-        this.colModel.columns.find(c => c.dataIndex === 'position_discount_sum')?.editor.field.checkState(null, e.record)
+        if (['position_discount_sum', 'position_discount_percentage'].indexOf(e.field) >= 0) {
+            this.onDiscountEdited(e);
+        }
 
+        // NOTE: computes the amount of a percentage discount as well (also when quantity or price changed)
         e.record.computePrice();
         this.fireEvent('change', this)
     },
@@ -675,6 +731,36 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         }
         // NOTE: the price columns have the labels of their fields (as in the position dialog)
 
+        // the discount: the amount (Rabatt) and the percentage, both editable - each takes the other kind as well (see
+        // onBeforeEditPosition, discountRenderer)
+        const discountSumCol = this.columns.find((c) => c.dataIndex === 'position_discount_sum');
+        let discountPercentageCol = this.columns.find((c) => c.dataIndex === 'position_discount_percentage');
+        if (discountSumCol && !discountPercentageCol) {
+            // NOTE: the field is disabled in the model config (the discount is one field), so it has no column - one
+            //       next to the amount, shown on demand
+            discountPercentageCol = {
+                id: 'position_discount_percentage',
+                dataIndex: 'position_discount_percentage',
+                header: i18n._('Discount (%)'),
+                width: 130,
+                align: 'right',
+                hidden: true,
+                sortable: false
+            };
+            this.columns.splice(this.columns.indexOf(discountSumCol) + 1, 0, discountPercentageCol);
+        }
+        if (discountSumCol && discountPercentageCol) {
+            // room for the other kind in brackets, e.g. "10,00 % (1.000,00 €)"
+            discountSumCol.width = Math.max(discountSumCol.width || 0, 130);
+            discountSumCol.renderer = (value, metadata, record) => this.discountRenderer(record, 'SUM');
+            discountPercentageCol.renderer = (value, metadata, record) => this.discountRenderer(record, 'PERCENTAGE');
+            if (this.editDiscountPercentage) {
+                // NOTE: the field of the amount (it knows the fields of type, percentage and price), showing the percentage
+                discountPercentageCol.editor = Ext.ComponentMgr.create(fieldMgr('position_discount_sum', { selectOnFocus: true, blurOnSelect: false }));
+                discountPercentageCol.editable = true;
+            }
+        }
+
         // headings, texts, page breaks show no quantity, unit and prices - also not the ones a position kept from a
         // product type (e.g. a discount of 0, saved before computePrice cleared them)
         const commercialFields = ['quantity', 'use_actual_quantity', 'unit'].concat(this.recordClass.priceFields);
@@ -715,6 +801,22 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         // the product icon at the titles shows only while the product column is hidden (titleRenderer)
         colModel.on('hiddenchange', (cm, idx) => {
             if (cm.getColumnId(idx) === 'product_id' && this.viewReady) this.getView().refresh();
+        });
+        // a state saved before the column of the discount percentage existed puts it at the end: next to the amount
+        this.on('staterestore', (grid, state) => {
+            if (!_.find(state?.columns, { id: 'position_discount_percentage' })) {
+                const sumIdx = colModel.findColumnIndex('position_discount_sum');
+                const percentageIdx = colModel.findColumnIndex('position_discount_percentage');
+                if (sumIdx >= 0 && percentageIdx >= 0 && percentageIdx !== sumIdx + 1) {
+                    colModel.moveColumn(percentageIdx, percentageIdx > sumIdx ? sumIdx + 1 : sumIdx);
+                }
+            }
+        });
+        // a discount column shows the other kind in brackets only while the other column is hidden
+        colModel.on('hiddenchange', (cm, idx) => {
+            if (['position_discount_sum', 'position_discount_percentage'].indexOf(cm.getDataIndex(idx)) >= 0 && this.viewReady) {
+                this.getView().refresh();
+            }
         });
 
         return colModel;
@@ -930,16 +1032,31 @@ const AbstractGridPanel = Ext.extend(Tine.widgets.grid.QuickaddGridPanel, {
         return link ? `<span class="sales-document-positiongrid-product">${link}</span>` : '';
     },
 
-    // @TODO have modelconfig type for this fields!
-    discountRenderer(value, metadata, record) {
-        if (record.get('type') !== 'PRODUCT') return '';
+    /**
+     * the discount in its columns (Rabatt: the amount, the percentage):
+     * - one of them shown: the kind of the discount type first, the other one in brackets - e.g. "10,00 % (100,00 €)"
+     * - both shown: each its kind, the one of the discount type bold
+     *
+     * @param {Tine.Tinebase.data.Record} position
+     * @param {String} column SUM (Rabatt) / PERCENTAGE
+     * @return {String}
+     */
+    discountRenderer(position, column) {
+        const type = this.getDiscountType(position);
+        const amount = position.get('position_discount_sum') || 0;
+        const price = position.get('position_price') || 0;
+        const percentage = type === 'PERCENTAGE' ? (position.get('position_discount_percentage') || 0) :
+            (price ? amount / price * 100 : 0);
+        const text = {
+            SUM: Ext.util.Format.money(amount, this.currencySymbol ? { currencySymbol: this.currencySymbol } : null),
+            PERCENTAGE: Tine.Tinebase.common.percentRenderer(percentage, 'float')
+        };
 
-        if (this.colModel.columns.find(c => c.dataIndex === 'position_discount_percentage').hidden) {
-            return record.get('position_discount_type') === 'PERCENTAGE' ?
-                (Tine.Tinebase.common.percentRenderer(value, 'float') + ' %') :
-                (Ext.util.Format.money(value) + ' ' + Tine.Tinebase.registry.get('currencySymbol'));
+        if (this.isDiscountColumnShown('SUM') && this.isDiscountColumnShown('PERCENTAGE')) {
+            return column === type ? `<b>${text[column]}</b>` : text[column];
         }
-        return Ext.util.Format.money(value) + ' ' + Tine.Tinebase.registry.get('currencySymbol')
+        const other = type === 'SUM' ? 'PERCENTAGE' : 'SUM';
+        return amount || percentage ? `${text[type]} (${text[other]})` : text[type];
     },
 
     setValue: function(value) {

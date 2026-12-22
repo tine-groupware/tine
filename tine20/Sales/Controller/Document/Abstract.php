@@ -345,13 +345,20 @@ abstract class Sales_Controller_Document_Abstract extends Tinebase_Controller_Re
         $orgDebitorId = null;
         if ($_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}) {
             if (is_string($_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID})) {
-                $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID} = Sales_Controller_Document_Debitor::getInstance()->get(_id: $_record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_CATEGORY}, _getRelatedData: false);
+                try {
+                    // the copy of the debitor of the document (an update)
+                    $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID} = Sales_Controller_Document_Debitor::getInstance()->get(_id: $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}, _getRelatedData: false);
+                } catch (Tinebase_Exception_NotFound) {
+                    // a debitor of the customer (e.g. a new document via the api) - like the customer below
+                    $orgDebitor = $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID} = Sales_Controller_Debitor::getInstance()->get($_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID});
+                }
             }
             if ($_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}->getIdFromProperty(Sales_Model_Debitor::FLD_DIVISION_ID) !==
                 $_record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_CATEGORY}->getIdFromProperty(Sales_Model_Document_Category::FLD_DIVISION_ID)) {
                 $this->_throwDivisionMismatch($_record);
             }
-            $orgDebitorId = $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}->{Tinebase_ModelConfiguration_Const::FLD_ORIGINAL_ID};
+            $orgDebitorId = null !== $orgDebitor ? $orgDebitor->getId() :
+                $_record->{Sales_Model_Document_Abstract::FLD_DEBITOR_ID}->{Tinebase_ModelConfiguration_Const::FLD_ORIGINAL_ID};
         } else {
             $divisionId = $_record->{Sales_Model_Document_Abstract::FLD_DOCUMENT_CATEGORY}->getIdFromProperty(Sales_Model_Document_Category::FLD_DIVISION_ID);
             if (is_string($_record->{Sales_Model_Document_Abstract::FLD_CUSTOMER_ID})) {
