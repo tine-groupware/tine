@@ -2310,7 +2310,7 @@ class Felamimail_Controller_Account extends Tinebase_Controller_Record_Grants
     {
         return $this->search(
             Tinebase_Model_Filter_FilterGroup::getFilterForModel(Felamimail_Model_Account::class, [
-                ['field' => 'id', 'operator' => 'in', 'values' => (array)$_ids],
+                ['field' => 'id', 'operator' => 'in', 'value' => (array)$_ids],
                 ['field' => 'is_deleted', 'operator' => 'equals', 'value' => $_getDeleted ? Tinebase_Model_Filter_Bool::VALUE_NOTSET : false],
             ]),
             _getRelations: $_expander,
