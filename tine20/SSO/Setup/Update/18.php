@@ -225,11 +225,14 @@ class SSO_Setup_Update_18 extends Setup_Update_Abstract
         }
 
         $modlogTable = SQL_TABLE_PREFIX . 'timemachine_modlog';
-        foreach ($this->_db->select()->from($modlogTable, ['id', 'record_id', 'old_value', 'new_value'])
+        // Tinebase update 19.7 drops old_value: it exists only if this update runs before it (update from 2025.11)
+        $valueColumns = $this->_backend->columnExists('old_value', 'timemachine_modlog')
+            ? ['old_value', 'new_value'] : ['new_value'];
+        foreach ($this->_db->select()->from($modlogTable, array_merge(['id', 'record_id'], $valueColumns))
                 ->where($this->_db->quoteIdentifier('record_type') . ' = ?', SSO_Model_RelyingParty::class)
                 ->query()->fetchAll(Zend_Db::FETCH_ASSOC) as $row) {
             $data = [];
-            foreach (['old_value', 'new_value'] as $column) {
+            foreach ($valueColumns as $column) {
                 if (! is_string($row[$column]) || ! str_contains($row[$column], SSO_Model_OAuthOIdRPConfig::FLD_SECRET)) {
                     continue;
                 }

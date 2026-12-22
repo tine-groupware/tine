@@ -1047,7 +1047,10 @@ class SSO_PublicAPITest extends TestCase
         }
     }
 
-    public function testWellKnownOpenIdConfiguration(): void
+    /**
+     * the discovery document names the supported PKCE methods, prompt values, acr values and claims
+     */
+    public function testWellKnownOpenIdConfigurationSupportedValues(): void
     {
         $response = SSO_Controller::publicGetWellKnownOpenIdConfiguration();
         $this->assertSame(200, $response->getStatusCode());
