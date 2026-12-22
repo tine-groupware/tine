@@ -603,7 +603,7 @@ const helpers = {
             //   window resize) and is placed for the size of before - the test goes on with its menu
             // - a clip has the coordinates of the current size
             if (options.clip || await internal.hasOpenOverlay(page)) {
-                console.warn(`makeScreenshot: ${options.path} only in the current size (${options.clip ? 'clip'
+                console.log(`makeScreenshot: ${options.path} only in the current size (${options.clip ? 'clip'
                     : 'an open menu / list / tip'}), copied for the other sizes`);
                 const firstPath = internal.getResolutionPath(options.path, resolutions[0][0]);
                 await internal.makeModeScreenshots(page, {...options, path: firstPath}, page.viewport());
