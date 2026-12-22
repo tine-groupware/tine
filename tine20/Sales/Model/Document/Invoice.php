@@ -970,12 +970,20 @@ class Sales_Model_Document_Invoice extends Sales_Model_Document_Abstract
         ?Tinebase_Model_Tag $checkTag = null
     ): void {
         self::preparePositionsFromFile($positions, $prevInvoice->{self::FLD_VAT_PROCEDURE});
+        self::movePositionsAPeriodAhead($positions, $periodStart, $periodEnd, $checkTag);
+    }
 
+    public static function movePositionsAPeriodAhead(
+        Tinebase_Record_RecordSet $positions,
+        ?Tinebase_DateTime $periodStart = null,
+        ?Tinebase_DateTime $periodEnd = null,
+        ?Tinebase_Model_Tag $checkTag = null
+    ): void {
         /** @var Sales_Model_DocumentPosition_Invoice $position */
         foreach ($positions as $position) {
             if (
                 Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT !==
-                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}
+                $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}
             ) {
                 continue;
             }
