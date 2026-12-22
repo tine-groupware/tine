@@ -396,8 +396,7 @@ class Tinebase_Model_User extends Tinebase_Record_Abstract
      * node grants)
      *
      * @param int|string|Tinebase_Model_Container|Tinebase_Model_Tree_Node $_containerId the container / node or its id
-     * @param string|string[] $_grant one grant - several grants are deprecated (one of them is enough): use
-     *                                hasAnyGrant() / hasAllGrants()
+     * @param string $_grant one grant - several grants: hasAnyGrant() / hasAllGrants()
      * @param class-string $_aclModel Tinebase_Model_Container or Tinebase_Model_Tree_Node, used if $_containerId is
      *                                an id
      * @throws Tinebase_Exception_InvalidArgument unsupported acl model
@@ -406,7 +405,7 @@ class Tinebase_Model_User extends Tinebase_Record_Abstract
      */
     public function hasGrant(
         mixed $_containerId,
-        string|array $_grant,
+        string $_grant,
         string $_aclModel = Tinebase_Model_Container::class
     ): bool {
         if (true === static::$_forceSuperUser) {

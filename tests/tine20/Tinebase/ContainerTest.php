@@ -324,8 +324,9 @@ class Tinebase_ContainerTest extends TestCase
             $this->assertTrue($this->_instance->hasGrant($user, $calendar, $grant), $grant);
             $this->assertTrue($user->hasGrant($calendar, $grant), $grant);
         }
-        $this->assertTrue($this->_instance->hasGrant($user, $calendar, [$private, Tinebase_Model_Grants::GRANT_EDIT]));
-        $this->assertTrue($user->hasGrant($calendar, [$private, Tinebase_Model_Grants::GRANT_EDIT]));
+        $privateOrEdit = [$private, Tinebase_Model_Grants::GRANT_EDIT];
+        $this->assertTrue($this->_instance->hasAnyGrant($user, $calendar, $privateOrEdit));
+        $this->assertTrue($user->hasAnyGrant($calendar, $privateOrEdit));
         $this->assertFalse($this->_instance->hasGrant($user, $calendar, $private));
         $this->assertFalse($user->hasGrant($calendar, $private));
 

@@ -113,14 +113,14 @@ abstract class Tinebase_Controller_Record_Grants extends Tinebase_Controller_Rec
     
     /**
      * checks if user has grant for record
-     * 
-     * @param Tinebase_Record_Interface $record
-     * @param string $grant
-     * @param Tinebase_Model_User $account
-     * @return boolean
+     *
+     * @param Tinebase_Model_User|null $account the current user if null
      */
-    public function hasGrant($record, $grant, ?\Tinebase_Model_User $account = null)
-    {
+    public function hasGrant(
+        Tinebase_Record_Interface $record,
+        string $grant,
+        ?Tinebase_Model_User $account = null
+    ): bool {
         // always get current grants
         $recordset = new Tinebase_Record_RecordSet($this->_modelName, array($record));
         $this->_grantsBackend->getGrantsForRecords($recordset, $this->_aclIdProperty);
