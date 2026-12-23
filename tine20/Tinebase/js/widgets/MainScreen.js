@@ -480,6 +480,11 @@ Tine.widgets.MainScreen = Ext.extend(Ext.Panel, {
                 });
                 var me = this;
                 this.moduleTreePanel.on('click', function (node, event) {
+                    // NOTE: a group node is no module (it only groups modules): no module change - as the last clicked
+                    //       node, the module tree would save it as module of the next start (stateEvents)
+                    if (! node.leaf) {
+                        return;
+                    }
                     // NOTE: 'this' is moduleTreePanel here (no scope provided)
                     if(node != this.lastClickedNode) {
                         this.lastClickedNode = node;
