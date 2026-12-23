@@ -12361,11 +12361,11 @@
         },
         {
             "name": "syncroton/syncroton",
-            "version": "1.6.0",
+            "version": "1.6.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tine20/syncroton.git",
-                "reference": "f876bf56d8dd9deb7a0078438967a186c9bb7575"
+                "reference": "81d3b511de1071f789e4ae5a60b985481e1440ec"
             },
             "require": {
                 "ext-ctype": "*",
@@ -12409,7 +12409,7 @@
             ],
             "description": "Library to sync mobile devices",
             "homepage": "https://github.com/tine20/syncroton/",
-            "time": "2026-12-22T09:23:05+00:00"
+            "time": "2026-12-22T16:51:09+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
