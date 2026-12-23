@@ -115,6 +115,10 @@ Tine.Sales.CustomerEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
      * @param {} index
      */
     onSelectContactPerson: function(combo, record, index) {
+        if (! record?.get) {
+            // the field was cleared
+            return;
+        }
         var form = this.getForm();
         if (record.get('adr_one_street') && ! form.findField('adr_street').getValue()) {
             var ar = ['street', 'postalcode', 'region', 'locality', 'countryname'];
