@@ -355,6 +355,26 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             region: 'center',
             border: false,
             layout: 'fit',
+            // NOTE: shown by updateFilterInfo
+            tbar: {
+                xtype: 'container',
+                cls: 'cs-filter-hint',
+                hidden: true,
+                items: [{
+                    xtype: 'v-alert',
+                    variant: 'warning',
+                    label: Ext.util.Format.htmlEncode(this.app.i18n._('Not all alternative filters restrict the site: the events are not grouped by site and the members of all sites are shown.'))
+                }],
+                listeners: {
+                    // NOTE: the alert is a vue component which is mounted async - the grid needs to adopt its height
+                    //       (syncSize doesn't help as panels defer their height)
+                    afterrender: (hint) => {
+                        const resizeObserver = new ResizeObserver(() => this.membersGrid.syncHeight());
+                        resizeObserver.observe(hint.getEl().dom);
+                        hint.on('beforedestroy', () => resizeObserver.disconnect());
+                    }
+                }
+            },
             store: this.eventStore,
             csRolesStore: this.csRolesStore,
             csMembersStore: this.csMembersStore,
@@ -422,10 +442,10 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             })
             .then(_.bind(me.loadRuntimeData, me))
             .then(async () => {
-                const siteFilter = _.get(_.find(_.get(filters, '[0].filters[0].filters'), {field: 'event_site'}), 'value[0]');
-                const siteRecords = siteFilter && siteFilter.field === ':id' && siteFilter.operator === 'in' ? _.map(siteFilter.value, (siteData) => {
+                // NOTE: the filter of the server has the site records resolved (the filter of the dialog has ids only for "is")
+                const siteRecords = _.map(this.getEventFilterSites(this.membersGrid.store.additionalFilters).sites, (siteData) => {
                     return Tine.Tinebase.data.Record.setFromJson(siteData, 'Addressbook.Contact')
-                }) : [];
+                });
 
                 this.membersGrid.setGrouping(siteRecords.length ? 'event_site' : '', siteRecords);
             })
@@ -433,6 +453,49 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
             .catch(() => {
                 // dismissChanges rejected
             });
+    },
+
+    /**
+     * returns the sites the events are restricted to by the event filter
+     *
+     * NOTE: the event filter consists of alternative filters (OR) - the events are restricted to sites only if each
+     *       alternative has a site filter with operator "is" / "is one of"
+     *
+     * @param {Array} filters event filter (additional filters: [{condition: 'OR', filters: [{condition: 'AND', ...}]}])
+     * @return {Object} sites: data of the sites (empty: not restricted), isPartial: only some alternatives have a site filter
+     */
+    getEventFilterSites: function(filters) {
+        const alternatives = _.get(_.find(filters, {condition: 'OR'}), 'filters', []);
+        const sitesOfAlternatives = _.map(alternatives, (alternative) => {
+            const siteFilter = _.find(alternative.filters, {field: 'event_site'});
+            const idFilter = _.get(siteFilter, 'value[0]');
+            const isRestricting = String(siteFilter?.operator).match(/^definedBy/) && idFilter?.field === ':id'
+                && ['equals', 'in'].indexOf(idFilter.operator) >= 0;
+
+            return isRestricting ? _.map(_.compact(_.castArray(idFilter.value)), (site) => _.isString(site) ? {id: site} : site) : null;
+        });
+        const restrictedAlternatives = _.filter(sitesOfAlternatives, _.isArray);
+        const isRestricted = alternatives.length > 0 && restrictedAlternatives.length === alternatives.length;
+
+        return {
+            sites: isRestricted ? _.uniqBy(_.flatten(restrictedAlternatives), 'id') : [],
+            isPartial: restrictedAlternatives.length > 0 && ! isRestricted
+        };
+    },
+
+    /**
+     * shows the number of filters (of all alternatives) at the filter button and the hint if the events are not
+     * restricted to sites by all alternatives
+     *
+     * @param {Array} filters event filter (additional filters)
+     */
+    updateFilterInfo: function(filters) {
+        const count = _.sumBy(_.get(_.find(filters, {condition: 'OR'}), 'filters', []), (alternative) => _.size(alternative.filters));
+        this.buttonFilter.setText(this.buttonFilter.initialConfig.text + (count ?
+            `&nbsp;<span class="cs-count" style="background-color: red;">${count}</span>` : ''));
+
+        // NOTE: the grid adopts the height of the hint by its resize observer
+        this.membersGrid.getTopToolbar().setVisible(Tine.Tinebase.featureEnabled('featureSite') && this.getEventFilterSites(filters).isPartial);
     },
 
     onPeriodChange: function(combo, value, oldValue) {
@@ -872,8 +935,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
     loadEvents: function() {
         let additionalFilters = this.membersGrid.store.additionalFilters || [];
 
-        this.buttonFilter.setText(this.buttonFilter.initialConfig.text + (additionalFilters.length && additionalFilters[0].filters[0].filters.length ?
-            `&nbsp;<span class="cs-count" style="background-color: red;">${additionalFilters[0].filters[0].filters.length}</span>` : ''));
+        this.updateFilterInfo(additionalFilters);
 
         this.eventStore.baseParams.filter = _.concat([
             {field: 'period', operator: 'within', value: this.periodPicker.getValue()},
@@ -899,8 +961,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
 
                 additionalFilters = this.membersGrid.store.additionalFilters = _.filter(this.membersGrid.store.proxy.jsonReader.jsonData.filter, { condition: 'OR' });
 
-                this.buttonFilter.setText(this.buttonFilter.initialConfig.text + (additionalFilters.length && additionalFilters[0].filters[0].filters.length ?
-                    `&nbsp;<span class="cs-count" style="background-color: red;">${additionalFilters[0].filters[0].filters.length}</span>` : ''));
+                this.updateFilterInfo(additionalFilters);
             });
     },
 
@@ -950,7 +1011,7 @@ Tine.CrewScheduling.MainScreen = Ext.extend(Ext.Panel, {
 
         const me = this
         const members = _.union([].concat.apply([], _.map(me.csGroupsStore.data.items, 'data.members')));
-        const sites = _.find(this.membersGrid.store.additionalFilters, {field: 'event_site'})?.value || [];
+        const sites = _.map(this.getEventFilterSites(this.membersGrid.store.additionalFilters).sites, 'id');
 
         me.csMembersStore.baseParams.filter = [
             {field: 'type', value: ['user']},

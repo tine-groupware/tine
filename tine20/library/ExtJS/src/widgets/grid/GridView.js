@@ -1451,24 +1451,36 @@ viewConfig: {
         if (!colsToResolve.length) return;
         
         // handle columns fractional resizing
-        const widthToResolve = colsToResolve.reduce((acc, col) => {return acc + col.width;}, 0);
+        // NOTE: columns keeping their width (not fitable, set manually) must not count for the fraction - otherwise the
+        //       other columns don't fill the grid and the rest goes to the auto expand / last column only
+        const isKeepingWidth = (col) => !cm.isFitable(cm.config.indexOf(col)) || (col.useManualWidth && col.width !== col.minWidth);
+        const widthKept = colsToResolve.reduce((acc, col) => {return acc + (isKeepingWidth(col) ? col.width : 0);}, 0);
+        const widthToResolve = colsToResolve.reduce((acc, col) => {return acc + (isKeepingWidth(col) ? 0 : col.width);}, 0);
+        const widthAvailable = widthResizedGrid - widthKept;
         const colIdxDefaultAutoExpand = this.autoExpand && this.grid.autoExpandColumn ? cm.getIndexById(this.grid.autoExpandColumn) : -1;
-        const fraction = isOmitColumnValid
+        const fraction = !widthToResolve ? 1 : (isOmitColumnValid
             ? (widthToResolve - widthExtra) / widthToResolve
-            : widthResizedGrid / widthToResolve;
-        
+            : widthAvailable / widthToResolve);
+
+        // NOTE: round the sum of the widths, not each width - otherwise the rounding differences of all columns add up in
+        //       one column (and with floor it grows on every fit, e.g. resize)
+        let widthResolvedTotal = 0;
+        let widthRoundedTotal = 0;
         colsToResolve.forEach((col) => {
             const idx = _.findIndex(cm.config, (c) => { return col.id === c.id; })
             const width = !cm.isFitable(idx) ? col.width : col.width * fraction;
-            let widthResolved = Math.max(this.grid.minColumnWidth, Math.floor(width));
-            if (colIdxDefaultAutoExpand < 0 && !isOmitColumnValid && col.width && widthToResolve <= widthResizedGrid) {
+            let widthResolved = Math.max(this.grid.minColumnWidth, width);
+            if (colIdxDefaultAutoExpand < 0 && !isOmitColumnValid && col.width && widthToResolve <= widthAvailable) {
                 widthResolved = Math.max(col.width, width);
             }
             if (col.useManualWidth && col.width !== col.minWidth) {
                 widthResolved = col.width;
             }
 
-            cm.setColumnWidth(idx, Math.floor(widthResolved), true);
+            widthResolvedTotal += widthResolved;
+            const widthRounded = Math.round(widthResolvedTotal) - widthRoundedTotal;
+            widthRoundedTotal += widthRounded;
+            cm.setColumnWidth(idx, widthRounded, true);
         });
         
         // resolve auto expand column index, it should not be on the left hand side
