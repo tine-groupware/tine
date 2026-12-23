@@ -1291,6 +1291,9 @@ msgstr "Merge Invoices"
 msgid "Export Records from these Positions"
 msgstr "Export Records from these Positions"
 
+msgid "Document lines"
+msgstr "Document lines"
+
 msgid "Add New Offer"
 msgstr "Add New Offer"
 

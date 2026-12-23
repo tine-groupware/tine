@@ -1297,6 +1297,9 @@ msgstr ""
 msgid "Export Records from these Positions"
 msgstr ""
 
+msgid "Document lines"
+msgstr ""
+
 msgid "Add New Offer"
 msgstr ""
 

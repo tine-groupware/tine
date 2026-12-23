@@ -1311,6 +1311,9 @@ msgstr "Rechnungen zusammenführen"
 msgid "Export Records from these Positions"
 msgstr "Exportiere Einträge dieser Positionen"
 
+msgid "Document lines"
+msgstr "Belegpositionen"
+
 msgid "Add New Offer"
 msgstr "Neues Angebot hinzufügen"
 
