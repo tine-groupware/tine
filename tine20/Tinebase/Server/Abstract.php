@@ -46,7 +46,7 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
     protected $_supportsSessions = false;
 
     /**
-     * cache for modelconfig methods by frontend
+     * cache for modelconfig methods by frontend and applications of the user
      *
      * @var array
      */
@@ -165,10 +165,6 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
      */
     protected static function _getModelConfigMethods($frontend)
     {
-        if (array_key_exists($frontend, Tinebase_Server_Abstract::$_modelConfigMethods)) {
-            return Tinebase_Server_Abstract::$_modelConfigMethods[$frontend];
-        }
-
         // get all apps user has RUN right for
         try {
             $userApplications = Tinebase_Core::getUser() ? Tinebase_Core::getUser()->getApplications() : array();
@@ -176,6 +172,18 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
             // session might be invalid, destroy it
             Tinebase_Session::destroyAndRemoveCookie();
             $userApplications = array();
+        }
+
+        // the methods depend on the applications of the user - a process can serve several users (e.g. the public api
+        // of the polls runs as the anonymous user, the cli and the tests switch the user)
+        $applicationIds = [];
+        foreach ($userApplications as $application) {
+            $applicationIds[] = $application->getId();
+        }
+        sort($applicationIds);
+        $cacheKey = $frontend . ':' . implode(',', $applicationIds);
+        if (array_key_exists($cacheKey, Tinebase_Server_Abstract::$_modelConfigMethods)) {
+            return Tinebase_Server_Abstract::$_modelConfigMethods[$cacheKey];
         }
 
         $definitions = array();
@@ -257,7 +265,7 @@ abstract class Tinebase_Server_Abstract implements Tinebase_Server_Interface
             }
         }
 
-        Tinebase_Server_Abstract::$_modelConfigMethods[$frontend] = $definitions;
+        Tinebase_Server_Abstract::$_modelConfigMethods[$cacheKey] = $definitions;
 
         return $definitions;
     }
