@@ -7,6 +7,10 @@
  * @copyright   Copyright (c) 2026 Metaways Infosystems GmbH (https://www.metaways.de)
  */
 
+.FormsIconCls {
+  background-image: url(../../Tinebase/js/node_modules/@tabler/icons/icons/outline/clipboard-list.svg) !important;
+}
+
 .forms-flag-required {
   color: #c00;
   font-weight: bold;
