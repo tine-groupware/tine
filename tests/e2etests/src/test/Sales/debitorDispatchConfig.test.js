@@ -16,7 +16,7 @@ const EMAIL = `e2e${suffix}@example.org`;
 const OK_BUTTON = 'Ok';
 const CANCEL_BUTTON = 'Abbrechen';
 const TYPES = {
-    custom: 'Benutzerdefinierte Konfiguration',
+    custom: 'Benutzer*innendefinierte Konfiguration',
     email: 'E-Mail',
     manual: 'Manueller Versandvorgang',
 };
