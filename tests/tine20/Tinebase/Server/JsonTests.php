@@ -475,6 +475,34 @@ class Tinebase_Server_JsonTests extends TestCase
     }
 
     /**
+     * the methods of the model configs in the service map are the ones of the current user, also when another user
+     * got the service map before in the same process (e.g. the public api of the polls runs as the anonymous user)
+     *
+     * @group ServerTests
+     */
+    public function testServiceMapOfTheCurrentUser(): void
+    {
+        $anonymous = Tinebase_User::getInstance()->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS);
+        $this->assertFalse($anonymous->hasRight('Inventory', Tinebase_Acl_Rights::RUN));
+        // a method of a model config only: Inventory_Frontend_Json has no own search method
+        $method = 'Inventory.searchInventoryItems';
+
+        $this->assertContains($method, $this->_getServiceMapMethods());
+
+        Tinebase_Core::setUser($anonymous);
+        $this->assertNotContains($method, $this->_getServiceMapMethods(), 'the anonymous user got the methods of'
+            . ' another user');
+
+        Tinebase_Core::setUser($this->_originalTestUser);
+        $this->assertContains($method, $this->_getServiceMapMethods());
+    }
+
+    protected function _getServiceMapMethods(): array
+    {
+        return array_keys(Tinebase_Server_Json::getServiceMap()->toArray()['methods']);
+    }
+
+    /**
      * @group ServerTests
      */
     public function testGetAnonServiceMap()
