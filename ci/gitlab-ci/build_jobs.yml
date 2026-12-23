@@ -5,6 +5,8 @@ docker_build_built:
   needs:
     - job: docker_build_os_base
       optional: true
+    - job: docker_build_os_base_built
+      optional: true
   script:
     - !reference [.lib, script]
     - cp $DOCKER_GIT_CONFIG ./ci/dockerimage/.gitconfig
@@ -141,18 +143,13 @@ docker_build_test:
 
 # the os-base image (PHP + OS packages, see ci/gitlab-ci/lib/scripts/docker_os_base.sh) of the test and built images:
 # built if it isn't in the registry yet or if there are updates for it, else nothing to do (~1 min)
-docker_build_os_base:
+.docker_build_os_base:
   extends: .abstract_jobs.docker
   stage: build0
   needs: []
-  # the PHP versions of docker_build_test
-  parallel: *docker_build_test_php_versions
   script:
     - !reference [.lib, script]
     - docker_build_os_base
-  rules:
-    - !reference [docker_build_test, rules]
-    - !reference [docker_build_built, rules]
   timeout: 60m
   interruptible: false
   # the apt downloads from the Ubuntu servers fail now and then (like in docker_build_test)
@@ -161,6 +158,24 @@ docker_build_os_base:
     when:
       - runner_system_failure
       - script_failure
+
+# the os-base images of all PHP versions of docker_build_test (also the one of docker_build_built)
+docker_build_os_base:
+  extends: .docker_build_os_base
+  parallel: *docker_build_test_php_versions
+  rules:
+    - !reference [docker_build_test, rules]
+
+# docker_build_built only (without docker_build_test): only the os-base image of its PHP version (PHP_VERSION)
+docker_build_os_base_built:
+  extends: .docker_build_os_base
+  rules:
+    # the rules of docker_build_test: docker_build_os_base builds the image
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /docker-build-test/
+      when: never
+    - if: $PIPELINE_TYPE =~ /build-test-images/
+      when: never
+    - !reference [docker_build_built, rules]
 
 # the dovecot image of the test jobs (ci/helperimages/dovecot, mail_service in ci/gitlab-ci/abstract_jobs.yml), pushed
 # to HELPER_IMAGE_REGISTRY with the tag of its .version. Only in a pipeline started by hand with the variable
