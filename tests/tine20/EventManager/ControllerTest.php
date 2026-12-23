@@ -28,6 +28,23 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * the test changes configs of EventManager / Forms: clear their caches at the end of the test
+     */
+    protected bool $_clearConfigCaches = false;
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+
+        // after the rollback of the test transaction: the tear down reads the configs before it, so caches cleared by
+        // a cleanup of the test (_addCleanup()) would have the changed configs again - for all following tests
+        if ($this->_clearConfigCaches) {
+            Forms_Config::getInstance()->clearCache();
+            EventManager_Config::getInstance()->clearCache();
+        }
+    }
+
+    /**
      * try to add an event
      *
      */
@@ -2012,11 +2029,7 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testUpdateAddsTheLanguagesOfTheEventsToTheListOfForms(): void
     {
-        // the configs are cached beyond the rollback of the test transaction
-        $this->_addCleanup(function () {
-            Forms_Config::getInstance()->clearCache();
-            EventManager_Config::getInstance()->clearCache();
-        });
+        $this->_clearConfigCaches = true;
         Forms_Config::getInstance()->set(Forms_Config::LANGUAGES_AVAILABLE, [
             Forms_Config::RECORDS       => [['id' => 'de', 'value' => 'German'], ['id' => 'it', 'value' => 'Italian']],
             Forms_Config::DEFAULT_STR   => 'it',
