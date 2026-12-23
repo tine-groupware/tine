@@ -208,9 +208,10 @@ class Tinebase_FileSystem implements
     }
     
     /**
-     * suspends the content indexing of new / changed files in this process until the returned RAII is destroyed, also
-     * for a file system instance created or reset meanwhile (unlike a FILESYSTEM_INDEX_CONTENT config in memory, which
-     * Tinebase_Config::clearCache() drops). The scheduler task checkIndexing indexes the files later.
+     * suspends the content indexing of new / changed files in this process until the returned RAII is released or
+     * destroyed (whatever comes first), also for a file system instance created or reset meanwhile (unlike a
+     * FILESYSTEM_INDEX_CONTENT config in memory, which Tinebase_Config::clearCache() drops). The scheduler task
+     * checkIndexing indexes the files later.
      *
      * @return Tinebase_RAII
      */
@@ -222,12 +223,18 @@ class Tinebase_FileSystem implements
             self::$_instance->_indexingActive = false;
         }
 
-        return new Tinebase_RAII(function () use ($wasSuspended): void {
+        $isSuspended = true;
+        $resume = function () use ($wasSuspended, &$isSuspended): void {
+            if (! $isSuspended) {
+                return;
+            }
+            $isSuspended = false;
             static::$_indexingSuspended = $wasSuspended;
             if (null !== self::$_instance) {
                 self::$_instance->_indexingActive = self::$_instance->_isFileIndexingActive();
             }
-        });
+        };
+        return (new Tinebase_RAII($resume))->setReleaseFunc($resume);
     }
 
     /**
