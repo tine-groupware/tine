@@ -31,10 +31,13 @@ const waitForStableGrid = () => dialog.waitForFunction((title) => {
     return Date.now() - window.e2eGridSince >= 300;
 }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE'), polling: 50}, 'pos 2');
 
-// chooses a layout (e.g. "Large") in the column menu of the positions grid (the button at the right of its header)
+// chooses a layout (e.g. 'large') in the column menu of the positions grid (the button at the right of its header)
+// NOTE: not every installation has German translations of the layouts (e.g. "Large" or "Extra groß") -> the label is
+//       translated like in the menu (GridViewMenuPlugin)
 // NOTE: a menu opened while the dialog still lays out (e.g. after a resize) is hidden again, and the button ignores
 //       clicks shortly after its menu got hidden -> wait for the layout, open the menu again if the item doesn't show
-const chooseLayout = async (label) => {
+const chooseLayout = async (name) => {
+    const label = await dialog.evaluate((name) => Ext.util.Format.capitalize(window.i18n._(name)), name);
     for (let attempt = 1; ; attempt++) {
         await waitForStableGrid();
         const button = await dialog.waitForFunction((title) => {
@@ -120,7 +123,7 @@ test('columns wider than the positions grid scroll horizontally, the header foll
     dialog = await lib.getEditDialog(TITLE, null,
         {selector: '.t-app-sales .x-grid3-cell-inner', clickCount: 2, timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
     await dialog.setViewport({width: POPUP_WIDTH, height: POPUP_HEIGHT});
-    await chooseLayout('Large');
+    await chooseLayout('large');
     // the last column is cut off by the right edge of the grid (the grid laid out for the size of the dialog)
     await dialog.waitForFunction((title) => {
         const row = [...document.querySelectorAll('.x-grid3-row')]

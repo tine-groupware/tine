@@ -243,9 +243,21 @@ const resetToAuto = async (page) => {
     }
 };
 
+/**
+ * labels of the levels in the column menu, translated like in the menu (GridViewMenuPlugin)
+ * NOTE: not every installation has German translations of the levels (e.g. "Large" or "Extra groß")
+ */
+const getLevelLabels = (page) => page.evaluate(() => {
+    const translate = (name) => Ext.util.Format.capitalize(window.i18n._(name));
+    const labels = Object.fromEntries(['small', 'medium', 'big', 'large'].map((name) => [name, translate(name)]));
+    return {...labels, oneColumn: translate('one column'), autoLarge: `${translate('auto')} (${labels.large})`};
+});
+
 // NOTE: columns are check items too -> only consider the level items
-const getCheckedLevel = async (page) => (await getShownMenuItems(page, {checkedOnly: true}))
-    .filter((label) => /^(Auto \(.+\)|Small|Medium|Big|Large)$/.test(label));
+const getCheckedLevel = async (page) => {
+    const levelLabels = Object.values(await getLevelLabels(page));
+    return (await getShownMenuItems(page, {checkedOnly: true})).filter((label) => levelLabels.includes(label));
+};
 
 let popupWindow = null;
 
@@ -280,10 +292,11 @@ describe('Delivery positions grid responsive levels', () => {
         await openMenu(popupWindow);
 
         const labels = await getShownMenuItems(popupWindow);
-        expect(labels).toEqual(expect.arrayContaining(['Auto (Large)', 'Small', 'Medium', 'Big', 'Large']));
+        const {autoLarge, small, medium, big, large, oneColumn} = await getLevelLabels(popupWindow);
+        expect(labels).toEqual(expect.arrayContaining([autoLarge, small, medium, big, large]));
         // editing is not possible in one column mode -> not offered for quickadd grids
-        expect(labels).toEqual(expect.not.arrayContaining(['One column']));
-        expect(await getCheckedLevel(popupWindow)).toEqual(expect.arrayContaining(['Auto (Large)']));
+        expect(labels).toEqual(expect.not.arrayContaining([oneColumn]));
+        expect(await getCheckedLevel(popupWindow)).toEqual([autoLarge]);
 
         await closeMenu(popupWindow);
     });
@@ -299,7 +312,7 @@ describe('Delivery positions grid responsive levels', () => {
         expectLevelColumns(await getGridState(popupWindow), 'small');
 
         await openMenu(popupWindow);
-        expect(await getCheckedLevel(popupWindow)).toEqual(['Small']);
+        expect(await getCheckedLevel(popupWindow)).toEqual([(await getLevelLabels(popupWindow)).small]);
         await closeMenu(popupWindow);
 
         await chooseLevel(popupWindow, 'medium');

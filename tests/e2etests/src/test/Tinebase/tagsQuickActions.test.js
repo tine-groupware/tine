@@ -743,9 +743,10 @@ describe('Position dialog (a record of a record field, not saved by the dialog)'
         await waitForTagLabel(positionDialog, TAG_A);
         // the history renders the changed fields of its notes with the renderers of the fields, also the tags of the
         // "created" note (page errors fail the test)
+        // NOTE: not every installation has a German translation of "created"
         await lib.clickOnElementWithLabel(positionDialog, '.x-tab-strip-text', 'Historie');
         await positionDialog.waitForFunction(() => Array.from(document.querySelectorAll('.x-grid3-row'))
-            .some((row) => row.offsetParent && /created/.test(row.textContent)), {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+            .some((row) => row.offsetParent && row.textContent.includes(window.i18n._('created'))), {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
         await lib.clickOnElementWaitPageClosed(positionDialog, '.x-btn-text', 'Ok');
     });
 
