@@ -28,7 +28,7 @@ msgstr ""
 "X-Generator: Poedit 3.9\n"
 
 msgid "Add Divisions"
-msgstr "Abteilung hinzufügen"
+msgstr "Abteilungen hinzufügen"
 
 msgid "Add new divisions"
 msgstr "Neue Abteilungen hinzufügen"
@@ -53,7 +53,7 @@ msgstr "Allen Arbeitszeiten unabhängig der Abteilungsrechte managen."
 
 #, php-format
 msgid "Clock in: %1$s"
-msgstr "Einstemplen: %1$s"
+msgstr "Einstempeln: %1$s"
 
 #, php-format
 msgid "Clock out: %1$s"
@@ -61,7 +61,7 @@ msgstr "Ausstempeln: %1$s"
 
 #, php-format
 msgid "Clock pause: %1$s"
-msgstr "Pause stemplen: %1$s"
+msgstr "Pause stempeln: %1$s"
 
 msgid "Sickness Status"
 msgstr "Krankheitsstatus"
@@ -178,7 +178,7 @@ msgid "Velocity Stream"
 msgstr "Velocity Stream"
 
 msgid "Working Stream"
-msgstr "Arbeits Stream"
+msgstr "Arbeitsstream"
 
 msgid "Daily Business"
 msgstr "Tagesgeschäft"
@@ -236,7 +236,7 @@ msgstr[0] "Arbeitszeitschema"
 msgstr[1] "Arbeitszeitschemas"
 
 msgid "HR Employee Working Time"
-msgstr "HR Mitarbeiter Arbeitszeit"
+msgstr "HR Mitarbeitende Arbeitszeit"
 
 msgid "Negative Timespace"
 msgstr "Negativer Zeitraum"
@@ -272,7 +272,7 @@ msgid "No contract could be found."
 msgstr "Es  konnte kein Vertrag gefunden werden."
 
 msgid "Please create a contract for this employee!"
-msgstr "Bitte erstellen Sie einen Vertrag für diesen Mitarbeiter!"
+msgstr "Bitte erstellen Sie einen Vertrag für diesen Mitarbeitenden!"
 
 msgid "Not allowed!"
 msgstr "Nicht erlaubt!"
@@ -532,8 +532,8 @@ msgstr "Krankenkasse"
 
 msgid "Employee"
 msgid_plural "Employees"
-msgstr[0] "Mitarbeiter"
-msgstr[1] "Mitarbeiter"
+msgstr[0] "Mitarbeitende"
+msgstr[1] "Mitarbeitende"
 
 msgid "Apply contact data to the form"
 msgstr "Wende Kontaktdaten auf dieses Formular an"
@@ -560,7 +560,7 @@ msgid "Banking Information"
 msgstr "Bankverbindung"
 
 msgid "Evaluation Dimensions"
-msgstr "Auswertungs Dimensionen"
+msgstr "Auswertungsdimensionen"
 
 msgid "Enter description"
 msgstr "Geben Sie eine Beschreibung an"
@@ -591,7 +591,7 @@ msgid "Process status"
 msgstr "Prozessstatus"
 
 msgid "Type specific status"
-msgstr "Status (Typabhängig)"
+msgstr "Status (typabhängig)"
 
 msgid "Not enough vacation days"
 msgstr "Urlaubstage reichen nicht aus"
@@ -635,8 +635,8 @@ msgstr "Abwesenheit löschen"
 
 msgid "Do you really want to delete the selected record?"
 msgid_plural "Do you really want to delete the selected records?"
-msgstr[0] "Wollen sie den ausgewählten Eintrag wirklich löschen?"
-msgstr[1] "Wollen sie die ausgewählten Einträge wirklich löschen?"
+msgstr[0] "Wollen Sie den ausgewählten Eintrag wirklich löschen?"
+msgstr[1] "Wollen Sie die ausgewählten Einträge wirklich löschen?"
 
 msgid "Confirm"
 msgstr "Bestätigung"
@@ -695,13 +695,13 @@ msgid "Turnover Recorded %"
 msgstr "Erfasster Umsatz %"
 
 msgid "Turnover Cleared"
-msgstr "Berechneter Umsatz"
+msgstr "Abgerechneter Umsatz"
 
 msgid "Turnover Cleared %"
 msgstr "Berechneter Umsatz %"
 
 msgid "Working Time Target"
-msgstr "Arbeitszeit Ziel"
+msgstr "Zielarbeitszeit"
 
 msgid "Working Time Recorded"
 msgstr "Erfasste Arbeitszeit"
@@ -839,19 +839,19 @@ msgstr "Pausenzeit"
 
 msgid "Workingtime Converter"
 msgid_plural "Workingtime Converter"
-msgstr[0] "Arbeitszeit Umwandler"
-msgstr[1] "Arbeitszeit Umwandler"
+msgstr[0] "Arbeitszeitumwandler"
+msgstr[1] "Arbeitszeitumwandler"
 
 msgid "Prefer workingtime over projecttime timesheets on a daily bases."
 msgstr "Bevorzuge Arbeitszeit vor Projektzeit Stundenzettel auf täglicher Basis."
 
 msgid "Work Time Limit"
 msgid_plural "Work Time Limits"
-msgstr[0] "Arbeitzeitlimitierung"
-msgstr[1] "Arbeitzeitlimitierungen"
+msgstr[0] "Arbeitszeitlimitierung"
+msgstr[1] "Arbeitszeitlimitierungen"
 
 msgid "Working time is evaluated from {{start_time|date(\"H:i\")}} until {{end_time|date(\"H:i\")}}."
-msgstr "Arbeitszeit wird ausgewertet von {{start_time|date(\"H:i\")}} bis {{end_time|date(\"H:i\")}}."
+msgstr "Die Arbeitszeit wird von {{start_time|date(\"H:i\")}} bis {{end_time|date(\"H:i\")}} ausgewertet."
 
 msgid "Start time"
 msgstr "Startzeit"
@@ -885,8 +885,8 @@ msgstr "Jährliches Umsatzziel"
 
 msgid "Evaluation Dimension"
 msgid_plural "Evaluation Dimensions"
-msgstr[0] "Auswertungs Dimension"
-msgstr[1] "Auswertungs Dimensionen"
+msgstr[0] "Auswertungsdimension"
+msgstr[1] "Auswertungsdimensionen"
 
 msgid "GENDER_Daily Working Time Report"
 msgstr "male"
@@ -906,10 +906,10 @@ msgid "Evaluation End Time"
 msgstr "Auswertungsendzeit"
 
 msgid "Corrected Evaluation Start Time"
-msgstr "Korrigierte Auswertungs Startzeit"
+msgstr "Korrigierte Auswertungsstartzeit"
 
 msgid "Corrected Evaluation End Time"
-msgstr "Korrigierte Auswertungs Endzeit"
+msgstr "Korrigierte Auswertungsendzeit"
 
 msgid "Target Working Time"
 msgstr "Arbeitszeit (Soll)"
@@ -930,7 +930,7 @@ msgid "Actual Working Time"
 msgstr "Arbeitszeit (Ist)"
 
 msgid "Working Time Correction Requests"
-msgstr "Arbeitszeitkorrektur Antrag"
+msgstr "Anträge auf Arbeitszeitkorrektur"
 
 msgid "Sum of Accepted Working Time Corrections"
 msgstr "Summe Akzeptierte Arbeitszeitkorrekturen"
@@ -963,19 +963,19 @@ msgid "The permission to read own basic employee data, accounts, absences and wo
 msgstr "Die Berechtigung eigener Basisdaten von Mitarbeitenden, Personalkonten, Abwesenheiten und Arbeitszeitberichte zu sehen."
 
 msgid "Read basic employee"
-msgstr "Mitarbeiterbasisdaten sehen"
+msgstr "Basisdaten von Mitarbeitenden sehen"
 
 msgid "The permission to read basic employee data for all employees in this division."
 msgstr "Die Berechtigung Basisdaten für alle Mitarbeitenden dieser Abteilung zu sehen."
 
 msgid "Read employee"
-msgstr "Mitarbeiterdaten sehen"
+msgstr "Basisdaten von Mitarbeitenden sehen"
 
 msgid "The permission to read complete employee data, accounts, contracts, and absence for all employees in this division."
 msgstr "Die Berechtigung vollständige Daten von Mitarbeitenden, Personalkonten, Verträge und Abwesenheiten für alle Mitarbeitenden dieser Abteilung zu sehen."
 
 msgid "Update employee"
-msgstr "Mitarbeiter bearbeiten"
+msgstr "Mitarbeitende bearbeiten"
 
 msgid "The permission to update complete employee data, accounts, contracts, and absence for all employees in this division."
 msgstr "Die Berechtigung vollständige Daten von Mitarbeitenden, Personalkonten, Verträge und Abwesenheiten für alle Mitarbeitende dieser Abteilung zu bearbeiten."
@@ -1077,7 +1077,7 @@ msgid "First Name"
 msgstr "Vorname"
 
 msgid "Employee name"
-msgstr "Name des Mitarbeiters"
+msgstr "Name des Mitarbeitenden"
 
 msgid "Account Holder"
 msgstr "Kontoinhaber"
@@ -1176,7 +1176,7 @@ msgid "Color"
 msgstr "Farbe"
 
 msgid "Working time calculation strategy"
-msgstr "Arbeitszeit Berechnungs-Strategie"
+msgstr "Arbeitszeit Berechnungsstrategie"
 
 msgid "GENDER_Monthly Working Time Report"
 msgstr "male"
@@ -1244,8 +1244,8 @@ msgstr "male"
 
 msgid "Modality Report"
 msgid_plural "Modality Reports"
-msgstr[0] "Modalitäts Report"
-msgstr[1] "Modalitäten Report"
+msgstr[0] "Modalitätsbericht"
+msgstr[1] "Modalitätsberichte"
 
 msgid "Overflow In"
 msgstr "Überlauf In"
@@ -1296,8 +1296,8 @@ msgstr "female"
 
 msgid "Working Time Calculation Strategy"
 msgid_plural "Working Time Calculation Strategies"
-msgstr[0] "Arbeitszeit Berechnungs-Stratigie"
-msgstr[1] "Arbeitszeit Berechnungs-Stratigien"
+msgstr[0] "Arbeitszeit Berechnungsstrategie"
+msgstr[1] "Arbeitszeit Berechnungsstrategien"
 
 msgid "Fill up to daily target time"
 msgstr "Zum Tagesziel auffüllen"
@@ -1345,13 +1345,13 @@ msgid "Currently employed employees"
 msgstr "Zur Zeit angestellt"
 
 msgid "Employees which are currently employed"
-msgstr "Momentan angestellte Mitarbeiter"
+msgstr "Momentan angestellte Mitarbeitende"
 
 msgid "All employees"
 msgstr "Alle Angestellten"
 
 msgid "All available employees"
-msgstr "Alle verfügbaren Mitarbeiter"
+msgstr "Alle verfügbare Mitarbeitende"
 
 msgid "All accounts"
 msgstr "Alle Konten"
@@ -1444,7 +1444,7 @@ msgid "Special Payment"
 msgstr "Sonderzahlung"
 
 msgid "[C] Sickness of Child"
-msgstr "[I] Kind Krank"
+msgstr "[I] Kind krank"
 
 msgid "[H] Short Business trip"
 msgstr "[Z] Kurze Dienstreise"
