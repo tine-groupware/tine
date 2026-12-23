@@ -537,6 +537,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
     this.tempFileIds = this.tempFileIds || new Set()
     // no Ext.form.CompositeField in this ExtJS build: a labelled container (not a field of the form)
     const nameField = new Ext.form.DisplayField({
+      // a name longer than the space next to the button ends with "..." (the whole name as tooltip)
+      style: 'min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;',
       listeners: {
         render: (cmp) => cmp.el.on('click', (e) => {
           e.preventDefault()
@@ -548,7 +550,10 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       const nodeId = field.fileValue?.node_id
       const name = Ext.util.Format.htmlEncode(field.fileValue?.file_name ||
         (nodeId ? translate('(file)') : translate('No file yet')))
-      nameField.setValue(nodeId && !this.tempFileIds.has(nodeId) ? '<a href="#">' + name + '</a>' : name)
+      const title = ' title="' + name + '"'
+      nameField.setValue(nodeId && !this.tempFileIds.has(nodeId)
+        ? '<a href="#"' + title + '>' + name + '</a>'
+        : '<span' + title + '>' + name + '</span>')
     }
     const uploadButton = new Tine.widgets.form.FileUploadButton({
       text: translate('Upload file'),
@@ -557,6 +562,8 @@ const ItemPanel = Ext.extend(Ext.Panel, {
       iconAlign: 'left',
       // the name of the file is shown in the name field
       showFileName: false,
+      // never narrower than its text (the name gets the rest of the space)
+      style: 'flex-shrink: 0;',
       allowedTypes: getAllowedFileTypes(),
       handler: (upload, fileRecord) => {
         const tempFile = fileRecord.get('tempFile')
@@ -566,11 +573,12 @@ const ItemPanel = Ext.extend(Ext.Panel, {
         this.onFieldChange()
       }
     })
+    // css flex, not an hbox layout: the button follows the name also when the name changes (upload) or the dialog is
+    // resized - an hbox layout keeps the positions of its last layout
     const field = new Ext.Container({
       fieldLabel: label,
-      layout: 'hbox',
-      height: 26,
-      items: [nameField, { xtype: 'spacer', width: 10 }, uploadButton]
+      style: 'display: flex; align-items: center; gap: 10px;',
+      items: [nameField, uploadButton]
     })
     field.isFileField = true
     field.uploadButton = uploadButton
