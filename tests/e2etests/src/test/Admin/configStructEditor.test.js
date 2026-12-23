@@ -100,6 +100,36 @@ const getLayerInput = (label) => popup.waitForFunction((layer, label) => {
 // the item of the visible combo list (the lists are rendered to the body)
 const clickListItem = (text) => lib.clickOnElementWithLabel(popup, '.x-combo-list .x-combo-list-item', text);
 
+// the editor of a cell of the overrides completes its edit when it loses the focus. Without this, the click on "Ok"
+// does that: the mousedown completes the edit and renders the row again within the same click - in two CI runs the
+// layer stayed open then, with all values set, and nothing was saved. So: a click on the label of the overrides (in
+// the layer, it doesn't close it) blurs the editor, then wait until the row shows the value and no editor is open
+const completeOverrideEdit = async () => {
+    await lib.clickOnElementWithLabel(popup, `${LAYER} label`, 'Zeilenumbrüche pro Anwendung, Modell oder Feld:');
+    await popup.waitForFunction((layer, model) => {
+        const isShown = (el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden';
+        const row = [...document.querySelectorAll(`${layer} .x-grid3-row`)]
+            .find((r) => isShown(r) && r.textContent.includes(`(${model})`));
+        return row?.querySelector('.x-grid3-col-value')?.textContent.trim() === 'Ja'
+            && ![...document.querySelectorAll(`${layer} .x-grid-editor`)].some(isShown);
+    }, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, LAYER, MODEL);
+};
+
+// "Ok" of the layer: closes it and saves the config. If the layer is still open after a click (a lost click, see
+// completeOverrideEdit()), click again - "Ok" only exists while the layer is open, so it can't save twice
+const clickOkOfLayer = async () => {
+    const isLayerOpen = () => popup.evaluate((layer) => [...document.querySelectorAll(layer)]
+        .some((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'), LAYER);
+    const deadline = Date.now() + lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE');
+    while (await isLayerOpen() && Date.now() < deadline) {
+        await lib.clickOnElementWithLabel(popup, `${LAYER} .x-btn-text`, 'Ok');
+        await popup.waitForFunction((layer) => ![...document.querySelectorAll(layer)]
+            .some((el) => el.getBoundingClientRect().width > 0 && getComputedStyle(el).visibility !== 'hidden'),
+        {timeout: 3000}, LAYER).catch(() => null);
+    }
+    expect(await isLayerOpen()).toBe(false);
+};
+
 beforeAll(async () => {
     await lib.getBrowser('Admin', 'Anwendungen');
     await resetMarkdown();
@@ -151,9 +181,10 @@ test('a struct with a map: the line breaks of markdown and an override of a mode
     {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}, LAYER);
     await valueInput.asElement().click();
     await clickListItem('Ja');
+    await completeOverrideEdit();
 
     const waitForConfigGridLoads = await watchConfigGridLoads();
-    await lib.clickOnElementWithLabel(popup, `${LAYER} .x-btn-text`, 'Ok');
+    await clickOkOfLayer();
     // a changed config asks to restart the application - not needed here
     await lib.answerMessageBox(popup, 'no', {title: 'Bestätigen'});
     await popup.waitForFunction((model) => [...document.querySelectorAll('.x-grid3-col-value')]
