@@ -33,7 +33,7 @@ msgid "admin"
 msgstr "Admin"
 
 msgid "admin right description"
-msgstr "Das Admin-Recht erlaubt dem User, alles zu tun ..."
+msgstr "Das Admin-Recht erlaubt dem Benutzer oder der Benutzerin, alles zu tun..."
 
 msgid "run"
 msgstr "Ausführen"
@@ -75,7 +75,7 @@ msgid "Manage bank accounts"
 msgstr "Bankkonten verwalten"
 
 msgid "The right to manage bank accounts."
-msgstr "Das recht Bankkonten zu verwalten"
+msgstr "Das Recht Bankkonten zu verwalten"
 
 msgid "Manage own profile"
 msgstr "Eigenes Profil bearbeiten"
@@ -87,7 +87,7 @@ msgid "Manage numberables"
 msgstr "Nummernkreise verwalten"
 
 msgid "The right to manage numberables."
-msgstr "Das Recht Nummernkreise zu verwalten"
+msgstr "Das Recht, Nummernkreise zu verwalten"
 
 msgid "Manage own client state"
 msgstr "Eigenen Client-Status ändern/setzen"
@@ -111,13 +111,13 @@ msgid "Show License Info"
 msgstr "Zeige Lizenz Informationen"
 
 msgid "The right to be able to see license information (expiry, ...)."
-msgstr "Das Recht Lizenzinformationen zu sehen (Ablauf, …)."
+msgstr "Das Recht, Lizenzinformationen zu sehen (Ablauf, …)."
 
 msgid "Replication"
 msgstr "Replikation"
 
 msgid "The right to access the replication data of all applications."
-msgstr "Das Recht auf die Replikations Daten aller Anwendungen zuzugreifen"
+msgstr "Das Recht, auf die Replikationsdaten aller Anwendungen zuzugreifen"
 
 msgid "unknown"
 msgstr "unbekannt"
@@ -129,18 +129,18 @@ msgid "{{ code }} is your {{ app.branding.title }} security code."
 msgstr "Ihr {{ app.branding.title }} Sicherheitscode ist {{ code }}."
 
 msgid "MFA send out failed, please try again or check with your system administrator"
-msgstr "MFA versenden fehlgeschlagen. Bitte versuchen sie es später noch einmal oder fragen sie ihren Administrator"
+msgstr "MFA versenden fehlgeschlagen. Bitte versuchen Sie es später noch einmal oder fragen Sie Ihren Administrator oder Ihre Administratorin"
 
 msgid "MFA validation failed, please try again or check with your system administrator"
-msgstr "MFA-Validierung fehlgeschlagen, bitte versuchen Sie es erneut oder wenden Sie sich an Ihren Systemadministrator"
+msgstr "MFA-Validierung fehlgeschlagen, bitte versuchen Sie es erneut oder wenden Sie sich an Ihren Systemadministrator oder Ihre Systemadministratorin"
 
 msgid "GENDER_Key Field Record"
 msgstr "male"
 
 msgid "Key Field Record"
 msgid_plural "Key Field Records"
-msgstr[0] "Schlüsselfeld Datensatz"
-msgstr[1] "Schlüsselfeld Datensätze"
+msgstr[0] "Schlüsselfelddatensatz"
+msgstr[1] "Schlüsselfelddatensätze"
 
 msgid "Value"
 msgstr "Wert"
@@ -161,10 +161,10 @@ msgid "Accesslog rotation in days"
 msgstr "Zugriffslog-Rotation in Tagen"
 
 msgid "Account Deletion Event"
-msgstr "Account Löschungs Event"
+msgstr "Account Löschungsereignis"
 
 msgid "Configure what should happen to data of deleted users"
-msgstr "Konfiguriere was mit den Daten gelöschter Benutzer geschehen soll"
+msgstr "Konfiguriere was mit den Daten gelöschter Benutzer*innen geschehen soll"
 
 msgid "Delete personal containers"
 msgstr "Lösche persönliche Ordner"
@@ -191,7 +191,7 @@ msgid "Area Locks"
 msgstr "Bereichs Sperren"
 
 msgid "Configured Area Locks"
-msgstr "Konfigurierte Bereichs Sperren"
+msgstr "Konfigurierte Bereichssperren"
 
 msgid "Database Configuration"
 msgstr "Datenbankkonfiguration"
@@ -218,7 +218,7 @@ msgid "Available Languages"
 msgstr "Verfügbare Sprachen"
 
 msgid "Whitelist available languages that can be chosen in the GUI"
-msgstr "Liste der auszahlbaren Übersetzungen"
+msgstr "Liste der auswählbaren Übersetzungen"
 
 msgid "Encourage MFA at login"
 msgstr "Beim Login zur MFA ermutigen"
@@ -239,13 +239,13 @@ msgid "Default application"
 msgstr "Standard Anwendung"
 
 msgid "Default application for this installation."
-msgstr "Standard Anwendung dieser Installation"
+msgstr "Standardanwendung für diese Installation."
 
 msgid "Default Locale"
-msgstr "Standard Sprache"
+msgstr "Standardsprache"
 
 msgid "Default locale for this installation."
-msgstr "Standard Sprache der Installation."
+msgstr "Standardsprache für diese Installation."
 
 msgid "Internet proxy config"
 msgstr "Internet Proxy Konfiguration"
@@ -260,7 +260,7 @@ msgid "System SMTP"
 msgstr "System-SMTP"
 
 msgid "System SMTP server configuration."
-msgstr "System-SMTP Email-Sende-Serverkonfiguration."
+msgstr "System-SMTP E-Mail-Sende-Serverkonfiguration."
 
 msgid "System SIEVE"
 msgstr "System-SIEVE"
@@ -281,7 +281,7 @@ msgid "Authentication Backend"
 msgstr "Authentifizierungs-Backend"
 
 msgid "Backend adapter for user authentication."
-msgstr "Backend zur Benutzer-Authentifizierung"
+msgstr "Backend zur Benutzer*innen-Authentifizierung"
 
 msgid "Authentication Configuration"
 msgstr "Konfiguration der Authentifizierung"
@@ -299,55 +299,55 @@ msgid "Skip maximum license user check in setup"
 msgstr "Prüfung der maximalen Benutzer*innenanzahl im Setup überspringen"
 
 msgid "User Backend"
-msgstr "Benutzer-Backend"
+msgstr "Benutzer*innen-Backend"
 
 msgid "Backend adapter for user data."
-msgstr "Backend für Benutzerdaten"
+msgstr "Backend für Benutzer*innendaten"
 
 msgid "Replication master configuration"
-msgstr "Replikation Master Konfiguration"
+msgstr "Replikation-Master-Konfiguration"
 
 msgid "Replication master configuration."
-msgstr "Replikation Master Konfiguration."
+msgstr "Replikation-Master-Konfiguration."
 
 msgid "Report WebDAV issues"
 msgstr ""
 
 msgid "Replication slave configuration"
-msgstr "Replikation Slave Konfiguration"
+msgstr "Replikation-Slave-Konfiguration"
 
 msgid "Replication slave configuration."
-msgstr "Replikation Slave Konfiguration."
+msgstr "Replikation-Slave-Konfiguration."
 
 msgid "Full text configuration"
-msgstr "Volltext Konfiguration"
+msgstr "Volltextkonfiguration"
 
 msgid "Full text configuration."
-msgstr "Volltext Konfiguration."
+msgstr "Volltextkonfiguration."
 
 msgid "Action queue configuration"
-msgstr "Action Queue Konfiguration"
+msgstr "Action-Queue-Konfiguration"
 
 msgid "Action queue configuration."
-msgstr "Action Queue Konfiguration."
+msgstr "Action-Queue-Konfiguration."
 
 msgid "User Configuration"
-msgstr "Benutzerkonfiguration"
+msgstr "Benutzer*innenkonfiguration"
 
 msgid "User backend configuration."
-msgstr "Benutzer-Backend Konfiguration"
+msgstr "Benutzer*innen-Backend Konfiguration"
 
 msgid "Sync contact data from sync backend"
 msgstr "Kontaktdaten vom synchronisierten Backend synchronisieren"
 
 msgid "Sync user contact data from sync backend"
-msgstr "Benutzer Kontaktdaten vom synchronisierten Backend synchronisieren"
+msgstr "Benutzer*innenkontaktdaten vom synchronisierten Backend synchronisieren"
 
 msgid "Sync contact photo from sync backend"
-msgstr "Kontaktphoto vom Sync-Backend Synchronisieren"
+msgstr "Kontaktfoto vom Sync-Backend synchronisieren"
 
 msgid "Sync user contact photo from sync backend"
-msgstr "Das Benutzer Kontaktphoto vom Sync-Backend Synchronisieren"
+msgstr "Das Benutzer*innenkontaktfoto vom Sync-Backend synchronisieren"
 
 msgid "Sync deleted users from sync backend"
 msgstr "Im Sync-Backend gelöschte Nutzer entfernen"
@@ -371,7 +371,7 @@ msgid "Show Advanced Search"
 msgstr "Zeige erweiterte Suche"
 
 msgid "Show toggle button to switch on or off the advanced search for the quickfilter"
-msgstr "Knopf zum ein- und ausschalten der erweiterten Suche in den Schnellfilter anzeigen"
+msgstr "Schaltfläche zum Ein- und Ausschalten der erweiterten Suche im Schnellfilter anzeigen"
 
 msgid "Remember Popup Size"
 msgstr "Fenstergröße von neuen Fenstern (Popups) merken"
@@ -386,7 +386,7 @@ msgid "Create FullText Indices"
 msgstr "Volltext Indizes anlegen"
 
 msgid "Autodiscover"
-msgstr "Autoermittlung"
+msgstr "Automatische Erkennung"
 
 msgid "Autodiscover email config"
 msgstr "Automatische Erkennung E-Mail Konfiguration"
@@ -397,7 +397,7 @@ msgstr[0] "Amtlicher Regionalschlüssel"
 msgstr[1] "Amtliche Regionalschlüssel"
 
 msgid "Show the Municipality Key in the Coredata"
-msgstr "Zeigt den Amtlicher Regionalschlüssel in den Stammdaten an"
+msgstr "Zeigt den amtlichen Regionalschlüssel in den Stammdaten an"
 
 msgid "Activate Sites"
 msgstr "Standorte aktivieren"
@@ -406,10 +406,10 @@ msgid "Sites are Addressbook contacts matching the siteFilter config."
 msgstr "Sites sind Adressbuchkontakte, die der siteFilter-Konfiguration entsprechen."
 
 msgid "Default Admin Role Name"
-msgstr "Standard Name der Admin Rolle"
+msgstr "Standardname der Admin-Rolle"
 
 msgid "Default User Role Name"
-msgstr "Standard Name für Nutzer Rolle"
+msgstr "Standardname für Nutzer-Rolle"
 
 msgid "Default Currency"
 msgstr "Standardwährung"
@@ -430,7 +430,7 @@ msgid "Cronuser ID"
 msgstr "Cronuser-ID"
 
 msgid "User ID of the cron user."
-msgstr "ID des Cronjob-Benutzers"
+msgstr "ID der Cronjob-Benutzer*innen"
 
 msgid "Import/Export Default Container"
 msgstr "Standard-Container für Import/Export"
@@ -463,7 +463,7 @@ msgid "Status Info"
 msgstr "Status Informationen"
 
 msgid "If this is enabled, Tine 2.0 provides status information on https://tine20.domain/Tinebase/_status"
-msgstr "Wenn dies eingeschaltet ist, werden Status Informationen unter der URL  https://tine20.domain/Tinebase/_status dargestellt"
+msgstr "Wenn dies eingeschaltet ist, werden Statusinformationen unter der URL  https://tine20.domain/Tinebase/_status dargestellt"
 
 msgid "Allowed Origins"
 msgstr "Erlaubte Quellen"
@@ -499,7 +499,7 @@ msgid "Map Service URL"
 msgstr "URL des Kartenservices"
 
 msgid "Disable LDAP TLS Certificate Check"
-msgstr "Deaktiviere LDAP TLS Zertifikatüberprüfung"
+msgstr "Deaktiviere LDAP TLS Zertifikatsüberprüfung"
 
 msgid "LDAP TLS Certificate should not be checked"
 msgstr "LDAP TLS Zertifikat konnte nicht überprüft werden"
@@ -508,7 +508,7 @@ msgid "Contact fields overwritten by LDAP"
 msgstr "Adressfelder die vom LDAP überschrieben werden"
 
 msgid "These fields are overwritten during LDAP sync if empty"
-msgstr "Diese Felder werden durch die LDAP Synchronisation überschrieben wenn sie leer sind"
+msgstr "Diese Felder werden durch die LDAP Synchronisation überschrieben, wenn sie leer sind"
 
 msgid "Sales Tax Default"
 msgstr "Standard-Mehrwertsteuer"
@@ -523,7 +523,7 @@ msgid "URI of the sentry service in the following format: https://<key>:<secret>
 msgstr "URI eines sentry services im folgenden Format: https://<key>:<secret>@mysentry.domain/<project>"
 
 msgid "Sentry Loglevel Bitmask"
-msgstr "Sentra Loglevel Bitmaske"
+msgstr "Sentry Loglevel Bitmaske"
 
 msgid "Sentry Environment"
 msgstr "Sentry Umgebung"
@@ -544,7 +544,7 @@ msgid "Configure PHP hook class for custom event handling"
 msgstr "PHP-Hook-Klasse für benutzer*innendefinierte Ereignisverarbeitung konfigurieren"
 
 msgid "Configure hook class for user sync"
-msgstr "Konfiguriere Hook-Klasse für die Synchronisation durch den Benutzer"
+msgstr "Konfiguriere Hook-Klasse für die Synchronisation durch den Benutzer oder die Benutzerin"
 
 msgid "Allows changing data after fetching user from sync backend"
 msgstr "Änderung der Daten erlauben, nachdem ein Benutzer oder eine Benutzerin von einem synchronisierten Backend geladen wurde"
@@ -559,7 +559,7 @@ msgid "IP Session Validator"
 msgstr "IP-Sitzungsüberwachung"
 
 msgid "Destroy session if the users IP changes."
-msgstr "Sitzung abbrechen, wenn der Benutzer seine IP ändert."
+msgstr "Sitzung abbrechen, wenn die IP-Adresse des Benutzers oder der Benutzerin geändert wird."
 
 msgid "UA Session Validator"
 msgstr "UA-Sitzungsüberwachung"
@@ -571,13 +571,13 @@ msgid "Files Directory"
 msgstr "Verzeichnis für Dateien"
 
 msgid "Directory with web server write access for user files."
-msgstr "Verzeichnis für Benutzerdateien, zu dem der Webserver Schreibzugriff hat."
+msgstr "Verzeichnis für Benutzer*innendateien, zu dem der Webserver Schreibzugriff hat."
 
 msgid "Reuse username from last login"
 msgstr "Den zuletzt benutzten Benutzer*innennamen verwenden"
 
 msgid "User may change password"
-msgstr "Benutzer kann Passwort ändern"
+msgstr "Benutzer*in kann Passwort ändern"
 
 msgid "Browser password manager can be used"
 msgstr "Passwortmanager des Browsers kann verwendet werden"
@@ -595,10 +595,10 @@ msgid "Update NTLM V2 password has on login"
 msgstr "NTLM V2 Passwort Hash beim Login aktualisieren"
 
 msgid "NTLM V2 password hash encryption key"
-msgstr "NTML V2 Passwort Hash Schlüssel"
+msgstr "NTLM V2 Passwort Hash Schlüssel"
 
 msgid "Encryption key used to encrypt and decrypt the NTLM V2 password hash when stored in the database."
-msgstr "Schlüssel der zum Verschlüsseln und Entschlüsseln des NTLM V2 Passwort Hash in der Datenbank verwendet wird."
+msgstr "Schlüssel, der zum Verschlüsseln und Entschlüsseln des NTLM V2 Passwort Hash in der Datenbank verwendet wird."
 
 msgid "User password policy"
 msgstr "Nutzer Passwort Richtlinie"
@@ -619,7 +619,7 @@ msgid "Only ASCII"
 msgstr "Nur ASCII-Zeichen"
 
 msgid "Only ASCII characters are allowed in passwords."
-msgstr "Nur ASCII-Zeichen sind in Psaswörtern erlaubt."
+msgstr "Nur ASCII-Zeichen sind in Passwörtern erlaubt."
 
 msgid "Minimum length"
 msgstr "Minimale Länge"
@@ -652,16 +652,16 @@ msgid "Minimum numbers in password"
 msgstr "Minimale Anzahl Zahlen im Passwort"
 
 msgid "Forbid part of username"
-msgstr "Verbiete einen Teil des Benutzernamens"
+msgstr "Verbiete einen Teil des Benutzer*innennamens"
 
 msgid "Forbid part of username in password"
-msgstr "Verbiete einen Teil des Benutzernamens im Passwort"
+msgstr "Verbiete einen Teil des Benutzer*innennamens im Passwort"
 
 msgid "Change Password After ... Days"
-msgstr "Passwort nach … Tagen ändern"
+msgstr "Passwort nach ... Tagen ändern"
 
 msgid "Users need to change their passwords after defined number of days"
-msgstr "Nutzer müssen ihr Passwort nach der definierten Anzahl von Tagen ändern"
+msgstr "Benutzer*innen müssen Ihr Passwort nach der definierten Anzahl von Tagen ändern"
 
 msgid "Download password policy"
 msgstr "Download Passwort Richtlinie"
@@ -715,10 +715,10 @@ msgid "Allows configuration of which user is allowed to switch to another user's
 msgstr "Erlaubt es zu konfigurieren, welchem Benutzer oder welcher Benutzerin es erlaubt ist sich in einem anderen Konto anzumelden"
 
 msgid "Max username length"
-msgstr "Maximale Benutzernamen Länge"
+msgstr "Maximale Benutzer*innennamen Länge"
 
 msgid "User PIN"
-msgstr "Benutzer PIN"
+msgstr "Benutzer*in PIN"
 
 msgid "Users can have a PIN"
 msgstr "Nutzer können einen PIN haben"
@@ -748,7 +748,7 @@ msgid "Version check enabled"
 msgstr "Versions-Kontrolle eingeschaltet"
 
 msgid "Custom Javascript includes for Fat-Client"
-msgstr "Installationsspezifisches Javascript Einbindung im FAT-Client"
+msgstr "Installationsspezifische JavaScript Einbindung für den FAT-Client"
 
 msgid "An array of JavaScript files to include for the Fat Client. These files might be stored outside the web server’s document root."
 msgstr "Ein Array aus JavaScript-Dateien zum einbinden im FAT-Client. Diese Dateien können außerhalb des Wurzelverzeichnisses des Webservers gespeichert werden."
@@ -760,13 +760,13 @@ msgid "Custom title for branding."
 msgstr "Angepasster Titel fürs Branding."
 
 msgid "custom logo path"
-msgstr "Benutzerdefinierter Logo-Pfad"
+msgstr "Benutzer*innendefinierter Logo-Pfad"
 
 msgid "Path to custom logo."
-msgstr "Pfad zu einem benutzerdefinierten Logo."
+msgstr "Pfad zu einem benutzer*innendefinierten Logo."
 
 msgid "custom description"
-msgstr "Eingene Beschreibung"
+msgstr "Eigene Beschreibung"
 
 msgid "Custom description for branding."
 msgstr "Angepasste Beschreibung fürs Branding"
@@ -865,7 +865,7 @@ msgid "Filesystem default grants"
 msgstr "Standard-Berechtigungen für das Dateisystem"
 
 msgid "Filesystem number of revisions"
-msgstr "Dateisystem Anzahl der Revisionen"
+msgstr "Anzahl der Revisionen im Dateisystem"
 
 msgid "Number of filesystem revisions kept before automatic deletion."
 msgstr "Anzahl der Revisionen im Dateisystem, die behalten werden, bevor sie automatisch gelöscht werden."
@@ -967,7 +967,7 @@ msgid "Max amount per filter"
 msgstr "Maximalanzahl pro Filter"
 
 msgid "Quota settings"
-msgstr "Quota Einstellungen"
+msgstr "Kontingent Einstellungen"
 
 msgid "Show UI"
 msgstr "Zeige Oberfläche"
@@ -979,13 +979,13 @@ msgid "Include revisions"
 msgstr "Revisionen einbeziehen"
 
 msgid "Should all revisions be used to calculate total usage?"
-msgstr "Sollen alle Revisionen verwendet werden um den gesammten Verbrauch zu berechnen?"
+msgstr "Sollen alle Revisionen verwendet werden, um den gesamten Verbrauch zu berechnen?"
 
 msgid "Total quota in MB"
-msgstr "Gesamte Quota in MB"
+msgstr "Gesamtes Kontingent in MB"
 
 msgid "Total quota in MB (0 for unlimited)"
-msgstr "Gesamte Quota in MB (0 für unlimitiert)"
+msgstr "Gesamte Kontingent in MB (0 für unlimitiert)"
 
 msgid "Filesystem total quota in MB"
 msgstr "Gesamtes Dateisystem-Kontingent in MB"
@@ -994,22 +994,22 @@ msgid "Filesystem total quota in MB (0 for unlimited)"
 msgstr "Gesamtes Dateisystem-Kontingent in MB (0 = unbegrenzt)"
 
 msgid "Total quota by user in MB"
-msgstr "Gesamte Quota nach Benutzer in MB"
+msgstr "Gesamte Quota nach Benutzer*in in MB"
 
 msgid "Total quota by user in MB (0 for unlimited)"
-msgstr "Gesamte Quota nach Benutzer in MB (0 für unlimitiert)"
+msgstr "Gesamte Quota nach Benutzer*in in MB (0 für unlimitiert)"
 
 msgid "Soft quota in %"
-msgstr "Soft-Quota in %"
+msgstr "Soft-Kontingent in %"
 
 msgid "Soft quota in % (0-100, 0 means off)"
-msgstr "Soft-Quota in % (0-100, 0 heißt deaktiviert)"
+msgstr "Soft-Kontingent in % (0-100, 0 heißt deaktiviert)"
 
 msgid "Soft quota notification role"
-msgstr "Soft-Quota Benachrichtigung Rolle"
+msgstr "Soft-Kontingent Benachrichtigung Rolle"
 
 msgid "Name of the role to notify if soft quota is exceeded"
-msgstr "Namen der Rolle die benachrichtigt werden soll wenn die Soft-Quote überschritten ist"
+msgstr "Name der Rolle die benachrichtigt werden soll wenn die Soft-Kontingent überschritten ist"
 
 msgid "Skip Imap Quota Notification"
 msgstr "IMAP Kontingents-Benachrichtigungen unterdrücken"
@@ -1101,7 +1101,7 @@ msgid "Template for SMS New Password with parameters: app, user, contact, passwo
 msgstr "Vorlage für SMS New Password mit den Parametern: app, user, contact, password"
 
 msgid "User type"
-msgstr "Nutzer*innen Typ"
+msgstr "Benutzer*innentyp"
 
 msgid "System User"
 msgstr "Systembenutzer*in"
@@ -1140,32 +1140,32 @@ msgstr "Persönlicher Ordner"
 
 #, python-format, php-format
 msgid "%s's personal container"
-msgstr "%s's persönlicher Ordner"
+msgstr "persönlicher Ordner von %s"
 
 msgid "You are not allowed to delete your default container!"
-msgstr "Sie dürfen Ihren Standard Container nicht löschen!"
+msgstr "Sie dürfen Ihren Standardordner nicht löschen!"
 
 msgid "You are not allowed to remove all (admin) grants for this container."
-msgstr "Sie sind nicht berechtigt alle (Administrativen) Berechtigungen für diesen Ordner zu entfernen."
+msgstr "Sie sind nicht berechtigt, alle (administrativen) Berechtigungen für diesen Ordner zu entfernen."
 
 msgid "Personal containers can have only one owner!"
-msgstr "Persönliche Ordner können lediglich einen Eigentümer haben!"
+msgstr "Persönliche Ordner können nur einen Eigentümer haben!"
 
 msgid "You are not allowed to delete this container. Please define another container as the default Addressbook for internal contacts!"
 msgstr "Es ist nicht erlaubt diesen Ordner zu löschen. Bitte definieren Sie zuvor einen anderen Ordner für interne Kontakte!"
 
 msgid "A container with this name already exists."
-msgstr "Ein Container mit diesem Namen existiert bereits."
+msgstr "Ein Ordner mit diesem Namen existiert bereits."
 
 msgid "renaming is currently only possible if no models are assigned"
-msgstr "Umbenennen ist derzeit nur möglich, wenn keine Models zugewiesen sind"
+msgstr "Umbenennen ist derzeit nur möglich, wenn keine Modelle zugewiesen sind"
 
 #, python-format, php-format
 msgid "%s's personal files"
 msgstr "Persönliche Dateien von %s"
 
 msgid "Maximum number of users reached."
-msgstr "Maximale Anzahl von Benutzern erreicht."
+msgstr "Maximale Anzahl von Benutzer*innen erreicht."
 
 msgid "The new password must be different from the old one."
 msgstr "Das neue Passwort muss sich vom alten unterscheiden."
@@ -1198,7 +1198,7 @@ msgstr "Löschen"
 
 #, python-brace-format
 msgid "Email address {0} not in allowed domains [{1}] or invalid"
-msgstr "Die E-Mail-Adresse {0} ist nicht innerhalb der erlaubten Domains [{1}] oder ungütig"
+msgstr "Die E-Mail-Adresse {0} ist nicht innerhalb der erlaubten Domains [{1}] oder ungültig"
 
 msgid "Invalid E-Mail : "
 msgstr "Ungültige E-Mail"
@@ -1210,7 +1210,7 @@ msgid "Email account already exists"
 msgstr "Das E-Mail-Konto existiert bereits"
 
 msgid "Destination source already exists:"
-msgstr "Die E-Mail-Destination existiert bereits"
+msgstr "Die E-Mail-Destination existiert bereits:"
 
 msgid "Email account or alias/forward already exists"
 msgstr "Das E-Mail-Konto oder ein Alias bzw. eine Weiterleitung existiert bereits"
@@ -1228,7 +1228,7 @@ msgid "Invalid Relations"
 msgstr "Ungültige Verknüpfung"
 
 msgid "You tried to create a relation which is forbidden by the constraints config of one of the models."
-msgstr "Sie haben versucht eine Relation zu erstellen, die durch eine, für dieses model konfigurierte, Beschränkung, verboten ist."
+msgstr "Sie haben versucht, eine Relation zu erstellen, die durch eine für diesen Datentyp konfigurierte Beschränkung verboten ist."
 
 msgid "Wrong month format!"
 msgstr "Falsches Format des Monats!"
@@ -1244,7 +1244,7 @@ msgid "Exception ({0})"
 msgstr "Ausnahmefehler ({0})"
 
 msgid "Quota is exceeded"
-msgstr "Quota ist überschritten"
+msgstr "Kontingent ist überschritten"
 
 msgid "System Container"
 msgstr "System Ordner"
@@ -1265,7 +1265,7 @@ msgid "Excel current columns"
 msgstr "Excel angezeigte Spalten"
 
 msgid "Excel all data"
-msgstr "Excel Alle Daten"
+msgstr "Excel alle Daten"
 
 msgid "Tags"
 msgstr "Tags"
@@ -1318,13 +1318,13 @@ msgid "filemanager soft quota notification"
 msgstr "Dateimanager Fließ-Kontingent Benachrichtigungen"
 
 msgid "Number of distinct users"
-msgstr "Anzahl der einzelnen Benutzer"
+msgstr "Anzahl der einzelnen Benutzer*innen"
 
 msgid "Number of users"
-msgstr "Anzahl der Benutzer"
+msgstr "Anzahl der Benutzer*innen"
 
 msgid "  User Accounts:\n"
-msgstr "  Benutzerkonten:\n"
+msgstr "  Benutzer*innenkonten:\n"
 
 msgid "Feature is not available. Please ask admin to enable public page config"
 msgstr "Die Funktion ist nicht verfügbar. Bitte kontaktieren Sie Ihren Administrator, die Konfiguration der öffentlichen Seite zu aktivieren."
@@ -1336,7 +1336,7 @@ msgid "MFA send out triggered"
 msgstr "MFA versandt angestoßen"
 
 msgid "Anyone"
-msgstr "Jeder"
+msgstr "Jede*r"
 
 msgid "CloudAccount is not a CalDAV account"
 msgstr ""
@@ -1384,13 +1384,13 @@ msgid "with the help of our"
 msgstr "mit der Hilfe von unseren"
 
 msgid "Contributors"
-msgstr " Mitwirkende"
+msgstr "Mitwirkende"
 
 msgid "Subscription"
-msgstr "Subskription"
+msgstr "Abonnement"
 
 msgid "Filesystem Mounts"
-msgstr "Dateisystem Mount"
+msgstr "Dateisystem-Mounts"
 
 msgid "Profile Information"
 msgstr "Profilinformation"
@@ -1432,7 +1432,7 @@ msgid "Missing Applications"
 msgstr "Fehlende Anwendungen"
 
 msgid "There are no applications enabled for you. Please contact your administrator."
-msgstr "Es sind keine Anwendungen aktiviert. Bitte wenden Sie sich an Ihren Administrator."
+msgstr "Es sind keine Anwendungen aktiviert. Bitte wenden Sie sich an Ihren Administratorin."
 
 msgid "Search for Application..."
 msgstr "Nach Anwendung suchen..."
@@ -1453,7 +1453,7 @@ msgid "MFA device missing"
 msgstr "Fehlendes MFA Gerät"
 
 msgid "No matching MFA device for this area found. Configure a matching device please."
-msgstr "Für diesen Bereich wurde kein passendes MFA Gerät gefunden. Bitte konfiguieren sie ein passendes MFA Gerät."
+msgstr "Für diesen Bereich wurde kein passendes MFA Gerät gefunden. Bitte konfigurieren Sie ein passendes MFA Gerät."
 
 msgid "Try again?"
 msgstr "Nochmal versuchen?"
@@ -1480,7 +1480,7 @@ msgid "Whole day"
 msgstr "Der ganze Tag"
 
 msgid "Add new Element..."
-msgstr "Neues Element zufügen…"
+msgstr "Neues Element hinzufügen..."
 
 msgid "Test Connection"
 msgstr ""
@@ -1558,7 +1558,7 @@ msgstr "Gemeinsame {0}"
 
 #, python-brace-format
 msgid "Other Users {0}"
-msgstr "{0} anderer Benutzer"
+msgstr "{0} andere Benutzer*innen"
 
 #, python-brace-format
 msgid "My {0}"
@@ -1632,7 +1632,7 @@ msgid "Not Found"
 msgstr "Nicht gefunden"
 
 msgid "Sorry, your request could not be completed because the required data could not be found. In most cases this means that someone already deleted the data. Please refresh your current view."
-msgstr "Ihre Anfrage konnte aufgrund von fehlenden Daten nicht beantwortet werden. In den meisten Fällen wurden diese Daten von einem anderen Benutzer gelöscht. Bitte aktualisieren Sie Ihre momentane Ansicht."
+msgstr "Ihre Anfrage konnte aufgrund von fehlenden Daten nicht beantwortet werden. In den meisten Fällen wurden diese Daten von einem anderen Benutzer oder einer anderen Benutzerin gelöscht. Bitte aktualisieren Sie Ihre momentane Ansicht."
 
 msgid "Concurrent Updates"
 msgstr "konkurrierende Aktualisierung"
@@ -1656,10 +1656,10 @@ msgid "Service Unavailable"
 msgstr "Dienst nicht verfügbar"
 
 msgid "The server is currently unable to handle the request due to a temporary overloading, maintenance or misconfiguration of the server. Please try again or contact your administrator."
-msgstr "Der Server kann Ihre Anfrage leider Aufgrund einer temporären Überlastung, Wartungsarbeiten oder Fehlkonfiguration nicht beantworten. Bitte versuchen Sie es später noch einmal oder kontaktieren Sie Ihren Administrator."
+msgstr "Der Server kann Ihre Anfrage leider Aufgrund einer temporären Überlastung, Wartungsarbeiten oder Fehlkonfiguration nicht beantworten. Bitte versuchen Sie es später noch einmal oder kontaktieren Sie Ihren Administrator oder Ihre Administratorin."
 
 msgid "Server Message:"
-msgstr "Server-Nachricht:"
+msgstr "Servernachricht:"
 
 msgid "Invalid Data"
 msgstr "Ungültige Daten"
@@ -1668,7 +1668,7 @@ msgid "Your input data is not valid. Please provide valid data."
 msgstr "Ihre Eingabedaten sind ungültig. Bitte tragen Sie korrekte Daten ein."
 
 msgid "Connection lost, please check your network!"
-msgstr "Verbindungsabbruch. Bitte überprüfen Sie ihre Netzwerkverbindung!"
+msgstr "Verbindungsabbruch. Bitte überprüfen Sie Ihre Netzwerkverbindung!"
 
 msgid "Timeout"
 msgstr "Zeitüberschreitung"
@@ -1689,22 +1689,22 @@ msgid "Sorry, the Server reported a \"memory exhausted\" condition. Please conta
 msgstr "Entschuldigung, der Server hat keinen Arbeitsspeicher mehr zur Verfügung. Bitte kontaktieren Sie Ihren Administrator oder Ihre Administratorin."
 
 msgid "No Role Memberships"
-msgstr "Keine Rollen-Mitgliedschaften vorhanden"
+msgstr "Keine Rollenmitgliedschaften vorhanden"
 
 msgid "Your user account has no role memberships. Please contact your administrator."
-msgstr "Ihr Benutzerkonto besitzt keine Mitgliedschaften in Rollen. Bitte kontaktieren Sie Ihren Administrator."
+msgstr "Ihr Benutzer*innenkonto besitzt keine Mitgliedschaften in Rollen. Bitte kontaktieren Sie Ihren Administrator."
 
 msgid "Method Not Found / Insufficient Permissions"
 msgstr "Methode nicht gefunden oder fehlende Rechte"
 
 msgid "You tried to access a function that is not available. Please reload your browser, try again or contact your administrator."
-msgstr "Sie haben versucht auf eine Methode zuzugreifen, die nicht existiert. Bitte aktualisieren Sie Ihren Browser und versuchen Sie es anschließend noch einmal. Im erneuten Fehlerfall kontaktieren Sie bitte Ihren Administrator."
+msgstr "Sie haben versucht, auf eine Methode zuzugreifen, die nicht existiert. Bitte aktualisieren Sie Ihren Browser und versuchen Sie es anschließend noch einmal. Im erneuten Fehlerfall kontaktieren Sie bitte Ihren Administrator oder Ihre Administratorin."
 
 msgid "Close"
 msgstr "Schließen"
 
 msgid "Do you want to copy the HTML content with styles?"
-msgstr "Möchten Sie den HTML Inhalt mit Formaten kopieren?"
+msgstr "Möchten Sie den HTML-Inhalt mit Formaten kopieren?"
 
 msgid "Hint: You can paste content without formatting by pressing Ctrl + Shift + V"
 msgstr "Hinweis: Sie können Inhalte ohne Formatierung einfügen, indem Sie Strg + Umschalt + V drücken"
@@ -1726,7 +1726,7 @@ msgid "Please wait!"
 msgstr "Bitte warten!"
 
 msgid "There was an error verifying your certificate!"
-msgstr "Fehler beim überprüfen ihres Zertifikates!"
+msgstr "Fehler beim Überprüfen Ihres Zertifikates!"
 
 msgid "Your username and/or your password is incorrect!"
 msgstr "Ihr Benutzer*innenname und/oder Ihr Passwort ist falsch!"
@@ -1747,13 +1747,13 @@ msgid "Please fix the errors noted."
 msgstr "Bitte beheben Sie die angezeigten Fehler"
 
 msgid "Please enter your login data"
-msgstr "Bitte geben Sie ihre Anmeldedaten ein"
+msgstr "Bitte geben Sie Ihre Anmeldedaten ein"
 
 msgid "Error"
 msgstr "Fehler"
 
 msgid "FIDO2 WebAuthn authentication failed. Try again?"
-msgstr "Authentifikation des FIDO2 WebAuthn Gerätes fehlgeschlagen. Wollen sie es erneut versuchen?"
+msgstr "Authentifizierung des FIDO2 WebAuthn Gerätes fehlgeschlagen. Wollen Sie es erneut versuchen?"
 
 msgid "Login"
 msgstr "Anmelden"
@@ -1802,17 +1802,17 @@ msgid "{0} trial"
 msgstr "{0} Testversion."
 
 msgid "Please contact Metaways Infosystems GmbH to buy a valid license."
-msgstr "Bitte kontaktieren Sie Metaways Infosystems GmbH um eine gültige Lizenz zu erwerben."
+msgstr "Bitte kontaktieren Sie Metaways Infosystems GmbH, um eine gültige Lizenz zu erwerben."
 
 msgid "Powered by:"
 msgstr "Powered by:"
 
 #, python-brace-format
 msgid "User: {0}"
-msgstr "Benutzer: {0}"
+msgstr "Benutzer*in: {0}"
 
 msgid "Return to original user account"
-msgstr "Kehre zurück zum ursprünglichen Benutzer-Konto"
+msgstr "Kehre zurück zum ursprünglichen Benutzer*innenkonto"
 
 msgid "Help"
 msgstr "Hilfe"
@@ -1943,7 +1943,7 @@ msgid "Didn't receive the SMS?"
 msgstr "Haben Sie die SMS nicht erhalten?"
 
 msgid "Send Support request to admin?"
-msgstr "Supportanfrage an den Administrator senden?"
+msgstr "Supportanfrage an den Administrator oder die Administratorin senden?"
 
 msgid "Please enter the message:"
 msgstr "Bitte geben Sie die Nachricht ein"
@@ -2009,7 +2009,7 @@ msgid "FIDO2 WebAuthn Device is configured."
 msgstr "FIDO2 WebAuthn Gerät ist konfiguriert."
 
 msgid "This installation requires user verification for FIDO2 devices. Firefox does not support user verification. You need to use a different browser to use FIDO2."
-msgstr "Diese Installation erfordert eine Benutzerverifizierung für FIDO2-Geräte. Firefox unterstützt keine Benutzerverifizierung. Sie müssen einen anderen Browser verwenden, um FIDO2 zu nutzen."
+msgstr "Diese Installation erfordert eine Benutzer*innenverifizierung für FIDO2-Geräte. Firefox unterstützt keine Benutzer*innenverifizierung. Sie müssen einen anderen Browser verwenden, um FIDO2 zu nutzen."
 
 msgid "Unsupported Configuration"
 msgstr "Nicht unterstützte Konfiguration"
@@ -2020,10 +2020,10 @@ msgstr "für Details siehe {url}"
 
 #, python-brace-format
 msgid "This installation requires user verification for FIDO2 devices. Firefox for {OS} does not support user verification ({details}). You need to use a different browser to use FIDO2."
-msgstr "Diese Installation erfordert Nutzer-Verifikation für FIDO2 Geräte. Firefox für {OS} unterstützt Nutzer-Verifikation nicht ({details}). Benutzen sie einen anderen Browser um FIDO2 zu verwenden."
+msgstr "Diese Installation erfordert Nutzer-Verifikation für FIDO2 Geräte. Firefox für {OS} unterstützt Nutzer-Verifikation nicht ({details}). Benutzen Sie einen anderen Browser um FIDO2 zu verwenden."
 
 msgid "FIDO2 WebAuthn registration failed. Try again?"
-msgstr "Registrieren des FIDO2 WebAuthn Gerätes fehlgeschlagen. Wollen sie es erneut versuchen?"
+msgstr "Registrieren des FIDO2 WebAuthn Gerätes fehlgeschlagen. Wollen Sie es erneut versuchen?"
 
 msgid "Country"
 msgid_plural "Countries"
@@ -2152,7 +2152,7 @@ msgid "Activation Key"
 msgstr "Aktivierungsschlüssel"
 
 msgid "Maximum Users (0=unlimited)"
-msgstr "Maximale Benutzerzahl (0=Unbegrenzt)"
+msgstr "Maximale Benutzer*innenzahl (0=Unbegrenzt)"
 
 msgid "Organization"
 msgstr "Lizenznehmer"
@@ -2161,10 +2161,10 @@ msgid "Activated Features"
 msgstr "Aktivierte Features"
 
 msgid "Your Subscription is unavailable"
-msgstr "Ihr Subskription ist nicht verfügbar"
+msgstr "Ihr Abonnement ist nicht verfügbar"
 
 msgid "Your Subscription is not valid"
-msgstr "Ihr Subskription ist ungültig"
+msgstr "Ihr Abonnement ist ungültig"
 
 msgid "Remove"
 msgstr "Entfernen"
@@ -2194,7 +2194,7 @@ msgid "You can close this window."
 msgstr "Sie können dieses Fenster schließen."
 
 msgid "Please wait or contact your administrator"
-msgstr "Bitte warten Sie oder kontaktieren Sie den Administrator"
+msgstr "Bitte warten Sie oder kontaktieren Sie den Administrator oder die Administratorin"
 
 msgid "Installation is in maintenance mode. Please try again later"
 msgstr ""
@@ -2203,7 +2203,7 @@ msgid "Your Client is Outdated"
 msgstr "Ihr Client ist veraltet"
 
 msgid "A new client is available, press OK to get this version"
-msgstr "Ein neuer Client ist verfügbar, klicken Sie OK um die neue Version zu erhalten"
+msgstr "Ein neuer Client ist verfügbar, klicken Sie OK, um die neue Version zu erhalten"
 
 msgid "tine needs to be updated or is not installed yet."
 msgstr "tine muss aktualisiert werden oder ist noch nicht komplett installiert."
@@ -2248,7 +2248,7 @@ msgid "Please select a file with one of the following extensions:"
 msgstr "Bitte wählen Sie eine Datei mit einer der folgenden Dateiendungen:"
 
 msgid "Upload progress"
-msgstr "Upload fortschritt"
+msgstr "Upload Fortschritt"
 
 #, python-brace-format
 msgid "{0} available (total: {1})"
@@ -2277,10 +2277,10 @@ msgid "Cancel all unfinished uploads before"
 msgstr "Unvollständige Uploads vorher abbrechen"
 
 msgid "Removing files..."
-msgstr "Dateien werden entfernt…"
+msgstr "Dateien werden entfernt..."
 
 msgid "Total Uploads : "
-msgstr "Alle Uploads :"
+msgstr "Alle Uploads : "
 
 msgid "Yes"
 msgstr "Ja"
@@ -2322,7 +2322,7 @@ msgid "Insert an image with the selected size"
 msgstr "Bild in ausgewählter Größe einfügen"
 
 msgid "Convert to pure text"
-msgstr "In reinen Text converteiren"
+msgstr "In reinen Text konvertieren"
 
 msgid "Loading"
 msgstr "lädt"
@@ -2471,10 +2471,10 @@ msgid "Changes you made may not be saved."
 msgstr "Ihre Änderungen wurden möglicherweise nicht gespeichert."
 
 msgid "Change user account"
-msgstr "Wechsel Benutzerkonto"
+msgstr "Wechsel Benutzer*innenkonto"
 
 msgid "Switch to another user's account"
-msgstr "Zu einem anderen Benutzerkonto wechseln"
+msgstr "Zu einem anderen Benutzer*innenkonto wechseln"
 
 msgid "Switch to this user account:"
 msgstr "Wechsel zu diesem Konto:"
@@ -2486,7 +2486,7 @@ msgid "Changing user account..."
 msgstr "Wechsel Benutzer*innenkonto..."
 
 msgid "Search User"
-msgstr "Benutzersuche"
+msgstr "Benutzer*innensuche"
 
 msgid "Search Group"
 msgstr "Gruppensuche"
@@ -2545,7 +2545,7 @@ msgid "for all"
 msgstr "für alle"
 
 msgid "only for the creator of the note"
-msgstr "nur der Ersteller der Notiz"
+msgstr "nur für den Ersteller oder die Erstellerin der Notiz"
 
 msgid "Enter new note:"
 msgstr "Neue Notiz eingeben:"
@@ -2597,7 +2597,7 @@ msgid "Updating Grants"
 msgstr "Berechtigungen werden gesichert"
 
 msgid "You are not allowed to remove all admins for this container!"
-msgstr "Sie dürfen nicht alle Administratoren für diesen Container entfernen!"
+msgstr "Sie dürfen nicht alle Administrator*innen für diesen Container entfernen!"
 
 msgid "The grant to read records of this container"
 msgstr "Das Recht, Einträge in diesem Container zu lesen"
@@ -2674,7 +2674,7 @@ msgid "Modules"
 msgstr "Module"
 
 msgid "Select a country..."
-msgstr "Wählen Sie ein Land ..."
+msgstr "Wählen Sie ein Land..."
 
 msgid "Select a Currency..."
 msgstr "Währung auswählen..."
@@ -2690,7 +2690,7 @@ msgid "Defaults"
 msgstr "Standardeinstellungen"
 
 msgid "Alarms"
-msgstr "Alarm"
+msgstr "Alarme"
 
 msgid "0 minutes before"
 msgstr "0 Minuten davor"
@@ -2720,7 +2720,7 @@ msgid "2 days before"
 msgstr "2 Tage davor"
 
 msgid "Custom Datetime"
-msgstr "Benutzerdefinierter Zeitpunkt"
+msgstr "Benutzer*innendefinierter Zeitpunkt"
 
 msgid "Alarm Time"
 msgstr "Alarmzeit"
@@ -2739,7 +2739,7 @@ msgid "Content Type"
 msgstr "Inhaltstyp"
 
 msgid "Username"
-msgstr "Benutzername"
+msgstr "Benutzer*innenname"
 
 msgid "Please enter your credentials"
 msgstr "Bitte geben Sie Ihre Zugangsdaten ein"
@@ -2748,14 +2748,14 @@ msgid "OK"
 msgstr "OK"
 
 msgid "Merging Records..."
-msgstr "Führe Einträge zusammen"
+msgstr "Führe Einträge zusammen..."
 
 msgid "Merge Failed"
 msgstr "Zusammenführung fehlgeschlagen"
 
 #, python-brace-format
 msgid "The merge succeeded, but the duplicate {0} could not be deleted."
-msgstr "Das Zusammenführen war erfolgreich, doch die Dublette vom Typ: \"{0}\" konnte nicht gelöscht werden."
+msgstr "Das Zusammenführen war erfolgreich, doch die Dublette vom Typ \"{0}\" konnte nicht gelöscht werden."
 
 #, python-brace-format
 msgid "Merge {0}, prefer First"
@@ -2843,7 +2843,7 @@ msgid "Files are still uploading."
 msgstr "Es werden gerade Dateien hochgeladen."
 
 msgid "Please review the fields marked red. They contain invalid values."
-msgstr "Die rot markierten Felder enthalten ungültige Werte."
+msgstr "Bitte überprüfen Sie die rot markierten Felder. Sie enthalten ungültige Werte."
 
 #, python-brace-format
 msgid "Do you really want to delete this {0}?"
@@ -2904,13 +2904,13 @@ msgid "How would you like to save your export?"
 msgstr "Wie möchten Sie Ihren Export speichern?"
 
 msgid "Exporting..."
-msgstr "Exportiere ..."
+msgstr "Exportiere..."
 
 msgid "Export created successfully."
 msgstr "Der Export wurde erfolgreich erstellt."
 
 msgid "Please check your computers downloads folder!"
-msgstr "Bitte kontrollieren sie ihren Download Ordner!"
+msgstr "Bitte kontrollieren Sie Ihren Download Ordner!"
 
 msgid "Export could not be created. Please try again later"
 msgstr "Der Export konnte nicht erstellt werden. Bitte versuchen Sie es später noch einmal"
@@ -3030,7 +3030,7 @@ msgstr "Es wurden {0} Datensätze als Dubletten identifiziert."
 
 #, python-brace-format
 msgid "From the identified duplicates {0} will be merged into the existing records."
-msgstr "Es werden {0} Dubletten mit existierenden Kontaken zusammengeführt."
+msgstr "Es werden {0} Dubletten mit existierenden Kontakten zusammengeführt."
 
 #, python-brace-format
 msgid "From the identified duplicates {0} will be discarded."
@@ -3042,7 +3042,7 @@ msgstr "Alle Datensätze werden mit \"{0}\" getaggt, damit sie einfach gefunden 
 
 #, python-brace-format
 msgid "{0} records have failures and will be discarded."
-msgstr "{0} Datensätze haben Fehler und werden verworfen."
+msgstr "{0} Datensätze enthalten Fehler und werden verworfen."
 
 msgid "Delete value from all selected records"
 msgstr "Den Wert aus allen Datensätzen löschen"
@@ -3066,7 +3066,7 @@ msgstr "{0} Verknüpfungen hinzugefügt"
 
 #, python-brace-format
 msgid "Do you really want to change these {0} records?"
-msgstr "Wollen sie diese {0} Datensätze ändern?"
+msgstr "Wollen Sie diese {0} Datensätze ändern?"
 
 msgid "Applying changes"
 msgstr "Führe Änderungen durch"
@@ -3085,11 +3085,11 @@ msgstr "{0} {1} wurde erfolgreich aktualisiert."
 
 #, python-brace-format
 msgid "{0} {1} have invalid data after updating. These {1} have not been changed."
-msgstr "{0} {1} haben invalide Daten nach der Aktualisierung. Diese {1} wurden nicht geändert."
+msgstr "{0} {1} haben ungültige Daten nach der Aktualisierung. Diese {1} wurden nicht geändert."
 
 #, python-brace-format
 msgid "{0} {1} has invalid data after updating. This {1} has not been changed."
-msgstr "{0} {1} hat invalide Daten nach der Aktualisierung. Dieser {1} wurde nicht geändert."
+msgstr "{0} {1} hat ungültige Daten nach der Aktualisierung. Dieser {1} wurde nicht geändert."
 
 msgid "Set password"
 msgstr "Setze Passwort"
@@ -3101,7 +3101,7 @@ msgid "Admin Mode"
 msgstr "Adminmodus"
 
 msgid "All Users"
-msgstr "Alle Benutzer"
+msgstr "Alle Benutzer*innen"
 
 msgid "Applications"
 msgstr "Anwendungen"
@@ -3128,7 +3128,7 @@ msgid "General Preferences"
 msgstr "Generelle Einstellungen"
 
 msgid "Application Settings"
-msgstr "Anwendungs-Einstellungen"
+msgstr "Anwendungseinstellungen"
 
 msgid "My Profile"
 msgstr "Mein Profil"
@@ -3164,7 +3164,7 @@ msgid "Second Factor Password Required"
 msgstr "Zweites Passwort benötigt"
 
 msgid "Validating password..."
-msgstr "Überprüfe Passwort…"
+msgstr "Überprüfe Passwort..."
 
 msgid "Wrong Password"
 msgstr "Falsches Passwort"
@@ -3173,7 +3173,7 @@ msgid "Invalid second factor password given"
 msgstr "Ungültiges zweites Passwort"
 
 msgid "Tine 2.0 does not understand all kind of files you might want to upload. You will have to manually adjust your file so Tine 2.0 can handle it."
-msgstr "Tine 2.0 versteht nicht alle Dateien, die Sie möglicherweise hochladen möchten. Eventuell müssen Sie manuell die Datei so anpassen, dass sie von Tine 2.0 verarbeitet werden kann."
+msgstr "Tine 2.0 versteht nicht alle Dateien, die Sie möglicherweise hochladen möchten. Eventuell müssen Sie manuell die Datei so anpassen, dass Sie von Tine 2.0 verarbeitet werden kann."
 
 msgid "Client states"
 msgstr ""
@@ -3248,22 +3248,22 @@ msgid "Uploading..."
 msgstr ""
 
 msgid "Select files"
-msgstr "Dateiauswahl"
+msgstr "Dateien auswählen"
 
 msgid "Select file"
-msgstr "Dateiauswahl"
+msgstr "Datei auswählen"
 
 msgid "Select folders"
-msgstr "Ordnerauswahl"
+msgstr "Ordner auswählen"
 
 msgid "Select folder"
-msgstr "Ordnerauswahl"
+msgstr "Ordner auswählen"
 
 msgid "Select items"
-msgstr "Auswahl"
+msgstr "Elemente auswählen"
 
 msgid "Select item"
-msgstr "Auswahl"
+msgstr "Element auswählen"
 
 msgid "Places"
 msgstr "Orte"
@@ -3314,7 +3314,7 @@ msgid "Some fields are multilingual. Click here to select the language to displa
 msgstr "Einige Felder sind mehrsprachig. Zum auswählen der Sprache hier klicken."
 
 msgid "Search for Model..."
-msgstr "Suche nach Datentyp…"
+msgstr "Suche nach Datentyp..."
 
 msgid "GENDER_Model"
 msgstr "male"
@@ -3345,7 +3345,7 @@ msgid "{recordGender, select, male {No matching {recordsName} found} female {No 
 msgstr "{recordGender, select, male {Keine passenden {recordsName} gefunden} female {Keine passenden {recordsName} gefunden} other {Keine passenden {recordsName} gefunden}}"
 
 msgid "Searching..."
-msgstr "Suche ..."
+msgstr "Suche..."
 
 msgid "You tried to link a record with itself. This is not allowed!"
 msgstr "Sie versuchen den Datensatz mit sich selbst zu verknüpfen. Dieser Vorgang ist nicht erlaubt."
@@ -3633,10 +3633,10 @@ msgid "Records"
 msgstr "Datensätze"
 
 msgid "New..."
-msgstr "Neu ..."
+msgstr "Neu..."
 
 msgid "Add to..."
-msgstr "Hinzufügen zu ..."
+msgstr "Hinzufügen zu..."
 
 msgid "Last Modified Time"
 msgstr "Letztes Modifikationsdatum"
@@ -3733,10 +3733,10 @@ msgid "ID"
 msgstr "ID"
 
 msgid "Add a New ID..."
-msgstr "Neue ID setzen ..."
+msgstr "Neue ID setzen..."
 
 msgid "Add a New Value..."
-msgstr "Neuen Wert hinzufügen ..."
+msgstr "Neuen Wert hinzufügen..."
 
 msgid "ID already exists"
 msgstr "ID bereits vorhanden"
@@ -3751,7 +3751,7 @@ msgid "Save current view as favorite"
 msgstr "Diese Ansicht als Favorit speichern"
 
 msgid "containers"
-msgstr "Kontainer"
+msgstr "Container"
 
 msgid "Favorites"
 msgstr "Favoriten"
@@ -3763,7 +3763,7 @@ msgid "Title"
 msgstr "Bezeichnung"
 
 msgid "Shared Favorite (visible by other users)"
-msgstr "Gemeinsame Favoriten (sichtbar für andere Benutzer)"
+msgstr "Gemeinsame Favoriten (sichtbar für andere Benutzer*innen)"
 
 msgid "The grant to see and use this filter"
 msgstr "Das Recht diesen Filter zu sehen und zu bearbeiten"
@@ -3788,7 +3788,7 @@ msgstr "Favorit überschreiben"
 
 #, python-brace-format
 msgid "Do you really want to delete the favorite \"{0}\"?"
-msgstr "Möchten sie den Favoriten \"{0}\" wirklich löschen?"
+msgstr "Möchten Sie den Favoriten \"{0}\" wirklich löschen?"
 
 #, python-brace-format
 msgid "Deleting Favorite \"{0}\""
@@ -3851,7 +3851,7 @@ msgstr "Die maximale Anzahl von {0} mit Typ {1} wurde erreicht. Bitte ändern Si
 
 #, python-brace-format
 msgid "The maximum number of {0}s with the type \"{1}\" is reached at the {2} you added. Please change the type of this relation or edit the {2}"
-msgstr "Die maximale Anzahl von {0} mit Typ {1} wurde bei {2} erreicht. Bitte ändern Sie den Typ der Verknüpfung oder editieren sie den {2}"
+msgstr "Die maximale Anzahl von {0} mit Typ {1} wurde bei {2} erreicht. Bitte ändern Sie den Typ der Verknüpfung oder editieren Sie den {2}"
 
 msgid "Contents of Related Folder"
 msgstr "Inhalt des verknüpften Ordners"
@@ -3863,7 +3863,7 @@ msgid "The record can't be opened. There is no dialog available to edit this rec
 msgstr "Der Datensatz konnte nicht geöffnet werden. Es gibt keinen Dialog zum editieren dieses Datensatzes."
 
 msgid "Attachments: Anyone who has access to the record can see the data"
-msgstr "Anhänge: Alle die den Datensatz sehen können, sehen auch die Anhänge"
+msgstr "Anhänge: Alle, die den Datensatz sehen können, sehen auch die Anhänge"
 
 msgid "Links: Rights of the respective application are respected"
 msgstr "Verknüpfungen: Rechte der jeweiligen Anwendung werden respektiert"
@@ -3889,13 +3889,13 @@ msgid "Delete { ownRecordName }?"
 msgstr "{ ownRecordName } löschen?"
 
 msgid "What do you want to delete?"
-msgstr "Was möchten sie löschen?"
+msgstr "Was möchten Sie löschen?"
 
 msgid "Delete { ownRecordName }"
 msgstr "{ ownRecordName } löschen"
 
 msgid "Remove { ownRecordName } relation to this { relatedRecordName } only"
-msgstr "Entferne nur die { ownRecordName } Verknüpfunge zu dieser { relatedRecordName }"
+msgstr "Entferne nur die { ownRecordName } Verknüpfung zu dieser { relatedRecordName }"
 
 msgid "Site"
 msgstr "Standort"
@@ -3916,7 +3916,7 @@ msgid "Add New Personal Tag"
 msgstr "Neuen persönlichen Tag hinzufügen"
 
 msgid "Please note: You create a personal tag. Only you can see it!"
-msgstr "Bitte beachten: Einen persönlichen Tag können nur Sie sehen!"
+msgstr "Bitte beachten: Sie erstellen einen persönlichen Tag. Nur Sie können ihn sehen!"
 
 msgid "Enter tag name:"
 msgstr "Tag-Namen eingeben:"
@@ -3991,7 +3991,7 @@ msgstr[0] "Der selektierte Tag wird gelöscht und von allen Einträgen entfernt.
 msgstr[1] "Die selektierten Tags werden gelöscht und von allen Einträgen entfernt."
 
 msgid "Please wait a moment..."
-msgstr "Bitte warten Sie einen Moment ..."
+msgstr "Bitte warten Sie einen Moment..."
 
 msgid "Deleting Tag"
 msgid_plural "Deleting Tags"
@@ -4049,7 +4049,7 @@ msgid "{gender, select, male {New {containerName}} female {New {containerName}} 
 msgstr "{gender, select, male {Neuer {containerName}} female {Neue {containerName}} other {Neues {containerName}}}"
 
 msgid "{gender, select, male {Please enter the name for the new {containerName}:} female {Please enter the name for the new {containerName}:} other {Please enter the name for the new {containerName}:}}"
-msgstr "{gender, select, male {Bitte geben sie den Namen für den neuen {containerName} ein:} female {Bitte geben sie den Namen für die neue {containerName} ein:} other {Bitte geben sie den Namen für das neue {containerName} ein:}}"
+msgstr "{gender, select, male {Bitte geben Sie den Namen für den neuen {containerName} ein:} female {Bitte geben Sie den Namen für die neue {containerName} ein:} other {Bitte geben Sie den Namen für das neue {containerName} ein:}}"
 
 #, python-brace-format
 msgid "No {0} added"
@@ -4073,7 +4073,7 @@ msgid "{gender, select, male {Rename {containerName}} female {Rename {containerN
 msgstr "{gender, select, male {{containerName} umbenennen} female {{containerName} umbenennen} other {{containerName} umbenennen}}"
 
 msgid "{gender, select, male {Please enter the new name for the {containerName}:} female {Please enter the new name for the {containerName}:} other {Please enter the new name for the {containerName}:}}"
-msgstr "{gender, select, male {Bitte geben sie den neuen Namen für den {containerName} ein:} female {Bitte geben sie den neuen Namen für die {containerName} ein:} other {Bitte geben sie den neuen Namen für das {containerName} ein:}}"
+msgstr "{gender, select, male {Bitte geben Sie den neuen Namen für den {containerName} ein:} female {Bitte geben Sie den neuen Namen für die {containerName} ein:} other {Bitte geben Sie den neuen Namen für das {containerName} ein:}}"
 
 #, python-brace-format
 msgid "Not renamed {0}"
@@ -4099,7 +4099,7 @@ msgid "Version \"{0}\" of tine is available."
 msgstr "Die Version \"{0}\" von tine ist verfügbar."
 
 msgid "It's a critical update and must be installed as soon as possible!"
-msgstr "Dieses wichtige Update sollte umgehend installiert werden!"
+msgstr "Dieses wichtige Update muss umgehend installiert werden!"
 
 msgid "Please consider updating!"
 msgstr "Bitte ziehen Sie eine Aktualisierung in Betracht!"
@@ -4126,8 +4126,8 @@ msgstr "Version"
 
 msgid "Area Lock Configuration"
 msgid_plural "Area Lock Configurations"
-msgstr[0] "Bereichs-Beschränkungs Konfiguration"
-msgstr[1] "Bereichs-Beschränkungs Konfigurationen"
+msgstr[0] "Bereichsbeschränkungskonfiguration"
+msgstr[1] "Bereichsbeschränkungskonfigurationen"
 
 msgid "Area name"
 msgstr "Bereichsname"
@@ -4149,8 +4149,8 @@ msgstr "Richtlinie"
 
 msgid "Area Lock State"
 msgid_plural "Area Lock States"
-msgstr[0] "Bereichssperren Status"
-msgstr[1] "Bereichssperren Status"
+msgstr[0] "Status der Bereichssperre"
+msgstr[1] "Status der Bereichssperren"
 
 msgid "Area"
 msgstr "Bereich"
@@ -4160,8 +4160,8 @@ msgstr "Verfällt"
 
 msgid "Bank Account"
 msgid_plural "Bank Accounts"
-msgstr[0] "Bank Konto"
-msgstr[1] "Bank Konten"
+msgstr[0] "Bankkonto"
+msgstr[1] "Bankkonten"
 
 msgid "IBAN"
 msgstr "IBAN"
@@ -4271,7 +4271,7 @@ msgstr[0] "Auswertungsdimension"
 msgstr[1] "Auswertungsdimensionen"
 
 msgid "Dimension Items"
-msgstr "Dimensions-Eintrag"
+msgstr "Dimensionseinträge"
 
 msgid "Configured Models"
 msgstr "Konfigurierte Datentypen"
@@ -4378,7 +4378,7 @@ msgid "GENDER_PIN"
 msgstr "female"
 
 msgid "{% true %}Static PIN for user: ●●●●●●"
-msgstr "{% true %}Statischer PIN für Nutzer*in: ●●●●●●"
+msgstr "{% true %}Statischer PIN für Benutzer*in: ●●●●●●"
 
 msgid "New PIN"
 msgstr "Neue PIN"
@@ -4471,7 +4471,7 @@ msgid "Restricted to"
 msgstr "Beschränkt auf"
 
 msgid "If active, it is only visible for the creator of this note"
-msgstr "Wenn aktiv, ist diese Notiz nur für den Ersteller sichtbar"
+msgstr "Wenn aktiv, ist diese Notiz nur für den Ersteller oder die Erstellerin sichtbar"
 
 msgid "GENDER_Numbering Range"
 msgstr "male"
@@ -4485,10 +4485,10 @@ msgid "Property"
 msgstr "Eigenschaft"
 
 msgid "Additional Key"
-msgstr "Schlüssel-Zusatz"
+msgstr "Zusatzschlüssel"
 
 msgid "Numbering Range Start"
-msgstr "Nummernkreis Start"
+msgstr "Startwert des Nummernkreises"
 
 msgid "Number of Zerofill"
 msgstr "Anzahl Nullauffüllungen"
@@ -4508,7 +4508,7 @@ msgstr "Periode"
 msgid "RoleMember"
 msgid_plural "RoleMembers"
 msgstr[0] "Rollen Mitglied"
-msgstr[1] "Rollen MItglieder"
+msgstr[1] "Rollen Mitglieder"
 
 msgid "role_id"
 msgstr "role_id"
@@ -4532,8 +4532,8 @@ msgstr "Mitglieder*innen"
 
 msgid "RoleRight"
 msgid_plural "RoleRights"
-msgstr[0] "Rollen Recht"
-msgstr[1] "Rollen Rechte"
+msgstr[0] "Rollenrecht"
+msgstr[1] "Rollenrechte"
 
 msgid "Scheduler task"
 msgid_plural "Scheduler tasks"
@@ -4693,7 +4693,7 @@ msgid "Window Type"
 msgstr "Fenstertyp"
 
 msgid "You can choose between modal windows or normal browser popup windows."
-msgstr "Sie können zwischen modalen und normalen PopUp-Fenstern wählen."
+msgstr "Sie können zwischen modalen und normalen Popup-Fenstern wählen."
 
 msgid "Enable advanced search"
 msgstr "Erweiterte Suche aktivieren"
@@ -4725,7 +4725,7 @@ msgid "modified"
 msgstr "geändert"
 
 msgid "Scheduler task failed"
-msgstr "Geplante-Aufgabe fehlgeschlagen"
+msgstr "Geplante Aufgabe fehlgeschlagen"
 
 #, python-format, php-format
 msgid "Your scheduler task %s has failed %d times."
@@ -4750,7 +4750,7 @@ msgid "Redirecting..."
 msgstr ""
 
 msgid "Your user account has been deactivated"
-msgstr "Ihr Benutzerkonto würde deaktiviert"
+msgstr "Ihr Benutzer*innenkonto würde deaktiviert"
 
 msgid "Deactivation date"
 msgstr "Deaktivierungsdatum"
