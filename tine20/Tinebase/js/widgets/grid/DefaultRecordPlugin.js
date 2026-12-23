@@ -88,8 +88,6 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
     markColumn: null,
 
     init: function(grid) {
-        OneIsTruePlugin.prototype.init.call(this, grid);
-        this.grid = grid;
         if (this.removable) {
             this.autoDefault = false;
         }
@@ -110,12 +108,12 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
             handler: () => this.unsetDefault(this.grid.getSelectionModel().getSelected())
         });
 
+        // binds the handlers of the store (getStoreListeners) - after the ones of the view, see OneIsTruePlugin
+        OneIsTruePlugin.prototype.init.call(this, grid);
+
         this.initColumns();
 
         grid.getSelectionModel().on('selectionchange', this.updateAction, this);
-        grid.store.on('add', this.onStoreChange, this);
-        grid.store.on('remove', this.onStoreChange, this);
-        grid.store.on('update', this.updateAction, this);
 
         if (grid.contextMenu) {
             grid.contextMenu.add(this.action);
@@ -304,12 +302,30 @@ Ext.extend(DefaultRecordPlugin, OneIsTruePlugin, {
         this.updateAction();
     },
 
+    getStoreListeners: function() {
+        return {
+            ...OneIsTruePlugin.prototype.getStoreListeners.call(this),
+            remove: this.onStoreChange
+        };
+    },
+
+    onStoreAdd: function() {
+        OneIsTruePlugin.prototype.onStoreAdd.apply(this, arguments);
+        this.onStoreChange();
+    },
+
+    onStoreUpdate: function() {
+        OneIsTruePlugin.prototype.onStoreUpdate.apply(this, arguments);
+        this.updateAction();
+    },
+
+    // NOTE: the view inserts / removes the rows of added / removed records itself, and updates the row of a changed
+    //       record (update event) - a refresh of the whole view here made it show an added record twice
     onStoreChange: function() {
         const store = this.grid.store;
         if (this.autoDefault && this.field && store.getCount() > 0 && !store.data.find((record) => this.isDefault(record))) {
             store.getAt(0).set(this.field, true);
         }
-        this.grid.getView()?.refresh?.();
         this.updateAction();
     },
 
