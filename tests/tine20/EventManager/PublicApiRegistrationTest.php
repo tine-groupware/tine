@@ -1850,6 +1850,58 @@ class EventManager_PublicApiRegistrationTest extends TestCase
     }
 
     /**
+     * a registration on behalf: the confirmation and the deregistration mail go to the recipients of the
+     * communication preference - the registrant (guardian) got none
+     */
+    public function testPublicApiPostDeregistrationOnBehalfMailsFollowTheCommunicationPreference()
+    {
+        // committed: the mails may be sent after the commit
+        $this->_commitTestTransaction();
+        $cases = [
+            // participant without email: the registrant gets the mails
+            'minor'                                       => [true, '2', 'registrant', null],
+            'adult, preference participant'               => [false, '1', 'participant', null],
+            'adult, preference registrant'                => [false, '2', 'registrant', null],
+            'adult, preference participant cc registrant' => [false, '3', 'participant', 'registrant'],
+        ];
+        foreach ($cases as $case => [$isMinor, $preference, $to, $cc]) {
+            [$event] = $this->_createEventWithOptions();
+            $emails = [
+                'registrant'  => $this->_getUniqueEmail('guardian'),
+                'participant' => $this->_getUniqueEmail('participant'),
+            ];
+            $body = $this->_getOnBehalfBody($event->getId(), $emails['registrant'], []);
+            if (!$isMinor) {
+                $body['contactDetails'] = [
+                    'n_given'          => 'Adult',
+                    'n_family'         => 'Phpunit',
+                    'bday'             => $this->_getBday(30),
+                    'email'            => $emails['participant'],
+                    'adr_one_locality' => 'Hamburg',
+                    'registration_id'  => '',
+                ];
+                $body['isLegalGuardian'] = false;
+                $body['communicationPreference'] = $preference;
+            }
+            $expected = [['to' => [$emails[$to]], 'cc' => $cc ? [$emails[$cc]] : []]];
+
+            self::flushMailer();
+            [$status, $data] = $this->_postRegistration($event->getId(), $body);
+            self::assertSame(200, $status, $case . ': ' . print_r($data, true));
+            self::assertSame($expected, $this->_getMailRecipients(), $case . ': confirmation mail');
+
+            self::flushMailer();
+            [$status] = $this->_postDeregistration(
+                $event->getId(),
+                $this->_getAccountToken($emails['registrant']),
+                $data['id']
+            );
+            self::assertSame(200, $status, $case);
+            self::assertSame($expected, $this->_getMailRecipients(), $case . ': deregistration mail');
+        }
+    }
+
+    /**
      * production case: logged out user cancels a registration with an uploaded file.
      * the anonymous user has no delete grant in the filemanager - the files must be moved anyway
      */
@@ -2600,6 +2652,23 @@ class EventManager_PublicApiRegistrationTest extends TestCase
             return isset($value['id']) ? (string) $value['id'] : null;
         }
         return $value === null ? null : (string) $value;
+    }
+
+    /**
+     * @return array<array{to: string[], cc: string[]}> the recipients of the mails sent since flushMailer()
+     */
+    protected function _getMailRecipients(): array
+    {
+        $addresses = fn(array $header) => array_values(array_filter(array_map(
+            fn($value) => is_string($value) && preg_match('/[^\s<>"]+@[^\s<>"]+/', $value, $match)
+                ? strtolower($match[0])
+                : null,
+            $header
+        )));
+        return array_map(fn(Zend_Mail $mail) => [
+            'to' => $addresses($mail->getHeaders()['To'] ?? []),
+            'cc' => $addresses($mail->getHeaders()['Cc'] ?? []),
+        ], self::getMessages());
     }
 
     protected function _getDependantRelations(string $guardianContactId): Tinebase_Record_RecordSet
