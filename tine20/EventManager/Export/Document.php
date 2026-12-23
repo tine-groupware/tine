@@ -19,7 +19,8 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
 
     protected function _loadTwig()
     {
-        $this->_records = $this->_controller->search($this->_filter);
+        // the export grant of the folder of the event
+        $this->_records = $this->_controller->search($this->_filter, null, false, false, 'export');
         if ($this->_records->count() !== 1) {
             throw new Tinebase_Exception_Record_Validation('can only export exactly one event at a time');
         }
@@ -46,10 +47,9 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 EventManager_Model_Registration::FLD_PARTICIPANT => [],
                 EventManager_Model_Registration::FLD_REGISTRANT  => [],
-                EventManager_Model_Registration::FLD_BOOKED_OPTIONS => [
+                EventManager_Model_Registration::FLD_FORM_RESPONSE => [
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                        EventManager_Model_BookedOption::FLD_OPTION           => [],
-                        EventManager_Model_BookedOption::FLD_SELECTION_CONFIG => [],
+                        Forms_Model_FormResponse::FLD_ANSWERS => [],
                     ],
                 ],
             ],
@@ -84,31 +84,17 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
 
     protected function _resolveLocalizedString($value): string
     {
-        if ($value instanceof Tinebase_Record_RecordSet) {
-            $value = $value->toArray();
-        }
-
-        if (!is_array($value)) {
+        if (!is_iterable($value)) {
             return (string)$value;
         }
 
+        // in the language of the locale (e.g. de_DE or de), otherwise the first text
         $locale = (string)Tinebase_Core::getLocale();
-        $localeShort = substr($locale, 0, 2);
-
-        $fallback = null;
-        foreach ($value as $item) {
-            $lang = is_array($item) ? ($item['language'] ?? null) : ($item->language ?? null);
-            $text = is_array($item) ? ($item['text'] ?? null)     : ($item->text ?? null);
-
-            if (null === $fallback) {
-                $fallback = $text;
-            }
-            if ($lang === $locale || $lang === $localeShort) {
-                return (string)$text;
-            }
-        }
-
-        return (string)$fallback;
+        return Tinebase_Record_PropertyLocalization::getLocalizedText(
+            $value,
+            [$locale, substr($locale, 0, 2)],
+            true
+        ) ?? '';
     }
     protected function _calculateDays($start, $end){
         if (!$start instanceof Tinebase_DateTime || !$end instanceof Tinebase_DateTime) {
@@ -123,6 +109,8 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
     {
         $rowSet = new Tinebase_Record_RecordSet(Tinebase_Record_Generic::class, []);
         $lfdNr = 1;
+        // the form of the event, expanded once for the answers of all registrations
+        $form = EventManager_Controller_Event::getInstance()->getForm($event->getId());
 
         foreach ($registrations as $registration) {
             $row = $registration->toArray();
@@ -141,7 +129,7 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
             );
             $row['geburtsdatum'] = $this->_formatDate($participant->bday ?? null);
             $row['anschrift'] = $this->_calculateAddress($registration);
-            $row['antworten_liste'] = $this->_buildAnswerList($registration);
+            $row['antworten_liste'] = $this->_buildAnswerList($registration, $form);
 
             // keep the original nested participant data available for the template
             $row['participant'] = $participant instanceof Tinebase_Record_Interface
@@ -314,32 +302,25 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
         return implode("\n", array_filter($lines));
     }
 
-    protected function _buildAnswerList(EventManager_Model_Registration $registration): array
+    /**
+     * the answers to the form of the event (questions in the order of the form, without files)
+     */
+    protected function _buildAnswerList(EventManager_Model_Registration $registration, ?Forms_Model_Form $form): array
     {
+        $response = $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE};
+        if (!$response instanceof Forms_Model_FormResponse) {
+            return [];
+        }
+
         $items = [];
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?? [] as $booked) {
-            $class      = $booked->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS};
-            $isCheckbox = $class === EventManager_Model_Selections_Checkbox::class;
-            $isText     = $class === EventManager_Model_Selections_TextInput::class;
-            $option     = $booked->{EventManager_Model_BookedOption::FLD_OPTION};
-            if ((!$isCheckbox && !$isText) || !$option instanceof Tinebase_Record_Interface) {
+        $answers = Forms_Controller_FormResponse::getInstance()->getAnswerList($response, null, false, $form);
+        foreach ($answers as $answer) {
+            if (
+                in_array($answer['type'], [Forms_Model_FormItem::TYPE_FILE_ACK, Forms_Model_FormItem::TYPE_FILE_UPLOAD])
+            ) {
                 continue;
             }
-
-            $config   = $booked->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-            $name     = rtrim((string)$option->{EventManager_Model_Option::FLD_NAME_OPTION}, ': ');
-            $group    = rtrim(trim((string)$option->{EventManager_Model_Option::FLD_GROUP}), ': ');
-            $isBooked = $isCheckbox && $config && $config->booked;
-            $response = $isText && $config ? trim((string)$config->response) : '';
-
-            if ('' !== $group && $isCheckbox) {
-                // grouped checkbox: only the chosen one, "Group: Option"
-                if ($isBooked) {
-                    $items[] = ['label' => $group, 'value' => $name];
-                }
-            } else {
-                $items[] = ['label' => $name, 'value' => $isCheckbox ? ($isBooked ? 'Ja' : 'Nein') : $response];
-            }
+            $items[] = ['label' => rtrim($answer['label'], ': '), 'value' => $answer['value']];
         }
         return $items;
     }

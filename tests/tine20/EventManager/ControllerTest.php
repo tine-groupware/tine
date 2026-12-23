@@ -14,6 +14,8 @@
  */
 class EventManager_ControllerTest extends TestCase
 {
+    use EventManager_FormTestTrait;
+
     /**
      * set up tests
      */
@@ -37,18 +39,40 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
-     * try to add an option to an event
+     * the event gets a form (Forms app) with its questions
      */
-    public function testAddOptionToEvent()
+    public function testAddFormToEvent()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getOption($event->getId());
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        self::assertEquals(
-            $option->{EventManager_Model_Option::FLD_EVENT_ID},
-            $created_option->{EventManager_Model_Option::FLD_EVENT_ID}
+        $event = $this->_createEventWithForm();
+        $eventController = EventManager_Controller_Event::getInstance();
+
+        $form = $eventController->getForm($event->getId());
+        self::assertNotNull($form);
+        self::assertSame(EventManager_Model_Event::class, $form->{Forms_Model_Form::FLD_OWNER_MODEL});
+        self::assertSame($event->getId(), $form->{Forms_Model_Form::FLD_OWNER_ID});
+        self::assertEqualsCanonicalizing(
+            [$this->_formIds['extras'], $this->_formIds['arrival'], $this->_formIds['diet']],
+            $form->{Forms_Model_Form::FLD_ITEMS}->getArrayOfIds()
         );
+        $breakfast = $form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_formIds['extras'])
+            ->{Forms_Model_FormItem::FLD_CHOICES}->getById($this->_formIds['breakfast']);
+        self::assertEquals(10, $breakfast->{Forms_Model_Choice::FLD_TOTAL_PLACES});
+
+        // the json api returns the expanded form
+        $jsonEvent = (new EventManager_Frontend_Json())->getEvent($event->getId());
+        $jsonForm = $jsonEvent[EventManager_Model_Event::FLD_FORM] ?? null;
+        self::assertSame($form->getId(), $jsonForm['id'] ?? null, print_r($jsonForm, true));
+        self::assertCount(3, $jsonForm[Forms_Model_Form::FLD_ITEMS]);
+
+        // saving the event without the form (null) keeps it
+        $event = $eventController->get($event->getId());
+        $event->{EventManager_Model_Event::FLD_FORM} = null;
+        $eventController->update($event);
+        self::assertSame($form->getId(), $eventController->getForm($event->getId())?->getId());
+
+        // an event without form
+        $other = $eventController->create($this->_getEvent());
+        self::assertNull($eventController->getForm($other->getId()));
     }
 
     /**
@@ -307,148 +331,333 @@ class EventManager_ControllerTest extends TestCase
             'function'       => $defaults['function'],
             'source'         => $defaults['source'],
             'status'         => $defaults['status'],
-            'booked_options' => [],
         ], true);
     }
 
     /**
-     * delete an option from event
+     * questions without answers can be removed from the form of the event, questions with answers can't
      */
-    public function testDeleteOptionFromEvent()
+    public function testDeleteFormItemFromEvent()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getOption($event->getId());
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        $registration = $this->_getRegistration($event->getId(), $created_option);
-        $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
-        self::assertEquals(
-            $created_registration->{EventManager_Model_Registration::FLD_EVENT_ID},
-            $registration->{EventManager_Model_Registration::FLD_EVENT_ID}
-        );
-        self::assertEquals(1, count($created_registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}));
-
-        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
-        $event->{EventManager_Model_Event::FLD_OPTIONS}->removeById($created_option->getId());
-        EventManager_Controller_Event::getInstance()->update($event);
-        try {
-            EventManager_Controller_Option::getInstance()->get($created_option->getId());
-            self::fail('option should be deleted');
-        } catch (Tinebase_Exception_NotFound $tenf) {}
-        // check if is also deleted in registrations
-        $registration_without_booked_option = EventManager_Controller_Registration::getInstance()
-            ->get($registration->getId());
-        Tinebase_Record_Expander::expandRecord($registration_without_booked_option);
-        self::assertEquals(
-            null,
-            $registration_without_booked_option->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}->getFirstRecord()
-        );
-    }
-
-    /**
-     * delete a booked option from registration
-     */
-    public function testAddAndDeleteBookedOptionFromRegistration()
-    {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getOption($event->getId());
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        $registration = $this->_getRegistration($event->getId(), $created_option);
-        $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
-
-        // check if available places have been reduced by 1 and booked places add 1
-        $updated_option = EventManager_Controller_Option::getInstance()->get($created_option->getId());
-        self::assertEquals(
-            $created_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES} - 1,
-            $updated_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES}
-        );
-        self::assertEquals(
-            $created_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES} + 1,
-            $updated_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES}
+        $event = $this->_createEventWithForm();
+        $registration = EventManager_Controller_Registration::getInstance()->create($this->_getRegistration(
+            $event->getId(),
+            [$this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Monday'])]
+        ));
+        self::assertSame(
+            'Monday',
+            $this->_findAnswer($registration->getId(), 'arrival')?->{Forms_Model_Answer::FLD_VALUE_TEXT}
         );
 
-        // delete booked_options from registration
-        $created_registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = [];
-        EventManager_Controller_Registration::getInstance()->update($created_registration);
-
-        $option_after_delete = EventManager_Controller_Option::getInstance()->get($option->getId());
-        // check if available places and booked places back to start
-        self::assertEquals(
-            $created_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES},
-            $option_after_delete->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES}
-        );
-        self::assertEquals(
-            $created_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES},
-            $option_after_delete->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES}
-        );
-    }
-
-    /**
-     * update a booked option from registration
-     */
-    public function testUpdateBookedOptionFromRegistration()
-    {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getOption($event->getId());
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        $registration = $this->_getRegistration($event->getId(), $created_option);
-        $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
-
-        $created_registration->booked_options[0]->selection_config->booked = false;
-        EventManager_Controller_Registration::getInstance()->update($created_registration);
-
-        // check if available places have been increased again by 1, since value changed from true -> false
-        $updated_option = EventManager_Controller_Option::getInstance()->get($option->getId());
-        self::assertEquals(
-            $created_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES},
-            $updated_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_AVAILABLE_PLACES}
-        );
-        self::assertEquals(
-            $created_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES},
-            $updated_option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES}
-        );
-    }
-
-    public function testFileOptionFileUpload()
-    {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getFileOption($event->getId());
-        $tempf_id = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
-
-        //check that file node is returned
-        $node_id = $event->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord()
-            ->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
-        self::assertNotEquals($tempf_id, $node_id);
-    }
-
-    /**
-     * a copied event (e.g. "create event from template") gets an own copy of the file of its file option in its
-     * event folder - the option of the copy must not reference the file of the original event
-     */
-    public function testCopiedEventGetsOwnCopyOfOptionFile()
-    {
-        [$event] = $this->_createEventWithFileOption();
         $eventController = EventManager_Controller_Event::getInstance();
-        $originalNodeId = $this->_getOptionNodeId($eventController->get($event->getId()));
+        $event = $eventController->get($event->getId());
+        $event->{EventManager_Model_Event::FLD_FORM} = $eventController->getForm($event->getId());
+        $event->{EventManager_Model_Event::FLD_FORM}->{Forms_Model_Form::FLD_ITEMS}->removeById($this->_formIds['diet']);
+        $eventController->update($event);
+        $items = $eventController->getForm($event->getId())->{Forms_Model_Form::FLD_ITEMS};
+        self::assertFalse((bool) $items->getById($this->_formIds['diet']), 'question was not deleted');
+        self::assertCount(2, $items);
+
+        // the question with answers stays (the expected error must not roll back the test transaction)
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $event = $eventController->get($event->getId());
+        $event->{EventManager_Model_Event::FLD_FORM} = $eventController->getForm($event->getId());
+        $event->{EventManager_Model_Event::FLD_FORM}->{Forms_Model_Form::FLD_ITEMS}
+            ->removeById($this->_formIds['arrival']);
+        try {
+            $eventController->update($event);
+            self::fail('question with answers was deleted');
+        } catch (Tinebase_Exception_SystemGeneric $e) {
+            self::assertStringContainsString('Anreise', $e->getMessage());
+        }
+        self::assertTrue((bool) $eventController->getForm($event->getId())->{Forms_Model_Form::FLD_ITEMS}
+            ->getById($this->_formIds['arrival']));
+        self::assertNotNull($this->_findAnswer($registration->getId(), 'arrival'));
+    }
+
+    /**
+     * the forms and answers have the grants of their event: without a grant of the folder of the event the generic
+     * record api of Tinebase gets nothing of them, EventManager gets them with the registration / event
+     */
+    public function testAnswersOnlyThroughTheRegistration()
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $nobody = $this->_createTestUser();
+        $event = $this->_getEvent();
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder()->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+        $registration = EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [
+                $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'secret-arrival']),
+            ])
+        );
+        $answer = $this->_findAnswer($registration->getId(), 'arrival');
+        self::assertNotNull($answer);
+
+        $originalUser = Tinebase_Core::getUser();
+        Tinebase_Core::setUser($nobody);
+        try {
+            $this->_assertNoGenericAccess($registration, $answer);
+        } finally {
+            Tinebase_Core::setUser($originalUser);
+        }
+        self::assertSame(
+            'secret-arrival',
+            $this->_findAnswer($registration->getId(), 'arrival')->{Forms_Model_Answer::FLD_VALUE_TEXT},
+            'unchanged'
+        );
+
+        // EventManager gets the answers and the form with the registration / event
+        $json = (new EventManager_Frontend_Json())->getRegistration($registration->getId());
+        self::assertSame(
+            'secret-arrival',
+            $json[EventManager_Model_Registration::FLD_FORM_RESPONSE][Forms_Model_FormResponse::FLD_ANSWERS][0]
+                [Forms_Model_Answer::FLD_VALUE_TEXT] ?? null,
+            print_r($json[EventManager_Model_Registration::FLD_FORM_RESPONSE] ?? null, true)
+        );
+        $json = (new EventManager_Frontend_Json())->getEvent($event->getId());
+        self::assertContains(
+            $this->_formIds['arrival'],
+            array_column($json[EventManager_Model_Event::FLD_FORM][Forms_Model_Form::FLD_ITEMS] ?? [], 'id')
+        );
+    }
+
+    protected function _assertNoGenericAccess(
+        EventManager_Model_Registration $registration,
+        Forms_Model_Answer $answer
+    ): void {
+        $tinebaseJson = new Tinebase_Frontend_Json();
+        $result = $tinebaseJson->autoComplete('Forms', 'Answer', 'value_text', 'secret');
+        self::assertSame(0, $result['totalcount'], print_r($result, true));
+
+        $result = $tinebaseJson->updateMultipleRecords('Forms', 'Answer', [
+            ['name' => Forms_Model_Answer::FLD_VALUE_TEXT, 'value' => 'changed'],
+        ], [
+            ['field' => 'id', 'operator' => 'equals', 'value' => $answer->getId()],
+        ]);
+        self::assertSame(0, $result['totalcount'], print_r($result, true));
+
+        try {
+            Forms_Controller_Answer::getInstance()->get($answer->getId());
+            self::fail('the answer must not be readable without a grant of the event');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+        self::assertCount(0, Forms_Controller_Answer::getInstance()->getMultiple([$answer->getId()]));
+        try {
+            (new EventManager_Frontend_Json())->getRegistration($registration->getId());
+            self::fail('the registration must not be readable without a grant of the event');
+        } catch (Tinebase_Exception_AccessDenied) {
+        }
+    }
+
+    /**
+     * the public pages, the folder name and the statistics don't load the registrations with their answers (an event
+     * with many registrations: every page view and every registration would load all of them)
+     */
+    public function testInternalLoadsWithoutRegistrations()
+    {
+        $event = $this->_createEventWithForm();
+        $controller = EventManager_Controller_Event::getInstance();
+        for ($i = 0; $i < 3; $i++) {
+            EventManager_Controller_Registration::getInstance()->create($this->_getRegistration(
+                $event->getId(),
+                [$this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'by train'])]
+            ));
+        }
+
+        $public = null;
+        self::assertSame(0, $this->_countQueries(
+            [EventManager_Model_Registration::TABLE_NAME, Forms_Model_Answer::TABLE_NAME],
+            function () use ($controller, $event, &$public) {
+                $public = $controller->getPublicEvent($event->getId());
+            }
+        ), 'public event');
+        self::assertContains(
+            $this->_formIds['arrival'],
+            $public->{EventManager_Model_Event::FLD_FORM}->{Forms_Model_Form::FLD_ITEMS}->getArrayOfIds(),
+            'the public event has its form'
+        );
+        self::assertNotEmpty($controller->getEventName($public));
+
+        $folderName = null;
+        self::assertSame(0, $this->_countQueries(
+            [EventManager_Model_Registration::TABLE_NAME, Forms_Model_Answer::TABLE_NAME, Forms_Model_Form::TABLE_NAME],
+            function () use ($controller, $event, &$folderName) {
+                $folderName = $controller->getEventFolderName($event->getId());
+            }
+        ), 'folder name');
+        self::assertSame($controller->getEventName($controller->get($event->getId())), $folderName);
+
+        $seq = (int)$controller->get($event->getId(), null, false)->seq;
+        self::assertSame(0, $this->_countQueries(
+            [Forms_Model_Answer::TABLE_NAME],
+            fn() => $controller->updateStatistics($event->getId())
+        ), 'statistics');
+        $updated = $controller->get($event->getId(), null, false);
+        self::assertEquals(3, $updated->{EventManager_Model_Event::FLD_BOOKED_PLACES});
+        self::assertEquals(
+            (int)$updated->{EventManager_Model_Event::FLD_TOTAL_PLACES} - 3,
+            $updated->{EventManager_Model_Event::FLD_AVAILABLE_PLACES}
+        );
+        self::assertSame($seq + 1, (int)$updated->seq, 'the statistics are an update with modlog');
+    }
+
+    /**
+     * the number of SELECT queries on the given tables while $fn runs
+     *
+     * @param string[] $tables
+     */
+    protected function _countQueries(array $tables, callable $fn): int
+    {
+        return $this->_countQueriesOn($this->_profileQueries($fn), $tables);
+    }
+
+    /**
+     * the queries while $fn runs
+     *
+     * @return Zend_Db_Profiler_Query[]
+     */
+    protected function _profileQueries(callable $fn): array
+    {
+        $profiler = Tinebase_Core::getDb()->getProfiler();
+        $wasEnabled = $profiler->getEnabled();
+        $profiler->setEnabled(true);
+        $profiler->clear();
+        try {
+            $fn();
+            return $profiler->getQueryProfiles(null, true) ?: [];
+        } finally {
+            $profiler->clear();
+            $profiler->setEnabled($wasEnabled);
+        }
+    }
+
+    /**
+     * @param Zend_Db_Profiler_Query[] $queries
+     * @param string[] $tables
+     */
+    protected function _countQueriesOn(array $queries, array $tables, int $queryType = Zend_Db_Profiler::SELECT): int
+    {
+        return count(array_filter($queries, function (Zend_Db_Profiler_Query $query) use ($tables, $queryType) {
+            if ($query->getQueryType() !== $queryType) {
+                return false;
+            }
+            foreach ($tables as $table) {
+                if (str_contains($query->getQuery(), '`' . SQL_TABLE_PREFIX . $table . '`')) {
+                    return true;
+                }
+            }
+            return false;
+        }));
+    }
+
+    /**
+     * the answers of a registration book the places of the chosen choices, deleting the answers releases them
+     */
+    public function testAddAndDeleteAnswersOfRegistration()
+    {
+        $event = $this->_createEventWithForm();
+        $controller = EventManager_Controller_Registration::getInstance();
+        $registration = $controller->create($this->_getRegistration($event->getId(), [
+            $this->_breakfastAnswer(),
+            $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Monday']),
+        ]));
+
+        // the answers belong to the form of the event, the place is booked
+        $response = $this->_getFormResponse($registration->getId());
+        self::assertNotNull($response);
+        self::assertSame(
+            EventManager_Controller_Event::getInstance()->getForm($event->getId())->getId(),
+            $response->getIdFromProperty(Forms_Model_FormResponse::FLD_FORM_ID)
+        );
+        self::assertSame(EventManager_Model_Registration::class, $response->{Forms_Model_FormResponse::FLD_OWNER_MODEL});
+        self::assertCount(2, $response->{Forms_Model_FormResponse::FLD_ANSWERS});
+        self::assertSame(1, $this->_getBookedPlaces());
+        self::assertSame(
+            9,
+            $this->_getChoice()->getAvailablePlaces()
+        );
+
+        // without form_response (null) the answers stay
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = null;
+        $registration->{EventManager_Model_Registration::FLD_DESCRIPTION} = 'changed';
+        $controller->update($registration);
+        self::assertSame($response->getId(), $this->_getFormResponse($registration->getId())?->getId());
+        self::assertSame(1, $this->_getBookedPlaces());
+
+        // [] deletes the answers, the place is free again
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [];
+        $controller->update($registration);
+        self::assertNull($this->_getFormResponse($registration->getId()));
+        self::assertSame(0, $this->_getBookedPlaces());
+    }
+
+    /**
+     * a choice not chosen any more releases its place, chosen again it is booked again
+     */
+    public function testUpdateAnswerOfRegistrationReleasesPlace()
+    {
+        $event = $this->_createEventWithForm();
+        $controller = EventManager_Controller_Registration::getInstance();
+        $registration = $controller->create($this->_getRegistration($event->getId(), [$this->_breakfastAnswer()]));
+        self::assertSame(1, $this->_getBookedPlaces());
+
+        // the stored response with a changed answer (like the admin edit dialog)
+        $response = $this->_getFormResponse($registration->getId());
+        $response->{Forms_Model_FormResponse::FLD_ANSWERS}->find(
+            fn($answer) => $answer->getIdFromProperty(Forms_Model_Answer::FLD_ITEM_ID) === $this->_formIds['extras'],
+            null
+        )->{Forms_Model_Answer::FLD_VALUE_CHOICES} = [];
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = $response;
+        $controller->update($registration);
+        self::assertSame(0, $this->_getBookedPlaces());
+        self::assertSame($response->getId(), $this->_getFormResponse($registration->getId())->getId());
+
+        // the answers as array (json)
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [
+            Forms_Model_FormResponse::FLD_ANSWERS => [$this->_breakfastAnswer()],
+        ];
+        $controller->update($registration);
+        self::assertSame(1, $this->_getBookedPlaces());
+        self::assertSame($response->getId(), $this->_getFormResponse($registration->getId())->getId());
+    }
+
+    /**
+     * the file to acknowledge of the form is stored in the folder "Form" of the event
+     */
+    public function testFileToAcknowledgeIsStoredInEventFolder()
+    {
+        $name = 'phpunit event ' . Tinebase_Record_Abstract::generateUID(8);
+        $form = $this->_getFormData(true);
+        $tempFileId = $form->{Forms_Model_Form::FLD_ITEMS}->getById($this->_formIds['ack'])
+            ->{Forms_Model_FormItem::FLD_CONFIG}[Forms_ItemType_FileAck::CONFIG_NODE_ID];
+        $event = $this->_getEvent($name);
+        $event->{EventManager_Model_Event::FLD_FORM} = $form;
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+
+        $nodeId = $this->_getAckNodeId($event->getId());
+        self::assertNotEquals($tempFileId, $nodeId);
+        self::assertSame($this->_getEventSubFolderPath($name, 'Form') . '/conditions.txt', $this->_getNodePath($nodeId));
+        $item = EventManager_Controller_Event::getInstance()->getForm($event->getId())
+            ->{Forms_Model_Form::FLD_ITEMS}->getById($this->_formIds['ack']);
+        self::assertSame('conditions.txt', $item->{Forms_Model_FormItem::FLD_CONFIG}[Forms_ItemType_FileAck::CONFIG_FILE_NAME]);
+    }
+
+    /**
+     * a copied event (e.g. "create event from template") gets an own copy of the file to acknowledge of its form in
+     * its event folder - the form of the copy must not reference the file of the original event
+     */
+    public function testCopiedEventGetsOwnCopyOfFormFile()
+    {
+        $event = $this->_createEventWithForm(true);
+        $eventController = EventManager_Controller_Event::getInstance();
+        $originalNodeId = $this->_getAckNodeId($event->getId());
         $originalPath = $this->_getNodePath($originalNodeId);
 
         // like the edit dialog: copy without persisting, rename, save
@@ -458,61 +667,110 @@ class EventManager_ControllerTest extends TestCase
             ->{EventManager_Model_EventLocalization::FLD_TEXT} = $copyName;
         $copy = $eventController->get($eventController->create($copy)->getId());
 
-        $copiedNodeId = $this->_getOptionNodeId($copy);
+        $copiedNodeId = $this->_getAckNodeId($copy->getId());
         self::assertNotEquals($originalNodeId, $copiedNodeId, 'the copy references the file of the original event');
 
         $fs = Tinebase_FileSystem::getInstance();
-        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
-        $expectedPath = $fs->getApplicationBasePath('Filemanager') . '/folders/'
-            . $eventController->getEventFolderPath($copyName) . '/' . $translation->_('Options') . '/'
-            . basename($originalPath);
+        $expectedPath = $this->_getEventSubFolderPath($copyName, 'Form') . '/' . basename($originalPath);
         self::assertEquals($expectedPath, $this->_getNodePath($copiedNodeId));
         self::assertEquals($fs->stat($originalPath)->hash, $fs->stat($expectedPath)->hash, 'content of the copied file');
 
         // the original is untouched
         self::assertEquals($originalPath, $this->_getNodePath($originalNodeId));
 
-        // saving the option of the copy again keeps its file (no further copy)
-        $option = $copy->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord();
-        $option->{EventManager_Model_Option::FLD_NAME_OPTION} = 'phpunit file option renamed';
-        EventManager_Controller_Option::getInstance()->update($option);
-        self::assertEquals($copiedNodeId, $this->_getOptionNodeId($eventController->get($copy->getId())));
+        // saving the form of the copy again keeps its file (no further copy)
+        $form = $eventController->getForm($copy->getId());
+        $form->{Forms_Model_Form::FLD_NAME} = 'phpunit form renamed';
+        $copy->{EventManager_Model_Event::FLD_FORM} = $form;
+        $eventController->update($copy);
+        self::assertEquals($copiedNodeId, $this->_getAckNodeId($copy->getId()));
+        self::assertSame('phpunit form renamed', $eventController->getForm($copy->getId())->{Forms_Model_Form::FLD_NAME});
     }
 
     /**
-     * renaming an event moves its folder - the file of its file option stays the same (no copy)
+     * the copy of an event gets a copy of the form: new ids, the rules point to the copied questions / choices, no
+     * booked places
      */
-    public function testRenameEventKeepsOptionFile()
+    public function testCopiedEventGetsCopyOfFormWithRemappedRules()
     {
-        [$event] = $this->_createEventWithFileOption();
+        $event = $this->_createEventWithForm();
+        EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_breakfastAnswer()])
+        );
+        self::assertSame(1, $this->_getBookedPlaces());
+        $eventController = EventManager_Controller_Event::getInstance();
+
+        $copy = $eventController->copy($event->getId(), false);
+        $copyForm = $copy->{EventManager_Model_Event::FLD_FORM};
+        self::assertInstanceOf(Forms_Model_Form::class, $copyForm);
+        self::assertNull($copyForm->getId(), 'the form of the copy is saved with the copy');
+        $copy->{EventManager_Model_Event::FLD_NAME}->getFirstRecord()
+            ->{EventManager_Model_EventLocalization::FLD_TEXT} = 'phpunit event copy ' . Tinebase_Record_Abstract::generateUID(8);
+        $copy = $eventController->create($copy);
+
+        $original = $eventController->getForm($event->getId());
+        $form = $eventController->getForm($copy->getId());
+        self::assertNotNull($form);
+        self::assertNotSame($original->getId(), $form->getId());
+        self::assertSame($copy->getId(), $form->{Forms_Model_Form::FLD_OWNER_ID});
+        $items = $form->{Forms_Model_Form::FLD_ITEMS};
+        self::assertCount(3, $items);
+        self::assertCount(0, array_intersect($items->getArrayOfIds(), $original->{Forms_Model_Form::FLD_ITEMS}->getArrayOfIds()));
+
+        $byLabel = fn(string $label) => $items->find(
+            fn($item) => Forms_Controller::getLocalizedText($item->{Forms_Model_FormItem::FLD_LABEL}, 'de') === $label,
+            null
+        );
+        $extras = $byLabel('Extras');
+        $diet = $byLabel('Ernährung');
+        self::assertNotNull($extras);
+        self::assertNotNull($diet);
+        $breakfast = $extras->{Forms_Model_FormItem::FLD_CHOICES}->getFirstRecord();
+        self::assertNotSame($this->_formIds['breakfast'], $breakfast->getId());
+        self::assertSame('Frühstück', Forms_Controller::getLocalizedText($breakfast->{Forms_Model_Choice::FLD_LABEL}, 'de'));
+        self::assertEquals(10, $breakfast->{Forms_Model_Choice::FLD_TOTAL_PLACES});
+        self::assertEquals(0, $breakfast->{Forms_Model_Choice::FLD_BOOKED_PLACES});
+
+        $rule = $diet->{Forms_Model_FormItem::FLD_RULES}->getFirstRecord();
+        self::assertSame($extras->getId(), $rule->{Forms_Model_Rule::FLD_ITEM_ID});
+        self::assertSame($breakfast->getId(), $rule->{Forms_Model_Rule::FLD_CHOICE_ID});
+
+        // the original is untouched
+        self::assertSame(1, $this->_getBookedPlaces());
+        self::assertSame(
+            $this->_formIds['extras'],
+            $original->{Forms_Model_Form::FLD_ITEMS}->getById($this->_formIds['diet'])
+                ->{Forms_Model_FormItem::FLD_RULES}->getFirstRecord()->{Forms_Model_Rule::FLD_ITEM_ID}
+        );
+    }
+
+    /**
+     * renaming an event moves its folder - the file to acknowledge of its form stays the same (no copy)
+     */
+    public function testRenameEventKeepsFormFile()
+    {
+        $event = $this->_createEventWithForm(true);
         $eventController = EventManager_Controller_Event::getInstance();
         $event = $eventController->get($event->getId());
-        $nodeId = $this->_getOptionNodeId($event);
+        $nodeId = $this->_getAckNodeId($event->getId());
         $fileName = basename($this->_getNodePath($nodeId));
 
         $newName = 'phpunit event renamed ' . Tinebase_Record_Abstract::generateUID(8);
         $event->{EventManager_Model_Event::FLD_NAME}->getFirstRecord()
             ->{EventManager_Model_EventLocalization::FLD_TEXT} = $newName;
-        $event = $eventController->get($eventController->update($event)->getId());
+        $eventController->update($event);
 
-        self::assertEquals($nodeId, $this->_getOptionNodeId($event));
-        $translation = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        self::assertEquals($nodeId, $this->_getAckNodeId($event->getId()));
         self::assertEquals(
-            Tinebase_FileSystem::getInstance()->getApplicationBasePath('Filemanager') . '/folders/'
-                . $eventController->getEventFolderPath($newName) . '/' . $translation->_('Options') . '/' . $fileName,
+            $this->_getEventSubFolderPath($newName, 'Form') . '/' . $fileName,
             $this->_getNodePath($nodeId)
         );
     }
 
     public function testPublicGetFileIsServedAsAttachment()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
-        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
-        $nodeId = $event->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord()
-            ->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
+        $event = $this->_createEventWithForm(true);
+        $nodeId = $this->_getAckNodeId($event->getId());
 
         $oldGet = $_GET;
         try {
@@ -529,6 +787,11 @@ class EventManager_ControllerTest extends TestCase
             $response = EventManager_Controller_Registration::getInstance()->publicApiGetFile($nodeId);
             self::assertSame(403, $response->getStatusCode());
             self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
+
+            // the file of another event
+            $_GET = ['eventId' => $this->_createEventWithForm(true)->getId()];
+            $response = EventManager_Controller_Registration::getInstance()->publicApiGetFile($nodeId);
+            self::assertSame(403, $response->getStatusCode());
         } finally {
             $_GET = $oldGet;
         }
@@ -541,10 +804,8 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testPublicGetFileChecksTheVirusScan(): void
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
-        $nodeId = $this->_getOptionNodeId(EventManager_Controller_Event::getInstance()->get($event->getId()));
+        $event = $this->_createEventWithForm(true);
+        $nodeId = $this->_getAckNodeId($event->getId());
 
         // flags, status, the reason for the registration page (refusals of the virus scan)
         $cases = [
@@ -589,14 +850,9 @@ class EventManager_ControllerTest extends TestCase
 
     public function testPublicGetImageOnlyServesEventImages()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
-        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
+        $event = $this->_createEventWithForm(true);
         // an existing node which is not configured as event image
-        $nodeId = $event->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord()
-            ->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
+        $nodeId = $this->_getAckNodeId($event->getId());
 
         $response = EventManager_Controller_Event::getInstance()->publicApiGetImage($nodeId);
         self::assertSame(404, $response->getStatusCode());
@@ -672,71 +928,146 @@ class EventManager_ControllerTest extends TestCase
         }
     }
 
+    /**
+     * the uploaded file (temp file) of an answer is stored in "<event folder>/Registrations/<participant>"
+     */
     public function testFileUploadToRegistration()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getFileOption($event->getId());
-        $tempf_id = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        $registration = $this->_getRegistration($event->getId(), $created_option);
-        $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
-        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
+        $name = 'phpunit event ' . Tinebase_Record_Abstract::generateUID(8);
+        $event = $this->_createEventWithForm(true, 10, $name);
+        $tempFileId = $this->_getTempFile()->getId();
+        $registration = EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_uploadAnswer($tempFileId)])
+        );
 
-        //check that file node is returned
-        $node_id = $event->{EventManager_Model_Event::FLD_REGISTRATIONS}->getFirstRecord()
-            ->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}->getFirstRecord()
-            ->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-            ->{EventManager_Model_Selections_File::FLD_NODE_ID};
-        self::assertNotEquals($tempf_id, $node_id);
+        $nodeId = $this->_getUploadedNodeId($registration->getId());
+        self::assertNotEquals($tempFileId, $nodeId);
+        self::assertSame(
+            $this->_getEventSubFolderPath($name, 'Registrations') . '/'
+                . EventManager_Controller_Registration::getParticipantFolderName('participant test', $registration->getId())
+                . '/test.txt',
+            $this->_getNodePath($nodeId)
+        );
+        self::assertSame('test.txt', $this->_findAnswer($registration->getId(), 'upload')
+            ->{Forms_Model_Answer::FLD_VALUE_LABEL});
+
+        // the registration and the event (json api, the registrations are edited in the dialog of the event) have the
+        // answers
+        $json = new EventManager_Frontend_Json();
+        $jsonResponses = [
+            'registration' => $json->getRegistration($registration->getId())
+                [EventManager_Model_Registration::FLD_FORM_RESPONSE] ?? null,
+            'event' => $json->getEvent($event->getId())[EventManager_Model_Event::FLD_REGISTRATIONS][0]
+                [EventManager_Model_Registration::FLD_FORM_RESPONSE] ?? null,
+        ];
+        foreach ($jsonResponses as $label => $jsonResponse) {
+            self::assertSame(
+                [$nodeId],
+                array_column($jsonResponse[Forms_Model_FormResponse::FLD_ANSWERS] ?? [], Forms_Model_Answer::FLD_VALUE_NODE_ID),
+                $label . ': ' . print_r($jsonResponse, true)
+            );
+        }
     }
 
     public function testFileUploadToRegistrationAnonymousUser()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = $this->_getFileOption($event->getId());
-        $tempf_id = $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
-        $created_option = EventManager_Controller_Option::getInstance()->create($option);
-        $registration = $this->_getRegistration($event->getId(), $created_option);
-        //anonymous user
-        $user = Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_ANONYMOUS);
-        Tinebase_Core::setUser($user);
+        $event = $this->_createEventWithForm(true);
+        $tempFileId = $this->_getTempFile()->getId();
+        $registration = $this->_getRegistration($event->getId(), [$this->_uploadAnswer($tempFileId)]);
 
-        $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
+        $originalUser = Tinebase_Core::getUser();
+        Tinebase_Core::setUser(Tinebase_User::createSystemUser(Tinebase_User::SYSTEM_USER_ANONYMOUS));
+        // as the public registration: without grants of the event (assertPublicUsage())
+        $restore = EventManager_Controller_Registration::getInstance()->assertPublicUsage();
+        try {
+            $registration = EventManager_Controller_Registration::getInstance()->create($registration);
+        } finally {
+            $restore();
+            Tinebase_Core::setUser($originalUser);
+        }
         // the path build of the registered contact stops (EventManager_Model_Register_Contact has no relations) - the
         // ACL checks of the lists, switched off for it, must be on again (they stayed off for the rest of the process)
         self::assertTrue(Addressbook_Controller_List::getInstance()->doContainerACLChecks(),
             'the container ACL checks of the lists are still switched off');
-        $event = EventManager_Controller_Event::getInstance()->get($event->getId());
 
-        //check that file node is returned
-        $node_id = $event->{EventManager_Model_Event::FLD_REGISTRATIONS}->getFirstRecord()
-            ->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}->getFirstRecord()
-            ->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}
-            ->{EventManager_Model_Selections_File::FLD_NODE_ID};
-        self::assertNotEquals($tempf_id, $node_id);
+        $nodeId = $this->_getUploadedNodeId($registration->getId());
+        self::assertNotEquals($tempFileId, $nodeId);
+        self::assertSame('test.txt', basename($this->_getNodePath($nodeId)));
     }
 
-    public function testMoreThanOneBookedOptionTypeToRegistration()
+    public function testAnswersOfDifferentTypesInRegistration()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option1 = $this->_getOption($event->getId());
-        $created_option1 = EventManager_Controller_Option::getInstance()->create($option1);
-        $option2 = $this->_getFileOption($event->getId());
-        $created_option2 = EventManager_Controller_Option::getInstance()->create($option2);
-        $booked_options = [$created_option1, $created_option2];
-        $registration = $this->_getRegistration($event->getId(), $booked_options);
-        $created_registration = EventManager_Controller_Registration::getInstance()->create($registration);
-        self::assertEquals(
-            count($created_registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS}),
-            count($booked_options)
+        $event = $this->_createEventWithForm(true);
+        $controller = EventManager_Controller_Registration::getInstance();
+        $registration = $controller->create($this->_getRegistration($event->getId(), [
+            $this->_breakfastAnswer(),
+            $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Monday']),
+            $this->_answer('diet', [Forms_Model_Answer::FLD_VALUE_TEXT => 'vegan']),
+            $this->_uploadAnswer(),
+            $this->_answer('ack', [Forms_Model_Answer::FLD_VALUE_BOOL => true]),
+        ]));
+
+        self::assertCount(5, $this->_getFormResponse($registration->getId())->{Forms_Model_FormResponse::FLD_ANSWERS});
+        self::assertSame('Frühstück', $this->_findAnswer($registration->getId(), 'extras')
+            ->{Forms_Model_Answer::FLD_VALUE_LABEL});
+        self::assertSame('Ernährung', $this->_findAnswer($registration->getId(), 'diet')
+            ->{Forms_Model_Answer::FLD_ITEM_LABEL});
+        self::assertTrue((bool) $this->_findAnswer($registration->getId(), 'ack')->{Forms_Model_Answer::FLD_VALUE_BOOL});
+
+        // the answers in the format of the public registration form
+        $answers = $controller->getAnswersOfRegistration($controller->get($registration->getId()));
+        self::assertCount(5, $answers);
+        $byItem = array_column($answers, null, Forms_Model_Answer::FLD_ITEM_ID);
+        self::assertSame([$this->_formIds['breakfast']], $byItem[$this->_formIds['extras']][Forms_Model_Answer::FLD_VALUE_CHOICES]);
+        self::assertSame('vegan', $byItem[$this->_formIds['diet']][Forms_Model_Answer::FLD_VALUE_TEXT]);
+        self::assertSame(
+            $this->_getUploadedNodeId($registration->getId()),
+            $byItem[$this->_formIds['upload']][Forms_Model_Answer::FLD_VALUE_NODE_ID]
         );
+
+        // the answer of a hidden question (diet: breakfast not chosen) is removed
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [
+            Forms_Model_FormResponse::FLD_ANSWERS => [
+                $this->_breakfastAnswer(false),
+                $this->_answer('diet', [Forms_Model_Answer::FLD_VALUE_TEXT => 'vegan']),
+            ],
+        ];
+        $controller->update($registration);
+        self::assertNull($this->_findAnswer($registration->getId(), 'diet'));
+        self::assertSame(0, $this->_getBookedPlaces());
     }
 
+    /**
+     * the admin (json api) may book a full choice - the answers are not checked
+     */
+    public function testAdminSaveEventCanBookFullChoice()
+    {
+        $event = $this->_createEventWithForm(false, 1);
+        EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_breakfastAnswer()])
+        );
+        self::assertSame(1, $this->_getBookedPlaces());
+
+        $json = new EventManager_Frontend_Json();
+        $eventData = $json->getEvent($event->getId());
+        $defaults = EventManager_Controller_Registration::getInstance()->getDefaultRegistrationKeyFields();
+        $contact = ['n_given' => 'Admin', 'n_family' => 'Booked'];
+        $eventData[EventManager_Model_Event::FLD_REGISTRATIONS][] = [
+            'event_id'      => $event->getId(),
+            'participant'   => $contact,
+            'registrant'    => $contact,
+            'function'      => $this->_getKeyFieldId($defaults['function']),
+            'source'        => $this->_getKeyFieldId($defaults['source']),
+            'status'        => $this->_getKeyFieldId($defaults['status']),
+            'form_response' => [Forms_Model_FormResponse::FLD_ANSWERS => [$this->_breakfastAnswer()]],
+        ];
+        $saved = $json->saveEvent($eventData);
+
+        self::assertCount(2, $saved[EventManager_Model_Event::FLD_REGISTRATIONS]);
+        self::assertSame(2, $this->_getBookedPlaces(), 'full choice was not booked');
+        self::assertTrue(Forms_Controller_FormResponse::getInstance()->doValidation(), 'validation is on again');
+    }
 
     public function testAddAndDeleteRegistration()
     {
@@ -1041,16 +1372,40 @@ class EventManager_ControllerTest extends TestCase
         EventManager_Controller_Event::getInstance()->create($this->_getEvent(mb_strtoupper($name)));
     }
 
+    /**
+     * the name of an event is the name of its folder of files (Filemanager): an event of a folder the user can't read
+     * has its name too - else both events would share the folder of files
+     */
+    public function testCreateEventWithTheNameOfAnEventOfAnotherFolderFails(): void
+    {
+        $user = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$user, [
+            Tinebase_Model_Grants::GRANT_READ   => true,
+            Tinebase_Model_Grants::GRANT_ADD    => true,
+            Tinebase_Model_Grants::GRANT_EDIT   => true,
+        ]]]);
+        $name = 'phpunit hidden ' . Tinebase_Record_Abstract::generateUID(8);
+        $hidden = $this->_getEvent($name);
+        $hidden->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder()->getId();
+        EventManager_Controller_Event::getInstance()->create($hidden);
+        $event = $this->_getEvent(mb_strtoupper($name));
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $ownFolder->getId();
+
+        Tinebase_Core::setUser($user);
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        EventManager_Controller_Event::getInstance()->create($event);
+    }
+
     /************ files on deregistration / delete *************/
 
     /**
      * deregistering moves the participant folder (with the uploaded files) into
-     * "<Registrations>/<Deregistered>/<participant>" and removes the booked options
+     * "<Registrations>/<Deregistered>/<participant>" and deletes the answers
      */
     public function testDeregistrationMovesFilesToDeregisteredFolder()
     {
-        [$event, $fileOption] = $this->_createEventWithFileOption();
-        $registration = $this->_createRegistrationWithUploadedFile($event, $fileOption);
+        $event = $this->_createEventWithForm(true);
+        $registration = $this->_createRegistrationWithUploadedFile($event);
         $nodeId = $this->_getUploadedNodeId($registration->getId());
 
         $pathBefore = $this->_getNodePath($nodeId);
@@ -1071,7 +1426,8 @@ class EventManager_ControllerTest extends TestCase
 
         $registration = $this->_getExpandedRegistration($registration->getId());
         self::assertSame('3', $this->_getKeyFieldId($registration->{EventManager_Model_Registration::FLD_STATUS}));
-        self::assertCount(0, $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: []);
+        self::assertNull($this->_getFormResponse($registration->getId()), 'answers are not deleted');
+        self::assertSame(0, $this->_getBookedPlaces());
     }
 
     /**
@@ -1080,9 +1436,9 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testParticipantsWithSameNameGetSeparateUploadFolders()
     {
-        [$event, $fileOption] = $this->_createEventWithFileOption();
-        $first = $this->_createRegistrationWithUploadedFile($event, $fileOption);
-        $second = $this->_createRegistrationWithUploadedFile($event, $fileOption);
+        $event = $this->_createEventWithForm(true);
+        $first = $this->_createRegistrationWithUploadedFile($event);
+        $second = $this->_createRegistrationWithUploadedFile($event);
 
         $firstNodeId = $this->_getUploadedNodeId($first->getId());
         $secondNodeId = $this->_getUploadedNodeId($second->getId());
@@ -1107,8 +1463,8 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testDeregistrationIntoExistingFolderGetsNumberedName()
     {
-        [$event, $fileOption] = $this->_createEventWithFileOption();
-        $registration = $this->_createRegistrationWithUploadedFile($event, $fileOption);
+        $event = $this->_createEventWithForm(true);
+        $registration = $this->_createRegistrationWithUploadedFile($event);
 
         $firstNodeId = $this->_getUploadedNodeId($registration->getId());
         $firstPathBefore = $this->_getNodePath($firstNodeId);
@@ -1118,10 +1474,9 @@ class EventManager_ControllerTest extends TestCase
         // reactivate with a new upload -> same registration id -> same folder name as the moved one
         $reactivated = $this->_getExpandedRegistration($registration->getId());
         $reactivated->{EventManager_Model_Registration::FLD_STATUS} = '1';
-        $reactivated->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = new Tinebase_Record_RecordSet(
-            EventManager_Model_BookedOption::class,
-            [$this->_getUploadBookedOption($event->getId(), $fileOption)]
-        );
+        $reactivated->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [
+            Forms_Model_FormResponse::FLD_ANSWERS => [$this->_uploadAnswer()],
+        ];
         EventManager_Controller_Registration::getInstance()->update($reactivated);
 
         $nodeId = $this->_getUploadedNodeId($registration->getId());
@@ -1156,8 +1511,8 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testMoveFilesToDeregisteredIsIdempotent()
     {
-        [$event, $fileOption] = $this->_createEventWithFileOption();
-        $registration = $this->_createRegistrationWithUploadedFile($event, $fileOption);
+        $event = $this->_createEventWithForm(true);
+        $registration = $this->_createRegistrationWithUploadedFile($event);
         $nodeId = $this->_getUploadedNodeId($registration->getId());
         $registration = $this->_getExpandedRegistration($registration->getId());
 
@@ -1173,32 +1528,61 @@ class EventManager_ControllerTest extends TestCase
     /**
      * registrations without uploaded files: nothing to move, the booked places are released
      */
-    public function testDeregistrationWithoutFilesReleasesCheckboxPlaces()
+    public function testDeregistrationWithoutFilesReleasesPlaces()
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $option = EventManager_Controller_Option::getInstance()->create($this->_getOption($event->getId()));
+        $event = $this->_createEventWithForm();
         $registration = EventManager_Controller_Registration::getInstance()
-            ->create($this->_getRegistration($event->getId(), $option));
+            ->create($this->_getRegistration($event->getId(), [$this->_breakfastAnswer()]));
+        self::assertSame(1, $this->_getBookedPlaces());
 
-        $bookedBefore = $this->_getCheckboxBookedPlaces($option->getId());
         $this->_deregister($registration->getId());
 
-        self::assertSame($bookedBefore - 1, $this->_getCheckboxBookedPlaces($option->getId()));
+        self::assertSame(0, $this->_getBookedPlaces());
         $registration = $this->_getExpandedRegistration($registration->getId());
         self::assertSame('3', $this->_getKeyFieldId($registration->{EventManager_Model_Registration::FLD_STATUS}));
-        self::assertCount(0, $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: []);
+        self::assertNull($this->_getFormResponse($registration->getId()));
     }
 
     /**
-     * deleting a registration (e.g. in the admin ui) also moves the files to "Deregistered"
+     * a deregistration deletes the answers with its own update - no second update of the registration, the stored
+     * answers are not read again
+     */
+    public function testDeregistrationIsOneUpdate()
+    {
+        $event = $this->_createEventWithForm();
+        $registration = EventManager_Controller_Registration::getInstance()
+            ->create($this->_getRegistration($event->getId(), [$this->_breakfastAnswer()]));
+        $registration = $this->_getExpandedRegistration($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
+
+        $queries = $this->_profileQueries(
+            fn() => EventManager_Controller_Registration::getInstance()->update($registration)
+        );
+
+        self::assertSame(1, $this->_countQueriesOn(
+            $queries,
+            [EventManager_Model_Registration::TABLE_NAME],
+            Zend_Db_Profiler::UPDATE
+        ), 'one update of the registration');
+        // one update() of a registration with its response reads them 17 times (31 with the second update)
+        self::assertLessThanOrEqual(20, $this->_countQueriesOn(
+            $queries,
+            [Forms_Model_FormResponse::TABLE_NAME, Forms_Model_Answer::TABLE_NAME]
+        ), 'responses / answers read');
+        self::assertSame(0, $this->_getBookedPlaces());
+        self::assertNull($this->_getFormResponse($registration->getId()));
+    }
+
+    /**
+     * deleting a registration (e.g. in the admin ui) also moves the files to "Deregistered" and releases the places
      */
     public function testDeleteRegistrationMovesFilesToDeregisteredFolder()
     {
-        [$event, $fileOption] = $this->_createEventWithFileOption();
-        $registration = $this->_createRegistrationWithUploadedFile($event, $fileOption);
+        $event = $this->_createEventWithForm(true);
+        $registration = $this->_createRegistrationWithUploadedFile($event);
         $nodeId = $this->_getUploadedNodeId($registration->getId());
         $participantDir = dirname($this->_getNodePath($nodeId));
+        self::assertSame(1, $this->_getBookedPlaces());
 
         EventManager_Controller_Registration::getInstance()->delete([$registration->getId()]);
 
@@ -1206,127 +1590,561 @@ class EventManager_ControllerTest extends TestCase
             dirname($participantDir) . '/' . $this->_getDeregisteredName() . '/' . basename($participantDir) . '/',
             $this->_getNodePath($nodeId)
         );
+        self::assertNull($this->_getFormResponse($registration->getId()));
+        self::assertSame(0, $this->_getBookedPlaces());
     }
 
-    /************ keepFilesAfterUpdate *************/
+    /************ keep the uploaded files on update *************/
 
     /**
-     * uploaded files of the old registration are appended to the new booked options,
-     * old checkbox/text selections and file acknowledgements (no node) are replaced
+     * without form_response (null) the answers stay; the registration form sends the stored file (value_node_id of
+     * the stored answer) back - the file is kept, the other answers are changed
      */
-    public function testKeepFilesAfterUpdateKeepsOnlyUploadedFiles()
+    public function testUpdateRegistrationKeepsUploadedFile()
     {
-        $old = new EventManager_Model_Registration([], true);
-        $old->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = new Tinebase_Record_RecordSet(
-            EventManager_Model_BookedOption::class,
-            [
-                $this->_getInMemoryBookedOption('checkbox-option', EventManager_Model_Selections_Checkbox::class, [
-                    'booked' => true,
-                ]),
-                $this->_getInMemoryBookedOption('file-option', EventManager_Model_Selections_File::class, [
-                    'node_id'   => 'node-1',
-                    'file_name' => 'upload.pdf',
-                ]),
-                $this->_getInMemoryBookedOption('acknowledge-option', EventManager_Model_Selections_File::class, [
-                    'file_acknowledgement' => true,
-                ]),
-            ]
+        $event = $this->_createEventWithForm(true);
+        $registration = $this->_createRegistrationWithUploadedFile($event);
+        $nodeId = $this->_getUploadedNodeId($registration->getId());
+        $pathBefore = $this->_getNodePath($nodeId);
+        $controller = EventManager_Controller_Registration::getInstance();
+
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = null;
+        $registration->{EventManager_Model_Registration::FLD_DESCRIPTION} = 'changed';
+        $controller->update($registration);
+        self::assertSame($nodeId, $this->_getUploadedNodeId($registration->getId()));
+
+        $registration = $controller->get($registration->getId());
+        $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE} = [
+            Forms_Model_FormResponse::FLD_ANSWERS => [
+                $this->_uploadAnswer($nodeId),
+                $this->_breakfastAnswer(false),
+                $this->_answer('arrival', [Forms_Model_Answer::FLD_VALUE_TEXT => 'Tuesday']),
+            ],
+        ];
+        $controller->update($registration);
+
+        self::assertSame($nodeId, $this->_getUploadedNodeId($registration->getId()), 'uploaded file was dropped');
+        self::assertSame($pathBefore, $this->_getNodePath($nodeId));
+        self::assertSame('test.txt', $this->_findAnswer($registration->getId(), 'upload')
+            ->{Forms_Model_Answer::FLD_VALUE_LABEL});
+        self::assertSame('Tuesday', $this->_findAnswer($registration->getId(), 'arrival')
+            ->{Forms_Model_Answer::FLD_VALUE_TEXT});
+        self::assertSame(0, $this->_getBookedPlaces());
+    }
+
+    /**
+     * the events have the grants of their folder, the registrations, the register contacts, the texts and the form of
+     * an event (with its responses and answers, Forms) the grants of the event: without a grant of the folder a user
+     * gets nothing - via search, get, getMultiple or Tinebase.autoComplete -, with the read grant everything, but
+     * changes nothing
+     */
+    public function testEventsAndRegistrationsHaveTheGrantsOfTheirFolder(): void
+    {
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        self::assertContains(
+            EventManager_Model_Event::class,
+            Forms_Model_Form::getConfiguration()->getDelegateAclAvailableModels(),
+            'the events are owners of forms (system custom field of the install)'
         );
-        $new = [
-            $this->_getInMemoryBookedOption('checkbox-option', EventManager_Model_Selections_Checkbox::class, [
-                'booked' => false,
-            ]),
-        ];
 
-        $result = EventManager_Controller_Registration::getInstance()->keepFilesAfterUpdate($old, $new);
+        $nobody = $this->_createTestUser();
+        $reader = $this->_createTestUser();
+        $container = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
 
-        self::assertInstanceOf(Tinebase_Record_RecordSet::class, $result);
-        self::assertSame(['checkbox-option', 'file-option'], array_map(
-            fn($bo) => (string) $bo->{EventManager_Model_BookedOption::FLD_OPTION},
-            $result->asArray()
-        ));
-        self::assertFalse((bool) $result[0]->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}->booked);
-        self::assertSame('node-1', $result[1]->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG}->node_id);
+        $name = 'acl ' . Tinebase_Record_Abstract::generateUID(8);
+        $event = $this->_getEvent($name);
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $container->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+        $registration = EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_breakfastAnswer()])
+        );
+        $response = $this->_getFormResponse($registration->getId());
+        self::assertNotNull($response);
+
+        Tinebase_Core::setUser($nobody);
+        $this->_assertEventAccess($event, $registration, $response, $name, false);
+
+        Tinebase_Core::setUser($reader);
+        $this->_assertEventAccess($event, $registration, $response, $name, true);
+        foreach (
+            [
+                'update event'          => fn() => EventManager_Controller_Event::getInstance()->update(
+                    EventManager_Controller_Event::getInstance()->get($event->getId())
+                ),
+                'update registration'   => fn() => EventManager_Controller_Registration::getInstance()->update(
+                    EventManager_Controller_Registration::getInstance()->get($registration->getId())
+                ),
+                'delete registration'   => fn() => EventManager_Controller_Registration::getInstance()
+                    ->delete([$registration->getId()]),
+                'register'              => fn() => EventManager_Controller_Registration::getInstance()->create(
+                    $this->_getRegistration($event->getId())
+                ),
+                'update response'       => fn() => Forms_Controller_FormResponse::getInstance()->update(
+                    Forms_Controller_FormResponse::getInstance()->get($response->getId())
+                ),
+            ] as $label => $call
+        ) {
+            try {
+                $call();
+                self::fail($label . ': not denied');
+            } catch (Tinebase_Exception_AccessDenied) {
+                // expected
+            }
+        }
+
+        // trusted code (e.g. the public registration) gets everything
+        Tinebase_Core::setUser($nobody);
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            self::assertSame($registration->getId(), EventManager_Controller_Registration::getInstance()
+                ->get($registration->getId())->getId());
+        } finally {
+            $restoreAcl();
+        }
     }
 
     /**
-     * a deregistered registration has no booked options (null) - must not break the re-registration
+     * the grants of the records of an event are the ones of the stored event: a client may send the event as data, e.g.
+     * with the folder of another event where the user has the grants
      */
-    public function testKeepFilesAfterUpdateWithoutOldBookedOptions()
+    public function testTheRecordsOfAnEventHaveTheGrantsOfTheStoredEvent(): void
     {
-        $new = [
-            $this->_getInMemoryBookedOption('checkbox-option', EventManager_Model_Selections_Checkbox::class, [
-                'booked' => true,
-            ]),
+        // expected errors must not roll back the test transaction
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
+        $user = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$user, [
+            Tinebase_Model_Grants::GRANT_READ   => true,
+            Tinebase_Model_Grants::GRANT_ADD    => true,
+            Tinebase_Model_Grants::GRANT_EDIT   => true,
+        ]]]);
+        $event = $this->_getEvent();
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $this->_createEventFolder([[$user, [
+            Tinebase_Model_Grants::GRANT_READ   => true,
+        ]]])->getId();
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+        $registration = EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_breakfastAnswer()])
+        );
+        $eventOfOwnFolder = [
+            'id' => $event->getId(),
+            EventManager_Model_Event::FLD_CONTAINER_ID => $ownFolder->getId(),
         ];
-        foreach ([null, new Tinebase_Record_RecordSet(EventManager_Model_BookedOption::class, [])] as $oldOptions) {
-            $old = new EventManager_Model_Registration([], true);
-            $old->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = $oldOptions;
+        $defaults = EventManager_Controller_Registration::getInstance()->getDefaultRegistrationKeyFields();
+        $contact = ['n_given' => 'Read', 'n_family' => 'Only'];
 
-            $result = EventManager_Controller_Registration::getInstance()->keepFilesAfterUpdate($old, $new);
-            self::assertCount(1, $result);
+        Tinebase_Core::setUser($user);
+        $json = new EventManager_Frontend_Json();
+        $registrationData = $json->getRegistration($registration->getId());
+        $registrationData[EventManager_Model_Registration::FLD_EVENT_ID] = $eventOfOwnFolder;
+        foreach (
+            [
+                'register'              => [
+                    'event_id'      => $eventOfOwnFolder,
+                    'participant'   => $contact,
+                    'registrant'    => $contact,
+                    'function'      => $this->_getKeyFieldId($defaults['function']),
+                    'source'        => $this->_getKeyFieldId($defaults['source']),
+                    'status'        => $this->_getKeyFieldId($defaults['status']),
+                    'form_response' => [Forms_Model_FormResponse::FLD_ANSWERS => [$this->_breakfastAnswer()]],
+                ],
+                'update registration'   => $registrationData,
+            ] as $label => $data
+        ) {
+            try {
+                $json->saveRegistration($data);
+                self::fail($label . ': not denied');
+            } catch (Tinebase_Exception_AccessDenied) {
+                // expected
+            }
         }
+
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            self::assertSame(1, EventManager_Controller_Registration::getInstance()->searchCount(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Registration::class, [
+                    ['field' => 'event_id', 'operator' => 'equals', 'value' => $event->getId()],
+                ])
+            ), 'no registration added');
+        } finally {
+            $restoreAcl();
+        }
+        self::assertSame(1, $this->_getBookedPlaces(), 'no place booked');
+    }
+
+    /**
+     * update 20.6 keeps the access of before (every user with the run right of EventManager could do everything with
+     * all events): the group of all users gets read, add, edit, delete and export on every event folder - added, or
+     * merged into its grant - and the other grants are kept; also on the folders that the user who runs the update
+     * (the setup user) has no grant on
+     */
+    public function testUpdateKeepsTheAccessOfAllUsersToTheEventFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $allGrants = [
+            Tinebase_Model_Grants::GRANT_READ,
+            Tinebase_Model_Grants::GRANT_ADD,
+            Tinebase_Model_Grants::GRANT_EDIT,
+            Tinebase_Model_Grants::GRANT_DELETE,
+            Tinebase_Model_Grants::GRANT_EXPORT,
+        ];
+        $reader = $this->_createTestUser();
+        $withoutGroup = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $withGroup = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($withGroup, true);
+        $grants->addRecord(new Tinebase_Model_Grants([
+            'account_id'    => $defaultGroupId,
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+            Tinebase_Model_Grants::GRANT_READ => true,
+        ]));
+        Tinebase_Container::getInstance()->setGrants($withGroup, $grants, true);
+        // the update runs as the setup user, who has no grant on most of the folders
+        $withoutUpdater = $this->_createEventFolder();
+        Tinebase_Container::getInstance()->setGrants($withoutUpdater, new Tinebase_Record_RecordSet(
+            Tinebase_Model_Grants::class,
+            [[
+                'account_id'    => $reader->getId(),
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+                Tinebase_Model_Grants::GRANT_READ => true,
+            ]]
+        ), true, false);
+
+        (new EventManager_Setup_Update_20(Setup_Backend_Factory::factory()))->update006();
+
+        $folders = [
+            'without group grant'                   => $withoutGroup,
+            'with group grant'                      => $withGroup,
+            'without grant of the user who updates' => $withoutUpdater,
+        ];
+        foreach ($folders as $name => $container) {
+            $grants = Tinebase_Container::getInstance()->getGrantsOfContainer($container, true);
+            $groupGrants = $grants->filter(fn ($grant) =>
+                Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id);
+            self::assertCount(1, $groupGrants, $name);
+            foreach ($allGrants as $grant) {
+                self::assertTrue((bool) $groupGrants->getFirstRecord()->{$grant}, $name . ': ' . $grant);
+            }
+            self::assertFalse(
+                (bool) $groupGrants->getFirstRecord()->{Tinebase_Model_Grants::GRANT_ADMIN},
+                $name . ': no admin grant'
+            );
+
+            $readerGrant = $grants->filter('account_id', $reader->getId())->getFirstRecord();
+            self::assertTrue((bool) $readerGrant->{Tinebase_Model_Grants::GRANT_READ}, $name . ': kept');
+            self::assertFalse((bool) $readerGrant->{Tinebase_Model_Grants::GRANT_EDIT}, $name . ': kept');
+            self::assertTrue(Tinebase_Container::getInstance()->hasGrant(
+                $reader,
+                $container,
+                Tinebase_Model_Grants::GRANT_EDIT
+            ), $name . ': the reader may edit through the group, as before');
+        }
+    }
+
+    /**
+     * update 20.6 on a replica: the folders of the primary get the grant from the primary (its update 20.6,
+     * replicated) - the replica applies all modlogs of the primary first and then gives the grant only to the folders
+     * that still lack it: the ones made on the replica itself
+     */
+    public function testUpdateOfAReplicaGivesTheGrantsToItsOwnFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $reader = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $primaryFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $containers = Tinebase_Container::getInstance();
+
+        // the replication: two runs bring changes of the primary (the first one the grant of the folder of the primary
+        // of its update 20.6), the third one nothing
+        $update = new class (Setup_Backend_Factory::factory()) extends EventManager_Setup_Update_20 {
+            public array $replicationRuns = [];
+            public $onFirstRun;
+
+            public function applyPrimaryModlogs(): bool
+            {
+                $this->replicationRuns[] = true;
+                if (count($this->replicationRuns) <= 2) {
+                    if (1 === count($this->replicationRuns)) {
+                        ($this->onFirstRun)();
+                    }
+                    $applications = Tinebase_Application::getInstance();
+                    $applications->setApplicationState(
+                        Tinebase_Config::APP_NAME,
+                        Tinebase_Application::STATE_REPLICATION_MASTER_ID,
+                        (string) ((int) $applications->getApplicationState(
+                            Tinebase_Config::APP_NAME,
+                            Tinebase_Application::STATE_REPLICATION_MASTER_ID
+                        ) + 10)
+                    );
+                }
+                return true;
+            }
+        };
+        $primarySeq = null;
+        $update->onFirstRun = function () use ($containers, $primaryFolder, $defaultGroupId, &$primarySeq) {
+            $grants = $containers->getGrantsOfContainer($primaryFolder, true);
+            $grants->addRecord(new Tinebase_Model_Grants([
+                'account_id'    => $defaultGroupId,
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                Tinebase_Model_Grants::GRANT_READ   => true,
+                Tinebase_Model_Grants::GRANT_ADD    => true,
+                Tinebase_Model_Grants::GRANT_EDIT   => true,
+                Tinebase_Model_Grants::GRANT_DELETE => true,
+                Tinebase_Model_Grants::GRANT_EXPORT => true,
+            ]));
+            $containers->setGrants($primaryFolder, $grants, true, false);
+            $primarySeq = $containers->getContainerById($primaryFolder->getId())->seq;
+        };
+
+        $this->_asReplica(fn () => $update->update006());
+
+        self::assertCount(3, $update->replicationRuns, 'the modlogs of the primary are applied until there are no new');
+        self::assertSame(
+            $primarySeq,
+            $containers->getContainerById($primaryFolder->getId())->seq,
+            'the folder of the primary is left to the primary'
+        );
+        $groupGrants = $containers->getGrantsOfContainer($ownFolder, true)->filter(fn ($grant) =>
+            Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+            && $defaultGroupId === (string) $grant->account_id);
+        self::assertCount(1, $groupGrants, 'the own folder of the replica gets the grant');
+        foreach ([Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_EDIT] as $grant) {
+            self::assertTrue((bool) $groupGrants->getFirstRecord()->{$grant}, $grant);
+        }
+    }
+
+    /**
+     * update 20.6 on a replica without new modlogs of the primary (here: without a primary, the replication state
+     * isn't set) goes on at once
+     */
+    public function testUpdateOfAReplicaWithoutNewModlogsOfThePrimary(): void
+    {
+        self::assertNull(Tinebase_Application::getInstance()->getApplicationState(
+            Tinebase_Config::APP_NAME,
+            Tinebase_Application::STATE_REPLICATION_MASTER_ID
+        ), 'precondition: no replication state');
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $folder = $this->_createEventFolder();
+
+        $this->_asReplica(fn () => (new EventManager_Setup_Update_20(Setup_Backend_Factory::factory()))->update006());
+
+        self::assertCount(1, Tinebase_Container::getInstance()->getGrantsOfContainer($folder, true)->filter(
+            fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id
+        ));
+    }
+
+    /**
+     * the texts of the events have the languages of Forms (one list for the texts of an event and of its form): the
+     * server reads the keyfield of the language of a text from Forms (APPLICATION), the client too (APP_NAME)
+     */
+    public function testEventTextsHaveTheLanguagesOfForms(): void
+    {
+        $eventLanguages = EventManager_Model_Event::getConfiguration()
+            ->{Tinebase_ModelConfiguration_Const::LANGUAGES_AVAILABLE};
+        self::assertSame(Forms_Config::LANGUAGES_AVAILABLE, $eventLanguages[Tinebase_ModelConfiguration_Const::NAME]);
+        self::assertSame(Forms_Config::APP_NAME, $eventLanguages[Tinebase_ModelConfiguration_Const::CONFIG]
+            [Tinebase_ModelConfiguration_Const::APP_NAME], 'client');
+
+        $languageField = EventManager_Model_EventLocalization::getConfiguration()->getFields()
+            [Tinebase_Record_PropertyLocalization::FLD_LANGUAGE];
+        self::assertSame(Forms_Config::APP_NAME, $languageField[Tinebase_ModelConfiguration_Const::CONFIG]
+            [Tinebase_ModelConfiguration_Const::APPLICATION], 'server');
+        self::assertSame(
+            Forms_Config::getInstance()->get(Forms_Config::LANGUAGES_AVAILABLE)->default,
+            $languageField[Tinebase_ModelConfiguration_Const::DEFAULT_VAL],
+            'the default language of a text is the one of Forms'
+        );
+    }
+
+    /**
+     * update 20.7: the languages of the old list of EventManager that Forms doesn't have are added to the list of
+     * Forms (its default stays), the old config is removed - without a stored old list its default (German, English)
+     */
+    public function testUpdateAddsTheLanguagesOfTheEventsToTheListOfForms(): void
+    {
+        // the configs are cached beyond the rollback of the test transaction
+        $this->_addCleanup(function () {
+            Forms_Config::getInstance()->clearCache();
+            EventManager_Config::getInstance()->clearCache();
+        });
+        Forms_Config::getInstance()->set(Forms_Config::LANGUAGES_AVAILABLE, [
+            Forms_Config::RECORDS       => [['id' => 'de', 'value' => 'German'], ['id' => 'it', 'value' => 'Italian']],
+            Forms_Config::DEFAULT_STR   => 'it',
+        ]);
+        EventManager_Config::getInstance()->set(EventManager_Config::OLD_LANGUAGES_AVAILABLE, [
+            EventManager_Config::RECORDS        => [
+                ['id' => 'de', 'value' => 'German'],
+                ['id' => 'fr', 'value' => 'French'],
+            ],
+            EventManager_Config::DEFAULT_STR    => 'fr',
+        ]);
+        $update = new EventManager_Setup_Update_20(Setup_Backend_Factory::factory());
+
+        $update->update007();
+
+        $languages = Forms_Config::getInstance()->get(Forms_Config::LANGUAGES_AVAILABLE);
+        self::assertSame(['de', 'it', 'fr'], $languages->records->getArrayOfIds());
+        self::assertSame('it', $languages->default, 'the default language of Forms stays');
+        self::assertNull(
+            EventManager_Config::getInstance()->get(EventManager_Config::OLD_LANGUAGES_AVAILABLE),
+            'the old config is removed'
+        );
+
+        // again, without a stored old list: its default
+        $update->update007();
+
+        self::assertSame(['de', 'it', 'fr', 'en'], Forms_Config::getInstance()
+            ->get(Forms_Config::LANGUAGES_AVAILABLE)->records->getArrayOfIds());
     }
 
     /************ protected helper funcs *************/
 
     /**
-     * @return array [event, fileOption]
+     * a folder of events: the test user has all grants, the users the given ones (nobody else has any)
+     *
+     * @param array<int, array{0: Tinebase_Model_User, 1: array<string, bool>}> $userGrants
      */
-    protected function _createEventWithFileOption(): array
+    protected function _createEventFolder(array $userGrants = []): Tinebase_Model_Container
     {
-        $event = $this->_getEvent();
-        EventManager_Controller_Event::getInstance()->create($event);
-        $fileOption = EventManager_Controller_Option::getInstance()->create($this->_getFileOption($event->getId()));
-        return [$event, $fileOption];
+        $container = $this->_getTestContainer(
+            EventManager_Config::APP_NAME,
+            EventManager_Model_Event::class,
+            true,
+            'PHPUnit events ' . Tinebase_Record_Abstract::generateUID(8)
+        );
+        $grants = [[
+            'account_id'    => Tinebase_Core::getUser()->getId(),
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            Tinebase_Model_Grants::GRANT_READ   => true,
+            Tinebase_Model_Grants::GRANT_ADD    => true,
+            Tinebase_Model_Grants::GRANT_EDIT   => true,
+            Tinebase_Model_Grants::GRANT_DELETE => true,
+            Tinebase_Model_Grants::GRANT_EXPORT => true,
+            Tinebase_Model_Grants::GRANT_ADMIN  => true,
+        ]];
+        foreach ($userGrants as [$user, $userGrant]) {
+            $grants[] = [
+                'account_id'    => $user->getId(),
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_USER,
+            ] + $userGrant;
+        }
+        Tinebase_Container::getInstance()->setGrants(
+            $container,
+            new Tinebase_Record_RecordSet(Tinebase_Model_Grants::class, $grants),
+            true
+        );
+        return $container;
     }
 
     /**
-     * registration with a freshly uploaded file (temp file -> stored in "<Registrations>/<participant>")
-     *
-     * NOTE: the booked option must reference a NEW temp file - referencing the option's own node
-     * would point the registration to the option's template document instead of an upload
+     * the event, its registration, register contacts, texts and form (with its response and answers) are all found
+     * ($expected) or none
+     */
+    protected function _assertEventAccess(
+        EventManager_Model_Event $event,
+        EventManager_Model_Registration $registration,
+        Forms_Model_FormResponse $response,
+        string $name,
+        bool $expected
+    ): void {
+        $count = $expected ? 1 : 0;
+        $eventController = EventManager_Controller_Event::getInstance();
+        $registrationController = EventManager_Controller_Registration::getInstance();
+        $byEvent = fn(string $model, string $field) => Tinebase_Model_Filter_FilterGroup::getFilterForModel($model, [
+            ['field' => $field, 'operator' => 'equals', 'value' => $event->getId()],
+        ]);
+
+        self::assertSame($count, $eventController->searchCount(
+            $byEvent(EventManager_Model_Event::class, 'id')
+        ), 'events');
+        self::assertSame($count, $eventController->getMultiple([$event->getId()])->count(), 'getMultiple events');
+        self::assertSame($count, $registrationController->searchCount(
+            $byEvent(EventManager_Model_Registration::class, EventManager_Model_Registration::FLD_EVENT_ID)
+        ), 'registrations');
+        self::assertSame(
+            $count,
+            $registrationController->getMultiple([$registration->getId()])->count(),
+            'getMultiple registrations'
+        );
+        self::assertSame($expected, EventManager_Controller_Register_Contact::getInstance()->searchCount(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Register_Contact::class, [[
+                'field' => EventManager_Model_Register_Contact::FLD_REGISTRATION_ID,
+                'operator' => 'equals',
+                'value' => $registration->getId(),
+            ]])
+        ) > 0, 'register contacts');
+        self::assertSame($count, EventManager_Controller_EventLocalization::getInstance()->searchCount(
+            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_EventLocalization::class, [
+                ['field' => EventManager_Model_EventLocalization::FLD_RECORD_ID, 'operator' => 'equals',
+                    'value' => $event->getId()],
+                ['field' => EventManager_Model_EventLocalization::FLD_TEXT, 'operator' => 'equals', 'value' => $name],
+            ])
+        ), 'texts');
+        self::assertSame($count, Forms_Controller_Form::getInstance()->searchCount(
+            $byEvent(Forms_Model_Form::class, Forms_Model_Form::FLD_OWNER_ID)
+        ), 'form');
+        self::assertSame(
+            $count,
+            Forms_Controller_FormResponse::getInstance()->getMultiple([$response->getId()])->count(),
+            'response'
+        );
+        self::assertSame(
+            $expected,
+            Forms_Controller_Answer::getInstance()->searchCount(
+                Tinebase_Model_Filter_FilterGroup::getFilterForModel(Forms_Model_Answer::class, [[
+                    'field' => Forms_Model_Answer::FLD_RESPONSE_ID,
+                    'operator' => 'equals',
+                    'value' => $response->getId(),
+                ]])
+            ) > 0,
+            'answers'
+        );
+        self::assertSame($count, (int) (new Tinebase_Frontend_Json())->autoComplete(
+            EventManager_Config::APP_NAME,
+            EventManager_Model_EventLocalization::MODEL_NAME_PART,
+            EventManager_Model_EventLocalization::FLD_TEXT,
+            $name
+        )['totalcount'], 'autoComplete texts');
+
+        foreach (
+            [
+                'get event'         => fn() => $eventController->get($event->getId()),
+                'get registration'  => fn() => $registrationController->get($registration->getId()),
+            ] as $label => $call
+        ) {
+            try {
+                $call();
+                self::assertTrue($expected, $label . ': not denied');
+            } catch (Tinebase_Exception_AccessDenied) {
+                self::assertFalse($expected, $label . ': denied');
+            }
+        }
+    }
+
+    protected function _createEventWithForm(
+        bool $withFiles = false,
+        ?int $breakfastPlaces = 10,
+        ?string $name = null
+    ): EventManager_Model_Event {
+        $event = $this->_getEvent($name);
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getFormData($withFiles, $breakfastPlaces);
+        return EventManager_Controller_Event::getInstance()->create($event);
+    }
+
+    /**
+     * registration with a freshly uploaded file (temp file -> stored in "<Registrations>/<participant>") and the
+     * choice "breakfast"
      */
     protected function _createRegistrationWithUploadedFile(
-        EventManager_Model_Event $event,
-        EventManager_Model_Option $fileOption
+        EventManager_Model_Event $event
     ): EventManager_Model_Registration {
-        $registration = $this->_getRegistration($event->getId());
-        $registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} = new Tinebase_Record_RecordSet(
-            EventManager_Model_BookedOption::class,
-            [$this->_getUploadBookedOption($event->getId(), $fileOption)]
+        return EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($event->getId(), [$this->_uploadAnswer(), $this->_breakfastAnswer()])
         );
-        return EventManager_Controller_Registration::getInstance()->create($registration);
-    }
-
-    protected function _getUploadBookedOption(
-        string $eventId,
-        EventManager_Model_Option $fileOption
-    ): EventManager_Model_BookedOption {
-        $tempFile = $this->_getTempFile();
-        return new EventManager_Model_BookedOption([
-            'event_id'               => $eventId,
-            'option'                 => $fileOption->getId(),
-            'selection_config'       => new EventManager_Model_Selections_File([
-                'node_id'   => $tempFile->getId(),
-                'file_name' => $tempFile->name,
-                'file_type' => $tempFile->type,
-                'file_size' => $tempFile->size,
-            ], true),
-            'selection_config_class' => EventManager_Model_Selections_File::class,
-        ], true);
-    }
-
-    protected function _getInMemoryBookedOption(
-        string $optionId,
-        string $selectionClass,
-        array $selection
-    ): EventManager_Model_BookedOption {
-        return new EventManager_Model_BookedOption([
-            'option'                 => $optionId,
-            'selection_config'       => new $selectionClass($selection, true),
-            'selection_config_class' => $selectionClass,
-        ], true);
     }
 
     protected function _getExpandedRegistration(string $registrationId): EventManager_Model_Registration
@@ -1341,35 +2159,6 @@ class EventManager_ControllerTest extends TestCase
         $registration = $this->_getExpandedRegistration($registrationId);
         $registration->{EventManager_Model_Registration::FLD_STATUS} = '3';
         EventManager_Controller_Registration::getInstance()->update($registration);
-    }
-
-    protected function _getUploadedNodeId(string $registrationId): string
-    {
-        $registration = $this->_getExpandedRegistration($registrationId);
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?: [] as $bookedOption) {
-            if (
-                $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS}
-                === EventManager_Model_Selections_File::class
-            ) {
-                $config = $bookedOption->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-                $nodeId = is_array($config) ? ($config['node_id'] ?? null) : $config->node_id;
-                self::assertNotEmpty($nodeId);
-                return (string) $nodeId;
-            }
-        }
-        self::fail('registration ' . $registrationId . ' has no uploaded file');
-    }
-
-    protected function _getOptionNodeId(EventManager_Model_Event $event): string
-    {
-        return (string) $event->{EventManager_Model_Event::FLD_OPTIONS}->getFirstRecord()
-            ->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_FileOption::FLD_NODE_ID};
-    }
-
-    protected function _getNodePath(string $nodeId): string
-    {
-        return Tinebase_FileSystem::getInstance()->getPathOfNode($nodeId, true);
     }
 
     /**
@@ -1391,16 +2180,93 @@ class EventManager_ControllerTest extends TestCase
         $fs->clearStatCache();
     }
 
+    /**
+     * update 20.2 on a replica: a replica can't install Forms, the custom field of the form owners is replicated - it
+     * applies the modlogs of the primary until both are there, and stops the update if the primary hasn't been
+     * updated (here without a primary: the modlogs of the primary are none)
+     */
+    public function testUpdateOfAReplicaWaitsForThePrimary(): void
+    {
+        $update = new EventManager_Setup_Update_20(Setup_Backend_Factory::factory());
+        $wait = new ReflectionMethod($update, '_waitForThePrimary');
+
+        $checks = 0;
+        $isReplicated = function () use (&$checks) {
+            return ++$checks === 3;
+        };
+        $this->_asReplica(fn () => $wait->invoke($update, $isReplicated, 'something'));
+        self::assertSame(3, $checks, 'replicated after the modlogs of the primary were applied twice');
+
+        $checks = 0;
+        $isReplicated = function () use (&$checks) {
+            ++$checks;
+            return false;
+        };
+        try {
+            $this->_asReplica(fn () => $wait->invoke($update, $isReplicated, 'the app Forms'));
+            self::fail('the update of a replica must stop if the primary hasn\'t been updated');
+        } catch (Setup_Exception $e) {
+            self::assertStringContainsString('the app Forms', $e->getMessage());
+            self::assertStringContainsString('update the primary first', $e->getMessage());
+        }
+        self::assertGreaterThan(1, $checks, 'tried again after applying the modlogs of the primary');
+    }
+
+    /**
+     * update 20.2: the roles with the run right of EventManager get the run right of Forms - the client of
+     * EventManager needs Forms (the questions and answers, the list of languages of the texts of the events), the
+     * install of Forms gives it only to the default roles
+     */
+    public function testUpdateGivesTheRolesOfEventManagerTheRunRightOfForms(): void
+    {
+        $roles = Tinebase_Acl_Roles::getInstance();
+        $applications = Tinebase_Application::getInstance();
+        $eventManagerId = $applications->getApplicationByName(EventManager_Config::APP_NAME)->getId();
+        $formsId = $applications->getApplicationByName(Forms_Config::APP_NAME)->getId();
+        $eventManagerRole = $roles->createRole(new Tinebase_Model_Role([
+            'name' => 'phpunit event managers ' . Tinebase_Record_Abstract::generateUID(8),
+        ]));
+        $roles->addSingleRight($eventManagerRole->getId(), $eventManagerId, Tinebase_Acl_Rights::RUN);
+        $otherRole = $roles->createRole(new Tinebase_Model_Role([
+            'name' => 'phpunit others ' . Tinebase_Record_Abstract::generateUID(8),
+        ]));
+
+        $update = new EventManager_Setup_Update_20(Setup_Backend_Factory::factory());
+        $giveRight = new ReflectionMethod($update, '_giveTheRunRightOfFormsToTheRolesOfEventManager');
+        $giveRight->invoke($update);
+        // again: nothing changes
+        $giveRight->invoke($update);
+
+        $formsRunRights = fn (string $roleId) => array_values(array_filter(
+            $roles->getRoleRights($roleId),
+            fn ($right) => $right['application_id'] === $formsId && $right['right'] === Tinebase_Acl_Rights::RUN
+        ));
+        self::assertCount(1, $formsRunRights($eventManagerRole->getId()), 'the role of EventManager may run Forms');
+        self::assertCount(0, $formsRunRights($otherRole->getId()), 'a role without EventManager is unchanged');
+    }
+
+    /**
+     * runs $fn as a replica (Tinebase_Core::isReplica())
+     */
+    protected function _asReplica(callable $fn): mixed
+    {
+        $replicaProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationSlave');
+        $primaryProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationMaster');
+        $oldReplica = $replicaProp->getValue();
+        $oldPrimary = $primaryProp->getValue();
+        try {
+            $replicaProp->setValue(null, true);
+            $primaryProp->setValue(null, false);
+            return $fn();
+        } finally {
+            $replicaProp->setValue(null, $oldReplica);
+            $primaryProp->setValue(null, $oldPrimary);
+        }
+    }
+
     protected function _getDeregisteredName(): string
     {
         return Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME)->_('Deregistered');
-    }
-
-    protected function _getCheckboxBookedPlaces(string $optionId): int
-    {
-        return (int) EventManager_Controller_Option::getInstance()->get($optionId)
-            ->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-            ->{EventManager_Model_CheckboxOption::FLD_BOOKED_PLACES};
     }
 
     protected function _getKeyFieldId($value): string
@@ -1453,7 +2319,6 @@ class EventManager_ControllerTest extends TestCase
             'booked_places'                 => 0,
             'available_places'              => 50,
             'double_opt_in'                 => false,
-            'options'                       => [],
             'registrations'                 => [],
             'appointments'                  => [],
             'description'                   => [[
@@ -1463,79 +2328,6 @@ class EventManager_ControllerTest extends TestCase
             'is_live'                       => true,
             'registraion_possible_until'    => new Tinebase_DateTime("2025-05-27"),
         ], true);
-    }
-
-    /**
-     * get option
-     *
-     * @return EventManager_Model_Option
-     */
-    protected function _getOption($event_id): EventManager_Model_Option
-    {
-        $option_config_checkbox = new EventManager_Model_CheckboxOption([
-            'price' => 0,
-            'total_places' => 10,
-            'booked_places' => 0,
-            'available_places' => 10,
-            'description' => 'description checkbox phpunit',
-        ]);
-        $display = EventManager_Config::getInstance()->get(EventManager_Config::DISPLAY_TYPE)->records->getById('1');
-        $option_required = EventManager_Config::getInstance()->get(EventManager_Config::OPTION_REQUIRED_TYPE)
-            ->records->getById('2');
-        $level = EventManager_Config::getInstance()->get(EventManager_Config::OPTION_LEVEL)->records->getById('1');
-        $rule_type = EventManager_Config::getInstance()->get(EventManager_Config::RULE_TYPE)->records->getById('1');
-
-        return new EventManager_Model_Option([
-            'event_id'                  => $event_id,
-            'name_option'               => 'phpunit checkbox option',
-            'option_config'             => $option_config_checkbox,
-            'option_config_class'       => EventManager_Model_CheckboxOption::class,
-            'display'                   => $display,
-            'option_required'           => $option_required,
-            'group'                     => 'test phpunit group',
-            'level'                     => $level,
-            'sorting'                   => 1,
-            'option_rule'               => [],
-            'rule_type'                 => $rule_type,
-        ], true);
-    }
-
-    /**
-     * get option
-     *
-     * @return EventManager_Model_Option
-     */
-    protected function _getFileOption($event_id): EventManager_Model_Option
-    {
-        $tempfile = $this->_getTempFile();
-        $option_config_fileoption = new EventManager_Model_FileOption([
-            'node_id' => $tempfile->getId(),
-            'file_name' => $tempfile->name,
-            'file_type' => $tempfile->type,
-            'file_size' => $tempfile->size,
-        ]);
-        $display = EventManager_Config::getInstance()->get(EventManager_Config::DISPLAY_TYPE);
-        $display = $display->records->getById('1');
-        $option_required = EventManager_Config::getInstance()->get(EventManager_Config::OPTION_REQUIRED_TYPE);
-        $option_required = $option_required->records->getById('2');
-        $level = EventManager_Config::getInstance()->get(EventManager_Config::OPTION_LEVEL);
-        $level = $level->records->getById('1');
-        $rule_type = EventManager_Config::getInstance()->get(EventManager_Config::RULE_TYPE);
-        $rule_type = $rule_type->records->getById('1');
-
-        return new EventManager_Model_Option([
-            'event_id'                  => $event_id,
-            'name_option'               => 'phpunit file option',
-            'option_config'             => $option_config_fileoption,
-            'option_config_class'       => EventManager_Model_FileOption::class,
-            'display'                   => $display,
-            'option_required'           => $option_required,
-            'group'                     => 'test phpunit group',
-            'level'                     => $level,
-            'sorting'                   => 1,
-            'option_rule'               => [],
-            'rule_type'                 => $rule_type,
-        ],true);
     }
 
     /**
@@ -1557,9 +2349,10 @@ class EventManager_ControllerTest extends TestCase
     /**
      * get registration
      *
+     * @param array|null $answers answers to the form of the event (see _answer())
      * @return EventManager_Model_Registration
      */
-    protected function _getRegistration($event_id, $options = null, $has_other_registrant = false): EventManager_Model_Registration
+    protected function _getRegistration($event_id, ?array $answers = null, $has_other_registrant = false): EventManager_Model_Registration
     {
         $adb_controller = Addressbook_Controller_Contact::getInstance();
         $participant = $adb_controller->create(new Addressbook_Model_Contact([
@@ -1580,77 +2373,18 @@ class EventManager_ControllerTest extends TestCase
         }
         $default_values = EventManager_Controller_Registration::getInstance()->getDefaultRegistrationKeyFields();
 
-        if (is_array($options)) {
-            $booked_option = [];
-            foreach ($options as $option) {
-                $booked_option[] = $this->_getBookedOption($event_id, $option);
-            }
-            return new EventManager_Model_Registration([
-                'event_id'               => $event_id,
-                'participant'            => $participant,
-                'registrant'             => $registrant,
-                'function'               => $default_values['function'],
-                'source'                 => $default_values['source'],
-                'status'                 => $default_values['status'],
-                'booked_options'         => $booked_option,
-                'description'            => 'description test phpunit registration',
-            ], true);
-        } elseif ($options) {
-            $booked_option = $this->_getBookedOption($event_id, $options);
-            return new EventManager_Model_Registration([
-                'event_id'               => $event_id,
-                'participant'            => $participant,
-                'registrant'             => $registrant,
-                'function'               => $default_values['function'],
-                'source'                 => $default_values['source'],
-                'status'                 => $default_values['status'],
-                'booked_options'         => [$booked_option],
-                'description'            => 'description test phpunit registration',
-            ], true);
-        } else {
-            return new EventManager_Model_Registration([
-                'event_id'               => $event_id,
-                'participant'            => $participant,
-                'registrant'             => $registrant,
-                'function'               => $default_values['function'],
-                'source'                 => $default_values['source'],
-                'status'                 => $default_values['status'],
-                'booked_options'         => [],
-                'description'            => 'description test phpunit registration',
-            ], true);
-        }
-    }
-
-    protected function _getBookedOption($event_id, $option, $value = true): EventManager_Model_BookedOption
-    {
-        if ($option->option_config_class === EventManager_Model_FileOption::class) {
-            $selection_config = new EventManager_Model_Selections_File([
-                'node_id'   => $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                    ->{EventManager_Model_FileOption::FLD_NODE_ID},
-                'file_name' => $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                    ->{EventManager_Model_FileOption::FLD_FILE_NAME},
-                'file_type' => $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                    ->{EventManager_Model_FileOption::FLD_FILE_TYPE},
-                'file_size' => $option->{EventManager_Model_Option::FLD_OPTION_CONFIG}
-                    ->{EventManager_Model_FileOption::FLD_FILE_SIZE},
-            ], true);
-            return new EventManager_Model_BookedOption([
-                'event_id' => $event_id,
-                'option' => $option->getId(),
-                'selection_config' => $selection_config,
-                'selection_config_class' => EventManager_Model_Selections_File::class,
-            ]);
-        } else {
-            $selection_config = new EventManager_Model_Selections_Checkbox([
-                'booked' => $value,
-            ], true);
-            return new EventManager_Model_BookedOption([
-                'event_id' => $event_id,
-                'option' => $option->getId(),
-                'selection_config' => $selection_config,
-                'selection_config_class' => EventManager_Model_Selections_Checkbox::class,
-            ]);
-        }
+        return new EventManager_Model_Registration([
+            'event_id'               => $event_id,
+            'participant'            => $participant,
+            'registrant'             => $registrant,
+            'function'               => $default_values['function'],
+            'source'                 => $default_values['source'],
+            'status'                 => $default_values['status'],
+            'form_response'          => null === $answers ? null : [
+                Forms_Model_FormResponse::FLD_ANSWERS => $answers,
+            ],
+            'description'            => 'description test phpunit registration',
+        ], true);
     }
 
     /**

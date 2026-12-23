@@ -25,7 +25,11 @@ class EventManager_Config extends Tinebase_Config_Abstract
     use Tinebase_Controller_SingletonTrait;
 
     public const APP_NAME = 'EventManager';
-    public const LANGUAGES_AVAILABLE = 'languagesAvailable';
+    /**
+     * the old list of the languages of the texts of the events - the events take the list of Forms now
+     * (Forms_Config::LANGUAGES_AVAILABLE, update 20.7), only the updates read it (getOldLanguagesAvailable())
+     */
+    public const OLD_LANGUAGES_AVAILABLE = 'languagesAvailable';
     public const EVENT_TYPE = 'eventType';
     public const EVENT_STATUS = 'eventStatus';
     public const REGISTRATION_FUNCTION = 'registrationFunction';
@@ -33,11 +37,6 @@ class EventManager_Config extends Tinebase_Config_Abstract
     public const REGISTRATION_STATUS = 'registrationStatus';
     public const REGISTRATION_WAITING_LIST = 'registrationWaitingList';
     public const APPOINTMENT_STATUS = 'appointmentStatus';
-    public const OPTION_LEVEL = 'optionLevel';
-    public const DISPLAY_TYPE = 'displayType';
-    public const OPTION_REQUIRED_TYPE = 'optionRequiredType';
-    public const RULE_TYPE = 'ruleType';
-    public const CRITERIA_TYPE = 'criteriaType';
     public const DEFAULT_CONTACT_EVENT_CONTAINER = 'defaultContactEventContainer';
     public const DEFAULT_CALENDAR_EVENT_CONTAINER = 'defaultCalendarEventContainer';
     public const ALLOWED_FILE_TYPE = 'allowedFileType';
@@ -188,90 +187,6 @@ class EventManager_Config extends Tinebase_Config_Abstract
                 self::DEFAULT_STR => 1
             ]
         ],
-        self::OPTION_LEVEL => [
-            self::LABEL                 => 'Level', //_('Level')
-            self::DESCRIPTION           => '', //_('')
-            self::TYPE                 => Tinebase_Config_Abstract::TYPE_KEYFIELD_CONFIG,
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR               => [
-                self::RECORDS  => [
-                    ['id' => 1,      'value' => 'Level 1'], //_('Level 1')
-                    ['id' => 2,      'value' => 'Level 2'], //_('Level 2')
-                    ['id' => 3,      'value' => 'Level 3'], //_('Level 3')
-                    ['id' => 4,      'value' => 'Level 4'], //_('Level 4')
-                    ['id' => 5,      'value' => 'Level 5'], //_('Level 5')
-                    ['id' => 6,      'value' => 'Level 6'], //_('Level 6')
-                ],
-                self::DEFAULT_STR => 1
-            ]
-        ],
-        self::OPTION_REQUIRED_TYPE => [
-            self::LABEL                 => 'Option Required Type', //_('Option Required Type')
-            self::DESCRIPTION           => 'List of all option required type available',
-                                        //_('List of all option required type available')
-            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => [
-                self::RECORDS               => [
-                    ['id' => 1, 'value' => 'Yes'], //_('Yes')
-                    ['id' => 2, 'value' => 'No'], //_('No')
-                    ['id' => 3, 'value' => 'If'], //_('If')
-                ],
-                self::DEFAULT_STR => 1
-            ],
-        ],
-        self::DISPLAY_TYPE => [
-            self::LABEL                 => 'Display Type', //_('Display Type')
-            self::DESCRIPTION           => 'List of all display type available',
-                                        //_('List of all display type available')
-            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => [
-                self::RECORDS               => [
-                    ['id' => 1, 'value' => 'Always'], //_('Always')
-                    ['id' => 2, 'value' => 'If'], //_('If')
-                ],
-                self::DEFAULT_STR => 1
-            ],
-        ],
-        self::RULE_TYPE => [
-            self::LABEL                 => 'Rule Type', //_('Rule Type')
-            self::DESCRIPTION           => 'List of all rule type available', //_('List of all rule type available')
-            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => [
-                self::RECORDS               => [
-                    ['id' => 1, 'value' => 'One or more conditions are fulfilled'],
-                                        //_('One or more conditions are fulfilled')
-                    ['id' => 2, 'value' => 'All conditions are fulfilled'],
-                                        //_('All conditions are fulfilled')
-                ],
-                self::DEFAULT_STR => 1
-            ],
-        ],
-        self::CRITERIA_TYPE => [
-            self::LABEL                 => 'Criteria Type', //_('Criteria Type')
-            self::DESCRIPTION           => 'List of all criteria type available',
-                                        //_('List of all criteria type available')
-            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => [
-                self::RECORDS               => [
-                    ['id' => 1, 'value' => 'Yes'], //_('Yes')
-                    ['id' => 2, 'value' => 'No'], //_('No')
-                    ['id' => 3, 'value' => 'is'], //_('is')
-                    ['id' => 4, 'value' => 'is not'], //_('is not')
-                    ['id' => 5, 'value' => 'greater or equal to'], //_('greater or equal to')
-                    ['id' => 6, 'value' => 'smaller than'], //_('smaller than')
-                ],
-                self::DEFAULT_STR => 1
-            ],
-        ],
         self::DEFAULT_CONTACT_EVENT_CONTAINER => [
             self::LABEL                 => 'Default Container for Contacts of an Event',
                                         //_('Default Container for Contacts of an Event')
@@ -342,22 +257,6 @@ class EventManager_Config extends Tinebase_Config_Abstract
             self::TYPE                  => Tinebase_Config_Abstract::TYPE_STRING,
             self::CLIENTREGISTRYINCLUDE => true,
             self::SETBYADMINMODULE      => true,
-        ],
-        self::LANGUAGES_AVAILABLE => [
-            self::LABEL                 => 'Available Languages', //_('Available Languages')
-            self::DESCRIPTION           => 'List of the languages in which multilingual texts are available.',
-            //_('List of the languages in which multilingual texts are available.')
-            self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
-            'localeTranslationList'     => 'Language',
-            self::CLIENTREGISTRYINCLUDE => true,
-            self::SETBYADMINMODULE      => true,
-            self::DEFAULT_STR           => [
-                self::RECORDS               => [
-                    ['id' => 'de', 'value' => 'German'],
-                    ['id' => 'en', 'value' => 'English'],
-                ],
-                self::DEFAULT_STR           => 'de',
-            ],
         ],
         self::EVENT_SHARED_CONTAINER_NAME => [
             self::LABEL                 => 'EVENT SHARED CONTAINER NAME',
@@ -449,5 +348,25 @@ class EventManager_Config extends Tinebase_Config_Abstract
     public static function getProperties()
     {
         return self::$_properties;
+    }
+
+    /**
+     * the languages of the old config languagesAvailable of EventManager: its stored value (database / config file),
+     * else its default (German, English) - for the updates only
+     *
+     * @return array{records: array<int, array<string, mixed>>, default: string}
+     */
+    public static function getOldLanguagesAvailable(): array
+    {
+        $stored = static::getInstance()->get(self::OLD_LANGUAGES_AVAILABLE);
+        $stored = $stored instanceof Tinebase_Config_Struct ? $stored->toArray() : [];
+
+        return [
+            self::RECORDS       => $stored[self::RECORDS] ?? [
+                ['id' => 'de', 'value' => 'German'],
+                ['id' => 'en', 'value' => 'English'],
+            ],
+            self::DEFAULT_STR   => $stored[self::DEFAULT_STR] ?? 'de',
+        ];
     }
 }

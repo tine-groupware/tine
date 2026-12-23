@@ -71,4 +71,26 @@ class EventManager_Setup_Uninitialize extends Setup_Uninitialize
             Tinebase_Container::getInstance()->deleteContainer($container_id);
         }
     }
+
+    /**
+     * the events are no owners of forms any more (EventManager_Setup_Initialize::addFormOwnerCustomField()) - Forms
+     * deletes their forms (Forms_Setup_Uninitialize::applicationUninstalled())
+     */
+    protected function _uninitializeFormOwner()
+    {
+        if (Tinebase_Core::isReplica() || !Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {
+            return;
+        }
+        $customField = Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
+            Tinebase_Application::getInstance()->getApplicationByName(Forms_Config::APP_NAME)->getId(),
+            EventManager_Controller::FORM_OWNER_CUSTOM_FIELD,
+            Forms_Model_Form::class,
+            true,
+            true
+        );
+        if (null !== $customField) {
+            Tinebase_CustomField::getInstance()->deleteCustomField($customField);
+        }
+        Forms_Model_Form::resetConfiguration();
+    }
 }

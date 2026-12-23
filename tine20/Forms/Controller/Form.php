@@ -57,6 +57,20 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
     protected array $_trustedNodeIds = [];
 
     /**
+     * migration of existing data (e.g. the options of EventManager): the files to acknowledge stay where they are
+     */
+    protected bool $_migrationMode = false;
+
+    public function migrationMode(?bool $value = null): bool
+    {
+        $old = $this->_migrationMode;
+        if (null !== $value) {
+            $this->_migrationMode = $value;
+        }
+        return $old;
+    }
+
+    /**
      * the files of a form of the app are record attachments: of the form (files to acknowledge), of the response
      * (uploaded files) - the access to them is the access to the record, they are deleted with it
      */
@@ -199,7 +213,9 @@ class Forms_Controller_Form extends Tinebase_Controller_Record_Abstract implemen
         // the attachments are the files to acknowledge (_storeFiles()), never the ones a client sends
         $_record->{Tinebase_ModelConfiguration_Const::FLD_ATTACHMENTS} = null;
         $this->_prepareNotificationRecipients($_record);
-        $this->_storeFiles($_record);
+        if (!$this->_migrationMode) {
+            $this->_storeFiles($_record);
+        }
         $this->_assertRulesFit($_record);
     }
 

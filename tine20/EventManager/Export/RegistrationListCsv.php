@@ -13,7 +13,7 @@
 declare(strict_types=1);
 
 /**
- * participant list of one event with one column per answered option as csv
+ * participant list of one event with one column per question of its form as csv
  *
  * @package     EventManager
  * @subpackage  Export

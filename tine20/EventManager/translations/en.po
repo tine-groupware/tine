@@ -5,7 +5,6 @@ msgstr ""
 "PO-Revision-Date: 2008-07-29 21:14+0100\n"
 "Last-Translator: Cornelius Weiss <c.weiss@metaways.de>\n"
 "Language-Team: Tine 2.0 Translators\n"
-"Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -89,81 +88,6 @@ msgstr "Other"
 msgid "Rescheduled"
 msgstr "Rescheduled"
 
-msgid "Level"
-msgstr "Level"
-
-msgid "Level 1"
-msgstr "Level 1"
-
-msgid "Level 2"
-msgstr "Level 2"
-
-msgid "Level 3"
-msgstr "Level 3"
-
-msgid "Level 4"
-msgstr "Level 4"
-
-msgid "Level 5"
-msgstr "Level 5"
-
-msgid "Level 6"
-msgstr "Level 6"
-
-msgid "Option Required Type"
-msgstr "Option Required Type"
-
-msgid "List of all option required type available"
-msgstr "List of all option required type available"
-
-msgid "Yes"
-msgstr "Yes"
-
-msgid "No"
-msgstr "No"
-
-msgid "If"
-msgstr "If"
-
-msgid "Display Type"
-msgstr "Display Type"
-
-msgid "List of all display type available"
-msgstr "List of all display type available"
-
-msgid "Always"
-msgstr "Always"
-
-msgid "Rule Type"
-msgstr "Rule Type"
-
-msgid "List of all rule type available"
-msgstr "List of all rule type available"
-
-msgid "One or more conditions are fulfilled"
-msgstr "One or more conditions are fulfilled"
-
-msgid "All conditions are fulfilled"
-msgstr "All conditions are fulfilled"
-
-msgid "Criteria Type"
-msgstr "Criteria Type"
-
-msgid "List of all criteria type available"
-msgstr "List of all criteria type available"
-
-msgid "is"
-msgstr "is"
-
-msgid "is not"
-msgstr "is not"
-
-msgid "greater or equal to"
-msgstr "greater or equal to"
-
-msgid "smaller than"
-msgstr "smaller than"
-
 msgid "Default Container for Contacts of an Event"
 msgstr "Default Container for Contacts of an Event"
 
@@ -202,12 +126,6 @@ msgstr "Dependants"
 
 msgid "Pastoral Erzbistum Hamburg URL to events"
 msgstr "Pastoral Erzbistum Hamburg URL to events"
-
-msgid "Available Languages"
-msgstr "Available Languages"
-
-msgid "List of the languages in which multilingual texts are available."
-msgstr "List of the languages in which multilingual texts are available."
 
 msgid "EVENT SHARED CONTAINER NAME"
 msgstr "EVENT SHARED CONTAINER NAME"
@@ -248,6 +166,9 @@ msgstr "Registrant E-mail"
 msgid "Participant E-mail, Registrant E-mail in CC"
 msgstr "Participant E-mail, Registrant E-mail in CC"
 
+msgid "Form"
+msgstr "Form"
+
 msgid "A folder with this event name already exists."
 msgstr "A folder with this event name already exists."
 
@@ -263,17 +184,65 @@ msgstr "Session"
 msgid "deleted"
 msgstr "deleted"
 
-msgid "Options"
-msgstr "Options"
+msgid "RSS feed of the active events"
+msgstr "RSS feed of the active events"
 
-msgid "This option cannot be booked. Please remove it from the booked options."
-msgstr "This option cannot be booked. Please remove it from the booked options."
+msgid "Event website"
+msgstr "Event website"
 
-msgid "It is not possible to add the same participant multiple times"
-msgstr "It is not possible to add the same participant multiple times"
+msgid "Download of a file of an event option or registration"
+msgstr "Download of a file of an event option or registration"
+
+msgid "Image of an event"
+msgstr "Image of an event"
+
+msgid "List of the event images"
+msgstr "List of the event images"
+
+msgid "List of the active events"
+msgstr "List of the active events"
+
+msgid "Placeholder that only answers with success"
+msgstr "Placeholder that only answers with success"
+
+msgid "Event details for the registration form"
+msgstr "Event details for the registration form"
+
+msgid "Registrations and contact data of a verified email address"
+msgstr "Registrations and contact data of a verified email address"
+
+msgid "Creates or updates a registration for an event"
+msgstr "Creates or updates a registration for an event"
+
+msgid "Uploads files of a registration"
+msgstr "Uploads files of a registration"
+
+msgid "Sends a registration link to verify an email address"
+msgstr "Sends a registration link to verify an email address"
+
+msgid "Asks the parents for their consent to a registration"
+msgstr "Asks the parents for their consent to a registration"
+
+msgid "Opens the consent link of the parents"
+msgstr "Opens the consent link of the parents"
+
+msgid "Sends the consent link to the parents again"
+msgstr "Sends the consent link to the parents again"
+
+msgid "Registration waiting for the consent of the parents"
+msgstr "Registration waiting for the consent of the parents"
+
+msgid "Confirms the consent of the parents"
+msgstr "Confirms the consent of the parents"
+
+msgid "Cancels a registration"
+msgstr "Cancels a registration"
 
 msgid "Registrations"
 msgstr "Registrations"
+
+msgid "It is not possible to add the same participant multiple times"
+msgstr "It is not possible to add the same participant multiple times"
 
 msgid "Deregistered"
 msgstr "Deregistered"
@@ -300,11 +269,14 @@ msgstr "Send a new link"
 msgid "We have sent you a new link. Please check your emails."
 msgstr "We have sent you a new link. Please check your emails."
 
+msgid "This type of file is not allowed."
+msgstr "This type of file is not allowed."
+
 msgid "Participant list with answers (CSV)"
 msgstr "Participant list with answers (CSV)"
 
-msgid "One row per participant, one column per option they answer"
-msgstr "One row per participant, one column per option they answer"
+msgid "One row per participant, one column per question of the form"
+msgstr "One row per participant, one column per question of the form"
 
 msgid "Participant list with answers (XLSX)"
 msgstr "Participant list with answers (XLSX)"
@@ -327,6 +299,12 @@ msgstr "Registrant E-Mail"
 msgid "Description"
 msgstr "Description"
 
+msgid "Yes"
+msgstr "Yes"
+
+msgid "No"
+msgstr "No"
+
 msgid "Participants"
 msgstr "Participants"
 
@@ -335,6 +313,12 @@ msgstr "Event Manager | RSS"
 
 msgid "All Events in Event Manager"
 msgstr "All Events in Event Manager"
+
+msgid "Failed"
+msgstr "Failed"
+
+msgid "The questions of the form could not be copied."
+msgstr "The questions of the form could not be copied."
 
 msgid "The event should end after the start date"
 msgstr "The event should end after the start date"
@@ -345,17 +329,8 @@ msgstr "Creating new event from template..."
 msgid " (Copy)"
 msgstr " (Copy)"
 
-msgid "Failed"
-msgstr "Failed"
-
 msgid "Could not create event from template."
 msgstr "Could not create event from template."
-
-msgid "Notice"
-msgstr "Notice"
-
-msgid "All selected options already exist in this event."
-msgstr "All selected options already exist in this event."
 
 msgid "Event"
 msgid_plural "Events"
@@ -368,14 +343,8 @@ msgstr "Event Information"
 msgid "This event is a template. Click here to create a new event based on it."
 msgstr "This event is a template. Click here to create a new event based on it."
 
-msgid "Event Options"
-msgstr "Event Options"
-
-msgid "Ungrouped"
-msgstr "Ungrouped"
-
-msgid "Create Option from Template"
-msgstr "Create Option from Template"
+msgid "The form can only be edited with the app Forms. Please ask your administrator for the right to use it."
+msgstr "The form can only be edited with the app Forms. Please ask your administrator for the right to use it."
 
 msgid "Search Participant"
 msgstr "Search Participant"
@@ -618,24 +587,6 @@ msgstr "I am the legal guardian"
 msgid "Event Information:"
 msgstr "Event Information:"
 
-msgid "characters"
-msgstr "characters"
-
-msgid "Price"
-msgstr "Price"
-
-msgid "Download file"
-msgstr "Download file"
-
-msgid "I have read the document and accept the terms and conditions"
-msgstr "I have read the document and accept the terms and conditions"
-
-msgid "Uploaded file"
-msgstr "Uploaded file"
-
-msgid "Delete file"
-msgstr "Delete file"
-
 msgid "Communication preference"
 msgstr "Communication preference"
 
@@ -702,17 +653,8 @@ msgstr "Please fill all required fields."
 msgid "Legal guardian required"
 msgstr "Legal guardian required"
 
-#, python-brace-format
-msgid "The virus scan has blocked your uploaded file \"{name}\". Please upload another file."
-msgstr "The virus scan has blocked your uploaded file \"{name}\". Please upload another file."
-
-#, python-brace-format
-msgid "Your uploaded file \"{name}\" is still being scanned for viruses. Please try again later."
-msgstr "Your uploaded file \"{name}\" is still being scanned for viruses. Please try again later."
-
-#, python-brace-format
-msgid "Your uploaded file \"{name}\" could not be loaded."
-msgstr "Your uploaded file \"{name}\" could not be loaded."
+msgid "Could not download the file."
+msgstr "Could not download the file."
 
 msgid "The virus scan has blocked this file."
 msgstr "The virus scan has blocked this file."
@@ -720,8 +662,8 @@ msgstr "The virus scan has blocked this file."
 msgid "The file is being scanned for viruses, please try again later."
 msgstr "The file is being scanned for viruses, please try again later."
 
-msgid "Could not download the file."
-msgstr "Could not download the file."
+msgid "The file could not be uploaded."
+msgstr "The file could not be uploaded."
 
 msgid "The registration date for"
 msgstr "The registration date for"
@@ -734,6 +676,9 @@ msgstr "The event"
 
 msgid "is full. If you register you will be on our waiting list. Do you still want to register?"
 msgstr "is full. If you register you will be on our waiting list. Do you still want to register?"
+
+msgid "Please check your answers."
+msgstr "Please check your answers."
 
 msgid "Your registration was updated successfully."
 msgstr "Your registration was updated successfully."
@@ -761,39 +706,6 @@ msgstr "We have sent an email to the parent/guardian. They will review the detai
 
 msgid "Could not send the parent/guardian consent request. Please try again."
 msgstr "Could not send the parent/guardian consent request. Please try again."
-
-msgid "File Acknowledgement or Upload"
-msgstr "File Acknowledgement or Upload"
-
-msgid "Multiple files not allowed"
-msgstr "Multiple files not allowed"
-
-msgid "Please select only one file."
-msgstr "Please select only one file."
-
-msgid "File type not allowed: "
-msgstr "File type not allowed: "
-
-msgid "File type not allowed"
-msgstr "File type not allowed"
-
-msgid "The type of the file \""
-msgstr "The type of the file \""
-
-msgid "\" is not allowed. Please select another file."
-msgstr "\" is not allowed. Please select another file."
-
-msgid "File Required"
-msgstr "File Required"
-
-msgid "Please upload a file before saving."
-msgstr "Please upload a file before saving."
-
-msgid "File Configuration"
-msgstr "File Configuration"
-
-msgid "Please upload a file or enable \"Participant should upload a file\" before saving."
-msgstr "Please upload a file or enable \"Participant should upload a file\" before saving."
 
 msgid "Files"
 msgstr "Files"
@@ -849,67 +761,20 @@ msgstr "Currently there are no confirmed participants"
 msgid "All Selected Participants"
 msgstr "All Selected Participants"
 
-msgid "A simple text option that displays a fixed text to the participant in the registration form."
-msgstr "A simple text option that displays a fixed text to the participant in the registration form."
-
-msgid "A checkbox option that allows participants to opt in or out of something, e.g. a dietary preference. The name will be displayed next to the checkbox. If the price and description have a value, they will be displayed underneath the checkbox on the website. Die remaining available spaces will not be displayed for the participants, this is set for internal information purposes."
-msgstr "A checkbox option that allows participants to opt in or out of something, e.g. a dietary preference. The name will be displayed next to the checkbox. If the price and description have a value, they will be displayed underneath the checkbox on the website. Die remaining available spaces will not be displayed for the participants, this is set for internal information purposes."
-
-msgid "A file option that allows participants to acknowledge a document or upload a file, such as a document or image. If in the configuration the acknowledge checkbox is set, participants will be able to download the file and asked to acknowledge the document with a checkbox. If the participant should upload a file they will be able to download the file set in the configuration and upload a new one e.g. the same document signed."
-msgstr "A file option that allows participants to acknowledge a document or upload a file, such as a document or image. If in the configuration the acknowledge checkbox is set, participants will be able to download the file and asked to acknowledge the document with a checkbox. If the participant should upload a file they will be able to download the file set in the configuration and upload a new one e.g. the same document signed."
-
-msgid "A text input option that allows participants to enter free-form text, such as a name or comment. E.g. allergies."
-msgstr "A text input option that allows participants to enter free-form text, such as a name or comment. E.g. allergies."
-
-msgid "Option type"
-msgstr "Option type"
-
-msgid "Edit Rules"
-msgstr "Edit Rules"
-
-msgid "Option"
-msgid_plural "Options"
-msgstr[0] "Option"
-msgstr[1] "Options"
-
-msgid "Rules"
-msgstr "Rules"
-
-msgid "Event Option"
-msgstr "Event Option"
-
-msgid "Option Template"
-msgstr "Option Template"
-
-msgid "Choose a group or option ..."
-msgstr "Choose a group or option ..."
-
-msgid "Ok"
-msgstr "Ok"
-
-msgid "Loading option templates..."
-msgstr "Loading option templates..."
-
-msgid "Errors"
-msgstr "Errors"
-
-msgid "Could not load option templates."
-msgstr "Could not load option templates."
-
-msgid "The following options will be created:"
-msgstr "The following options will be created:"
-
-msgid "File"
-msgstr "File"
-
-msgid "Reminder:"
-msgstr "Reminder:"
-
 msgid "Missing Participant"
 msgstr "Missing Participant"
 
 msgid "Please select a participant first"
 msgstr "Please select a participant first"
+
+msgid "Answers"
+msgstr "Answers"
+
+msgid "The questions added to the form of the event can be answered once the event is saved."
+msgstr "The questions added to the form of the event can be answered once the event is saved."
+
+msgid "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
+msgstr "The answers can only be shown with the app Forms. Please ask your administrator for the right to use it."
 
 msgid "Go to Homepage"
 msgstr "Go to Homepage"
@@ -936,34 +801,6 @@ msgstr "Start Time"
 
 msgid "End Time"
 msgstr "End Time"
-
-msgid "GENDER_Booked Option"
-msgstr "GENDER_Booked Option"
-
-msgid "Booked Option"
-msgid_plural "Booked Options"
-msgstr[0] "Booked Option"
-msgstr[1] "Booked Options"
-
-msgid "Selection Config"
-msgstr "Selection Config"
-
-msgid "GENDER_Checkbox"
-msgstr "GENDER_Checkbox"
-
-msgid "Checkbox"
-msgid_plural "Checkboxes"
-msgstr[0] "Checkbox"
-msgstr[1] "Checkboxes"
-
-msgid "Total places"
-msgstr "Total places"
-
-msgid "Booked places"
-msgstr "Booked places"
-
-msgid "Available places"
-msgstr "Available places"
 
 msgid "GENDER_Event"
 msgstr "GENDER_Event"
@@ -1000,6 +837,15 @@ msgstr "Fee"
 msgid "Unlimited places"
 msgstr "Unlimited places"
 
+msgid "Total places"
+msgstr "Total places"
+
+msgid "Booked places"
+msgstr "Booked places"
+
+msgid "Available places"
+msgstr "Available places"
+
 msgid "Event Registrations"
 msgstr "Event Registrations"
 
@@ -1018,17 +864,6 @@ msgstr "Images"
 msgid "Is Template"
 msgstr "Is Template"
 
-msgid "EventManager_File"
-msgid_plural "EventManager_Files"
-msgstr[0] "EventManager_File"
-msgstr[1] "EventManager_Files"
-
-msgid "Only participant acknowledgement is necessary (no participant document upload)"
-msgstr "Only participant acknowledgement is necessary (no participant document upload)"
-
-msgid "Participant should upload a file"
-msgstr "Participant should upload a file"
-
 msgid "Image Metadata"
 msgid_plural "Images Metadata"
 msgstr[0] "Image Metadata"
@@ -1045,56 +880,6 @@ msgstr "This is the source of the image, it will be the text of the watermark fo
 
 msgid "Task"
 msgstr "Task"
-
-msgid "GENDER_Option"
-msgstr "GENDER_Option"
-
-msgid "Config"
-msgstr "Config"
-
-msgid "Group"
-msgstr "Group"
-
-msgid "If you want multiple options as a group so that only one option of the group can be chosen, give them the same group name, otherwise leave this field empty"
-msgstr "If you want multiple options as a group so that only one option of the group can be chosen, give them the same group name, otherwise leave this field empty"
-
-msgid "Display Sorting"
-msgstr "Display Sorting"
-
-msgid "The option will be displayed first on the website, the lower the number is."
-msgstr "The option will be displayed first on the website, the lower the number is."
-
-msgid "The higher the level, the greater the indentation on the website."
-msgstr "The higher the level, the greater the indentation on the website."
-
-msgid "Option required"
-msgstr "Option required"
-
-msgid "The participant must give an answer"
-msgstr "The participant must give an answer"
-
-msgid "Display on website"
-msgstr "Display on website"
-
-msgid "You can choose if and how this option is displayed on the website"
-msgstr "You can choose if and how this option is displayed on the website"
-
-msgid "Option rule"
-msgid_plural "Option rules"
-msgstr[0] "Option rule"
-msgstr[1] "Option rules"
-
-msgid "Is Option Template"
-msgstr "Is Option Template"
-
-msgid "GENDER_Option rule"
-msgstr "GENDER_Option rule"
-
-msgid "Criteria"
-msgstr "Criteria"
-
-msgid "Value"
-msgstr "Value"
 
 msgid "GENDER_Registration"
 msgstr "GENDER_Registration"
@@ -1116,78 +901,8 @@ msgstr "If the event is full it will not be possible to selected confirmed"
 msgid "Reason waiting list"
 msgstr "Reason waiting list"
 
-msgid "Booked options"
-msgstr "Booked options"
-
 msgid "The registrant is the legal guardian of the participant"
 msgstr "The registrant is the legal guardian of the participant"
-
-msgid "GENDER_Selection"
-msgstr "GENDER_Selection"
-
-msgid "Selection"
-msgid_plural "Selections"
-msgstr[0] "Selection"
-msgstr[1] "Selections"
-
-msgid "Selection Config Class"
-msgstr "Selection Config Class"
-
-msgid "Booked"
-msgstr "Booked"
-
-msgid "GENDER_File selection"
-msgstr "GENDER_File selection"
-
-msgid "File selection"
-msgid_plural "File selections"
-msgstr[0] "File selection"
-msgstr[1] "File selections"
-
-msgid "Participant acknowledged the document"
-msgstr "Participant acknowledged the document"
-
-msgid "Participant uploaded a file"
-msgstr "Participant uploaded a file"
-
-msgid "GENDER_TextInput"
-msgstr "GENDER_TextInput"
-
-msgid "TextInput"
-msgid_plural "TextInputs"
-msgstr[0] "TextInput"
-msgstr[1] "TextInputs"
-
-msgid "Response"
-msgstr "Response"
-
-msgid "GENDER_Text Input"
-msgstr "GENDER_Text Input"
-
-msgid "Text Input"
-msgid_plural "Text Input"
-msgstr[0] "Text Input"
-msgstr[1] "Text Input"
-
-msgid "Reply can only be a number"
-msgstr "Reply can only be a number"
-
-msgid "Multiple lines reply allowed"
-msgstr "Multiple lines reply allowed"
-
-msgid "Maximal number of characters allowed"
-msgstr "Maximal number of characters allowed"
-
-msgid "GENDER_Text Output"
-msgstr "GENDER_Text Output"
-
-msgid "Text Output"
-msgid_plural "Text Outputs"
-msgstr[0] "Text Output"
-msgstr[1] "Text Outputs"
-
-msgid "Text"
-msgstr "Text"
 
 msgid "EventManager"
 msgstr "EventManager"

@@ -135,9 +135,8 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
         Setup_SchemaTool::updateSchema([
             EventManager_Model_Appointment::class,
             EventManager_Model_Event::class,
-            EventManager_Model_Option::class,
+            // the options are migrated to Forms (EventManager 20.3), their models don't exist any more
             EventManager_Model_Registration::class,
-            EventManager_Model_Selection::class,
         ]);
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '18.1', self::RELEASE018_UPDATE001);
@@ -167,9 +166,7 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
 
     public function update005()
     {
-        Setup_SchemaTool::updateSchema([
-            EventManager_Model_Option::class,
-        ]);
+        // the options are migrated to Forms (EventManager 20.3), their model doesn't exist any more
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '18.5', self::RELEASE018_UPDATE005);
     }
@@ -331,7 +328,7 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
                 'SELECT ' . implode(', ', $selectCols) . ' FROM ' . $eventTableName . ' WHERE is_deleted=0'
             )->fetchAll(Zend_Db::FETCH_ASSOC);
 
-            foreach (EventManager_Config::getInstance()->{EventManager_Config::LANGUAGES_AVAILABLE}->records as $lang) {
+            foreach (EventManager_Config::getOldLanguagesAvailable()[EventManager_Config::RECORDS] as $lang) {
                 foreach ($rows as $row) {
                     foreach ($sourceFields as $fieldName) {
                         $value = $row[$fieldName];
@@ -343,7 +340,7 @@ class EventManager_Setup_Update_18 extends Setup_Update_Abstract
                             Tinebase_Record_PropertyLocalization::FLD_RECORD_ID => $row['id'],
                             Tinebase_Record_PropertyLocalization::FLD_TYPE => $fieldName,
                             Tinebase_Record_PropertyLocalization::FLD_TEXT => $value,
-                            Tinebase_Record_PropertyLocalization::FLD_LANGUAGE => $lang->id,
+                            Tinebase_Record_PropertyLocalization::FLD_LANGUAGE => $lang['id'],
                         ];
                         try {
                             $db->insert($locTableName, $localization);

@@ -100,6 +100,12 @@ class Forms_Model_FormResponse extends Tinebase_Record_NewAbstract
             self::FLD_OWNER_ID              => [
                 self::TYPE                      => self::TYPE_STRING,
                 self::LENGTH                    => 40,
+                self::CONFIG                    => [
+                    // the parent of the response as dependent record of its owner, e.g. a registration (the refId
+                    // guard of Tinebase) - the owner never changes, Forms_Controller_FormResponse::_updateACLCheck()
+                    // keeps it
+                    self::IS_PARENT                 => true,
+                ],
                 self::NULLABLE                  => true,
                 self::DISABLED                  => true,
                 self::VALIDATORS                => [Zend_Filter_Input::ALLOW_EMPTY => true],

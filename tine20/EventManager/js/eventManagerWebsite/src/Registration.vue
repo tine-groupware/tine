@@ -166,7 +166,7 @@
       </b-row>
 
       <b-row>
-        <b-col v-if="eventDetails.options?.length">
+        <b-col v-if="hasForm">
           <h4
             @click="isOpenEvent = !isOpenEvent"
             class="mb-4 collapsible-header section-heading"
@@ -176,117 +176,19 @@
           </h4>
           <b-collapse id="collapse-2" v-model="isOpenEvent">
             <h5 class="event-title text-center">{{eventDetails.name}}</h5>
-            <div v-for="optionGroup in visibleOptionsByGroup" :key="optionGroup.group">
-              <h6 class="option-group">{{optionGroup.group}}</h6>
-              <div :class="{
-              'required-field-error-container': optionGroup.group && optionGroup.group.trim() !== '' && hasGroupValidationError(optionGroup.group)
-              }">
-                <div v-for="option in optionGroup.options" :key="option.id" :style="{'margin-left' : (option.level-1) * 2 + 'em'}">
-                  <div v-if="option.option_config_class === 'EventManager_Model_TextOption'">
-                    <div v-if="option.name_option !== optionGroup.group" class="option-group">{{option.name_option}}</div>
-                    <MarkdownRenderer :content="option.option_config.text_option" />
-                  </div>
-                  <div v-if="option.option_config_class === 'EventManager_Model_TextInputOption'">
-                    <b-form-group
-                      label-cols-sm="4"
-                      label-cols-lg="3"
-                      content-cols-sm
-                      content-cols-lg="8"
-                      :label="`${option.name_option}`"
-                      class="mb-4"
-                    >
-                      <b-form-textarea
-                        v-if="option.option_config.multiple_lines"
-                        v-model="replies[option.id]"
-                        :maxlength="option.option_config.max_characters || undefined"
-                        :class="{'required-field-error': (!option.group || option.group.trim() === '') && validationErrors.includes(option.id)}"
-                        rows="4"
-                      ></b-form-textarea>
-                      <b-form-input
-                        v-else
-                        v-model="replies[option.id]"
-                        :type="option.option_config.only_numbers ? 'number' : 'text'"
-                        :maxlength="!option.option_config.only_numbers && option.option_config.max_characters ? option.option_config.max_characters : undefined"
-                        :class="{'required-field-error': (!option.group || option.group.trim() === '') && validationErrors.includes(option.id)}"
-                        @input="handleTextInputChange(option, $event.target.value)"
-                      ></b-form-input>
-                      <small v-if="option.option_config.multiple_lines && option.option_config.max_characters" class="text-muted">
-                        {{getCharacterCount(option.id)}} / {{option.option_config.max_characters}} {{formatMessage('characters')}}
-                      </small>
-                      <small v-else-if="!option.option_config.only_numbers && option.option_config.max_characters" class="text-muted">
-                        {{getCharacterCount(option.id)}} / {{option.option_config.max_characters}} {{formatMessage('characters')}}
-                      </small>
-                    </b-form-group>
-                  </div>
-                  <div class="mb-3" v-if="option.option_config_class === 'EventManager_Model_CheckboxOption'"
-                       :class="{ 'required-field-error-container': (!option.group || option.group.trim() === '') && validationErrors.includes(option.id)}">
-                    <b-form-checkbox
-                      v-model="replies[option.id]"
-                      value="true"
-                      unchecked-value="false"
-                      @click="singleSelection(option)"
-                    >
-                      <MarkdownRenderer :content="option.name_option" />
-                      <div v-if="option.option_config">
-                        <MarkdownRenderer v-if="option.option_config.description" :content="option.option_config.description" />
-                        <div v-if="option.option_config.price">{{formatMessage('Price')}} {{option.option_config.price}} €</div>
-                      </div>
-                    </b-form-checkbox>
-                  </div>
-                  <div v-if="option.option_config_class === 'EventManager_Model_FileOption'"
-                       :class="{ 'required-field-error-container': (!option.group || option.group.trim() === '') && validationErrors.includes(option.id)}">
-                    <div class="m-3">
-                      <MarkdownRenderer :content="option.name_option" />
-
-                      <div v-if="option.option_config?.node_id">
-                        <b-button class="action-button" @click="downloadFile(option.option_config.node_id, option.option_config.file_name)">
-                          {{formatMessage('Download file')}}
-                        </b-button>
-                      </div>
-
-                      <div class="m-3" v-if="getFileOptionMode(option) === FILE_OPTION_MODE.ACKNOWLEDGE">
-                        <b-form-checkbox v-model="replies[option.id]" value="true" unchecked-value="false" @click="singleSelection(option)">
-                          {{formatMessage('I have read the document and accept the terms and conditions')}}
-                        </b-form-checkbox>
-                      </div>
-
-                      <div v-else-if="getFileOptionMode(option) === FILE_OPTION_MODE.UPLOAD" class="m-3">
-                        <input
-                          :id="'file-input-' + option.id"
-                          type="file"
-                          class="form-control"
-                          @change="(event) => handleFileChange(event, option.id)"
-                          :accept="acceptedTypes"
-                          :multiple="false"
-                        >
-                        <div v-if="uploadNotices[option.id]" class="alert alert-warning upload-notice">
-                          {{ uploadNotices[option.id] }}
-                        </div>
-                        <div v-if="uploadedFiles[option.id] && uploadedFiles[option.id].length > 0" class="uploaded-file-info">
-                          <div class="file-label">
-                            {{formatMessage('Uploaded file')}}:
-                          </div>
-                          <div class="file-actions">
-                            <span
-                              class="file-download"
-                              @click="downloadUploadedFile(option.id)"
-                            >
-                              {{uploadedFiles[option.id][0].name}}
-                            </span>
-                            <span
-                              class="file-delete"
-                              @click="deleteFile(option.id)"
-                            >
-                              {{formatMessage('Delete file')}}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <FormFill
+              ref="formFill"
+              v-model="answers"
+              :form="eventDetails.form"
+              :item-types="eventDetails.form_item_types || {}"
+              :language="formLanguage"
+              :default-language="eventDetails.form_default_language || 'de'"
+              :errors="answerErrors"
+              :upload-file="uploadFormFile"
+              :download-file="downloadFormFile"
+              @uploading="formUploading = $event"
+              :accepted-file-types="acceptedFileTypes"
+            />
           </b-collapse>
         </b-col>
 
@@ -322,13 +224,13 @@
         <div v-if="!isPreview">
           <div v-if="isAlreadyRegistered">
             <div class="button-group">
-              <b-button class="action-button" :disabled="isSubmitting" @click="() => handlePostRegistration(true)">{{formatMessage('Update Registration')}}</b-button>
+              <b-button class="action-button" :disabled="isSubmitting || formUploading" @click="() => handlePostRegistration(true)">{{formatMessage('Update Registration')}}</b-button>
               <b-button class="action-button" :disabled="isSubmitting" @click="openCancelConfirmation">{{formatMessage('Cancel Registration')}}</b-button>
             </div>
           </div>
 
           <div v-else class="button-group">
-            <b-button class="action-button" :disabled="isSubmitting || isSendingParentConsent" @click="checkWaitingList">{{formatMessage('Register')}}</b-button>
+            <b-button class="action-button" :disabled="isSubmitting || isSendingParentConsent || formUploading" @click="checkWaitingList">{{formatMessage('Register')}}</b-button>
           </div>
         </div>
 
@@ -357,20 +259,21 @@ import {useFormatMessage} from './index.es6';
 import { handleExpiredLink } from './expiredLink';
 import { getToken, getTokenClaims, getConsentToken, clearConsentToken } from './publicToken';
 import EventNotFound from './EventNotFound.vue';
+import { FormFill } from '../../../../Forms/js/vue';
 const { formatMessage } = useFormatMessage();
 
 // unknown id, deleted or draft event (except the preview): the public api answers with an error (404)
 const eventNotFound = ref(false);
 import _ from 'lodash';
 import { useRoute, useRouter } from 'vue-router';
-import MarkdownRenderer from './../../../../Tinebase/js/MarkdownRenderer.vue';
-import { downloadUrl, readJson, saveBlob } from './../../../../Tinebase/js/util/download';
+import { downloadUrl } from './../../../../Tinebase/js/util/download';
 import { BFormInput, BFormSelect } from 'bootstrap-vue-next'; //quick fix todo: find out why createBootstrap does not find these components
 
 const router = useRouter();
 const route = useRoute();
 
-const acceptedTypes = '.pdf, .doc, .docx, .png, .jpeg, .txt, .html, .htm, .jpg, .csv, .xlsx, .xls';
+// the file types the server accepts (config allowedFileType of EventManager, EventManager_Controller::checkFileType())
+const acceptedFileTypes = computed(() => (eventDetails.value.allowed_file_types || []).join(','));
 
 const salutations = ref([
   { value: 'MR', text: formatMessage('Mr') },
@@ -390,16 +293,15 @@ const isOpenParticipant = ref(true);
 const isOpenEvent = ref(true);
 const isOpenRegistrant = ref(true);
 const showRegisteredContactAlert = ref(false);
-const replies = ref({});
-const uploadedFiles = ref({});
-// option id => why the previously uploaded file of the registration can't be shown (e.g. quarantined by the virus scan)
-const uploadNotices = ref({});
+// the answers to the form of the event (Forms_Model_Answer data), errors of the server per question
+const answers = ref([]);
+const answerErrors = ref({});
+const formFill = ref(null);
 const validationErrors = ref([]);
 const isVerifyEmailRegistrant = ref(false);
 const isAlreadyRegistered = ref(false);
 const isExpired = ref(false);
 const isUpdate = ref(false);
-const hasFileChanged = ref(false);
 const isRegistrant = ref(false);
 const registrantEmail = ref();
 const registrationIdRef = ref();
@@ -526,7 +428,7 @@ const eventDetails = ref({
   bookedPlaces: "",
   availablePlaces: "",
   doubleOptIn: "",
-  options: [],
+  form: null,
   registrations: [],
   appointments: [],
   description: "",
@@ -795,39 +697,10 @@ const registrantId = computed(() => {
   return null;
 });
 
-const sortOptionsByGroup = computed(() => {
-  const options = eventDetails.value.options;
+const hasForm = computed(() => !!eventDetails.value.form?.items?.length);
 
-  const groupedEntries = _.chain(options)
-    .filter(option => option.group && option.group.trim() !== '')
-    .groupBy(option => option.group)
-    .map((groupOptions, groupName) => ({
-      group: groupName,
-      options: _.sortBy(groupOptions, option => option.sorting ?? -1),
-      sorting: _.min(groupOptions.map(opt => opt.sorting ?? Infinity)),
-      level: _.min(groupOptions.map(opt => opt.level))
-    }))
-    .value();
-
-  const ungroupedEntries = options
-    .filter(option => !option.group || option.group.trim() === '')
-    .map(option => ({
-      group: '',
-      options: [option],
-      sorting: option.sorting ?? -1,
-      level: option.level
-    }));
-
-  return _.sortBy([...groupedEntries, ...ungroupedEntries], 'sorting');
-});
-
-const visibleOptionsByGroup = computed(() => {
-  const sortedGroups = sortOptionsByGroup.value;
-  return sortedGroups.map(group => ({
-    ...group,
-    options: group.options.filter(option => isOptionVisible(option))
-  })).filter(group => group.options.length > 0);
-});
+// the texts of the form in the language of the page (falls back to the main language of the event)
+const formLanguage = (document.documentElement.lang || 'de').substring(0, 2);
 
 const formatBirthday = (bday) => {
   if (!bday) return '';
@@ -894,7 +767,8 @@ const resetFormState = () => {
   communicationPreferenceTouched.value = false;
   communicationPreference.value = defaultCommunicationPreference.value;
   participantPrefilledFromOwner.value = false;
-  initializeEventOptions();
+  answers.value = [];
+  answerErrors.value = {};
 };
 
 const handleUnknownUser = async () => {
@@ -954,7 +828,7 @@ const checkAndLoadExistingRegistration = async (participantId) => {
     isAlreadyRegistered.value = !isCancelled;
 
     if (!isCancelled) {
-      await loadBookedOptions(registration);
+      answers.value = registration.answers || [];
       registrationIdRef.value = registration.id;
     }
 
@@ -995,236 +869,9 @@ const checkAndLoadExistingRegistration = async (participantId) => {
   }
 };
 
-const initializeEventOptions = () => {
-  if (!eventDetails.value.options || eventDetails.value.options.length === 0) {
-    return;
-  }
-
-  eventDetails.value.options.forEach((option) => {
-    switch (option.option_config_class) {
-      case 'EventManager_Model_CheckboxOption':
-        replies.value[option.id] = 'false';
-        break;
-      case 'EventManager_Model_TextInputOption':
-        replies.value[option.id] = '';
-        break;
-      case 'EventManager_Model_FileOption': {
-        const mode = getFileOptionMode(option);
-        if (mode === FILE_OPTION_MODE.ACKNOWLEDGE) {
-          replies.value[option.id] = 'false';
-        } else if (mode === FILE_OPTION_MODE.UPLOAD) {
-          uploadedFiles.value[option.id] = [];
-        }
-        break;
-      }
-    }
-  });
-};
-
-const loadBookedOptions = async (registration) => {
-  const bookedOptions = registration.booked_options || [];
-  uploadNotices.value = {};
-
-  for(const bookedOption of bookedOptions) {
-    const optionId = bookedOption.option?.id || bookedOption.option;
-    if (optionId) {
-      const sc = bookedOption.selection_config;
-
-      switch (bookedOption.selection_config_class) {
-        case 'EventManager_Model_Selections_Checkbox':
-          replies.value[optionId] = sc.booked === true || sc.booked === 'true' ? 'true' : 'false';
-          break;
-
-        case 'EventManager_Model_Selections_TextInput':
-          replies.value[optionId] = sc.response || '';
-          break;
-
-        case 'EventManager_Model_Selections_File':
-          if (sc.node_id) {
-            try {
-              await loadPreviouslyUploadedFile(optionId, sc.node_id, sc.file_name, registration.id);
-            } catch (error) {
-              console.error(`Failed to load file for option ${optionId}:`, error);
-              // the file isn't shown any more: the registrant is told why
-              uploadNotices.value[optionId] = getUploadNotice(error.reason, sc.file_name);
-            }
-          } else {
-            replies.value[optionId] = sc.file_acknowledgement === true || sc.file_acknowledgement === 'true' ? 'true' : 'false';
-          }
-          break;
-      }
-    }
-  }
-};
-
-const loadPreviouslyUploadedFile = async (optionId, nodeId, fileName, regId) => {
-  const params = new URLSearchParams({
-    registrationId: regId,
-    eventId: route.params.id,
-    token: getToken(route),
-  });
-  const response = await fetch(`/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`);
-  if (!response.ok) {
-    const error = new Error(`Failed to fetch file: ${response.status}`);
-    error.reason = await getRefusalReason(response);
-    throw error;
-  }
-  const blob = await response.blob();
-  uploadedFiles.value[optionId] = [new File([blob], fileName, { type: blob.type })];
-};
-
-
 const handleParticipantSelection = async (participantId) => {
   const scenario = determineRegistrationScenario(participantId);
   await initializeFormForScenario(scenario, participantId);
-};
-
-const getGroupedAndUngroupedOptions = () => {
-  const optionsByGroup = new Map();
-  const ungroupedOptions = [];
-
-  visibleOptionsByGroup.value.forEach(group => {
-    group.options.forEach(option => {
-      if (option.group && option.group.trim() !== '') {
-        if (!optionsByGroup.has(option.group)) {
-          optionsByGroup.set(option.group, []);
-        }
-        optionsByGroup.get(option.group).push(option);
-      } else {
-        ungroupedOptions.push(option);
-      }
-    });
-  });
-
-  return { optionsByGroup, ungroupedOptions };
-};
-
-const hasOptionValue = (option) => {
-  switch (option.option_config_class) {
-    case 'EventManager_Model_TextInputOption':
-      return replies.value[option.id] && replies.value[option.id].trim() !== '';
-    case 'EventManager_Model_CheckboxOption':
-      return replies.value[option.id] === 'true';
-    case 'EventManager_Model_FileOption':
-      switch (getFileOptionMode(option)) {
-        case FILE_OPTION_MODE.ACKNOWLEDGE:
-          return replies.value[option.id] === 'true';
-        case FILE_OPTION_MODE.UPLOAD:
-          return uploadedFiles.value[option.id]?.length > 0;
-        default:
-          return true;
-      }
-    case 'EventManager_Model_TextOption':
-      return true;
-    default:
-      return false;
-  }
-};
-
-const isOptionVisible = (option) => {
-  if (!option.option_rule || option.option_rule.length === 0) {
-    return true;
-  }
-
-  const ruleType = option.rule_type !== undefined ? Number(option.rule_type) : 1;
-
-  if (ruleType === 1) {
-    return option.option_rule.some(rule => evaluateRule(rule));
-  } else {
-    return option.option_rule.every(rule => evaluateRule(rule));
-  }
-};
-
-const isOptionRequired = (option) => {
-  if (!option.option_required) {
-    return false;
-  }
-
-  const requiredType = Number(option.option_required);
-
-  switch (requiredType) {
-    case 1: // yes
-      return true;
-    case 2: // no
-      return false;
-    case 3: // if
-      return isOptionVisible(option) && option.option_rule && option.option_rule.length > 0;
-    default:
-      return false;
-  }
-};
-
-const evaluateRule = (rule) => {
-  const ref = rule.ref_option_field;
-  const refOptionField = (ref && typeof ref === 'object') ? ref.id : ref;
-  const referencedOption = eventDetails.value.options.find(opt => opt.id === refOptionField);
-
-  if (referencedOption?.option_config_class === 'EventManager_Model_FileOption') {
-    const hasFiles = uploadedFiles.value[refOptionField] &&
-      uploadedFiles.value[refOptionField].length > 0;
-
-    switch (Number(rule.criteria)) {
-      case 1:
-        return hasFiles;
-      case 2:
-        return !hasFiles;
-      default:
-        return false;
-    }
-  } else {
-    const requiredValue = rule.value;
-    const criteria = rule.criteria !== undefined ? Number(rule.criteria) : 1;
-    const currentValue = replies.value[refOptionField];
-    const referencedOptionType = referencedOption?.option_config_class;
-    let result;
-
-    switch (criteria) {
-      case 1: // yes
-        if (referencedOptionType === 'EventManager_Model_CheckboxOption') {
-          result = currentValue === 'true';
-        } else {
-          result = currentValue && currentValue.trim() !== '';
-        }
-        break;
-
-      case 2: // no
-        if (referencedOptionType === 'EventManager_Model_CheckboxOption') {
-          result = currentValue === 'false' || !currentValue;
-        } else {
-          result = !currentValue || currentValue.trim() === '';
-        }
-        break;
-
-      case 3: // is
-        result = currentValue && currentValue === requiredValue;
-        break;
-
-      case 4: // is not
-        result = !currentValue || currentValue !== requiredValue ;
-        break;
-
-      case 5: // greater or equal to
-        const currentNum = parseFloat(String(currentValue).trim());
-        const requiredNum = parseFloat(String(requiredValue).trim());
-        result = !isNaN(currentNum) && !isNaN(requiredNum) && currentNum >= requiredNum;
-        break;
-
-      default:
-        return currentValue === requiredValue;
-    }
-    return result;
-  }
-};
-
-const hasGroupValidationError = (groupName) => {
-  if (!groupName || groupName.trim() === '') return false;
-
-  const { optionsByGroup } = getGroupedAndUngroupedOptions();
-  const groupOptions = optionsByGroup.get(groupName);
-
-  if (!groupOptions) return false;
-
-  return groupOptions.some(option => validationErrors.value.includes(option.id));
 };
 
 const contactFieldConfig = {
@@ -1297,21 +944,6 @@ const prefillRegistrant = (source, extra = {}) => ({
   ...extra,
 });
 
-const isAnswerableOption = (option) => {
-  switch (option.option_config_class) {
-    case 'EventManager_Model_TextOption':
-      return false;
-    case 'EventManager_Model_FileOption':
-      return getFileOptionMode(option) !== FILE_OPTION_MODE.DOWNLOAD_ONLY;
-    default:
-      return true;
-  }
-};
-
-const isAcknowledgementOption = (option) =>
-  option.option_config_class === 'EventManager_Model_FileOption'
-  && getFileOptionMode(option) === FILE_OPTION_MODE.ACKNOWLEDGE;
-
 const validateRequiredFields = () => {
   validationErrors.value = [];
   const errors = [];
@@ -1355,30 +987,6 @@ const validateRequiredFields = () => {
     errors.push('consent');
   }
 
-  // Check grouped options (only one needs to be filled per group if option is required)
-  const { optionsByGroup, ungroupedOptions } = getGroupedAndUngroupedOptions();
-  optionsByGroup.forEach((groupOptions) => {
-    const answerable = groupOptions.filter(isAnswerableOption);
-
-    answerable
-      .filter(option => isAcknowledgementOption(option) && isOptionRequired(option) && !hasOptionValue(option))
-      .forEach(option => errors.push(option.id));
-
-    const choiceOptions = answerable.filter(option => !isAcknowledgementOption(option));
-    const requiredChoices = choiceOptions.filter(option => isOptionRequired(option));
-
-    if (requiredChoices.length > 0 && !choiceOptions.some(option => hasOptionValue(option))) {
-      requiredChoices.forEach(option => errors.push(option.id));
-    }
-  });
-
-  // Validate ungrouped options (each must be filled individually)
-  ungroupedOptions.forEach(option => {
-    if (isOptionRequired(option) && !hasOptionValue(option)) {
-      errors.push(option.id);
-    }
-  });
-
   validationErrors.value = errors;
   return errors.length === 0;
 };
@@ -1395,14 +1003,18 @@ watch(() => contactDetails.value.email, (newEmail) => {
   }
 });
 
-const checkValidationFields = () => {
+const checkValidationFields = async () => {
   if (checkSameEmailAsRegistrant()) {
     return false;
   }
 
   validationErrors.value = [];
 
-  if (!validateRequiredFields()) {
+  // the questions of the form show their errors themselves (and scroll to the first one)
+  const answersValid = formFill.value ? await formFill.value.validate() : true;
+  const fieldsValid = validateRequiredFields();
+
+  if (!fieldsValid || !answersValid) {
     const email = (contactDetails.value.email || '').trim();
     const hasInvalidEmail = email && !isValidEmail(email);
     const isSameEmail = validationErrors.value.includes('parentEmailSameAsParticipant');
@@ -1478,169 +1090,56 @@ watch([() => parentEmail.value, () => contactDetails.value.email], () => {
   }
 });
 
-const getCharacterCount = (optionId) => {
-  return replies.value[optionId] ? replies.value[optionId].length : 0;
-};
-
-const handleTextInputChange = (option, value) => {
-  if (option.option_config.only_numbers) {
-    replies.value[option.id] = value;
-  } else {
-    if (option.option_config.max_characters && value.length > option.option_config.max_characters) {
-      replies.value[option.id] = value.substring(0, option.option_config.max_characters);
-    } else {
-      replies.value[option.id] = value;
-    }
+// the file to acknowledge of a question, without leaving the page (Tinebase/js/util/download.js) - FormFill shows the
+// loading state and the message of a refused file below its button
+const downloadFormFile = async (item) => {
+  const config = item.config || {};
+  if (!config.node_id) {
+    return;
   }
-};
-
-const singleSelection = (option) => {
-  if (option.group && option.group.trim() !== "") {
-    if (replies.value[option.id] !== 'true') {
-      visibleOptionsByGroup.value.forEach((group) => {
-        if (group.group === option.group) {
-          group.options.forEach((o) => {
-            if (o.id !== option.id && o.option_config_class === 'EventManager_Model_CheckboxOption') {
-              replies.value[o.id] = "false";
-            }
-          });
-        }
-      });
-    }
-  }
-};
-
-const FILE_OPTION_MODE = {
-  ACKNOWLEDGE: 'acknowledge',
-  UPLOAD: 'upload',
-  DOWNLOAD_ONLY: 'download_only',
-};
-
-const getFileOptionMode = (option) => {
-  const cfg = option.option_config || {};
-  if (toBool(cfg.file_acknowledgement) && cfg.node_id) {
-    return FILE_OPTION_MODE.ACKNOWLEDGE;
-  }
-  if (toBool(cfg.file_upload)) {
-    return FILE_OPTION_MODE.UPLOAD;
-  }
-  return FILE_OPTION_MODE.DOWNLOAD_ONLY;
-};
-
-const handleFileChange = (event, optionId) => {
-  hasFileChanged.value = true;
-  const files = event.target.files;
-  if (files.length > 0) {
-    uploadedFiles.value[optionId] = files;
-    // a new file replaces the one that couldn't be shown
-    delete uploadNotices.value[optionId];
-  } else {
-    delete uploadedFiles.value[optionId];
-  }
-};
-
-const deleteFile = (optionId) => {
-  hasFileChanged.value = true;
-  delete uploadedFiles.value[optionId];
-  const fileInput = document.getElementById('file-input-' + optionId);
-  if (fileInput) {
-    fileInput.value = '';
-  }
-};
-
-/**
- * the reason of a file refused by the virus scan (answer of EventManager_Controller_Registration::publicApiGetFile()):
- * 'quarantined', 'avscan_pending' - null for other refusals
- */
-const getRefusalReason = async (response) => {
-  const reason = (await readJson(response))?.reason;
-  return typeof reason === 'string' ? reason : null;
-};
-
-/**
- * why the previously uploaded file of the registration isn't shown
- */
-const getUploadNotice = (reason, name) => {
-  switch (reason) {
-    case 'quarantined':
-      return formatMessage('The virus scan has blocked your uploaded file "{name}". Please upload another file.', { name });
-    case 'avscan_pending':
-      return formatMessage('Your uploaded file "{name}" is still being scanned for viruses. Please try again later.', { name });
-    default:
-      return formatMessage('Your uploaded file "{name}" could not be loaded.', { name });
-  }
-};
-
-// without leaving the page: the message of a refused file in a modal, the registration form stays as it is
-const downloadFile = async (nodeId, name) => {
   const params = new URLSearchParams({ eventId: route.params.id });
-  try {
-    await downloadUrl(
-      `/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`,
-      formatMessage('Could not download the file.'),
-      {
-        fallbackName: name,
-        // the reasons of the virus scan (EventManager_Exception_AvScan), the other refusals with the fallback message
-        getMessage: (data) => {
-          switch (data?.reason) {
-            case 'quarantined':
-              return formatMessage('The virus scan has blocked this file.');
-            case 'avscan_pending':
-              return formatMessage('The file is being scanned for viruses, please try again later.');
-            default:
-              return null;
-          }
-        },
-      }
-    );
-  } catch (e) {
-    showModal({ title: formatMessage('Error'), message: e.message, type: 'error' });
-  }
+  await downloadUrl(
+    `/EventManager/getFile/${encodeURIComponent(config.node_id)}?${params}`,
+    formatMessage('Could not download the file.'),
+    {
+      fallbackName: config.file_name || 'file',
+      // the reasons of the virus scan (EventManager_Exception_AvScan)
+      getMessage: (data) => {
+        switch (data?.reason) {
+          case 'quarantined':
+            return formatMessage('The virus scan has blocked this file.');
+          case 'avscan_pending':
+            return formatMessage('The file is being scanned for viruses, please try again later.');
+          default:
+            return null;
+        }
+      },
+    }
+  );
 };
 
-const downloadUploadedFile = (optionId) => {
-  const file = uploadedFiles.value[optionId]?.[0];
-  if (file) {
-    saveBlob(file, file.name);
-  }
-};
-
-const uploadFileForOption = async (eventId, registrationId, optionId, files) => {
+// a file for a question is uploaded right away: its temp file is the answer, the server stores it on registration
+const uploadFormFile = async (file, item) => {
   const formData = new FormData();
-  formData.append('eventId', eventId);
   formData.append('token', getToken(route));
+  formData.append('file', file);
 
-  Array.from(files).forEach(file => {
-    formData.append('files[]', file);
-  });
-
-  const response = await fetch(`/EventManager/files/${eventId}/${optionId}/${registrationId}`, {
+  const response = await fetch(`/EventManager/files/${encodeURIComponent(route.params.id)}/${encodeURIComponent(item.id)}`, {
     method: 'POST',
     body: formData
   });
-
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(`Failed to upload files for option ${optionId}`);
+    throw new Error(data?.error || formatMessage('The file could not be uploaded.'));
   }
-};
-
-const uploadFiles = async (eventId, registrationId) => {
-  const uploadPromises = Object.entries(uploadedFiles.value)
-    .filter(([optionId, files]) => files && files.length > 0)
-    .map(([optionId, files]) => uploadFileForOption(eventId, registrationId, optionId, files));
-
-  try {
-    await Promise.all(uploadPromises);
-  } catch (error) {
-    console.error('File upload failed:', error);
-  }
+  return data;
 };
 
 const isUnlimitedPlaces = computed(() => toBool(eventDetails.value.unlimited_places));
 
-const checkWaitingList = () => {
+const checkWaitingList = async () => {
   if (isSubmitting.value || isSendingParentConsent.value) return;
-  if (!checkValidationFields()) {
+  if (!(await checkValidationFields())) {
     return;
   }
 
@@ -1675,36 +1174,20 @@ const checkWaitingList = () => {
   }
 };
 
-const handlePostRegistration = (update = false) => {
-  if (!checkValidationFields()) {
+const handlePostRegistration = async (update = false) => {
+  if (!(await checkValidationFields())) {
     return;
   }
   isUpdate.value = update;
   postRegistration();
 };
 
-const buildFilteredReplies = () => {
-  const filteredReplies = {};
-  const { optionsByGroup, ungroupedOptions } = getGroupedAndUngroupedOptions();
-  const allOptions = [...[...optionsByGroup.values()].flat(), ...ungroupedOptions];
-
-  allOptions.forEach(option => {
-    if (option.option_config_class === 'EventManager_Model_TextOption') return;
-    if (option.option_config_class === 'EventManager_Model_FileOption'
-      && getFileOptionMode(option) !== FILE_OPTION_MODE.ACKNOWLEDGE) return;
-    if (hasOptionValue(option)) {
-      filteredReplies[option.id] = replies.value[option.id];
-    }
-  });
-  return filteredReplies;
-};
-
 const isSubmitting = ref(false);
+// a file of the form is being uploaded (FormFill): its answer is the temp file, not there yet - no sending meanwhile
+const formUploading = ref(false);
 const postRegistration = async () => {
-  if (isSubmitting.value) return;
+  if (isSubmitting.value || formUploading.value) return;
   isSubmitting.value = true;
-
-  const filteredReplies = buildFilteredReplies();
 
   const eventId = route.params.id;
   registrantDetails.value.email = registrantDetails.value.email || registrantEmail.value;
@@ -1722,7 +1205,8 @@ const postRegistration = async () => {
     eventId,
     contactDetails: pickFields(contactDetails.value, visibleParticipantContactFields.value),
     registrantDetails: pickFields(registrantDetails.value, visibleRegistrantContactFields.value),
-    replies: filteredReplies,
+    answers: answers.value,
+    language: formLanguage,
     isAlreadyRegistered: isAlreadyRegistered.value,
     isOnBehalf: isRegistrant.value && isOnBehalfAllowed.value,
     isLegalGuardian: isRegistrant.value && isLegalGuardian.value,
@@ -1750,6 +1234,11 @@ const postRegistration = async () => {
       if (resp.status === 422 && data?.error) {
         err.serverMessage = data.error;
       }
+      if (data?.errors) {
+        // answers the server didn't accept: shown at their questions
+        answerErrors.value = data.errors;
+        err.serverMessage = formatMessage('Please check your answers.');
+      }
       throw err;
     }
     localRegistrationId = data.id;
@@ -1758,9 +1247,7 @@ const postRegistration = async () => {
       clearConsentToken();
     }
 
-    if (hasFileChanged.value) {
-      await uploadFiles(eventId, localRegistrationId);
-    }
+    answerErrors.value = {};
 
     const offerAnother = canRegisterAnother.value;
 
@@ -1809,7 +1296,7 @@ const goToAccountPage = () => {
 };
 
 const requestParentConsent = async () => {
-  if (isSendingParentConsent.value) return;
+  if (isSendingParentConsent.value || formUploading.value) return;
   isSendingParentConsent.value = true;
 
   const eventId = route.params.id;
@@ -1819,7 +1306,8 @@ const requestParentConsent = async () => {
     token: getToken(route),
     parentEmail: parentEmail.value.trim(),
     contactDetails: contactDetails.value,
-    replies: buildFilteredReplies(),
+    answers: answers.value,
+    language: formLanguage,
     registrantDetails: {},
     isOnBehalf: false,
     isLegalGuardian: false,
@@ -1832,7 +1320,13 @@ const requestParentConsent = async () => {
       body: JSON.stringify(body)
     });
 
-    if (!resp.ok) throw new Error('Request failed');
+    if (!resp.ok) {
+      const data = await resp.json().catch(() => ({}));
+      if (data?.errors) {
+        answerErrors.value = data.errors;
+      }
+      throw new Error('Request failed');
+    }
 
     showModal({
       title: formatMessage('Parent/Guardian consent required'),
@@ -1908,13 +1402,9 @@ const confirmCancel = async () => {
 
 const clearForm = () => {
   contactDetails.value = emptyContactDetails();
-  replies.value = {};
+  answers.value = [];
+  answerErrors.value = {};
   hasConsent.value = false;
-
-  const fileInputs = document.querySelectorAll('input[type="file"]');
-  fileInputs.forEach(input => {
-    input.value = '';
-  });
 };
 
 function isJwt(token) {
@@ -1958,9 +1448,7 @@ const fetchParentConsentData = async () => {
 const handleGuardianFromConsent = (pending) => {
   contactDetails.value = prefillParticipant(pending.contactDetails, { registration_id: '' });
 
-  Object.entries(pending.replies || {}).forEach(([optionId, value]) => {
-    replies.value[optionId] = value;
-  });
+  answers.value = pending.answers || [];
 
   const guardian = accountOwner.value?.email ? accountOwner.value : null;
   if (guardian) {
@@ -2000,7 +1488,6 @@ const fetchEvent = async () => {
       text: c.translatedName
     }));
   }
-  initializeEventOptions();
 };
 
 const fetchAccountData = async () => {
@@ -2340,59 +1827,6 @@ input[type="date"] {
   font-weight: 600;
   margin-bottom: 1rem;
   margin-top: 1rem;
-}
-
-.upload-notice {
-  margin-top: 0.75rem;
-  margin-bottom: 0;
-}
-
-.uploaded-file-info {
-  margin-top: 0.75rem;
-  padding: 0.75rem;
-  background-color: #f8f9fa;
-  border-radius: 8px;
-  border-left: 3px solid #2c3e50;
-
-  .file-label {
-    color: #6c757d;
-    font-size: 0.875rem;
-    display: block;
-    margin-bottom: 0.5rem;
-  }
-
-  .file-actions {
-    display: flex;
-    gap: 1.5rem;
-    align-items: center;
-  }
-
-  .file-download {
-    color: #2c3e50;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    text-decoration: none;
-    font-size: 0.9rem;
-
-    &:hover {
-      color: #1a252f;
-      text-decoration: underline;
-    }
-  }
-
-  .file-delete {
-    color: #6c757d;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    font-size: 0.875rem;
-
-    &:hover {
-      color: #dc3545;
-      text-decoration: underline;
-    }
-  }
 }
 
 .modal-content {

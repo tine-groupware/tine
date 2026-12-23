@@ -35,7 +35,7 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
     // registration of a minor, created by the parent consent request, until the guardian confirmed it
     public const STATUS_AWAITING_PARENT_CONSENT = '4';
     public const FLD_REASON_WAITING = 'reason_waiting_list';
-    public const FLD_BOOKED_OPTIONS = 'booked_options';
+    public const FLD_FORM_RESPONSE = 'form_response';
     public const FLD_DESCRIPTION = 'description';
     public const FLD_REGISTRATION_DATE = 'registration_date';
     public const FLD_COMMUNICATION_PREFERENCE = 'communication_preference';
@@ -52,6 +52,8 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
         self::DEFAULT_SORT_INFO         =>  ['field' => 'participant'],
         self::TITLE_PROPERTY            => '{{participant.n_fn}}',
         self::IS_DEPENDENT              => true,
+        // the grants of the event (its folder)
+        self::DELEGATED_ACL_FIELD       => self::FLD_EVENT_ID,
         self::HAS_SYSTEM_CUSTOM_FIELDS  => true,
         self::MODLOG_ACTIVE             => true,
 
@@ -74,10 +76,9 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 self::FLD_PARTICIPANT => [],
                 self::FLD_REGISTRANT => [],
-                self::FLD_BOOKED_OPTIONS => [
+                self::FLD_FORM_RESPONSE => [
                     Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
-                        EventManager_Model_BookedOption::FLD_OPTION => [],
-                        EventManager_Model_BookedOption::FLD_SELECTION_CONFIG => [],
+                        Forms_Model_FormResponse::FLD_ANSWERS => [],
                     ],
                 ],
             ],
@@ -176,26 +177,40 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
                 self::NAME              => EventManager_Config::REGISTRATION_WAITING_LIST,
                 self::NULLABLE          => true,
             ],
-            self::FLD_BOOKED_OPTIONS    => [
-                self::TYPE                  => self::TYPE_RECORDS,
-                self::LABEL                 => 'Booked options', // _('Booked options')
-                self::CONFIG                => [
-                    self::APP_NAME              => EventManager_Config::APP_NAME,
-                    self::MODEL_NAME            => EventManager_Model_BookedOption::MODEL_NAME_PART,
-                    self::STORAGE               => self::TYPE_JSON,
-                ],
+            // the answers to the form of the event
+            self::FLD_FORM_RESPONSE     => [
+                self::TYPE                  => self::TYPE_RECORD,
+                self::LABEL                 => 'Answers', // _('Answers')
                 self::NULLABLE              => true,
-                self::UI_CONFIG             => [
-                    self::COLUMNS               => [
-                        EventManager_Model_BookedOption::FLD_OPTION,
-                        EventManager_Model_BookedOption::FLD_SELECTION_CONFIG,
+                // the json expander resolves it with its answers - the converter must not replace it by the response
+                // without answers (registrations of the event)
+                self::NORESOLVE             => true,
+                self::VALIDATORS            => [Zend_Filter_Input::ALLOW_EMPTY => true],
+                self::CONFIG                => [
+                    self::APP_NAME                  => Forms_Config::APP_NAME,
+                    self::MODEL_NAME                => Forms_Model_FormResponse::MODEL_NAME_PART,
+                    self::DEPENDENT_RECORDS         => true,
+                    // the response has the grants of its form, that is of the event (delegated acl of Forms): read /
+                    // written with the registration, whose grants (of the event) are checked already - not once more
+                    // for each answer
+                    self::IGNORE_ACL                => true,
+                    self::FILTER_OPTIONS            => [Tinebase_Model_Filter_FilterGroup::IGNORE_ACL => true],
+                    self::REF_ID_FIELD              => Forms_Model_FormResponse::FLD_OWNER_ID,
+                    self::ADD_FILTERS               => [
+                        [
+                            'field' => Forms_Model_FormResponse::FLD_OWNER_MODEL,
+                            'operator' => 'equals',
+                            'value' => self::class,
+                        ],
                     ],
-                    'copyMetadataForProps'      => [
-                        EventManager_Model_Selection::FLD_SELECTION_CONFIG_CLASS
+                    self::FORCE_VALUES              => [
+                        Forms_Model_FormResponse::FLD_OWNER_MODEL => self::class,
                     ],
-                    'height'                    => 300,
                 ],
-                self::ALLOW_CAMEL_CASE      => true,
+                // edited in an own tab of the edit dialog (Forms)
+                self::UI_CONFIG             => [
+                    self::DISABLED                  => true,
+                ],
             ],
             self::FLD_DESCRIPTION       => [
                 self::LABEL                 => 'Description', //_('Description')

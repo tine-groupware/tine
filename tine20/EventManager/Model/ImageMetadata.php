@@ -38,6 +38,8 @@ class EventManager_Model_ImageMetadata extends Tinebase_Record_NewAbstract
         self::VERSION                       => 1,
         self::MODLOG_ACTIVE                 => true,
         self::IS_DEPENDENT                  => true,
+        // the grants of the event (its folder)
+        self::DELEGATED_ACL_FIELD           => self::FLD_EVENT,
 
         self::APP_NAME                      => EventManager_Config::APP_NAME,
         self::MODEL_NAME                    => self::MODEL_NAME_PART,

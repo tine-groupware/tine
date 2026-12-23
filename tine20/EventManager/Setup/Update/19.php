@@ -151,9 +151,7 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
 
     public function update003()
     {
-        Setup_SchemaTool::updateSchema([
-            EventManager_Model_Option::class,
-        ]);
+        // the options are migrated to Forms (EventManager 20.3), their model doesn't exist any more
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.3', self::RELEASE019_UPDATE003);
     }
@@ -295,11 +293,7 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
 
     public function update012()
     {
-        Tinebase_TransactionManager::getInstance()->rollBack();
-
-        Setup_SchemaTool::updateSchema([
-            EventManager_Model_Option::class,
-        ]);
+        // the options are migrated to Forms (EventManager 20.3), their model doesn't exist any more
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.12', self::RELEASE019_UPDATE012);
     }
@@ -315,9 +309,7 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
 
     public function update014()
     {
-        Setup_SchemaTool::updateSchema([
-            EventManager_Model_Option::class,
-        ]);
+        // the options are migrated to Forms (EventManager 20.3), their model doesn't exist any more
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.14', self::RELEASE019_UPDATE014);
     }

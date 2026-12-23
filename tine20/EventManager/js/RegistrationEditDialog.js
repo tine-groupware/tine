@@ -10,12 +10,6 @@
 
 Ext.namespace('Tine.EventManager');
 
-const SELECTION_CLASS_BY_OPTION_CLASS = {
-    EventManager_Model_CheckboxOption:  'EventManager_Model_Selections_Checkbox',
-    EventManager_Model_TextInputOption: 'EventManager_Model_Selections_TextInput',
-    EventManager_Model_FileOption:      'EventManager_Model_Selections_File',
-};
-
 Tine.EventManager.RegistrationEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
     initComponent: function () {
@@ -28,7 +22,6 @@ Tine.EventManager.RegistrationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
         if (this.record.data.registration_date === '') {
             this.record.set('registration_date', new Date());
         }
-        this.setSelectionConfigClassListener();
         this.showReasonWaitingList();
     },
 
@@ -50,6 +43,7 @@ Tine.EventManager.RegistrationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
             }
         }).defer(100, this);
 
+        this.initResponsePanel();
         this.setStatusListener();
         this.waitingListListener();
         this.hasRegistrantListener();
@@ -60,19 +54,32 @@ Tine.EventManager.RegistrationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
         }
     },
 
-    setSelectionConfigClassListener: function () {
-        return this.form.findField('booked_options').on('change', function (field, records) {
-            (records || []).forEach((record) => {
-                if (record.selection_config_class) {
-                    return;
-                }
-                const optionClass = _.get(record, 'option.option_config_class');
-                const selectionClass = SELECTION_CLASS_BY_OPTION_CLASS[optionClass];
-                if (selectionClass) {
-                    record.selection_config_class = selectionClass;
-                }
-            });
-        }, this);
+    /**
+     * the answers belong to the stored form of the event (as the event dialog loaded or saved it): the server saves the
+     * registrations of an event before its form and checks their answers against the stored form - answers to
+     * questions or choices added in the event dialog would be lost. They can be answered once the event is saved.
+     */
+    initResponsePanel: function () {
+        const responsePanel = this.findByType('forms.responsepanel')[0];
+        if (!responsePanel) {
+            return;
+        }
+        const eventDialog = this.form.openerCt?.parentEditDialog;
+        const storedForm = eventDialog?.storedForm || null;
+        responsePanel.setForm(storedForm);
+
+        // questions / choices of the form in the event dialog that aren't stored yet (new ones have no stored id)
+        const formField = eventDialog?.form?.findField('form');
+        const idsOf = (form) => _.flatMap(_.get(form, 'items') || [], (item) => [
+            item.id,
+            ..._.map(item.choices || [], 'id')
+        ]);
+        const storedIds = idsOf(storedForm);
+        const unsavedIds = _.filter(idsOf(formField ? formField.getValue() : null), (id) => !id || !storedIds.includes(id));
+        const hint = this.findBy((cmp) => cmp.unsavedQuestionsHint)[0];
+        if (hint) {
+            hint.setVisible(unsavedIds.length > 0);
+        }
     },
 
     setParticipantListener: function () {
@@ -202,3 +209,43 @@ Tine.EventManager.RegistrationEditDialog = Ext.extend(Tine.widgets.dialog.EditDi
         },this);
     },
 });
+
+// the answers to the form of the event (app Forms)
+Ext.ux.ItemRegistry.registerItem('EventManager-Registration-EditDialog-TabPanel', Ext.extend(Ext.Panel, {
+    border: false,
+    frame: true,
+    layout: 'fit',
+
+    initComponent: function () {
+        this.app = Tine.Tinebase.appMgr.get('EventManager');
+        this.title = this.app.i18n._('Answers');
+        if (Ext.ComponentMgr.isRegistered('forms.responsepanel')) {
+            // the hint above the answers, the tab scrolls
+            this.layout = 'auto';
+            this.autoScroll = true;
+        }
+        this.items = Ext.ComponentMgr.isRegistered('forms.responsepanel') ? [{
+            // shown by the dialog (initResponsePanel())
+            xtype: 'v-alert',
+            variant: 'info',
+            hidden: true,
+            unsavedQuestionsHint: true,
+            style: 'margin-bottom: 10px;',
+            label: Ext.util.Format.htmlEncode(
+                this.app.i18n._('The questions added to the form of the event can be answered once the event is saved.')
+            )
+        }, {
+            xtype: 'forms.responsepanel',
+            name: 'form_response',
+            autoHeight: true,
+            // the file types EventManager accepts (EventManager_Controller::checkFileType())
+            allowedFileTypes: Tine.Tinebase.configManager.get('allowedFileType', 'EventManager') || []
+        }] : [{
+            xtype: 'box',
+            html: Ext.util.Format.htmlEncode(
+                this.app.i18n._('The answers can only be shown with the app Forms. Please ask your administrator for the right to use it.')
+            )
+        }];
+        this.supr().initComponent.call(this);
+    }
+}), 5);

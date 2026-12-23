@@ -50,8 +50,9 @@ class Forms_Config extends Tinebase_Config_Abstract
         ],
         self::LANGUAGES_AVAILABLE => [
             self::LABEL                 => 'Available Languages', //_('Available Languages')
-            self::DESCRIPTION           => 'List of the languages in which the texts of forms are available.',
-            //_('List of the languages in which the texts of forms are available.')
+            self::DESCRIPTION           => 'List of the languages in which the texts of forms (and of the events they '
+                . 'belong to) are available.',
+            //_('List of the languages in which the texts of forms (and of the events they belong to) are available.')
             self::TYPE                  => self::TYPE_KEYFIELD_CONFIG,
             'localeTranslationList'     => 'Language',
             self::CLIENTREGISTRYINCLUDE => true,

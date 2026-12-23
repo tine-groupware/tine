@@ -17,12 +17,17 @@ use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /**
- * participant list of an event with one column per answered option (csv / xlsx)
+ * participant list of an event with one column per question of its form (csv / xlsx)
  */
 class EventManager_Export_RegistrationListTest extends TestCase
 {
     protected ?EventManager_Model_Event $_event = null;
     protected string $_eventName = '';
+
+    /**
+     * @var array<string, string> key => id of the items / choices of the form of the event
+     */
+    protected array $_formIds = [];
 
     protected function setUp(): void
     {
@@ -48,8 +53,8 @@ class EventManager_Export_RegistrationListTest extends TestCase
         fclose($fh);
 
         $this->_assertRows($rows);
-        // csv injection escaping of the text input reply
-        self::assertSame('\'=1+1', $rows[2][array_search('Food: Allergies', $rows[0], true)]);
+        // csv injection escaping of the reply
+        self::assertSame('\'=1+1', $rows[2][array_search('Allergies', $rows[0], true)]);
 
         self::assertSame(
             Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME)->_('Participants') . '_'
@@ -76,10 +81,14 @@ class EventManager_Export_RegistrationListTest extends TestCase
         $this->_assertRows($rows);
 
         // a reply of the public form never becomes a formula
-        $column = array_search('Food: Allergies', $rows[0], true) + 1;
+        $column = array_search('Allergies', $rows[0], true) + 1;
         $cell = $sheet->getCell([$column, 3]);
         self::assertSame(DataType::TYPE_STRING, $cell->getDataType());
         self::assertSame('=1+1', $cell->getValue());
+        // phone numbers keep their leading zero
+        $column = array_search('Emergency contact: Phone', $rows[0], true) + 1;
+        self::assertSame(DataType::TYPE_STRING, $sheet->getCell([$column, 3])->getDataType());
+        self::assertSame('0401234567', $sheet->getCell([$column, 3])->getValue());
         self::assertTrue($sheet->getStyle('A1')->getFont()->getBold());
         // the layout of Tinebase_Export_SpreadsheetRowsTrait: header fixed, auto filter over all rows
         self::assertSame('A2', $sheet->getFreezePane());
@@ -89,7 +98,7 @@ class EventManager_Export_RegistrationListTest extends TestCase
             Coordinate::stringFromColumnIndex(array_search($label, $rows[0], true) + 1)
         )->getWidth();
         self::assertEquals(8 + 2, $width('Bus'));
-        self::assertEquals(mb_strlen('Food: Allergies') + 2, $width('Food: Allergies'));
+        self::assertEquals(mb_strlen('Emergency contact: Phone') + 2, $width('Emergency contact: Phone'));
         // the long description of Albers
         self::assertEquals(60 + 2, $width(Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME)
             ->_('Description')));
@@ -114,19 +123,91 @@ class EventManager_Export_RegistrationListTest extends TestCase
     }
 
     /**
-     * header: participant contact fields of the form, registration data, then the options:
-     *  Bus, Insurance (checkboxes), Food (group of checkboxes), Food: Allergies (text input in the group),
-     *  Privacy policy (file acknowledgement)
-     *  the text option (output only) gets no column
+     * the participant list needs the export grant of the folder of the event - the read grant is not enough
+     */
+    public function testExportNeedsTheExportGrant(): void
+    {
+        $reader = $this->_createTestUser();
+        $exporter = $this->_createTestUser();
+        $container = $this->_getTestContainer(
+            EventManager_Config::APP_NAME,
+            EventManager_Model_Event::class,
+            true,
+            'PHPUnit events ' . Tinebase_Record_Abstract::generateUID(8)
+        );
+        $read = [Tinebase_Model_Grants::GRANT_READ => true];
+        Tinebase_Container::getInstance()->setGrants($container, new Tinebase_Record_RecordSet(
+            Tinebase_Model_Grants::class,
+            [
+                ['account_id' => Tinebase_Core::getUser()->getId(), 'account_type' => 'user',
+                    Tinebase_Model_Grants::GRANT_ADD => true, Tinebase_Model_Grants::GRANT_EDIT => true,
+                    Tinebase_Model_Grants::GRANT_ADMIN => true] + $read,
+                ['account_id' => $reader->getId(), 'account_type' => 'user'] + $read,
+                ['account_id' => $exporter->getId(), 'account_type' => 'user',
+                    Tinebase_Model_Grants::GRANT_EXPORT => true] + $read,
+            ]
+        ), true);
+        $event = $this->_getEvent('phpunit export ' . Tinebase_Record_Abstract::generateUID(8));
+        $event->{EventManager_Model_Event::FLD_CONTAINER_ID} = $container->getId();
+        $event = EventManager_Controller_Event::getInstance()->create($event);
+
+        $originalUser = Tinebase_Core::getUser();
+        try {
+            Tinebase_Core::setUser($exporter);
+            $this->_getExport('eventmanager_registrations_csv', [$event->getId()])->generate();
+
+            Tinebase_Core::setUser($reader);
+            $this->expectException(Tinebase_Exception_SystemGeneric::class);
+            $this->_getExport('eventmanager_registrations_csv', [$event->getId()])->generate();
+        } finally {
+            Tinebase_Core::setUser($originalUser);
+        }
+    }
+
+    public function testExportOfEventWithoutForm(): void
+    {
+        $this->_eventName = 'phpunit export ' . Tinebase_Record_Abstract::generateUID(8);
+        $this->_event = EventManager_Controller_Event::getInstance()->create($this->_getEvent($this->_eventName));
+        EventManager_Controller_Registration::getInstance()->create(
+            $this->_getRegistration($this->_event->getId(), 'Albers', null)
+        );
+
+        $export = $this->_getExport('eventmanager_registrations_csv', [$this->_event->getId()]);
+        $export->generate();
+        $fh = fopen('php://memory', 'r+');
+        $export->write($fh);
+        rewind($fh);
+        $rows = [];
+        while (false !== ($row = fgetcsv($fh, null, ';', '"', '\\'))) {
+            $rows[] = $row;
+        }
+        fclose($fh);
+
+        self::assertCount(2, $rows, print_r($rows, true));
+        self::assertSame(
+            Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME)->_('Description'),
+            end($rows[0]),
+            'no answer columns expected: ' . print_r($rows[0], true)
+        );
+    }
+
+    /**
+     * header: participant contact fields of the form, registration data, then the questions:
+     *  Bus (consent, one checkbox), Insurance (consent yes / no), Food (single choice), Allergies (short text),
+     *  Phone of the sections "Emergency contact" and "Doctor" (same label: with the section), Privacy policy (file to
+     *  acknowledge) - the text and the sections get no column
      */
     protected function _assertRows(array $rows): void
     {
         $translate = Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME);
+        $tbTranslate = Tinebase_Translation::getTranslation(Tinebase_Config::APP_NAME);
         $adbTranslate = Tinebase_Translation::getTranslation(Addressbook_Config::APP_NAME);
         $contactFields = Addressbook_Model_Contact::getConfiguration()->getFields();
         $label = fn(string $field) => $adbTranslate->_($contactFields[$field]['label']);
-        $yes = $translate->_('Yes');
-        $no = $translate->_('No');
+        // the answers of Forms: the generic words of Tinebase, a not ticked checkbox: EventManager
+        $yes = $tbTranslate->_('Yes');
+        $no = $tbTranslate->_('No');
+        $notTicked = $translate->_('No');
 
         self::assertCount(3, $rows, print_r($rows, true));
         $header = $rows[0];
@@ -136,10 +217,12 @@ class EventManager_Export_RegistrationListTest extends TestCase
             print_r($header, true)
         );
         self::assertSame(
-            ['Bus', 'Insurance', 'Food', 'Food: Allergies', 'Privacy policy'],
-            array_slice($header, -5)
+            ['Bus', 'Insurance', 'Food', 'Allergies', 'Emergency contact: Phone', 'Doctor: Phone', 'Privacy policy'],
+            array_slice($header, -7),
+            print_r($header, true)
         );
         self::assertNotContains('Please note', $header);
+        self::assertNotContains('Emergency contact', $header);
         self::assertContains($translate->_('Status'), $header);
         self::assertContains($translate->_('Registrant'), $header);
 
@@ -148,19 +231,22 @@ class EventManager_Export_RegistrationListTest extends TestCase
         self::assertSame('Albers', $data[0][$label('n_family')]);
         self::assertSame('Zimmermann', $data[1][$label('n_family')]);
 
-        // Albers: no bus, no insurance (not even stored), meat, no reply, no acknowledgement
-        self::assertSame($no, $data[0]['Bus']);
+        // Albers: no bus (not ticked: not stored), no insurance, meat, no reply, not acknowledged
+        self::assertSame($notTicked, $data[0]['Bus']);
         self::assertSame($no, $data[0]['Insurance']);
         self::assertSame('Meat', $data[0]['Food']);
-        self::assertSame('', $data[0]['Food: Allergies']);
-        self::assertSame($no, $data[0]['Privacy policy']);
+        self::assertSame('', $data[0]['Allergies']);
+        self::assertSame('', $data[0]['Emergency contact: Phone']);
+        self::assertSame($notTicked, $data[0]['Privacy policy']);
         self::assertSame('', $data[0][$translate->_('Registrant')]);
 
-        // Zimmermann: bus, vegetarian, a reply, acknowledged, registered by someone else
+        // Zimmermann: bus, insurance, vegetarian, the replies, acknowledged, registered by someone else
         self::assertSame($yes, $data[1]['Bus']);
         self::assertSame($yes, $data[1]['Insurance']);
         self::assertSame('Vegetarian', $data[1]['Food']);
-        self::assertStringContainsString('1+1', $data[1]['Food: Allergies']);
+        self::assertStringContainsString('1+1', $data[1]['Allergies']);
+        self::assertSame('0401234567', $data[1]['Emergency contact: Phone']);
+        self::assertSame('0409876543', $data[1]['Doctor: Phone']);
         self::assertSame($yes, $data[1]['Privacy policy']);
         self::assertStringContainsString('Registrant', $data[1][$translate->_('Registrant')]);
         self::assertSame('zimmermann.parent@example.org', $data[1][$translate->_('Registrant E-Mail')]);
@@ -183,44 +269,93 @@ class EventManager_Export_RegistrationListTest extends TestCase
     protected function _createEventWithRegistrations(): void
     {
         $this->_eventName = 'phpunit export ' . Tinebase_Record_Abstract::generateUID(8);
-        $this->_event = EventManager_Controller_Event::getInstance()->create($this->_getEvent($this->_eventName));
+        $event = $this->_getEvent($this->_eventName);
+        $event->{EventManager_Model_Event::FLD_FORM} = $this->_getForm();
+        $this->_event = EventManager_Controller_Event::getInstance()->create($event);
         $eventId = $this->_event->getId();
-
-        $bus = $this->_createOption($eventId, 'Bus', 1, EventManager_Model_CheckboxOption::class);
-        $insurance = $this->_createOption($eventId, 'Insurance', 2, EventManager_Model_CheckboxOption::class);
-        $meat = $this->_createOption($eventId, 'Meat', 3, EventManager_Model_CheckboxOption::class, 'Food');
-        $vegetarian = $this->_createOption($eventId, 'Vegetarian', 4, EventManager_Model_CheckboxOption::class, 'Food');
-        // a text input in a group of checkboxes gets an own column, labeled with the group
-        $allergies = $this->_createOption($eventId, 'Allergies:', 5, EventManager_Model_TextInputOption::class, 'Food');
-        $this->_createOption($eventId, 'Please note', 0, EventManager_Model_TextOption::class);
-        $privacy = $this->_createOption($eventId, 'Privacy policy', 6, EventManager_Model_FileOption::class);
 
         $registrationController = EventManager_Controller_Registration::getInstance();
         $registrationController->create($this->_getRegistration($eventId, 'Zimmermann', [
-            $this->_getCheckboxBooking($bus, true),
-            $this->_getCheckboxBooking($insurance, true),
-            $this->_getCheckboxBooking($vegetarian, true),
-            new EventManager_Model_BookedOption([
-                EventManager_Model_BookedOption::FLD_OPTION => $allergies->getId(),
-                EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS =>
-                    EventManager_Model_Selections_TextInput::class,
-                EventManager_Model_BookedOption::FLD_SELECTION_CONFIG => new EventManager_Model_Selections_TextInput([
-                    EventManager_Model_Selections_TextInput::FLD_RESPONSE => '=1+1',
-                ], true),
-            ], true),
-            new EventManager_Model_BookedOption([
-                EventManager_Model_BookedOption::FLD_OPTION => $privacy->getId(),
-                EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS =>
-                    EventManager_Model_Selections_File::class,
-                EventManager_Model_BookedOption::FLD_SELECTION_CONFIG => new EventManager_Model_Selections_File([
-                    EventManager_Model_Selections_File::FLD_FILE_ACKNOWLEDGMENT => true,
-                ], true),
-            ], true),
+            $this->_answer('bus', [Forms_Model_Answer::FLD_VALUE_BOOL => true]),
+            $this->_answer('insurance', [Forms_Model_Answer::FLD_VALUE_BOOL => true]),
+            $this->_answer('food', [Forms_Model_Answer::FLD_VALUE_CHOICES => [$this->_formIds['vegetarian']]]),
+            $this->_answer('allergies', [Forms_Model_Answer::FLD_VALUE_TEXT => '=1+1']),
+            $this->_answer('emergencyPhone', [Forms_Model_Answer::FLD_VALUE_TEXT => '0401234567']),
+            $this->_answer('doctorPhone', [Forms_Model_Answer::FLD_VALUE_TEXT => '0409876543']),
+            $this->_answer('privacy', [Forms_Model_Answer::FLD_VALUE_BOOL => true]),
         ], 'zimmermann.parent@example.org'));
         $registrationController->create($this->_getRegistration($eventId, 'Albers', [
-            $this->_getCheckboxBooking($bus, false),
-            $this->_getCheckboxBooking($meat, true),
+            $this->_answer('insurance', [Forms_Model_Answer::FLD_VALUE_BOOL => false]),
+            $this->_answer('food', [Forms_Model_Answer::FLD_VALUE_CHOICES => [$this->_formIds['meat']]]),
         ], null, str_repeat('Arrives one day later, by train. ', 4)));
+    }
+
+    /**
+     * the form of the event: a text, consents, a single choice, short texts (two with the same label in different
+     * sections) and a file to acknowledge
+     */
+    protected function _getForm(): Forms_Model_Form
+    {
+        foreach (
+            [
+                'note', 'bus', 'insurance', 'food', 'meat', 'vegetarian', 'allergies', 'emergency', 'emergencyPhone',
+                'doctor', 'doctorPhone', 'privacy',
+            ] as $key
+        ) {
+            $this->_formIds[$key] = Tinebase_Record_Abstract::generateUID();
+        }
+        $label = fn(string $text) => [['language' => 'en', 'text' => $text]];
+        $item = fn(string $key, string $type, string $text, array $data = []) => [
+            'id'                                => $this->_formIds[$key],
+            Forms_Model_FormItem::FLD_TYPE      => $type,
+            Forms_Model_FormItem::FLD_LABEL     => $label($text),
+        ] + $data;
+
+        $items = [
+            $item('note', Forms_Model_FormItem::TYPE_TEXT, 'Please note'),
+            $item('bus', Forms_Model_FormItem::TYPE_CONSENT, 'Bus', [
+                Forms_Model_FormItem::FLD_CONFIG => [Forms_ItemType_Consent::CONFIG_YES_NO => false],
+            ]),
+            $item('insurance', Forms_Model_FormItem::TYPE_CONSENT, 'Insurance', [
+                Forms_Model_FormItem::FLD_CONFIG => [Forms_ItemType_Consent::CONFIG_YES_NO => true],
+            ]),
+            $item('food', Forms_Model_FormItem::TYPE_SINGLE_CHOICE, 'Food', [
+                Forms_Model_FormItem::FLD_CHOICES => [[
+                    'id'                            => $this->_formIds['meat'],
+                    Forms_Model_Choice::FLD_SORTING => 1,
+                    Forms_Model_Choice::FLD_LABEL   => $label('Meat'),
+                ], [
+                    'id'                            => $this->_formIds['vegetarian'],
+                    Forms_Model_Choice::FLD_SORTING => 2,
+                    Forms_Model_Choice::FLD_LABEL   => $label('Vegetarian'),
+                ]],
+            ]),
+            // a trailing colon is not part of the column header
+            $item('allergies', Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Allergies:'),
+            $item('emergency', Forms_Model_FormItem::TYPE_SECTION, 'Emergency contact'),
+            $item('emergencyPhone', Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Phone'),
+            $item('doctor', Forms_Model_FormItem::TYPE_SECTION, 'Doctor'),
+            $item('doctorPhone', Forms_Model_FormItem::TYPE_SHORT_TEXT, 'Phone'),
+            $item('privacy', Forms_Model_FormItem::TYPE_FILE_ACK, 'Privacy policy', [
+                Forms_Model_FormItem::FLD_CONFIG => [
+                    Forms_ItemType_FileAck::CONFIG_NODE_ID => $this->_getTempFile(null, 'privacy.txt')->getId(),
+                ],
+            ]),
+        ];
+        foreach ($items as $index => &$data) {
+            $data[Forms_Model_FormItem::FLD_SORTING] = $index + 1;
+        }
+        unset($data);
+
+        return new Forms_Model_Form([
+            Forms_Model_Form::FLD_NAME  => 'phpunit export form',
+            Forms_Model_Form::FLD_ITEMS => $items,
+        ]);
+    }
+
+    protected function _answer(string $key, array $value): array
+    {
+        return [Forms_Model_Answer::FLD_ITEM_ID => $this->_formIds[$key]] + $value;
     }
 
     protected function _getEvent(string $name): EventManager_Model_Event
@@ -243,7 +378,6 @@ class EventManager_Export_RegistrationListTest extends TestCase
             'status'            => '1',
             'fee'               => 0,
             'total_places'      => 50,
-            'options'           => [],
             'registrations'     => [],
             'appointments'      => [],
             EventManager_Model_Event::FLD_PARTICIPANT_CONTACT_FIELDS => [
@@ -254,67 +388,13 @@ class EventManager_Export_RegistrationListTest extends TestCase
         ], true);
     }
 
-    protected function _createOption(
-        string $eventId,
-        string $name,
-        int $sorting,
-        string $configClass,
-        string $group = ''
-    ): EventManager_Model_Option {
-        switch ($configClass) {
-            case EventManager_Model_CheckboxOption::class:
-                $config = new EventManager_Model_CheckboxOption(['total_places' => 10, 'available_places' => 10], true);
-                break;
-            case EventManager_Model_FileOption::class:
-                $tempFile = $this->_getTempFile();
-                $config = new EventManager_Model_FileOption([
-                    EventManager_Model_FileOption::FLD_NODE_ID   => $tempFile->getId(),
-                    EventManager_Model_FileOption::FLD_FILE_NAME => $tempFile->name,
-                    EventManager_Model_FileOption::FLD_FILE_TYPE => $tempFile->type,
-                    EventManager_Model_FileOption::FLD_FILE_SIZE => $tempFile->size,
-                    EventManager_Model_FileOption::FLD_FILE_ACKNOWLEDGMENT => true,
-                ], true);
-                break;
-            case EventManager_Model_TextOption::class:
-                $config = new EventManager_Model_TextOption(['text_option' => 'only shown'], true);
-                break;
-            default:
-                $config = new $configClass([], true);
-        }
-
-        return EventManager_Controller_Option::getInstance()->create(new EventManager_Model_Option([
-            EventManager_Model_Option::FLD_EVENT_ID             => $eventId,
-            EventManager_Model_Option::FLD_NAME_OPTION          => $name,
-            EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS  => $configClass,
-            EventManager_Model_Option::FLD_OPTION_CONFIG        => $config,
-            EventManager_Model_Option::FLD_GROUP                => $group,
-            EventManager_Model_Option::FLD_SORTING              => $sorting,
-            EventManager_Model_Option::FLD_DISPLAY              => '1',
-            EventManager_Model_Option::FLD_OPTION_REQUIRED      => '2',
-            EventManager_Model_Option::FLD_LEVEL                => '1',
-            EventManager_Model_Option::FLD_RULE_TYPE            => '1',
-            EventManager_Model_Option::FLD_OPTION_RULE          => [],
-        ], true));
-    }
-
-    protected function _getCheckboxBooking(
-        EventManager_Model_Option $option,
-        bool $booked
-    ): EventManager_Model_BookedOption {
-        return new EventManager_Model_BookedOption([
-            EventManager_Model_BookedOption::FLD_OPTION => $option->getId(),
-            EventManager_Model_BookedOption::FLD_SELECTION_CONFIG_CLASS =>
-                EventManager_Model_Selections_Checkbox::class,
-            EventManager_Model_BookedOption::FLD_SELECTION_CONFIG => new EventManager_Model_Selections_Checkbox([
-                EventManager_Model_Selections_Checkbox::FLD_BOOKED => $booked,
-            ], true),
-        ], true);
-    }
-
+    /**
+     * @param array|null $answers the answers to the form of the event (null: no response)
+     */
     protected function _getRegistration(
         string $eventId,
         string $familyName,
-        array $bookedOptions,
+        ?array $answers,
         ?string $registrantEmail = null,
         string $description = ''
     ): EventManager_Model_Registration {
@@ -337,9 +417,15 @@ class EventManager_Export_RegistrationListTest extends TestCase
                 EventManager_Model_Registration::FLD_PARTICIPANT        => $participant,
                 EventManager_Model_Registration::FLD_HAS_REGISTRANT     => null !== $registrantEmail,
                 EventManager_Model_Registration::FLD_REGISTRANT         => $registrant,
-                EventManager_Model_Registration::FLD_BOOKED_OPTIONS     => $bookedOptions,
                 EventManager_Model_Registration::FLD_REGISTRATION_DATE  => new Tinebase_DateTime('2026-03-01'),
                 EventManager_Model_Registration::FLD_DESCRIPTION        => $description,
+                EventManager_Model_Registration::FLD_FORM_RESPONSE      => null === $answers ? null : [
+                    // the language of the export: the answers with the texts at the time of answering
+                    Forms_Model_FormResponse::FLD_LANGUAGE  => Forms_Controller::getAvailableLanguage(
+                        Tinebase_Core::getLocale()->getLanguage()
+                    ),
+                    Forms_Model_FormResponse::FLD_ANSWERS   => $answers,
+                ],
             ]
         ), true);
     }

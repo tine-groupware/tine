@@ -43,6 +43,27 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         });
     },
 
+    /**
+     * "Copy event": the generic copy omits the form - the copied questions come from the server (new ids, rules point
+     * to the copied questions, no booked places), like "create event from template"
+     */
+    doCopyRecord: function () {
+        const sourceId = this.record.id;
+        this.supr().doCopyRecord.apply(this, arguments);
+        this.on('load', (dialog, record, ticketFn) => {
+            const ticket = ticketFn();
+            Tine.EventManager.copyEvent(sourceId, false)
+                .then((copy) => record.set('form', copy.form || null))
+                .catch(() => {
+                    Ext.MessageBox.alert(
+                        this.app.i18n._('Failed'),
+                        this.app.i18n._('The questions of the form could not be copied.')
+                    );
+                })
+                .finally(ticket);
+        }, this, { single: true });
+    },
+
     initButtons: function () {
         this.supr().initButtons.apply(this, arguments);
 
@@ -60,6 +81,10 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
     onAfterRecordLoad: function () {
         this.supr().onAfterRecordLoad.apply(this, arguments);
+        // the form as stored on the server (also after "Apply"), not yet for a new event or a copy - the answers of the
+        // registrations belong to it (RegistrationEditDialog.initResponsePanel()). A copy: the editor and the record
+        // change, this one stays as loaded
+        this.storedForm = this.isNewRecord() ? null : _.cloneDeep(this.record.get('form') || null);
 
         const hasContainer = this.record.id && Ext.isObject(this.record.get('container_id')) && this.record.get('container_id').id;
 
@@ -164,61 +189,6 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         } finally {
             mask.hide();
         }
-    },
-
-    onCreateOptionFromTemplate: function (grid) {
-        const optionRecordClass = Tine.Tinebase.data.RecordMgr.get('EventManager', 'Option');
-
-        const RESET_FIELDS = [
-            'id', 'event_id', 'created_by', 'creation_time',
-            'last_modified_by', 'last_modified_time',
-            'is_deleted', 'deleted_by', 'deleted_time', 'seq'
-        ];
-
-        Tine.EventManager.OptionTemplatePickerDialog.openWindow({
-            listeners: {
-                scope: this,
-                apply: function (templates) {
-                    const store = grid.store;
-                    const defaults = optionRecordClass.getDefaultData();
-
-                    const existing = new Set(store.getRange().map(r =>
-                        (r.get('group') || '') + '\u0000' + r.get('name_option')));
-                    templates = templates.filter(t =>
-                        !existing.has((t.group || '') + '\u0000' + t.name_option));
-
-                    if (!templates.length) {
-                        Ext.MessageBox.alert(
-                            this.app.i18n._('Notice'),
-                            this.app.i18n._('All selected options already exist in this event.')
-                        );
-                        return;
-                    }
-
-                    let sorting = Math.max(0, ...store.getRange().map(r => Number(r.get('sorting')) || 0));
-
-                    const records = templates.map(template => {
-                        const data = _.omit(template, RESET_FIELDS);
-
-                        data.id = Tine.Tinebase.data.Record.generateUID();
-                        data.is_option_template = false;
-                        data.sorting = ++sorting;
-
-                        if (Ext.isArray(data.option_rule) && data.option_rule.length) {
-                            data.option_required = defaults.option_required;
-                            data.display = defaults.display;
-                        }
-                        data.option_rule = [];
-
-                        const option = new optionRecordClass(data, data.id);
-                        option.phantom = true;
-                        return option;
-                    });
-
-                    store.add(records);
-                }
-            }
-        });
     },
 
     getFormItems: function () {
@@ -366,66 +336,6 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                 ]
                             }]
                         }]
-                    }, {
-                        xtype: 'fieldset',
-                        flex: 4,
-                        title: this.app.i18n._('Event Options'),
-                        layout: 'fit',
-                        items: [
-                            fieldManager('options', {
-                                store: new Ext.data.GroupingStore({
-                                    reader: new Ext.data.JsonReader({}, Tine.Tinebase.data.RecordMgr.get('EventManager', 'Option')),
-                                    groupField: 'group',
-                                    remoteGroup: false,
-                                    sortInfo: { field: 'groupSortKey', direction: 'ASC' }
-                                }),
-                                view: new Ext.grid.GroupingView({
-                                    showGroupName: false,
-                                    groupTextTpl: `{[values.rs[0].data.group || ${JSON.stringify(this.app.i18n._('Ungrouped'))}]}`
-                                }),
-                                listeners: {
-                                    afterrender: function (grid) {
-                                        const store = grid.store;
-                                        const resort = () => store.sort('sorting', 'ASC');
-
-                                        store.on('load', resort);
-                                        store.on('add', resort);
-                                        store.on('update', resort);
-                                        resort();
-
-                                        store.on('load', function () {
-                                            (function () {
-                                                grid.findParentByType('window')?.doLayout(true);
-                                            }).defer(10);
-                                        });
-
-                                        const cm = grid.getColumnModel();
-                                        const colIndex = cm.findColumnIndex('name_option');
-                                        if (colIndex !== -1) {
-                                            const col = cm.getColumnById(cm.getColumnId(colIndex));
-                                            col.renderer = function (value, metaData, record) {
-                                                const level = record.get('level');
-                                                if (level && level !== '1') {
-                                                    return new Array(Number(level)).join('&nbsp;&nbsp;&nbsp;') + Ext.util.Format.htmlEncode(value);
-                                                }
-                                                return Ext.util.Format.htmlEncode(value);
-                                            };
-                                        }
-
-                                        const toolbar = grid.getBottomToolbar() || grid.getTopToolbar();
-                                        if (toolbar) {
-                                            toolbar.add({
-                                                text: me.app.i18n._('Create Option from Template'),
-                                                iconCls: 'action_add',
-                                                disabled: grid.readOnly,
-                                                handler: () => me.onCreateOptionFromTemplate(grid)
-                                            });
-                                            toolbar.doLayout();
-                                        }
-                                    }
-                                }
-                            }),
-                        ]
                     }]
                 },
                     {
@@ -446,6 +356,21 @@ Tine.EventManager.EventEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
                                 border: false,
                             })
                         ]
+                }]
+            }, {
+                title: this.app.i18n._('Form'),
+                border: false,
+                frame: true,
+                layout: 'fit',
+                items: [Ext.ComponentMgr.isRegistered('forms.formeditpanel') ? {
+                    // the questions of the registration (app Forms)
+                    xtype: 'forms.formeditpanel',
+                    name: 'form'
+                } : {
+                    xtype: 'box',
+                    html: Ext.util.Format.htmlEncode(
+                        this.app.i18n._('The form can only be edited with the app Forms. Please ask your administrator for the right to use it.')
+                    )
                 }]
             }, {
                 title: this.app.i18n._('Registrations'),

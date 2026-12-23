@@ -20,6 +20,7 @@ class EventManager_AllTests
             $suite->addTestSuite('EventManager_PublicApiRegistrationTest');
             $suite->addTestSuite('EventManager_Export_RegistrationListTest');
             $suite->addTestSuite('EventManager_Setup_JwtSecretTest');
+            $suite->addTestSuite('EventManager_OptionsMigrationTest');
         }
         return $suite;
     }

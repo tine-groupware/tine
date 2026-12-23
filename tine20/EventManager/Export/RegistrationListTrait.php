@@ -16,14 +16,13 @@ use Tinebase_ModelConfiguration_Const as TMCC;
 
 /**
  * participant list of one event: one row per registration, the participant contact fields of the registration form,
- * the registration data and one column per option the participants answer
+ * the registration data and one column per question of the form of the event (Forms), in the order of the form
  *
- * - checkbox options of a group (only one of them can be chosen): one column for the group, the chosen option
- * - checkbox options without group: one column each, yes / no
- * - text input options: one column each ("group: option" in a group), the reply
- * - file options: one column each ("group: option" in a group), the name of the uploaded file or yes / no for the
- *   acknowledgement
- * - text options (output only) get no column
+ * - the answers as text like in the answers of Forms (Forms_Controller_FormResponse::getAnswerList()): the chosen
+ *   options, the reply, the name of the uploaded file, yes / no
+ * - a consent or a file to acknowledge with a single checkbox: yes / no (not ticked is not stored)
+ * - sections and texts (output only) get no column
+ * - a question whose label another question has too gets the section in front, e.g. "Emergency contact: Phone"
  *
  * used by the csv and the xlsx export (the export definitions are of the model EventManager_Model_Event)
  *
@@ -51,10 +50,12 @@ trait EventManager_Export_RegistrationListTrait
     }
 
     /**
-     * the event of the filter (grid selection or edit dialog), the acl is checked by the event controller
+     * the event of the filter (grid selection or edit dialog) - the export grant of its folder is checked by the event
+     * controller
      */
     protected function _getExportEvent(): EventManager_Model_Event
     {
+        // the export grant of the folder of the event (the default action)
         $event = $this->_getSingleRecordOfFilter(
             $this->_controller,
             $this->_translate->_('The participant list can only be exported for exactly one event.')
@@ -69,7 +70,11 @@ trait EventManager_Export_RegistrationListTrait
     protected function _getRegistrationListRows(EventManager_Model_Event $event): array
     {
         $contactFields = $this->_getParticipantContactFields($event);
-        $answerColumns = $this->_getAnswerColumns($event);
+        $form = EventManager_Controller_Event::getInstance()->getForm($event->getId());
+        $language = Forms_Controller::getAvailableLanguage(
+            $this->_locale instanceof Zend_Locale ? $this->_locale->getLanguage() : null
+        );
+        $answerColumns = $this->_getAnswerColumns($form, $language);
         $contactModelFields = Addressbook_Model_Contact::getConfiguration()->getFields();
         $adbTranslate = Tinebase_Translation::getTranslation(Addressbook_Config::APP_NAME, $this->_locale);
 
@@ -121,9 +126,9 @@ trait EventManager_Export_RegistrationListTrait
             $row[] = $registrant ? (string)$registrant->email : '';
             $row[] = (string)$registration->{EventManager_Model_Registration::FLD_DESCRIPTION};
 
-            $bookedOptions = $this->_getBookedOptionsByOptionId($registration);
+            $answers = $this->_getAnswerTexts($registration, $form, $language);
             foreach ($answerColumns as $column) {
-                $row[] = $this->_answerToString($column, $bookedOptions);
+                $row[] = $this->_answerToString($column['item'], $answers);
             }
 
             $rows[] = $row;
@@ -147,65 +152,47 @@ trait EventManager_Export_RegistrationListTrait
     }
 
     /**
-     * one column per option the participants answer, in the order of the options on the website
+     * one column per question of the form, in the order of the form - sections and texts have nothing to answer
      *
-     * @return array<int, array{label: string, type: string, options: array<string, string>}>
-     *  options: option id => option name
+     * @param Forms_Model_Form|null $form the expanded form of the event (null: the event has no questions)
+     * @return array<int, array{label: string, item: Forms_Model_FormItem}>
      */
-    protected function _getAnswerColumns(EventManager_Model_Event $event): array
+    protected function _getAnswerColumns(?Forms_Model_Form $form, string $language): array
     {
-        $options = EventManager_Controller_Option::getInstance()->search(
-            Tinebase_Model_Filter_FilterGroup::getFilterForModel(EventManager_Model_Option::class, [
-                [
-                    'field' => EventManager_Model_Option::FLD_EVENT_ID,
-                    'operator' => 'equals',
-                    'value' => $event->getId()
-                ],
-            ])
-        )->asArray();
-
-        // like the website: by sorting, options with the same sorting keep their order
-        $position = array_flip(array_map(fn(EventManager_Model_Option $option) => $option->getId(), $options));
-        usort($options, function (EventManager_Model_Option $a, EventManager_Model_Option $b) use ($position) {
-            return [(float)$a->{EventManager_Model_Option::FLD_SORTING}, $position[$a->getId()]]
-                <=> [(float)$b->{EventManager_Model_Option::FLD_SORTING}, $position[$b->getId()]];
-        });
+        if (null === $form) {
+            return [];
+        }
+        $items = $form->{Forms_Model_Form::FLD_ITEMS}->asArray();
+        usort($items, fn($a, $b) => (int)$a->{Forms_Model_FormItem::FLD_SORTING}
+            <=> (int)$b->{Forms_Model_FormItem::FLD_SORTING});
 
         $columns = [];
-        $groupColumns = [];
-        foreach ($options as $option) {
-            $name = $this->_optionLabel((string)$option->{EventManager_Model_Option::FLD_NAME_OPTION});
-            $group = $this->_optionLabel((string)$option->{EventManager_Model_Option::FLD_GROUP});
-            // e.g. "Emergency contact: Phone" - the name alone is ambiguous
-            $label = '' === $group ? $name : $group . ': ' . $name;
-
-            switch ($option->{EventManager_Model_Option::FLD_OPTION_CONFIG_CLASS}) {
-                case EventManager_Model_CheckboxOption::class:
-                    if ('' === $group) {
-                        $columns[] = ['label' => $name, 'type' => 'checkbox', 'options' => [$option->getId() => $name]];
-                    } elseif (isset($groupColumns[$group])) {
-                        $columns[$groupColumns[$group]]['options'][$option->getId()] = $name;
-                    } else {
-                        $groupColumns[$group] = count($columns);
-                        $columns[] = ['label' => $group, 'type' => 'group', 'options' => [$option->getId() => $name]];
-                    }
-                    break;
-                case EventManager_Model_TextInputOption::class:
-                    $columns[] = ['label' => $label, 'type' => 'text', 'options' => [$option->getId() => $name]];
-                    break;
-                case EventManager_Model_FileOption::class:
-                    $columns[] = ['label' => $label, 'type' => 'file', 'options' => [$option->getId() => $name]];
-                    break;
-                default:
-                    // text options are only shown, there is nothing to answer
-                    break;
+        $section = '';
+        foreach ($items as $item) {
+            $label = $this->_questionLabel(
+                Forms_Controller::getLocalizedText($item->{Forms_Model_FormItem::FLD_LABEL}, $language)
+            );
+            if (Forms_Model_FormItem::TYPE_SECTION === $item->{Forms_Model_FormItem::FLD_TYPE}) {
+                $section = $label;
+            } elseif ($item->expectsAnswer()) {
+                $columns[] = ['label' => $label, 'section' => $section, 'item' => $item];
             }
+        }
+
+        // e.g. "Emergency contact: Phone" - the label alone is ambiguous
+        $labelCount = array_count_values(array_column($columns, 'label'));
+        foreach (array_keys($columns) as $index) {
+            ['label' => $label, 'section' => $section] = $columns[$index];
+            if ($labelCount[$label] > 1 && '' !== $section) {
+                $columns[$index]['label'] = $section . ': ' . $label;
+            }
+            unset($columns[$index]['section']);
         }
 
         return $columns;
     }
 
-    protected function _optionLabel(string $label): string
+    protected function _questionLabel(string $label): string
     {
         return rtrim(trim($label), ': ');
     }
@@ -226,6 +213,11 @@ trait EventManager_Export_RegistrationListTrait
             Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
                 EventManager_Model_Registration::FLD_PARTICIPANT => [],
                 EventManager_Model_Registration::FLD_REGISTRANT  => [],
+                EventManager_Model_Registration::FLD_FORM_RESPONSE => [
+                    Tinebase_Record_Expander::EXPANDER_PROPERTIES => [
+                        Forms_Model_FormResponse::FLD_ANSWERS => [],
+                    ],
+                ],
             ],
         ]))->expand($registrations);
 
@@ -249,73 +241,41 @@ trait EventManager_Export_RegistrationListTrait
     }
 
     /**
-     * @return array<string, EventManager_Model_BookedOption> option id => booked option
+     * the answers of the registration as text: in the language of the response the texts at the time of answering,
+     * in another language the current texts of the form
+     *
+     * @return array<string, string> item id => answer
      */
-    protected function _getBookedOptionsByOptionId(EventManager_Model_Registration $registration): array
-    {
-        $result = [];
-        foreach ($registration->{EventManager_Model_Registration::FLD_BOOKED_OPTIONS} ?? [] as $bookedOption) {
-            $option = $bookedOption->{EventManager_Model_BookedOption::FLD_OPTION};
-            $optionId = $option instanceof Tinebase_Record_Interface ? $option->getId() : $option;
-            if (is_string($optionId) && '' !== $optionId) {
-                $result[$optionId] = $bookedOption;
-            }
+    protected function _getAnswerTexts(
+        EventManager_Model_Registration $registration,
+        ?Forms_Model_Form $form,
+        string $language
+    ): array {
+        $response = $registration->{EventManager_Model_Registration::FLD_FORM_RESPONSE};
+        if (null === $form || !$response instanceof Forms_Model_FormResponse) {
+            return [];
         }
-        return $result;
+
+        $answers = [];
+        $responseController = Forms_Controller_FormResponse::getInstance();
+        foreach ($responseController->getAnswerList($response, $language, false, $form) as $answer) {
+            $answers[$answer['item_id']] = $answer['value'];
+        }
+        return $answers;
     }
 
     /**
-     * @param array{label: string, type: string, options: array<string, string>} $column
-     * @param array<string, EventManager_Model_BookedOption> $bookedOptions
+     * @param array<string, string> $answers item id => answer
      */
-    protected function _answerToString(array $column, array $bookedOptions): string
+    protected function _answerToString(Forms_Model_FormItem $item, array $answers): string
     {
-        $answers = [];
-        $answered = false;
-        foreach ($column['options'] as $optionId => $name) {
-            if (!isset($bookedOptions[$optionId])) {
-                continue;
-            }
-            $answered = true;
-            $selection = $bookedOptions[$optionId]->{EventManager_Model_BookedOption::FLD_SELECTION_CONFIG};
-
-            switch ($column['type']) {
-                case 'group':
-                    if ($selection instanceof EventManager_Model_Selections_Checkbox && $selection->booked) {
-                        $answers[] = $name;
-                    }
-                    break;
-                case 'checkbox':
-                    $answers[] = $this->_booleanToString(
-                        $selection instanceof EventManager_Model_Selections_Checkbox && $selection->booked
-                    );
-                    break;
-                case 'text':
-                    if ($selection instanceof EventManager_Model_Selections_TextInput) {
-                        $answers[] = trim((string)$selection->response);
-                    }
-                    break;
-                case 'file':
-                    if (!$selection instanceof EventManager_Model_Selections_File) {
-                        break;
-                    }
-                    if ($selection->{EventManager_Model_Selections_File::FLD_FILE_UPLOAD}) {
-                        $answers[] = (string)$selection->{EventManager_Model_Selections_File::FLD_FILE_NAME}
-                            ?: $this->_booleanToString(true);
-                    } else {
-                        $answers[] = $this->_booleanToString(
-                            (bool)$selection->{EventManager_Model_Selections_File::FLD_FILE_ACKNOWLEDGMENT}
-                        );
-                    }
-                    break;
-            }
+        $answer = trim($answers[$item->getId()] ?? '');
+        $type = $item->getItemType();
+        if ('' === $answer && $type instanceof Forms_ItemType_Consent && !$type->isYesNo($item)) {
+            // a single checkbox: not ticked is no answer (consent not given / file not acknowledged)
+            return $this->_booleanToString(false);
         }
-
-        if (!$answered) {
-            // only the submitted replies are stored: a checkbox / document without one is not booked / acknowledged
-            return in_array($column['type'], ['checkbox', 'file'], true) ? $this->_booleanToString(false) : '';
-        }
-        return implode(', ', $answers);
+        return $answer;
     }
 
     protected function _booleanToString(bool $value): string

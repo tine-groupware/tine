@@ -26,6 +26,18 @@ class Forms_Frontend_JsonTest extends TestCase
 
     protected Forms_Frontend_Json $_json;
 
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::_setUpOwnerModels();
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        self::_tearDownOwnerModels();
+        parent::tearDownAfterClass();
+    }
+
     protected function setUp(): void
     {
         if (!Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {
