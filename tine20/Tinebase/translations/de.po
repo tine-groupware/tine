@@ -5104,3 +5104,9 @@ msgstr "In weitere Zeilen umbrechen"
 
 msgid "Scroll (arrows, mouse wheel, swipe)"
 msgstr "Scrollen (Pfeile, Mausrad, Wischen)"
+
+msgid "Sync contact photo from sync backend"
+msgstr "Kontaktfoto vom Sync-Backend synchronisieren"
+
+msgid "Sync user contact photo from sync backend"
+msgstr "Das Benutzer*innenkontaktfoto vom Sync-Backend synchronisieren"
