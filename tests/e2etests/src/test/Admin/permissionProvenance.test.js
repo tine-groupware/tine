@@ -21,8 +21,24 @@ const rowTexts = (page) => page.$$eval('.tine-provenance-tree .x-tree-node-ancho
     .map((span) => span.textContent.replace(/\s+/g, ' ').trim()));
 
 // the search of the view expands the tree to the matching permissions, so their chips are shown
+// NOTE: the view builds its tree anew shortly after the last key press. The chips of the tree before may match already,
+//       and a node opened before the new tree is collapsed again -> wait for the tree of the last key press
 const search = async (page, value, source) => {
+    await page.waitForSelector('input.tine-provenance-search', {visible: true, timeout: timeout()});
+    await page.evaluate((value) => {
+        const input = document.querySelector('input.tine-provenance-search');
+        const root = Ext.getCmp(document.querySelector('.tine-provenance-tree').id).getRootNode();
+        window.e2eTreeSearched = false;
+        if (!input.e2eWatched) {
+            input.e2eWatched = true;
+            input.addEventListener('keyup', () => { window.e2eTreeSearched = false; });
+            // a new tree appends its nodes to the root
+            root.on('append', () => { window.e2eTreeSearched = input.value === window.e2eTreeSearch; });
+        }
+        window.e2eTreeSearch = value;
+    }, value);
     await lib.formFillInputField(page, {selector: 'input.tine-provenance-search', value});
+    await page.waitForFunction(() => window.e2eTreeSearched === true, {timeout: timeout()});
     await page.waitForSelector(`.tine-provenance-chip-${source}`, {visible: true, timeout: timeout()});
 };
 
