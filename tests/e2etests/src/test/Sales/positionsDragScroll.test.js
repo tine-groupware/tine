@@ -2,7 +2,7 @@ import lib from '../../lib/browser.js';
 
 // drag and drop scrolls the scrollable container under the mouse near its upper / lower edge (Ext.dd.ScrollManager
 // autoScroll), so a drop target out of view can be reached - here: sorting the positions of a proforma invoice
-// (DDSortPlugin). NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// (DDSortPlugin). NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 // In the document dialog the form scrolls (the positions grid is as high as its rows).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Drag Scroll ${suffix}`;

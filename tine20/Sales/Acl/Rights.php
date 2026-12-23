@@ -157,28 +157,44 @@ class Sales_Acl_Rights extends Tinebase_Acl_Rights_Abstract
             self::MANAGE_DIVISIONS,
         );
         
-        // add rights dependent on feature switches
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        // add rights dependent on feature switches: the right of a module (document or legacy module)
+        $config = Sales_Config::getInstance();
+        $enabled = fn(string ...$features) => (bool) array_filter($features, fn($f) => $config->featureEnabled($f));
+        if ($enabled(Sales_Config::FEATURE_DOCUMENT_INVOICES_MODULE, Sales_Config::FEATURE_LEGACY_INVOICES_MODULE)) {
             $addRights[] = self::MANAGE_INVOICES;
+        }
+        if ($enabled(Sales_Config::FEATURE_LEGACY_INVOICES_MODULE)) {
             $addRights[] = self::SET_INVOICE_NUMBER;
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_SUPPLIERS_MODULE)) {
+        if ($enabled(Sales_Config::FEATURE_SUPPLIERS_MODULE)) {
             $addRights[] = self::MANAGE_SUPPLIERS;
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_PURCHASE_INVOICES_MODULE)) {
+        if ($enabled(Sales_Config::FEATURE_PURCHASE_INVOICES_MODULE)) {
             $addRights[] = self::MANAGE_PURCHASE_INVOICES;
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_OFFERS_MODULE)) {
+        if ($enabled(Sales_Config::FEATURE_DOCUMENT_OFFERS_MODULE, Sales_Config::FEATURE_LEGACY_OFFERS_MODULE)) {
             $addRights[] = self::MANAGE_OFFERS;
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_ORDERCONFIRMATIONS_MODULE)) {
+        $ordersOrDeliveries = $enabled(
+            Sales_Config::FEATURE_DOCUMENT_ORDERS_MODULE,
+            Sales_Config::FEATURE_DOCUMENT_DELIVERIES_MODULE,
+            Sales_Config::FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE
+        );
+        if ($ordersOrDeliveries) {
             $addRights[] = self::MANAGE_ORDERCONFIRMATIONS;
+        }
+        // the numbers of the legacy order confirmations and offers
+        $legacyNumbers = $enabled(
+            Sales_Config::FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE,
+            Sales_Config::FEATURE_LEGACY_OFFERS_MODULE
+        );
+        if ($legacyNumbers) {
             $addRights[] = self::CHANGE_OC_NUMBER;
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        if ($enabled(Sales_Config::FEATURE_DOCUMENT_CREDITS_MODULE)) {
             $addRights[] = self::MANAGE_CREDITS;
         }
-        
+
         $allRights = array_merge($allRights, $addRights);
         
         return $allRights;

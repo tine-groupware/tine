@@ -2937,3 +2937,63 @@ msgstr "Die Position „%1$s“ hat einen Preis, aber keinen Mehrwertsteuersatz:
 #, php-format
 msgid "The debitor \"%1$s\" belongs to the division \"%2$s\", the category \"%3$s\" to the division \"%4$s\": please select a recipient of the division \"%4$s\" or a category of the division \"%2$s\"."
 msgstr "Der Debitor „%1$s“ gehört zum Geschäftsbereich „%2$s“, die Kategorie „%3$s“ zum Geschäftsbereich „%4$s“: bitte eine*n Empfänger*in des Geschäftsbereichs „%4$s“ oder eine Kategorie des Geschäftsbereichs „%2$s“ wählen."
+
+msgid "Offers and their positions"
+msgstr "Angebote und ihre Positionen"
+
+msgid "Orders Module"
+msgstr "Auftragsmodul"
+
+msgid "Orders and their positions"
+msgstr "Aufträge und ihre Positionen"
+
+msgid "Deliveries Module"
+msgstr "Lieferungsmodul"
+
+msgid "Deliveries and their positions"
+msgstr "Lieferungen und ihre Positionen"
+
+msgid "Invoices and their positions"
+msgstr "Rechnungen und ihre Positionen"
+
+msgid "Credits Module"
+msgstr "Gutschriftsmodul"
+
+msgid "Credits and their positions"
+msgstr "Gutschriften und ihre Positionen"
+
+msgid "Legacy Offers Module"
+msgstr "Angebotsmodul (alt)"
+
+msgid "Legacy Order Confirmations Module"
+msgstr "Auftragsbestätigungsmodul (alt)"
+
+msgid "Legacy (non-document) Order Confirmations"
+msgstr "Auftragsbestätigungen (alt, nicht dokumentenbasiert)"
+
+msgid "Legacy Invoices Module"
+msgstr "Rechnungsmodul (alt)"
+
+msgid "Legacy (non-document) Invoices"
+msgstr "Rechnungen (alt, nicht dokumentenbasiert)"
+
+msgid "Auto Invoices"
+msgstr "Automatische Rechnungen"
+
+msgid "Invoices of contracts are created automatically (and with \"Bill Contract\")"
+msgstr "Rechnungen der Verträge werden automatisch erstellt (und mit „Vertrag abrechnen“)"
+
+msgid "Timetracker Invoices"
+msgstr "Rechnungen der Zeiterfassung"
+
+msgid "Timeaccounts and timesheets have an invoice, a billed timeaccount gives its invoice to its timesheets"
+msgstr "Zeitkonten und Stundenzettel haben eine Rechnung, ein abgerechnetes Zeitkonto gibt seine Rechnung an seine Stundenzettel weiter"
+
+msgid "Offers (legacy)"
+msgstr "Angebote (alt)"
+
+msgid "Order Confirmations (legacy)"
+msgstr "Aufträge (alt)"
+
+msgid "Invoices (legacy)"
+msgstr "Rechnungen (alt)"

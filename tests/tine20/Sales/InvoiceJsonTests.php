@@ -24,7 +24,7 @@ class Sales_InvoiceJsonTests extends Sales_InvoiceTestCase
      */
     protected function setUp(): void
     {
-        if (! Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        if (! Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
             $this->markTestSkipped('needs enabled invoices module');
         }
         

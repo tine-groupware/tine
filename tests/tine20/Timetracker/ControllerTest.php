@@ -580,7 +580,7 @@ class Timetracker_ControllerTest extends TestCase
         $this->markTestSkipped('random failures, maybe Sales Test have random transaction issues?');
         
         // TODO should work without invoices feature, too ...
-        if (! Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        if (! Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_TIMETRACKER_INVOICES)) {
             $this->markTestSkipped('needs enabled invoices module');
         }
 

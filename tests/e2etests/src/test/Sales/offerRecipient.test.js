@@ -3,7 +3,8 @@ import lib from '../../lib/browser.js';
 // The recipient of an offer is picked with the customer: the (default) billing address of the debitor of the
 // division of the document category, like the recipient of an invoice. The recipient field of offers has no address
 // type of its own (it is "billing" then) - it once offered only postal addresses and threw on the debitors.
-// NOTE: "Angebote" are the document offers as long as the feature legacyOffers is off (default).
+// NOTE: "Angebote" are the document offers (feature documentOffersModule, on by default) - the legacy ones are
+//       "Angebote (alt)".
 const suffix = Math.round(Math.random() * 10000000);
 const CUSTOMER = `E2E Offer Recipient ${suffix}`;
 const BILLING_STREET = `Rechnungsweg ${suffix}`;

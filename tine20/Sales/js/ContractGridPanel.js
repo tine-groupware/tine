@@ -47,7 +47,7 @@ Tine.Sales.ContractGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
      * @return {Array} of Ext.Action
      */
     getActionToolbarItems: function() {
-        if (! this.app.featureEnabled('invoicesModule')) {
+        if (! this.app.featureEnabled('autoInvoices')) {
             return [];
         }
 
@@ -143,7 +143,7 @@ Tine.Sales.ContractGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
      * @return {Array}
      */
     getContextMenuItems: function() {
-        var items = this.app.featureEnabled('invoicesModule') ? [
+        var items = this.app.featureEnabled('autoInvoices') ? [
             '-',
             this.actions_bill
             ] : [];

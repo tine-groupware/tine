@@ -3,7 +3,7 @@ import lib from '../../lib/browser.js';
 // The description of a position is edited inline below its title: tab in the title editor goes to the description
 // (also if the position has no description yet, e.g. a new one), tab in the description to the next cell (quantity);
 // shift + tab the other way round.
-// NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Description Tab ${suffix}`;
 

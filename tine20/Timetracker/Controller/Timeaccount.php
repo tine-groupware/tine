@@ -477,7 +477,7 @@ class Timetracker_Controller_Timeaccount extends Tinebase_Controller_Record_Cont
         $tsBackend = new Timetracker_Backend_Timesheet();
 
         if ($oldRecord['status'] !== $updatedRecord['status'] && $updatedRecord['status'] === Timetracker_Model_Timeaccount::STATUS_BILLED) {
-            $invoiceIdPresent = Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE);
+            $invoiceIdPresent = Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_TIMETRACKER_INVOICES);
             $filter = Tinebase_Model_Filter_FilterGroup::getFilterForModel(Timetracker_Model_Timesheet::class, [
                 ['field' => 'timeaccount_id', 'operator' => 'equals', 'value' => $updatedRecord->getId()],
                 ['field' => 'is_billable', 'operator' => 'equals', 'value' => true],

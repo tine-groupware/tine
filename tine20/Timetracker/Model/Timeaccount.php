@@ -242,7 +242,7 @@ class Timetracker_Model_Timeaccount extends Sales_Model_Accountable_Abstract
                 self::UI_CONFIG             => [
                     self::UI_CONFIG_FEATURE     => [
                         self::APP_NAME              => 'Sales',
-                        self::UI_CONFIG_FEATURE     => 'invoicesModule'
+                        self::UI_CONFIG_FEATURE     => 'timetrackerInvoices'
                     ],
                 ],
                 'validators'            => array(Zend_Filter_Input::ALLOW_EMPTY => true),

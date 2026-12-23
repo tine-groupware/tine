@@ -7,7 +7,7 @@ import lib from '../../lib/browser.js';
 // NOTE: the feature is switched in this client only (other test files run in parallel), so the document dialog opens
 //       as an Ext window in the same page (a popup would load the config of the server). The server doesn't depend on
 //       the feature.
-// NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Positions Active ${suffix}`;
 

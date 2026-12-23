@@ -192,7 +192,7 @@ Tine.Timetracker.TimesheetEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog
     initComponent: function() {
         var salesApp = Tine.Tinebase.appMgr.get('Sales');
         this.useInvoice = Tine.Tinebase.appMgr.get('Sales')
-            && salesApp.featureEnabled('invoicesModule')
+            && salesApp.featureEnabled('timetrackerInvoices')
             && Tine.Tinebase.common.hasRight('manage', 'Sales', 'invoices')
             && Tine.Sales.Model.Document_Invoice;
 

@@ -5,7 +5,7 @@ import lib from '../../lib/browser.js';
 // a product is taken with the arrow keys. Enter keeps the title also while the list still shows the result of before
 // (e.g. all products after a click on the trigger), because the query for the title is still to come (query delay) or
 // running. Before, enter took the first product of the list.
-// NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Quickadd ${suffix}`;
 const PRODUCT = `E2E Quickadd Product ${suffix}`;

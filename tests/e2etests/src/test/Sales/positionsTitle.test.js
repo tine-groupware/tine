@@ -3,7 +3,7 @@ import lib from '../../lib/browser.js';
 // Titles of positions are often long (e.g. of headings): they wrap in the positions grid and are edited inline in a
 // textarea as high as the title. A title has no line breaks: pasted line breaks become spaces, enter (also with shift)
 // completes the edit.
-// NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Position Title ${suffix}`;
 const HEADING = `Chapter ${suffix}: a heading which is much longer than the column of the titles is wide, so it has to wrap - `
