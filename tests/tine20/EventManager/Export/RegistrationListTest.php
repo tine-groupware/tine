@@ -72,13 +72,22 @@ class EventManager_Export_RegistrationListTest extends TestCase
         $file = Tinebase_TempFile::getTempPath() . '.xlsx';
         try {
             $export->write($file);
-            $sheet = IOFactory::load($file)->getActiveSheet();
+            $spreadsheet = IOFactory::load($file);
+            $sheet = $spreadsheet->getActiveSheet();
         } finally {
             @unlink($file);
         }
 
         $rows = $sheet->toArray('', false, false);
         $this->_assertRows($rows);
+
+        // the evaluation of the answers on the second sheet, like in the answers export of Forms
+        self::assertSame(2, $spreadsheet->getSheetCount());
+        $formsTranslate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
+        $evaluation = $spreadsheet->getSheet(1);
+        self::assertSame($formsTranslate->_('Evaluation'), $evaluation->getTitle());
+        $this->_assertEvaluationRows($evaluation->toArray('', false, false));
+        self::assertSame(DataType::TYPE_NUMERIC, $evaluation->getCell('C2')->getDataType(), 'counts are numbers');
 
         // a reply of the public form never becomes a formula
         $column = array_search('Allergies', $rows[0], true) + 1;
@@ -104,6 +113,54 @@ class EventManager_Export_RegistrationListTest extends TestCase
             ->_('Description')));
 
         self::assertStringEndsWith('.xlsx', $export->getDownloadFilename('EventManager', 'xlsx'));
+    }
+
+    /**
+     * the evaluation of the answers as csv, like the evaluation (csv) of a form of Forms
+     */
+    public function testEvaluationCsvExport(): void
+    {
+        $this->_createEventWithRegistrations();
+
+        $export = $this->_getExport('eventmanager_evaluation_csv', [$this->_event->getId()]);
+        $export->generate();
+        $fh = fopen('php://memory', 'r+');
+        $export->write($fh);
+        rewind($fh);
+        $rows = [];
+        while (false !== ($row = fgetcsv($fh, null, ';', '"', '\\'))) {
+            $rows[] = $row;
+        }
+        fclose($fh);
+
+        $this->_assertEvaluationRows($rows);
+        self::assertSame(
+            Tinebase_Translation::getTranslation(Forms_Config::APP_NAME)->_('Evaluation') . '_'
+                . str_replace(' ', '_', $this->_eventName) . '.csv',
+            $export->getDownloadFilename('EventManager', 'csv')
+        );
+    }
+
+    /**
+     * without a form there is nothing to evaluate: the csv export says so, the xlsx export has only the participants
+     */
+    public function testEvaluationOfEventWithoutForm(): void
+    {
+        $this->_eventName = 'phpunit export ' . Tinebase_Record_Abstract::generateUID(8);
+        $this->_event = EventManager_Controller_Event::getInstance()->create($this->_getEvent($this->_eventName));
+
+        $export = $this->_getExport('eventmanager_registrations_xlsx', [$this->_event->getId()]);
+        $export->generate();
+        $file = Tinebase_TempFile::getTempPath() . '.xlsx';
+        try {
+            $export->write($file);
+            self::assertSame(1, IOFactory::load($file)->getSheetCount());
+        } finally {
+            @unlink($file);
+        }
+
+        $this->expectException(Tinebase_Exception_SystemGeneric::class);
+        $this->_getExport('eventmanager_evaluation_csv', [$this->_event->getId()])->generate();
     }
 
     public function testExportOfMoreThanOneEventFails(): void
@@ -189,6 +246,24 @@ class EventManager_Export_RegistrationListTest extends TestCase
             end($rows[0]),
             'no answer columns expected: ' . print_r($rows[0], true)
         );
+    }
+
+    /**
+     * the evaluation of the 2 registrations (Forms_Controller_Evaluation::getRows()): the header, the number of
+     * responses, per question its answers - e.g. "Food": "Vegetarian" chosen once of 2
+     *
+     * @param array<int, array<int, mixed>> $rows
+     */
+    protected function _assertEvaluationRows(array $rows): void
+    {
+        $formsTranslate = Tinebase_Translation::getTranslation(Forms_Config::APP_NAME);
+        self::assertSame($formsTranslate->plural('Question', 'Questions', 1), $rows[0][0], print_r($rows, true));
+        self::assertSame($formsTranslate->_('Responses'), $rows[1][0]);
+        self::assertEquals(2, $rows[1][2], 'responses');
+        $vegetarian = array_values(array_filter($rows, fn($row) => 'Food' === $row[0] && 'Vegetarian' === $row[1]));
+        self::assertCount(1, $vegetarian, print_r($rows, true));
+        self::assertEquals(1, $vegetarian[0][2]);
+        self::assertEquals(50, $vegetarian[0][3]);
     }
 
     /**

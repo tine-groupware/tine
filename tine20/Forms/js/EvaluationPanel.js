@@ -34,6 +34,12 @@ Tine.Forms.EvaluationPanel = Ext.extend(Ext.Panel, {
    */
   textRows: 10,
 
+  /**
+   * @cfg {Function} loadEvaluation the evaluation of the id given to setFormId() - a promise: the form of the app
+   *  (Forms.getFormEvaluation), an owner of forms loads the evaluation of its record (e.g. of an event)
+   */
+  loadEvaluation: (formId) => Tine.Forms.getFormEvaluation(formId),
+
   initComponent () {
     this.formId = null
     this.evaluation = null
@@ -58,7 +64,7 @@ Tine.Forms.EvaluationPanel = Ext.extend(Ext.Panel, {
   /**
    * the form of the evaluation - it is loaded when it is shown (load())
    *
-   * @param {String|null} formId the saved form (no responses for a new one)
+   * @param {String|null} formId the saved form (no responses for a new one) - or the id that loadEvaluation takes
    */
   setFormId (formId) {
     if (formId !== this.formId) {
@@ -82,7 +88,7 @@ Tine.Forms.EvaluationPanel = Ext.extend(Ext.Panel, {
     const mask = this.rendered ? new Ext.LoadMask(this.getEl()) : null
     mask?.show()
     try {
-      const evaluation = await Tine.Forms.getFormEvaluation(formId)
+      const evaluation = await this.loadEvaluation(formId)
       // another form in the meantime: its own evaluation is loaded
       if (formId === this.formId) {
         this.evaluation = evaluation
@@ -184,3 +190,6 @@ Tine.Forms.EvaluationPanel = Ext.extend(Ext.Panel, {
     return html.join('')
   }
 })
+
+// e.g. the tab "Evaluation" of the event dialog (EventManager)
+Ext.reg('forms.evaluationpanel', Tine.Forms.EvaluationPanel)

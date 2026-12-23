@@ -276,6 +276,12 @@ msgstr "Wir haben Ihnen einen neuen Link gesendet. Bitte prüfen Sie Ihre E-Mail
 msgid "This type of file is not allowed."
 msgstr "Dieser Dateityp ist nicht erlaubt."
 
+msgid "Evaluation of the answers (CSV)"
+msgstr "Auswertung der Antworten (CSV)"
+
+msgid "Per question of the form the number of answers, of each option, the numbers, dates and texts"
+msgstr "Je Frage des Formulars die Zahl der Antworten, jeder Option, die Zahlen, Daten und Texte"
+
 msgid "Participant list with answers (CSV)"
 msgstr "Teilnehmendenliste mit Antworten (CSV)"
 
@@ -287,6 +293,12 @@ msgstr "Teilnehmendenliste mit Antworten (XLSX)"
 
 msgid "Export Events"
 msgstr "Veranstaltungen exportieren"
+
+msgid "The event has no form, there are no answers to evaluate."
+msgstr "Die Veranstaltung hat kein Formular, es gibt keine Antworten auszuwerten."
+
+msgid "Evaluation"
+msgstr "Auswertung"
 
 msgid "The participant list can only be exported for exactly one event."
 msgstr "Die Teilnehmendenliste kann nur für genau eine Veranstaltung exportiert werden."
@@ -355,6 +367,9 @@ msgstr "Suche nach Teilnehmern"
 
 msgid "Search participant ..."
 msgstr "Suche nach Teilnehmern …"
+
+msgid "The evaluation can only be shown with the app Forms. Please ask your administrator for the right to use it."
+msgstr "Die Auswertung kann nur mit der App Formulare angezeigt werden. Bitte fragen Sie Ihre Administration nach der Berechtigung dafür."
 
 msgid "Multi-appointment"
 msgstr "Mehrfachtermin"
