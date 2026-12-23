@@ -52,6 +52,8 @@ class EventManager_Model_Registration extends Tinebase_Record_NewAbstract
         self::DEFAULT_SORT_INFO         =>  ['field' => 'participant'],
         self::TITLE_PROPERTY            => '{{participant.n_fn}}',
         self::IS_DEPENDENT              => true,
+        // the grants of the event (its folder)
+        self::DELEGATED_ACL_FIELD       => self::FLD_EVENT_ID,
         self::HAS_SYSTEM_CUSTOM_FIELDS  => true,
         self::MODLOG_ACTIVE             => true,
 

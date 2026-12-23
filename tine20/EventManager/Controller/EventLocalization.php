@@ -17,4 +17,12 @@
  */
 class EventManager_Controller_EventLocalization extends Tinebase_Controller_Record_PropertyLocalization
 {
+    use EventManager_Controller_EventGrantsTrait;
+
+    protected function __construct()
+    {
+        parent::__construct();
+        // the texts get the grants of their event (delegated acl)
+        $this->_doContainerACLChecks = true;
+    }
 }

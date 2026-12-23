@@ -34,6 +34,7 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE018 = __CLASS__ . '::update018';
     protected const RELEASE019_UPDATE019 = __CLASS__ . '::update019';
     protected const RELEASE019_UPDATE020 = __CLASS__ . '::update020';
+    protected const RELEASE019_UPDATE021 = __CLASS__ . '::update021';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -52,6 +53,10 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE020          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update020',
+            ],
+            self::RELEASE019_UPDATE021          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update021',
             ],
         ],
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -471,5 +476,69 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
         }
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.20', self::RELEASE019_UPDATE020);
+    }
+
+    /**
+     * the events have the grants of their folder now, the registrations, options, appointments, images and texts the
+     * grants of their event - before, every user with the run right of EventManager had all of them. To keep that
+     * access, the group of all users gets read, add, edit, delete and export on every event folder (as the folders of
+     * the setup); the other grants of the folders are kept
+     */
+    public function update021(): void
+    {
+        // a replica gets the folders and their grants from the primary (replicated)
+        if (! Tinebase_Core::isReplica()) {
+            $this->_grantAllUsersTheEventFolders();
+        }
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.21', self::RELEASE019_UPDATE021);
+    }
+
+    protected function _grantAllUsersTheEventFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $allGrants = [
+            Tinebase_Model_Grants::GRANT_READ,
+            Tinebase_Model_Grants::GRANT_ADD,
+            Tinebase_Model_Grants::GRANT_EDIT,
+            Tinebase_Model_Grants::GRANT_DELETE,
+            Tinebase_Model_Grants::GRANT_EXPORT,
+        ];
+        $containerController = Tinebase_Container::getInstance();
+        // all event folders, not only those the user who runs the update (the setup user) may read
+        $searchAclFilter = $containerController->doSearchAclFilter(false);
+        try {
+            $containers = $containerController->search(new Tinebase_Model_ContainerFilter([
+                ['field' => 'application_id', 'operator' => 'equals', 'value' => Tinebase_Application::getInstance()
+                    ->getApplicationByName(EventManager_Config::APP_NAME)->getId()],
+                ['field' => 'model', 'operator' => 'equals', 'value' => EventManager_Model_Event::class],
+            ]));
+        } finally {
+            $containerController->doSearchAclFilter($searchAclFilter);
+        }
+        foreach ($containers as $container) {
+            $grants = $containerController->getGrantsOfContainer($container, true);
+            $groupGrant = $grants->find(fn ($grant) =>
+                Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id, null);
+            if (null === $groupGrant) {
+                $grantModel = $grants->getRecordClassName();
+                $groupGrant = new $grantModel([
+                    'account_id'    => $defaultGroupId,
+                    'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                ]);
+                $grants->addRecord($groupGrant);
+            }
+            $changed = false;
+            foreach ($allGrants as $grant) {
+                if (!$groupGrant->{$grant}) {
+                    $groupGrant->{$grant} = true;
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $containerController->setGrants($container, $grants, true, false);
+            }
+        }
     }
 }
