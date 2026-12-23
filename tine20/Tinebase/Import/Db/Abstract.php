@@ -1,11 +1,12 @@
 <?php
 /**
- * Tine 2.0
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Tinebase
  * @subpackage  Import
- * @license     http://www.gnu.org/licenses/agpl.html AGPL Version 3
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2023-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Philipp Schüle <p.schuele@metaways.de>
- * @copyright   Copyright (c) 2023 Metaways Infosystems GmbH (http://www.metaways.de)
  */
 
 /**
@@ -24,10 +25,26 @@ abstract class Tinebase_Import_Db_Abstract
     protected ?string $_importFilter = null;
     protected ?string $_importOrder = null;
     protected int $_initialPageNumber = 0;
+    protected int $_pageCount = 100;
+
+    /**
+     * max number of rows of the main table to import (imported or failed) - 0 = no limit
+     */
+    protected int $_importLimit = 0;
 
     public function __construct(?Zend_Db_Adapter_Abstract $db = null)
     {
         $this->_importDb = $db ?: Tinebase_Core::getDb();
+    }
+
+    /**
+     * @param int $limit max number of rows of the main table to import (imported or failed) - 0 = no limit
+     * @return $this
+     */
+    public function setImportLimit(int $limit): self
+    {
+        $this->_importLimit = max(0, $limit);
+        return $this;
     }
 
     /**
@@ -39,7 +56,7 @@ abstract class Tinebase_Import_Db_Abstract
         $skipcount = 0;
         $failcount = 0;
         $pageNumber = $this->_initialPageNumber;
-        $pageCount = 100;
+        $pageCount = $this->_pageCount;
         $importedIds = [];
         do {
             $select = $this->_getSelect(++$pageNumber, $pageCount);
@@ -50,6 +67,9 @@ abstract class Tinebase_Import_Db_Abstract
                 . ' fetched ' . count($rows) . ' rows  / pagenumber: ' . $pageNumber);
 
             foreach ($rows as $row) {
+                if ($this->_isImportLimitReached($count + $failcount)) {
+                    break;
+                }
                 try {
                     if ($record = $this->_importRecord($row)) {
                         $count++;
@@ -63,17 +83,24 @@ abstract class Tinebase_Import_Db_Abstract
                     $failcount++;
                 }
             }
-        } while (count($rows) >= $pageCount);
+        } while (count($rows) >= $pageCount && ! $this->_isImportLimitReached($count + $failcount));
 
         if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) {
             Tinebase_Core::getLogger()->info(__METHOD__ . '::' . __LINE__
                 . ' Imported ' . $count . ' records from ' . $this->_mainTableName
-                . ' (failcount: ' . $failcount . ' | skipcount: ' . $skipcount . ')');
+                . ' (failcount: ' . $failcount . ' | skipcount: ' . $skipcount . ')'
+                . ($this->_isImportLimitReached($count + $failcount)
+                    ? ' - stopped at the import limit of ' . $this->_importLimit . ' records' : ''));
         }
 
         $this->_onAfterImport();
 
         return $importedIds;
+    }
+
+    protected function _isImportLimitReached(int $processedCount): bool
+    {
+        return $this->_importLimit > 0 && $processedCount >= $this->_importLimit;
     }
 
     protected function _getSelect(int $pageNumber, int $pageCount): Zend_Db_Select

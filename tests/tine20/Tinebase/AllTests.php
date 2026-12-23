@@ -1,10 +1,10 @@
 <?php
 /**
- * Tine 2.0 - http://www.tine20.org
- * 
+ * tine Groupware - https://www.tine-groupware.de/
+ *
  * @package     Tinebase
- * @license     http://www.gnu.org/licenses/agpl.html
- * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (http://www.metaways.de)
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html
+ * @copyright   Copyright (c) 2007-2026 Metaways Infosystems GmbH (https://www.metaways.de)
  * @author      Matthias Greiling <m.greiling@metaways.de>
  */
 
@@ -68,6 +68,7 @@ class Tinebase_AllTests
         $suite->addTestSuite(Tinebase_CustomFieldTest::class);
         $suite->addTestSuite(Tinebase_ImageHelperTest::class);
         $suite->addTestSuite(Tinebase_ImportExportDefinitionTest::class);
+        $suite->addTestSuite(Tinebase_Import_DbTest::class);
         $suite->addTestSuite(Tinebase_PreferenceTest::class);
         $suite->addTestSuite(Tinebase_ApplicationTest::class);
         $suite->addTestSuite(Tinebase_Relation_AllTests::class);
