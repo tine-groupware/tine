@@ -1,4 +1,4 @@
-import { getDownloadName, getErrorMessage } from 'Forms/download'
+import { findAttachment, getDownloadName, getErrorMessage } from 'Forms/download'
 
 describe('getDownloadName', () => {
   it('takes the UTF-8 name of filename* (umlauts, ß, blanks)', () => {
@@ -36,5 +36,29 @@ describe('getErrorMessage', () => {
     expect(await getErrorMessage(response({}))).toBe(null)
     expect(await getErrorMessage(response({ error: '' }))).toBe(null)
     expect(await getErrorMessage(response({ error: { code: 403 } }))).toBe(null)
+  })
+})
+
+describe('findAttachment', () => {
+  // the files of a form of the app: attachments of the response (uploads) / of the form (files to acknowledge)
+  const attachments = [
+    { id: 'node1', name: 'certificate.txt', path: '/records/Forms_Model_FormResponse/response1/certificate.txt' },
+    { id: 'node2', name: 'passport.pdf', path: '/records/Forms_Model_FormResponse/response1/passport.pdf' }
+  ]
+
+  it('takes the node of the file from the attachments of its record', () => {
+    expect(findAttachment(attachments, 'node2')).toBe(attachments[1])
+  })
+
+  it('returns null for a file that is no attachment of the record (e.g. in the Filemanager)', () => {
+    expect(findAttachment(attachments, 'node3')).toBe(null)
+  })
+
+  it('returns null without attachments or without a node', () => {
+    expect(findAttachment(null, 'node1')).toBe(null)
+    expect(findAttachment(undefined, 'node1')).toBe(null)
+    expect(findAttachment([], 'node1')).toBe(null)
+    expect(findAttachment(attachments, null)).toBe(null)
+    expect(findAttachment(attachments, '')).toBe(null)
   })
 })

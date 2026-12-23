@@ -14,7 +14,7 @@ import {
   getApp, translate, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes
 } from './common'
 import { createAnswerState, toAnswers } from './vue/formFill'
-import { downloadUrl } from './download'
+import { downloadUrl, findAttachment } from './download'
 
 Ext.ns('Tine.Forms')
 
@@ -230,8 +230,11 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
 
   /**
    * opens a file (stored file of an answer, file to acknowledge) in the preview of the Filemanager (with download).
-   * Without access to the file in the Filemanager: the download url of the owner (getFileUrl), e.g. with the grants of
-   * the form
+   * The files of the forms of the app are attachments of the response / the form: the preview gets their node from the
+   * attachments (path of the record, opened with the grants of the record) - Filemanager.getNode() returns their path
+   * in the file system, which the preview can't open. Other owners keep their files in the Filemanager (e.g.
+   * EventManager). Without access to the file in the Filemanager: the download url of the owner (getFileUrl), e.g. with
+   * the grants of the form
    *
    * @param {String} nodeId
    * @param {Object|null} fileAnswer the stored answer of the file
@@ -241,7 +244,8 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
       if (!nodeId || !Tine.Tinebase.appMgr.isEnabled('Filemanager')) {
         throw new Error('no Filemanager')
       }
-      const nodeData = await Tine.Filemanager.getNode(nodeId)
+      const nodeData = findAttachment([...(this.response?.attachments || []), ...(this.form?.attachments || [])], nodeId) ||
+        await Tine.Filemanager.getNode(nodeId)
       Tine.Filemanager.QuickLookPanel.openWindow({
         record: Tine.Tinebase.data.Record.setFromJson(nodeData, Tine.Filemanager.Model.Node),
         initialApp: Tine.Tinebase.appMgr.get('Filemanager'),
