@@ -154,6 +154,53 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
     }
 
     /**
+     * clearing the cache of a large folder (e.g. all its messages deleted on the server) ran out of memory: the record
+     * iterator of setMessageTags() fetched the ids with search(..., false) - for a backend that means all columns of all
+     * messages of the folder at once
+     */
+    public function testClearLargeFolderLoadsMessagesInChunks()
+    {
+        $backend = new class extends Felamimail_Backend_Cache_Sql_Message {
+            public int $maxRecordsPerSearch = 0;
+
+            public function search(
+                ?Tinebase_Model_Filter_FilterGroup $_filter = null,
+                ?Tinebase_Model_Pagination $_pagination = null,
+                $_cols = self::ALLCOL
+            ) {
+                $result = parent::search($_filter, $_pagination, $_cols);
+                if ($result instanceof Tinebase_Record_RecordSet) {
+                    $this->maxRecordsPerSearch = max($this->maxRecordsPerSearch, $result->count());
+                }
+                return $result;
+            }
+        };
+
+        // one message more than a chunk (1000) of setMessageTags()
+        $count = 1001;
+        for ($i = 1; $i <= $count; $i++) {
+            $backend->create(new Felamimail_Model_Message([
+                'account_id' => $this->_folder->account_id,
+                'folder_id' => $this->_folder->getId(),
+                'messageuid' => 900000 + $i,
+                'subject' => 'large folder ' . $i,
+                'from_email' => 'sender@example.org',
+                'timestamp' => Tinebase_DateTime::now(),
+                'received' => Tinebase_DateTime::now(),
+                'sent' => Tinebase_DateTime::now(),
+                'size' => 100,
+            ]));
+        }
+        self::assertGreaterThanOrEqual($count, $backend->searchCountByFolderId($this->_folder->getId()));
+
+        $backend->deleteByFolderId($this->_folder);
+
+        self::assertSame(0, (int) $backend->searchCountByFolderId($this->_folder->getId()));
+        self::assertLessThanOrEqual(1000, $backend->maxRecordsPerSearch,
+            'the messages of the folder should be loaded in chunks');
+    }
+
+    /**
      * test update message cache
      *
      */
