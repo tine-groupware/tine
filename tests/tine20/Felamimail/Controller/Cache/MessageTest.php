@@ -164,6 +164,53 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
     }
 
     /**
+     * clearing the cache of a large folder (e.g. all its messages deleted on the server) ran out of memory: the record
+     * iterator of setMessageTags() fetched the ids with search(..., false) - for a backend that means all columns of all
+     * messages of the folder at once
+     */
+    public function testClearLargeFolderLoadsMessagesInChunks()
+    {
+        $backend = new class extends Felamimail_Backend_Cache_Sql_Message {
+            public int $maxRecordsPerSearch = 0;
+
+            public function search(
+                ?Tinebase_Model_Filter_FilterGroup $_filter = null,
+                ?Tinebase_Model_Pagination $_pagination = null,
+                $_cols = self::ALLCOL
+            ) {
+                $result = parent::search($_filter, $_pagination, $_cols);
+                if ($result instanceof Tinebase_Record_RecordSet) {
+                    $this->maxRecordsPerSearch = max($this->maxRecordsPerSearch, $result->count());
+                }
+                return $result;
+            }
+        };
+
+        // one message more than a chunk (1000) of setMessageTags()
+        $count = 1001;
+        for ($i = 1; $i <= $count; $i++) {
+            $backend->create(new Felamimail_Model_Message([
+                'account_id' => $this->_folder->account_id,
+                'folder_id' => $this->_folder->getId(),
+                'messageuid' => 900000 + $i,
+                'subject' => 'large folder ' . $i,
+                'from_email' => 'sender@example.org',
+                'timestamp' => Tinebase_DateTime::now(),
+                'received' => Tinebase_DateTime::now(),
+                'sent' => Tinebase_DateTime::now(),
+                'size' => 100,
+            ]));
+        }
+        self::assertGreaterThanOrEqual($count, $backend->searchCountByFolderId($this->_folder->getId()));
+
+        $backend->deleteByFolderId($this->_folder);
+
+        self::assertSame(0, (int) $backend->searchCountByFolderId($this->_folder->getId()));
+        self::assertLessThanOrEqual(1000, $backend->maxRecordsPerSearch,
+            'the messages of the folder should be loaded in chunks');
+    }
+
+    /**
      * test update message cache
      *
      */
@@ -397,6 +444,96 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
         $cachedMessageAgain = Felamimail_Controller_Message::getInstance()->get($message->getId());
         // cached message should not have been updated again
         $this->assertEquals($cachedMessage->timestamp->__toString(), $cachedMessageAgain->timestamp->__toString());
+    }
+
+    /**
+     * the CONDSTORE flag sync handles all messages with the same modseq in one run - e.g. all messages of a folder
+     * after one STORE command (mark all as read in another client, doveadm flags ...). It loaded all of them at once
+     * as full records: out of memory in large folders
+     */
+    public function testCondstoreFlagSyncOfManyMessagesWithOneModseq()
+    {
+        $folderName = 'condstore' . substr(Tinebase_Record_Abstract::generateUID(), 0, 8);
+        $this->_imap->createFolder($folderName, '', $this->_account->delimiter);
+        $controller = new ReflectionClass($this->_controller);
+        $originalValues = [];
+        foreach (['_backend', '_flagSyncCountPerStep', '_availableUpdateTime', '_timeStart'] as $property) {
+            $originalValues[$property] = $controller->getProperty($property)->getValue($this->_controller);
+        }
+
+        try {
+            $messageCount = 7;
+            for ($i = 1; $i <= $messageCount; $i++) {
+                $this->_imap->appendMessage("From: sender@example.org\r\nTo: tine@example.org\r\n"
+                    . "Subject: condstore $i\r\nMessage-ID: <condstore$i.$folderName@example.org>\r\n"
+                    . "Content-Type: text/plain\r\n\r\nbody $i\r\n", $folderName);
+            }
+            Felamimail_Controller_Cache_Folder::getInstance()->update($this->_account->getId());
+            $folder = Felamimail_Controller_Folder::getInstance()->getByBackendAndGlobalName(
+                $this->_account->getId(), $folderName);
+            if (! $folder->supports_condstore) {
+                self::markTestSkipped('IMAP server does not support CONDSTORE');
+            }
+            $folder = $this->_controller->updateCache($folder, 60, 1000000);
+            self::assertEquals(Felamimail_Model_Folder::CACHE_STATUS_COMPLETE, $folder->cache_status);
+            // catch up with the modseqs of the appends
+            $folder = $this->_controller->updateFlags($folder, 60);
+            $lastModSeq = $folder->imap_lastmodseq;
+
+            // one STORE command for all messages => all have the same modseq
+            $this->_imap->selectFolder($folderName);
+            $this->_imap->addFlags(array_values($this->_imap->resolveMessageSequence(1, $messageCount)),
+                [Zend_Mail_Storage::FLAG_FLAGGED]);
+
+            $backend = new class extends Felamimail_Backend_Cache_Sql_Message {
+                public int $maxFullRecordsPerSearch = 0;
+                public int $maxRecordsPerSearch = 0;
+
+                public function search(
+                    ?Tinebase_Model_Filter_FilterGroup $_filter = null,
+                    ?Tinebase_Model_Pagination $_pagination = null,
+                    $_cols = self::ALLCOL
+                ) {
+                    $result = parent::search($_filter, $_pagination, $_cols);
+                    // the messages of the flag sync (setFlags() gets single messages by id)
+                    if ($result instanceof Tinebase_Record_RecordSet && $_filter?->getFilter('messageuid')) {
+                        $this->maxRecordsPerSearch = max($this->maxRecordsPerSearch, $result->count());
+                        if (self::ALLCOL === $_cols) {
+                            $this->maxFullRecordsPerSearch = max($this->maxFullRecordsPerSearch, $result->count());
+                        }
+                    }
+                    return $result;
+                }
+            };
+            $controller->getProperty('_backend')->setValue($this->_controller, $backend);
+            $controller->getProperty('_flagSyncCountPerStep')->setValue($this->_controller, 3);
+            // no time left: each run updates one chunk of messages, the next run goes on with the next chunk
+            $controller->getProperty('_availableUpdateTime')->setValue($this->_controller, 1);
+            $messageBackend = new Felamimail_Backend_Cache_Sql_Message();
+            $flaggedFilter = new Felamimail_Model_MessageFilter([
+                ['field' => 'folder_id', 'operator' => 'equals', 'value' => $folder->getId()],
+                ['field' => 'flags', 'operator' => 'in', 'value' => [Zend_Mail_Storage::FLAG_FLAGGED]],
+            ]);
+            foreach ([3, 6, 7] as $run => $expectedFlagged) {
+                $controller->getProperty('_timeStart')->setValue($this->_controller, microtime(true) - 100);
+                $folder = $this->_controller->updateFlags($folder, 60);
+                self::assertEquals($expectedFlagged, $messageBackend->searchCount($flaggedFilter),
+                    'flagged messages in cache after run ' . ($run + 1));
+                if ($expectedFlagged < $messageCount) {
+                    self::assertEquals($lastModSeq, $folder->imap_lastmodseq,
+                        'modseq must not advance before all its messages are in sync');
+                }
+            }
+            self::assertGreaterThan($lastModSeq, $folder->imap_lastmodseq);
+            self::assertLessThanOrEqual(3, $backend->maxRecordsPerSearch, 'messages should be loaded in chunks');
+            self::assertSame(0, $backend->maxFullRecordsPerSearch, 'only uid + flags of the messages are needed');
+        } finally {
+            foreach ($originalValues as $property => $value) {
+                $controller->getProperty($property)->setValue($this->_controller, $value);
+            }
+            $this->_imap->selectFolder('INBOX');
+            $this->_imap->removeFolder(Felamimail_Model_Folder::encodeFolderName($folderName));
+        }
     }
 
     /**
