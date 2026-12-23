@@ -114,6 +114,7 @@ E2E tests run against a live tine instance (e.g. the tine-dev Docker stack) and 
 | `TEST_BROWSER_LANGUAGE` | `de` (default) or `en`. In debug mode the UI language is switched to German if needed |
 | `TEST_WORKER` | Number of parallel Jest workers (required, `.env`: `1`) |
 | `TEST_DIR` | Test directory for Jest's `testMatch` (required, `.env`: `src`) |
+| `TEST_IGNORE` | Test files not to run, e.g. those of modules a customer branch doesn't have: regular expressions on the path (Jest's `testPathIgnorePatterns`), separated by spaces, e.g. `src/test/Sales/offerRecipient\.test\.js`. In the CI: a variable of `ci/ci-config.yml` |
 | `TEST_RESOLUTION` | Viewport size as JSON, e.g. `{"width": 1920, "height": 1020}` (ignored with `TEST_BROWSER_URL`) |
 | `TEST_ALL_SCREENSHOT` | `true`: `makeScreenshot()` captures both light and dark mode |
 | `TEST_SCREENSHOT_RESOLUTIONS` | JSON, size name => viewport, e.g. `{"desktop": {"width": 1280, "height": 720}, "mobile": {"width": 393, "height": 852}}`: `makeScreenshot()` takes each screenshot in all these sizes, into `screenshots/<size>/...` (the CI job `js-e2e-tests-source-save-screenshots`). Not with an open menu / list / tooltip or a `clip` / `clipTo`: they would not fit the other sizes - one screenshot in the current size, into the folder of the first size and copied into the folders of the other sizes (the manual has no fallback for a missing size) |
