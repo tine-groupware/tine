@@ -180,7 +180,14 @@ class Tinebase_Record_Iterator
             if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__
                 . ' Getting record ids using filter: ' . print_r($this->_filter->toArray(), TRUE) . ' and pagination: ' . print_r($pagination->toArray(), true));
             
-            $this->_recordIds = $this->_controller->search($this->_filter, $pagination, FALSE, TRUE, $this->_options['searchAction']);
+            if ($this->_controller instanceof Tinebase_Backend_Sql_Abstract) {
+                // the 3rd param of a backend is $_cols - false would get all columns of all records at once
+                $this->_recordIds = $this->_controller->search($this->_filter, $pagination,
+                    Tinebase_Backend_Sql_Abstract::IDCOL);
+            } else {
+                $this->_recordIds = $this->_controller->search($this->_filter, $pagination, FALSE, TRUE,
+                    $this->_options['searchAction']);
+            }
             if ($this->_recordIds instanceof Tinebase_Record_RecordSet) {
                 $this->_recordIds = $this->_recordIds->getArrayOfIds();
             }

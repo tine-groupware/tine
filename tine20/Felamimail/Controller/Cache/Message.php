@@ -1328,25 +1328,64 @@ class Felamimail_Controller_Cache_Message extends Felamimail_Controller_Message
                 $flagsToUpdate[$uid] = $flag;
             }
 
-            $filter = new Felamimail_Model_MessageFilter([
-                ['field' => 'account_id', 'operator' => 'equals', 'value' => $folder->account_id],
-                ['field' => 'folder_id',  'operator' => 'equals', 'value' => $folder->getId()],
-                ['field' => 'messageuid', 'operator' => 'in', 'value' => array_keys($flagsToUpdate)]
-            ]);
-            $messages = $this->_backend->search($filter);
+            // many messages can share one modseq (e.g. all messages of a folder flagged with one command) and all of
+            // them are in $flagsToUpdate: get only uid + flags of the cached messages, in chunks, and stop when the
+            // time is up - the next run gets the same changes and skips the messages that are in sync by then
+            $allHandled = true;
+            $updateCount = 0;
+            foreach (array_chunk(array_keys($flagsToUpdate), $this->_flagSyncCountPerStep) as $messageUids) {
+                if ($updateCount > 0 && ! $this->_timeLeft()) {
+                    $allHandled = false;
+                    break;
+                }
+                $messages = $this->_getMessagesWithOtherFlags(
+                    $flagsToUpdate,
+                    $this->_backend->getFlagsForFolder($folder->getId(), null, null, $messageUids)
+                );
+                $this->_setFlagsOnCache($flagsToUpdate, $folder, $messages, false);
+                $updateCount += count($messages);
+            }
 
-            $this->_setFlagsOnCache($flagsToUpdate, $folder, $messages, false);
-
-            if ($folder->imap_lastmodseq < $lastmodseq) {
+            if (! $allHandled) {
+                if (Tinebase_Core::isLogLevel(Zend_Log::INFO)) Tinebase_Core::getLogger()->info(__METHOD__ . '::'
+                    . __LINE__ . ' No time left - the flag sync of ' . count($flagsToUpdate)
+                    . ' messages of folder ' . $folder->globalname . ' continues in the next run');
+            } elseif ($folder->imap_lastmodseq < $lastmodseq) {
                 $folder->imap_lastmodseq = $lastmodseq;
             }
             Felamimail_Controller_Folder::getInstance()->update($folder);
 
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__ .
-                ' Handled ' . count($flagsToUpdate) . ' changed flags and updated last mod seq to ' . $folder->imap_lastmodseq);
+                ' Handled ' . count($flagsToUpdate) . ' changed flags (' . $updateCount
+                . ' messages updated), last mod seq: ' . $folder->imap_lastmodseq);
         }
     }
-    
+
+    /**
+     * the cached messages whose flags differ from the flags on the IMAP server
+     *
+     * @param array $flags flags on the IMAP server by message uid
+     * @param Tinebase_Record_RecordSet $messages cached messages (messageuid + flags)
+     * @return Tinebase_Record_RecordSet
+     */
+    protected function _getMessagesWithOtherFlags(array $flags, Tinebase_Record_RecordSet $messages)
+    {
+        $supportedFlags = array_keys(Felamimail_Controller_Message_Flags::getInstance()->getSupportedFlags(false));
+        // the flags _setFlagsOnCache() writes: supported flags + tags (flag = tag id)
+        $syncedFlags = function ($messageFlags) use ($supportedFlags) {
+            $result = array_unique(array_filter((array) $messageFlags, function ($flag) use ($supportedFlags) {
+                return in_array($flag, $supportedFlags) || strlen((string) $flag) === 40;
+            }));
+            sort($result);
+            return $result;
+        };
+
+        return $messages->filter(function ($message) use ($flags, $syncedFlags) {
+            return isset($flags[$message->messageuid])
+                && $syncedFlags($flags[$message->messageuid]['flags']) !== $syncedFlags($message->flags);
+        });
+    }
+
     /**
      * update all flags of folder
      * 
