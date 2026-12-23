@@ -1191,6 +1191,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                 // invoice of the contract written by hand is no previous invoice)
                 $positions = null;
                 $newInvoice = null;
+                $isLLMInvoice = false;
                 $positionsFromPreviousInvoicePdf = false;
                 if (null !== ($prevInvoice = Sales_Model_Document_Invoice::findPreviousInvoice($contract->getId()))) {
                     if (Sales_Model_Document_Invoice::isPositionsInPdf($prevInvoice)) {
@@ -1212,6 +1213,17 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                                     $latestEndDate,
                                     $checkTag
                                 );
+                                foreach ($positions as $position) {
+                                    if (
+                                        Sales_Model_DocumentPosition_Abstract::POS_TYPE_PRODUCT !==
+                                        $position->{Sales_Model_DocumentPosition_Invoice::FLD_TYPE}
+                                    ) {
+                                        continue;
+                                    }
+                                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_START} = $earliestStartDate;
+                                    $position->{Sales_Model_DocumentPosition_Invoice::FLD_SERVICE_PERIOD_END} = $latestEndDate;
+                                }
+                                $isLLMInvoice = true;
 
                             } catch (Exception $e) {
                                 Tinebase_Core::getLogger()->warn(__METHOD__ . '::' . __LINE__ . ' reading positions from previous invoice pdf failed: ' . $e->getMessage());
@@ -1277,6 +1289,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
                     Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE => $newInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ?: ($prevInvoice?->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE} ? preg_replace('/ \(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d\)$/', '', $prevInvoice->{Sales_Model_Document_Invoice::FLD_DOCUMENT_TITLE}) : ($this->_currentBillingContract->title . ' (' . $this->_currentMonthToBill->toString() . ')')),
                     'invoice_positions' => $invoicePositions,
                     'is_auto' => true,
+                    'tags' => $isLLMInvoice ? new Tinebase_Record_RecordSet(Tinebase_Model_Tag::class, [clone $checkTag]) : null,
                 ]);
                 
                 $invoice->relations = $relations;
