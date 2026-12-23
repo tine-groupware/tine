@@ -672,3 +672,6 @@ msgstr ""
 
 msgid "New poll like the selected one, for the period after it"
 msgstr ""
+
+msgid "Not all alternative filters restrict the site: the events are not grouped by site and the members of all sites are shown."
+msgstr ""

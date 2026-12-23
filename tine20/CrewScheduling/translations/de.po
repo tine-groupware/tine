@@ -686,3 +686,6 @@ msgstr "Umfrage für Folgezeitraum erstellen"
 
 msgid "New poll like the selected one, for the period after it"
 msgstr "Neue Umfrage wie die ausgewählte, für den Zeitraum danach"
+
+msgid "Not all alternative filters restrict the site: the events are not grouped by site and the members of all sites are shown."
+msgstr "Nicht alle alternativen Filter schränken den Standort ein: Die Termine werden nicht nach Standort gruppiert und es werden die Mitglieder aller Standorte angezeigt."
