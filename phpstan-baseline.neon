@@ -1946,11 +1946,6 @@ parameters:
 			path: tine20/Filemanager/Frontend/Cli.php
 
 		-
-			message: "#^Call to an undefined method Tinebase_Record_Interface\\:\\:getFilesystemPath\\(\\)\\.$#"
-			count: 1
-			path: tine20/Filemanager/Frontend/Http.php
-
-		-
 			message: "#^Variable \\$node might not be defined\\.$#"
 			count: 1
 			path: tine20/Filemanager/Frontend/Http.php

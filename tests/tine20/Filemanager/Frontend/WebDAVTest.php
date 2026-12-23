@@ -451,8 +451,28 @@ class Filemanager_Frontend_WebDAVTest extends TestCase
         $children = $node->getChildren();
         
         $this->expectException('Sabre\DAV\Exception\Forbidden');
-        
+
         $this->_getWebDAVTree()->delete('/webdav/Filemanager/shared');
+    }
+
+    /**
+     * the content of a quarantined file is refused (the check of all downloads of nodes)
+     */
+    public function testGetQuarantinedFile(): void
+    {
+        $file = (new Filemanager_Frontend_JsonTests())->testCreateFileNodeWithTempfile();
+        $webdavPath = '/webdav/Filemanager' . $file['path'];
+        $this->assertSame('test file content', stream_get_contents(
+            $this->_getWebDAVTree()->getNodeForPath($webdavPath)->get()));
+
+        $db = Tinebase_Core::getDb();
+        $db->update(SQL_TABLE_PREFIX . 'tree_filerevisions', ['is_quarantined' => 1],
+            $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $file['object_id']));
+        Tinebase_FileSystem::getInstance()->clearStatCache();
+        $this->_webdavTree = null;
+
+        $this->expectException(Sabre\DAV\Exception\Forbidden::class);
+        $this->_getWebDAVTree()->getNodeForPath($webdavPath)->get();
     }
 
     public function testMoveDirShared()

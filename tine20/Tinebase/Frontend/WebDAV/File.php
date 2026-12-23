@@ -40,11 +40,14 @@ class Tinebase_Frontend_WebDAV_File extends Tinebase_Frontend_WebDAV_Node implem
         } catch (Tinebase_Exception_NotFound $tenf) {
             throw new Sabre\DAV\Exception\NotFound($tenf->getMessage());
         }
-        if ($node->is_quarantined) {
-            throw new Sabre\DAV\Exception\Forbidden('File is quarantined: ' . $this->_path);
-        }
-        if ($node->isContentBlockedByAvScan()) {
-            throw new Tinebase_WebDav_Exception_AVScanPending($this->_path);
+        // the check of all downloads of nodes (hidden: the directory doesn't list it either)
+        switch ($node->getDownloadBlocker()) {
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_HIDDEN:
+                throw new Sabre\DAV\Exception\NotFound('File not found: ' . $this->_path);
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_AV_SCAN_PENDING:
+                throw new Tinebase_WebDav_Exception_AVScanPending($this->_path);
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_QUARANTINED:
+                throw new Sabre\DAV\Exception\Forbidden('File is quarantined: ' . $this->_path);
         }
 
         if (false === ($handle = Tinebase_FileSystem::getInstance()->fopen($this->_path, 'r'))) {

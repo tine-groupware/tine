@@ -936,6 +936,111 @@ class Tinebase_FileSystemTest extends TestCase
         return $testPath;
     }
 
+    /**
+     * the download of a node: streamed with its name (RFC 6266) and nosniff - the virus scan blocks it (hidden for
+     * others than the uploader, pending, quarantined)
+     */
+    public function testDownloadResponseAndBlocker()
+    {
+        $path = $this->testCreateFile('Groß phpunit.txt', 'download content');
+        $node = $this->_controller->stat($path);
+
+        $this->assertNull($node->getDownloadBlocker());
+        $response = $this->_controller->getDownloadResponse($node);
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame('download content', (string)$response->getBody());
+        $this->assertSame((string)strlen('download content'), $response->getHeaderLine('Content-Length'));
+        $this->assertSame(
+            Tinebase_Helper::getContentDisposition('Groß phpunit.txt'),
+            $response->getHeaderLine('Content-Disposition')
+        );
+        $this->assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
+
+        $node->is_quarantined = 1;
+        $this->assertSame(Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_QUARANTINED, $node->getDownloadBlocker());
+        $node->is_quarantined = 0;
+        $node->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION;
+        $this->assertNull($node->getDownloadBlocker(), 'the uploader gets the content');
+
+        Tinebase_Core::setUser($this->_personas['sclever']);
+        try {
+            $this->assertSame(
+                Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_AV_SCAN_PENDING,
+                $node->getDownloadBlocker()
+            );
+            $node->avscan_pending = Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE;
+            $this->assertSame(Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_HIDDEN, $node->getDownloadBlocker());
+        } finally {
+            Tinebase_Core::setUser($this->_originalTestUser);
+        }
+    }
+
+    /**
+     * every HTTP download of a node (Tinebase_Frontend_Http_Abstract::_downloadFileNode(): Filemanager by path or
+     * id, record attachments, download links) checks the virus scan - of the revision that is downloaded
+     */
+    public function testDownloadFileNodeChecksTheVirusScan()
+    {
+        $path = $this->testCreateFile('scanned.txt', 'revision 1');
+        $handle = $this->_controller->fopen($path, 'w');
+        fwrite($handle, 'revision 2');
+        $this->_controller->fclose($handle);
+
+        $uit = new class extends Tinebase_Frontend_Http {
+            protected function _handleFailure($code = Tinebase_Server_Abstract::HTTP_ERROR_CODE_INTERNAL_SERVER_ERROR)
+            {
+                // the original sends the header and dies
+                throw new LogicException('request failed', $code);
+            }
+
+            public function download(Tinebase_Model_Tree_Node $node, string $path, ?int $revision): string
+            {
+                ob_start();
+                try {
+                    $this->_downloadFileNode($node, Tinebase_Model_Tree_Node_Path::STREAMWRAPPERPREFIX . $path,
+                        $revision, true);
+                } finally {
+                    $content = ob_get_clean();
+                }
+                return $content;
+            }
+        };
+        $fs = Tinebase_FileSystem::getInstance();
+        $download = function (?int $revision = null) use ($uit, $fs, $path): string|int {
+            $fs->clearStatCache();
+            try {
+                return $uit->download($fs->stat($path), $path, $revision);
+            } catch (LogicException $e) {
+                return $e->getCode();
+            }
+        };
+        $setFlags = function (int $revision, array $flags) use ($fs, $path): void {
+            $db = Tinebase_Core::getDb();
+            $db->update(SQL_TABLE_PREFIX . 'tree_filerevisions', $flags,
+                $db->quoteInto($db->quoteIdentifier('id') . ' = ?', $fs->stat($path)->object_id) . ' AND '
+                . $db->quoteInto($db->quoteIdentifier('revision') . ' = ?', $revision));
+            $fs->clearStatCache();
+        };
+
+        $this->assertSame(2, (int)$fs->stat($path)->revision);
+        $this->assertSame('revision 2', $download());
+        $this->assertSame('revision 1', $download(1));
+
+        $setFlags(1, ['is_quarantined' => 1]);
+        $this->assertSame(403, $download(1), 'the quarantined revision');
+        $this->assertSame('revision 2', $download(), 'the current revision is clean');
+        $this->assertSame(404, $download(3), 'a revision that does not exist');
+
+        // a revision of another user waiting for the scan
+        $setFlags(2, [
+            'avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_REVISION,
+            'created_by' => $this->_personas['sclever']->getId(),
+        ]);
+        $this->assertSame(403, $download(), 'the scan of the revision is pending');
+        $setFlags(2, ['avscan_pending' => Tinebase_Model_Tree_FileObject::AVSCAN_PENDING_NEW_FILE]);
+        $this->assertSame(404, $download(), 'hidden until the first scan');
+    }
+
     public function testModLogAndIndexContent()
     {
         // check for tika installation

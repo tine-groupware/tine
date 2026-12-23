@@ -19,6 +19,25 @@ use \IPLib\Factory;
 class Tinebase_Helper
 {
     /**
+     * the header Content-Disposition of a download (RFC 6266): the name as ascii in filename (other characters as
+     * "_", without quotes and backslashes) and as UTF-8 in filename* - a raw UTF-8 name in filename="…" is read as
+     * ISO-8859-1 by some clients (e.g. fetch(): "Groß" became garbled). Line breaks are removed.
+     *
+     * The disposition is inline only for exactly "inline", anything else is attachment: it may come from the
+     * request, and browsers read e.g. "Inline" as inline, too.
+     *
+     * @param string $disposition inline, else attachment
+     */
+    public static function getContentDisposition(string $name, string $disposition = 'attachment'): string
+    {
+        $disposition = 'inline' === $disposition ? 'inline' : 'attachment';
+        $name = str_replace(["\r", "\n"], '', $name);
+        $ascii = str_replace(['"', '\\'], '', $name);
+        $ascii = preg_replace('/[^\x20-\x7e]/u', '_', $ascii) ?? preg_replace('/[^\x20-\x7e]/', '_', $ascii);
+        return $disposition . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
+    }
+
+    /**
      * returns one value of an array, identified by its key
      *
      * @param array $_array
