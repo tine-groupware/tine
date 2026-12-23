@@ -719,8 +719,11 @@ msgid "Shared (this working time schemas can be shared among contracts)"
 msgstr "Shared (this working time schemas can be shared among contracts)"
 
 msgid "Working time corrections"
+msgstr "Working time corrections"
+
+msgid "Working time correction"
 msgid_plural "Working time corrections"
-msgstr[0] "Working time corrections"
+msgstr[0] "Working time correction"
 msgstr[1] "Working time corrections"
 
 msgid "GENDER_Personal account"
