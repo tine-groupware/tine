@@ -288,4 +288,25 @@ class Tinebase_Exception extends Exception
         }
         return false;
     }
+
+    /**
+     * Returns true if the database rolled back the transaction and a restart of the transaction can succeed.
+     * - 1213 "Deadlock found when trying to get lock"
+     * - 1020 "Record has changed since last read" (MariaDB innodb_snapshot_isolation)
+     *
+     * The error code of the driver: the message depends on lc_messages of the server, and a failed COMMIT (e.g. a
+     * certification failure of Galera) throws the PDOException itself, not a Zend_Db_Statement_Exception.
+     *
+     * @param Throwable $e
+     * @return bool
+     */
+    public static function isDbTransactionRetryable(Throwable $e): bool
+    {
+        for ($t = $e; null !== $t; $t = $t->getPrevious()) {
+            if ($t instanceof PDOException) {
+                return in_array((int) ($t->errorInfo[1] ?? 0), [1213, 1020], true);
+            }
+        }
+        return false;
+    }
 }

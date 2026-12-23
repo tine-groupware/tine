@@ -86,8 +86,10 @@ class EventManager_Controller_Event extends Tinebase_Controller_Record_Abstract
             }
             static::$updateStatisticsCache[$cacheKey] = true;
 
-            Tinebase_TransactionManager::getInstance()->registerAfterCommitCallback(fn()
-            => $this->clearUpdateStatisticsCache());
+            $tm = Tinebase_TransactionManager::getInstance();
+            $tm->registerAfterCommitCallback(fn() => $this->clearUpdateStatisticsCache());
+            // rolled back (e.g. a database conflict, the request runs again): the next try updates the statistics
+            $tm->registerOnRollbackCallback(fn() => $this->clearUpdateStatisticsCache());
 
             $event = $this->get($event_id);
             $registrations = $event->{EventManager_Model_Event::FLD_REGISTRATIONS};
