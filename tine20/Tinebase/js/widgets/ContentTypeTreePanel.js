@@ -218,6 +218,10 @@ Ext.extend(Tine.widgets.ContentTypeTreePanel, Ext.tree.TreePanel, {
      * @param {Ext.EventObjectImpl} event
      */
     saveClickedNodeState: function(node, event) {
+        // NOTE: a group node is no module, it only groups modules - the next start would activate it as module
+        if (! node.leaf) {
+            return;
+        }
         this.lastClickedNode = node;
         this.saveState();
     },
@@ -255,8 +259,12 @@ Ext.extend(Tine.widgets.ContentTypeTreePanel, Ext.tree.TreePanel, {
 
         (function() {
             var node = this.getNodeById(state.selected);
-            if (node) {
-                node.select();
+            // NOTE: only a module - a state of before may name a group node (saved by a click on it)
+            if (node && node.leaf) {
+                // the state is saved again on expand / collapse of a group (stateEvents) - it keeps the module
+                this.lastClickedNode = node;
+                // a module of a group is rendered when its group is expanded
+                node.parentNode.expand(false, false, () => node.select());
                 this.stateApplied = true;
                 var contentType = node.id.split('-')[1];
                 this.app.getMainScreen().setActiveContentType(contentType ? contentType : '');
