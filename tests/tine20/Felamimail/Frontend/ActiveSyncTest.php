@@ -294,6 +294,28 @@ class Felamimail_Frontend_ActiveSyncTest extends TestCase
         self::encodeXml($testDoc);
     }
 
+    /**
+     * byte sequences that are no valid UTF-8 but pass iconv (a code point above U+10FFFF, the lead byte F5) made the
+     * WBXML encoder fail ("XML error: Invalid character") - fixed in syncroton 1.6.1
+     */
+    public function testInvalidUtf8Chars()
+    {
+        $device = $this->_getDevice(Syncroton_Model_Device::TYPE_ANDROID_40);
+        $controller = $this->_getController($device);
+        $message = $this->_createTestMessage();
+
+        $syncrotonEmail = $controller->toSyncrotonModel($message, [
+            'mimeSupport' => Syncroton_Command_Sync::MIMESUPPORT_DONT_SEND_MIME,
+            'bodyPreferences' => [2 => ['type' => 2]],
+        ]);
+        $syncrotonEmail->subject = "Hal\xF4\x90\x80\x80lo \xF5\x80world";
+        $testDoc = $this->_getDocFromSyncrotonMail($syncrotonEmail, $device);
+
+        $xml = self::encodeXml($testDoc);
+
+        $this->assertMatchesRegularExpression('/<Subject[^>]*>Hal[^<]*lo [^<]*world<\/Subject>/u', $xml);
+    }
+
     protected function _getDocFromSyncrotonMail(Syncroton_Model_Email $email,
                                                 Syncroton_Model_Device $device): DOMDocument
     {
