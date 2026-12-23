@@ -519,8 +519,10 @@ class EventManager_ControllerTest extends TestCase
             $_GET = ['eventId' => $event->getId()];
             $response = EventManager_Controller_Registration::getInstance()->publicApiGetFile($nodeId);
             self::assertSame(200, $response->getStatusCode());
-            // uploaded files must never be rendered inline (content type is client supplied)
-            self::assertSame('attachment', $response->getHeaderLine('Content-Disposition'));
+            // uploaded files must never be rendered inline (content type is client supplied) - with the name of the
+            // file (RFC 6266)
+            self::assertStringStartsWith('attachment; filename="', $response->getHeaderLine('Content-Disposition'));
+            self::assertStringContainsString("filename*=UTF-8''", $response->getHeaderLine('Content-Disposition'));
             self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
 
             $_GET = [];

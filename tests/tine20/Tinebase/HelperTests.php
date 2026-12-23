@@ -18,6 +18,29 @@ require_once dirname(dirname(__FILE__)) . DIRECTORY_SEPARATOR . 'TestHelper.php'
  */
 class Tinebase_HelperTests extends \PHPUnit\Framework\TestCase
 {
+    /**
+     * the name of a download as ascii and as UTF-8 (RFC 6266), without quotes and line breaks - inline only for
+     * exactly "inline"
+     */
+    public function testGetContentDisposition()
+    {
+        $this->assertSame(
+            'attachment; filename="Gro_ x.pdf"; filename*=UTF-8\'\'Gro%C3%9F%20%22x%22.pdf',
+            Tinebase_Helper::getContentDisposition("Groß \"x\"\r\n.pdf")
+        );
+        $this->assertSame(
+            'inline; filename="a.txt"; filename*=UTF-8\'\'a.txt',
+            Tinebase_Helper::getContentDisposition('a.txt', 'inline')
+        );
+        foreach (['Inline', "inline\r\n", '', 'inline; x=y'] as $disposition) {
+            $this->assertSame(
+                'attachment; filename="a.txt"; filename*=UTF-8\'\'a.txt',
+                Tinebase_Helper::getContentDisposition('a.txt', $disposition),
+                'disposition ' . json_encode($disposition)
+            );
+        }
+    }
+
     public function testArray_value()
     {
         $array = array(

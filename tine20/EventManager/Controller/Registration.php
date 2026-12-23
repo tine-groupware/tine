@@ -1154,27 +1154,9 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
             $file = $file_system->get($node_id);
             $this->_assertNotBlockedByAvScan($file);
 
-            $file_name = $file_system->getPathOfNode($file, true);
-            $handle = $file_system->fopen($file_name, 'r', $file->revision);
-
-            if (false === $handle) {
-                if (Tinebase_Core::isLogLevel(Zend_Log::ERR)) {
-                    Tinebase_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
-                        . ' Could not open file by real path for file path ' . $file_name);
-                }
-                throw new Tinebase_Exception_NotFound('Could not open file ' . $file_name);
-            }
-
-            $content = fread($handle, $file->revision_size);
-            fclose($handle);
-
-            // NOTE: content type and name are supplied by the (anonymous) uploader - never let the browser render it inline
-            $response = new \Laminas\Diactoros\Response(headers: [
-                'Content-Type' => $file->contenttype ?: 'application/octet-stream',
-                'Content-Disposition' => 'attachment',
-                'X-Content-Type-Options' => 'nosniff',
-            ]);
-            $response->getBody()->write($content);
+            // streamed, with the name of the file - content type and name are supplied by the (anonymous) uploader:
+            // never rendered by the browser (attachment, nosniff)
+            $response = $file_system->getDownloadResponse($file);
         } catch (Tinebase_Exception_NotFound $tenf) {
             $response = new \Laminas\Diactoros\Response('php://memory', 404, ['Content-Type' => 'application/json']);
             $response->getBody()->write(json_encode($tenf->getMessage()));
@@ -3184,14 +3166,13 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
      */
     private function _assertNotBlockedByAvScan(Tinebase_Model_Tree_Node $node): void
     {
-        if ($node->isHiddenByAvScan()) {
-            throw new Tinebase_Exception_NotFound('File not found');
-        }
-        if ($node->isContentBlockedByAvScan()) {
-            throw new EventManager_Exception_AvScan(EventManager_Exception_AvScan::PENDING);
-        }
-        if ($node->is_quarantined) {
-            throw new EventManager_Exception_AvScan(EventManager_Exception_AvScan::QUARANTINED);
+        switch ($node->getDownloadBlocker()) {
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_HIDDEN:
+                throw new Tinebase_Exception_NotFound('File not found');
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_AV_SCAN_PENDING:
+                throw new EventManager_Exception_AvScan(EventManager_Exception_AvScan::PENDING);
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_QUARANTINED:
+                throw new EventManager_Exception_AvScan(EventManager_Exception_AvScan::QUARANTINED);
         }
     }
 }

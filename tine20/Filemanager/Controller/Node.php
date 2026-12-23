@@ -722,14 +722,13 @@ class Filemanager_Controller_Node extends Tinebase_Controller_Record_Abstract
         }
         
         $node = $this->_backend->stat($_path->statpath, $_revision);
-        if ($node->isHiddenByAvScan()) {
-            throw new Tinebase_Exception_NotFound('File does not exist,');
-        }
-        if ($node->isContentBlockedByAvScan()) {
-            throw new Filemanager_Exception_AVScanPending();
-        }
-        if ($node->is_quarantined) {
-            throw new Filemanager_Exception_Quarantined();
+        switch ($node->getDownloadBlocker()) {
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_HIDDEN:
+                throw new Tinebase_Exception_NotFound('File does not exist,');
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_AV_SCAN_PENDING:
+                throw new Filemanager_Exception_AVScanPending();
+            case Tinebase_Model_Tree_Node::DOWNLOAD_BLOCKER_QUARANTINED:
+                throw new Filemanager_Exception_Quarantined();
         }
 
         return $node;

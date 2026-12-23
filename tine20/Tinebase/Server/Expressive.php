@@ -12,7 +12,7 @@
 use \Psr\Http\Message\RequestInterface;
 use \Laminas\Diactoros\Response;
 use \Laminas\HttpHandlerRunner\Emitter\EmitterInterface;
-use \Laminas\HttpHandlerRunner\Emitter\SapiEmitter;
+use Laminas\HttpHandlerRunner\Emitter\SapiStreamEmitter;
 use \Laminas\Stratigility\MiddlewarePipe;
 
 /**
@@ -133,7 +133,9 @@ class Tinebase_Server_Expressive extends Tinebase_Server_Abstract implements Tin
             }
 
             if (null === $this->_emitter) {
-                $emitter = new SapiEmitter();
+                // the body in chunks: a streamed body (e.g. a file of the file system) is not read into memory as a
+                // whole
+                $emitter = new SapiStreamEmitter();
                 $emitter->emit($response);
             } else {
                 // unittesting mostly

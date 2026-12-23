@@ -239,7 +239,7 @@
                       <MarkdownRenderer :content="option.name_option" />
 
                       <div v-if="option.option_config?.node_id">
-                        <b-button class="action-button" @click="downloadFile(option.option_config.node_id, option.option_config.file_name, option.option_config.file_type)">
+                        <b-button class="action-button" @click="downloadFile(option.option_config.node_id, option.option_config.file_name)">
                           {{formatMessage('Download file')}}
                         </b-button>
                       </div>
@@ -364,6 +364,7 @@ const eventNotFound = ref(false);
 import _ from 'lodash';
 import { useRoute, useRouter } from 'vue-router';
 import MarkdownRenderer from './../../../../Tinebase/js/MarkdownRenderer.vue';
+import { downloadUrl, readJson, saveBlob } from './../../../../Tinebase/js/util/download';
 import { BFormInput, BFormSelect } from 'bootstrap-vue-next'; //quick fix todo: find out why createBootstrap does not find these components
 
 const router = useRouter();
@@ -1547,30 +1548,13 @@ const deleteFile = (optionId) => {
   }
 };
 
-const download = (data, name, type) => {
-  const url = window.URL.createObjectURL(new Blob([data], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', name);
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(() => {
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-  }, 200);
-};
-
 /**
  * the reason of a file refused by the virus scan (answer of EventManager_Controller_Registration::publicApiGetFile()):
  * 'quarantined', 'avscan_pending' - null for other refusals
  */
 const getRefusalReason = async (response) => {
-  try {
-    const reason = (await response.json())?.reason;
-    return typeof reason === 'string' ? reason : null;
-  } catch (e) {
-    return null;
-  }
+  const reason = (await readJson(response))?.reason;
+  return typeof reason === 'string' ? reason : null;
 };
 
 /**
@@ -1587,26 +1571,37 @@ const getUploadNotice = (reason, name) => {
   }
 };
 
-const downloadFile = async (nodeId, name, type) => {
+// without leaving the page: the message of a refused file in a modal, the registration form stays as it is
+const downloadFile = async (nodeId, name) => {
   const params = new URLSearchParams({ eventId: route.params.id });
-  const res = await fetch(`/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`);
-  if (!res.ok) {
-    const reason = await getRefusalReason(res);
-    const message = reason === 'quarantined'
-      ? formatMessage('The virus scan has blocked this file.')
-      : reason === 'avscan_pending'
-        ? formatMessage('The file is being scanned for viruses, please try again later.')
-        : formatMessage('Could not download the file.');
-    showModal({ title: formatMessage('Error'), message, type: 'error' });
-    return;
+  try {
+    await downloadUrl(
+      `/EventManager/getFile/${encodeURIComponent(nodeId)}?${params}`,
+      formatMessage('Could not download the file.'),
+      {
+        fallbackName: name,
+        // the reasons of the virus scan (EventManager_Exception_AvScan), the other refusals with the fallback message
+        getMessage: (data) => {
+          switch (data?.reason) {
+            case 'quarantined':
+              return formatMessage('The virus scan has blocked this file.');
+            case 'avscan_pending':
+              return formatMessage('The file is being scanned for viruses, please try again later.');
+            default:
+              return null;
+          }
+        },
+      }
+    );
+  } catch (e) {
+    showModal({ title: formatMessage('Error'), message: e.message, type: 'error' });
   }
-  download(await res.blob(), name, type);
 };
 
 const downloadUploadedFile = (optionId) => {
   const file = uploadedFiles.value[optionId]?.[0];
   if (file) {
-    download(file, file.name, file.type);
+    saveBlob(file, file.name);
   }
 };
 
