@@ -309,13 +309,15 @@ class Forms_Frontend_Json extends Tinebase_Frontend_Json_Abstract
     /**
      * the list of the forms of the app shows only forms of the app: the forms of owners (e.g. of events) are shown
      * and edited with their owner
+     *
+     * The filter goes next to the filter of the client, not around it: the root group is always AND
+     * (Tinebase_Model_Filter_FilterGroup::setFromArray()), and the client finds its filter on the root level of the
+     * filter of the result (the OR group of the filter panel, the folder selected in the tree).
      */
     protected function _onlyAppForms($filter): array
     {
         $filter = is_array($filter) ? $filter : [];
-        return [
-            ['condition' => 'AND', 'filters' => $filter],
-            ['field' => Forms_Model_Form::FLD_OWNER_MODEL, 'operator' => 'isnull', 'value' => true],
-        ];
+        $filter[] = ['field' => Forms_Model_Form::FLD_OWNER_MODEL, 'operator' => 'isnull', 'value' => true];
+        return $filter;
     }
 }
