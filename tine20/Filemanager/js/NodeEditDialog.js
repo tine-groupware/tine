@@ -82,8 +82,11 @@ Tine.Filemanager.NodeEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
         Tine.Filemanager.NodeEditDialog.superclass.afterRender.apply(this, arguments);
     
         if (this.activeTabName) {
+            // the tabs of the Filemanager (e.g. 'Grants': "Berechtigungen") have titles translated by the app, the
+            // generic tabs by Tinebase
+            const titles = [this.app.i18n._(this.activeTabName), i18n._(this.activeTabName)];
             const activeTab = _.find(this.tabPanelItems, (item) => {
-                return item?.title === i18n._(this.activeTabName);
+                return titles.includes(item?.title);
             });
             if (activeTab?.id) {
                 this.grantsPanel.ownerCt.setActiveTab(activeTab.id);
