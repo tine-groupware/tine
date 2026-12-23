@@ -46,6 +46,20 @@ export const getErrorMessage = async (response) => {
 }
 
 /**
+ * the node of a file of a form among the attachments of its record (json) - the files of the forms of the app are record
+ * attachments: of the response (uploaded files), of the form (files to acknowledge), see
+ * Forms_Controller_Form::getFormsFileFolder(). There the node has the path of the record
+ * ("/records/<model>/<id>/<name>"), which the preview of the Filemanager opens with the grants of the record. The files
+ * of other owners (e.g. EventManager) are in the Filemanager: null
+ *
+ * @param {Object[]|null} attachments of the record
+ * @param {String|null} nodeId
+ * @return {Object|null}
+ */
+export const findAttachment = (attachments, nodeId) => (nodeId &&
+  (attachments || []).find((attachment) => attachment?.id === nodeId)) || null
+
+/**
  * downloads the file of the url without leaving the page: fetched, then saved by the browser. Navigating to the url
  * would replace the page with the json of a refused file (e.g. quarantined by the virus scan, scan pending) - the page
  * to fill in a form would lose the answers not sent yet.

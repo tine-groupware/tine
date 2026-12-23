@@ -11,7 +11,8 @@ import FormatMessage from 'format-message'
 import { createBootstrap } from 'bootstrap-vue-next'
 import FormFill from './vue/FormFill.vue'
 import {
-  getApp, translate, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes
+  getApp, translate, getItemTypes, getDefaultLanguage, uploadTempFile, getOriginalValue, getAllowedFileTypes,
+  openFilePreview
 } from './common'
 import { createAnswerState, toAnswers } from './vue/formFill'
 import { downloadUrl } from './download'
@@ -229,24 +230,16 @@ Tine.Forms.ResponsePanel = Ext.extend(Ext.Panel, {
   },
 
   /**
-   * opens a file (stored file of an answer, file to acknowledge) in the preview of the Filemanager (with download).
-   * Without access to the file in the Filemanager: the download url of the owner (getFileUrl), e.g. with the grants of
-   * the form
+   * opens a file (stored file of an answer, file to acknowledge) in the preview of the Filemanager (with download),
+   * see openFilePreview(). Without access to the file in the Filemanager: the download url of the owner (getFileUrl),
+   * e.g. with the grants of the form
    *
    * @param {String} nodeId
    * @param {Object|null} fileAnswer the stored answer of the file
    */
   async openNode (nodeId, fileAnswer) {
     try {
-      if (!nodeId || !Tine.Tinebase.appMgr.isEnabled('Filemanager')) {
-        throw new Error('no Filemanager')
-      }
-      const nodeData = await Tine.Filemanager.getNode(nodeId)
-      Tine.Filemanager.QuickLookPanel.openWindow({
-        record: Tine.Tinebase.data.Record.setFromJson(nodeData, Tine.Filemanager.Model.Node),
-        initialApp: Tine.Tinebase.appMgr.get('Filemanager'),
-        requiredGrant: false
-      })
+      await openFilePreview(nodeId, [...(this.response?.attachments || []), ...(this.form?.attachments || [])])
     } catch (e) {
       const url = fileAnswer ? this.getFileUrl?.(this.response, fileAnswer) : null
       if (url) {
