@@ -8,6 +8,7 @@
  */
 
 import { getText as getLocalizedText } from './localized'
+import { findAttachment } from './download'
 
 export const getApp = () => Tine.Tinebase.appMgr.get('Forms')
 
@@ -95,6 +96,29 @@ export const uploadTempFile = (file) => new Promise((resolve, reject) => {
   })
   upload.upload()
 })
+
+/**
+ * opens a stored file of a form (the file of an answer, a file to acknowledge) in the preview of the Filemanager (with
+ * download). The files of the forms of the app are attachments of the response / the form: the preview gets their node
+ * from the attachments (path of the record, opened with the grants of the record) - Filemanager.getNode() returns their
+ * path in the file system, which the preview can't open. Other owners keep their files in the Filemanager (e.g.
+ * EventManager).
+ *
+ * @param {String} nodeId
+ * @param {Object[]} attachments of the response / the form (json)
+ * @return {Promise<void>} rejected if the file can't be opened (no Filemanager, no access to the file)
+ */
+export const openFilePreview = async (nodeId, attachments) => {
+  if (!nodeId || !Tine.Tinebase.appMgr.isEnabled('Filemanager')) {
+    throw new Error('no Filemanager')
+  }
+  const nodeData = findAttachment(attachments, nodeId) || await Tine.Filemanager.getNode(nodeId)
+  Tine.Filemanager.QuickLookPanel.openWindow({
+    record: Tine.Tinebase.data.Record.setFromJson(nodeData, Tine.Filemanager.Model.Node),
+    initialApp: Tine.Tinebase.appMgr.get('Filemanager'),
+    requiredGrant: false
+  })
+}
 
 /**
  * the file extensions that may be uploaded to a form (config allowedFileTypes of Forms, e.g. ['.pdf', '.png'])
