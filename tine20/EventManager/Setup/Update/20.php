@@ -142,7 +142,8 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
      * the roles with the run right of EventManager get the run right of Forms: the client of EventManager needs Forms
      * (the questions and answers of the events, the list of languages of their texts) - without it, it fails. The
      * install of Forms gives its rights only to the default roles. Not the mainscreen right: Forms itself isn't added
-     * to the apps of their users
+     * to the apps of their users. Deleted roles keep their rights (e.g. the superuser role of every former update) -
+     * they are skipped, Tinebase_Acl_Roles::addRoleRight() doesn't find them
      */
     protected function _giveTheRunRightOfFormsToTheRolesOfEventManager(): void
     {
@@ -152,9 +153,15 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
         $db = $this->getDb();
         $roleIds = $db->fetchCol($db->select()
             ->distinct()
-            ->from(SQL_TABLE_PREFIX . 'role_rights', ['role_id'])
-            ->where($db->quoteIdentifier('application_id') . ' = ?', $eventManagerId)
-            ->where($db->quoteIdentifier('right') . ' = ?', Tinebase_Acl_Rights::RUN));
+            ->from(['role_rights' => SQL_TABLE_PREFIX . 'role_rights'], ['role_id'])
+            ->join(
+                ['roles' => SQL_TABLE_PREFIX . 'roles'],
+                $db->quoteIdentifier('role_rights.role_id') . ' = ' . $db->quoteIdentifier('roles.id') . ' AND '
+                    . $db->quoteIdentifier('roles.is_deleted') . ' = 0',
+                []
+            )
+            ->where($db->quoteIdentifier('role_rights.application_id') . ' = ?', $eventManagerId)
+            ->where($db->quoteIdentifier('role_rights.right') . ' = ?', Tinebase_Acl_Rights::RUN));
 
         $roles = Tinebase_Acl_Roles::getInstance();
         foreach ($roleIds as $roleId) {

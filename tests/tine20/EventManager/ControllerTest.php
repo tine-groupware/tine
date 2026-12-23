@@ -2261,7 +2261,8 @@ class EventManager_ControllerTest extends TestCase
     /**
      * update 20.2: the roles with the run right of EventManager get the run right of Forms - the client of
      * EventManager needs Forms (the questions and answers, the list of languages of the texts of the events), the
-     * install of Forms gives it only to the default roles
+     * install of Forms gives it only to the default roles. Deleted roles keep their rights (e.g. the superuser role
+     * of every former update): they are skipped
      */
     public function testUpdateGivesTheRolesOfEventManagerTheRunRightOfForms(): void
     {
@@ -2276,6 +2277,11 @@ class EventManager_ControllerTest extends TestCase
         $otherRole = $roles->createRole(new Tinebase_Model_Role([
             'name' => 'phpunit others ' . Tinebase_Record_Abstract::generateUID(8),
         ]));
+        $deletedRole = $roles->createRole(new Tinebase_Model_Role([
+            'name' => 'phpunit deleted ' . Tinebase_Record_Abstract::generateUID(8),
+        ]));
+        $roles->addSingleRight($deletedRole->getId(), $eventManagerId, Tinebase_Acl_Rights::RUN);
+        $roles->delete($deletedRole->getId());
 
         $update = new EventManager_Setup_Update_20(Setup_Backend_Factory::factory());
         $giveRight = new ReflectionMethod($update, '_giveTheRunRightOfFormsToTheRolesOfEventManager');
@@ -2289,6 +2295,7 @@ class EventManager_ControllerTest extends TestCase
         ));
         self::assertCount(1, $formsRunRights($eventManagerRole->getId()), 'the role of EventManager may run Forms');
         self::assertCount(0, $formsRunRights($otherRole->getId()), 'a role without EventManager is unchanged');
+        self::assertCount(0, $formsRunRights($deletedRole->getId()), 'a deleted role is unchanged');
     }
 
     /**
