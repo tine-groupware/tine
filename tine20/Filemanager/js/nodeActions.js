@@ -208,7 +208,7 @@ Tine.Filemanager.nodeActions.CreateFolder = {
                         });
                         
                         if (e.message === "file exists") {
-                            Ext.Msg.alert(String.format(app.i18n._('No {0} added'), nodeName), app.i18n._('A folder named {0} already exists!'));
+                            Ext.Msg.alert(String.format(app.i18n._('No {0} added'), nodeName), String.format(app.i18n._('A folder named {0} already exists!'), Ext.util.Format.htmlEncode(text)));
                         }
                         return false;
                     }).finally(() => {

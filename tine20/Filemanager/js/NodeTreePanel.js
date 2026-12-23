@@ -405,7 +405,7 @@ Tine.Filemanager.NodeTreePanel = Ext.extend(Tine.widgets.container.TreePanel, {
                         })
                         .catch((e) => {
                             if (e.message === "file exists") {
-                                Ext.Msg.alert(String.format(this.app.i18n._('No {0} added'), nodeName), this.app.i18n._('A folder named {0} already exists!'));
+                                Ext.Msg.alert(String.format(this.app.i18n._('No {0} added'), nodeName), String.format(this.app.i18n._('A folder named {0} already exists!'), Ext.util.Format.htmlEncode(text)));
                             }
                         });
                 }
