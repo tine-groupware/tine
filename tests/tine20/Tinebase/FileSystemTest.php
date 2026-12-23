@@ -1834,6 +1834,24 @@ class Tinebase_FileSystemTest extends TestCase
         static::assertTrue($indexingActive->getValue($fileSystem), 'indexing still suspended');
     }
 
+    public function testSuspendIndexingRelease(): void
+    {
+        $indexingSuspended = new ReflectionProperty(Tinebase_FileSystem::class, '_indexingSuspended');
+
+        $suspendRaii = Tinebase_FileSystem::suspendIndexing();
+        static::assertTrue($indexingSuspended->getValue());
+        // release() ends the suspension at once: the RAII itself may be destroyed much later (e.g. Xdebug in mode
+        // develop keeps the variables of the frames of the last exceptions)
+        $suspendRaii->release();
+        static::assertFalse($indexingSuspended->getValue(), 'release() does not end the suspension');
+
+        $otherSuspendRaii = Tinebase_FileSystem::suspendIndexing();
+        unset($suspendRaii);
+        static::assertTrue($indexingSuspended->getValue(), 'destruction after release() ends another suspension');
+        $otherSuspendRaii->release();
+        static::assertFalse($indexingSuspended->getValue());
+    }
+
     public function testQuotaNotifications()
     {
         $imapConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::IMAP, new Tinebase_Config_Struct())->toArray();

@@ -1895,33 +1895,42 @@ class Setup_Controller
 
         $count = 0;
         $maintenanceModeRaii = null;
-        foreach ($applications as $name => $xml) {
-            if (! $xml) {
-                Setup_Core::getLogger()->err(__METHOD__ . '::' . __LINE__ . ' Could not install application ' . $name);
-            } else {
-                if (! Tinebase_License::getInstance()->isPermitted($name)) {
-                    if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
-                        . " Skipping installation of application " . $name . " because it is not allowed by license");
+        try {
+            foreach ($applications as $name => $xml) {
+                if (! $xml) {
+                    Setup_Core::getLogger()->err(__METHOD__ . '::' . __LINE__
+                        . ' Could not install application ' . $name);
                 } else {
-                    $this->_installApplication($xml, $_options);
-                    $count++;
-                    if ($initialInstall && Tinebase_Config::APP_NAME === $name) {
-                        $maintenanceModeRaii = $this->_setInstallMaintenanceMode();
+                    if (! Tinebase_License::getInstance()->isPermitted($name)) {
+                        if (Tinebase_Core::isLogLevel(Zend_Log::NOTICE)) {
+                            Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__ . " Skipping installation"
+                                . " of application " . $name . " because it is not allowed by license");
+                        }
+                    } else {
+                        $this->_installApplication($xml, $_options);
+                        $count++;
+                        if ($initialInstall && Tinebase_Config::APP_NAME === $name) {
+                            $maintenanceModeRaii = $this->_setInstallMaintenanceMode();
+                        }
                     }
                 }
             }
+
+            $this->clearCache();
+
+            Tinebase_Event::reFireForNewApplications();
+
+            // create eventually missing foreign key constraints (cross application constraints...)
+            Setup_SchemaTool::updateAllSchema();
+        } finally {
+            // the install is done, the cron and the action queue worker may run again. release() instead of unset():
+            // the install catches exceptions, and Xdebug (mode develop, e.g. in the dev image) keeps the variables of
+            // the frames of the last exceptions - this frame too. The RAIIs would be destroyed only at the end of the
+            // process: the other processes would stay in maintenance mode until then, and the switch-off would run
+            // after the log streams are closed.
+            $maintenanceModeRaii?->release();
+            $indexingRaii->release();
         }
-
-        $this->clearCache();
-
-        Tinebase_Event::reFireForNewApplications();
-
-        // create eventually missing foreign key constraints (cross application constraints...)
-        Setup_SchemaTool::updateAllSchema();
-
-        // the install is done, the cron and the action queue worker may run again
-        unset($maintenanceModeRaii);
-        unset($indexingRaii);
 
         return $count;
     }
@@ -1932,7 +1941,8 @@ class Setup_Controller
      * would run the scheduler tasks the install has added so far - their first run is due at once - while the other
      * apps are installed, e.g. with a deadlock with the inserts of the install.
      *
-     * @return Tinebase_RAII switches the maintenance mode off again when it is destroyed
+     * @return Tinebase_RAII switches the maintenance mode off again on release() or when it is destroyed, whatever
+     *   comes first
      */
     protected function _setInstallMaintenanceMode(): Tinebase_RAII
     {
@@ -1940,10 +1950,16 @@ class Setup_Controller
             . ' Maintenance mode "all" until the install is done: no scheduler tasks and no action queue jobs');
         $this->_setMaintenanceModeForOtherProcesses(Tinebase_Config::MAINTENANCE_MODE_ALL);
 
-        return new Tinebase_RAII(function () {
+        $isOn = true;
+        $switchOff = function () use (&$isOn): void {
+            if (! $isOn) {
+                return;
+            }
+            $isOn = false;
             Setup_Core::getLogger()->info(__METHOD__ . '::' . __LINE__ . ' Install done, maintenance mode off');
             $this->_setMaintenanceModeForOtherProcesses('');
-        });
+        };
+        return (new Tinebase_RAII($switchOff))->setReleaseFunc($switchOff);
     }
 
     /**
