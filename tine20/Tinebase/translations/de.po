@@ -5342,3 +5342,9 @@ msgstr "Erster Tag"
 
 msgid "Last Day"
 msgstr "Letzter Tag"
+
+msgid "Sync contact photo from sync backend"
+msgstr "Kontaktfoto vom Sync-Backend synchronisieren"
+
+msgid "Sync user contact photo from sync backend"
+msgstr "Das Benutzer*innenkontaktfoto vom Sync-Backend synchronisieren"
