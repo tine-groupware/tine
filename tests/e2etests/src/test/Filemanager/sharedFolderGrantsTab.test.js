@@ -1,7 +1,5 @@
-const expect = require('expect-puppeteer');
-const lib = require('../../lib/browser');
-
-require('dotenv').config();
+import { expect as expectPuppeteer } from 'expect-puppeteer';
+import lib from '../../lib/browser.js';
 
 const APP = '.t-app-filemanager';
 
@@ -13,13 +11,13 @@ describe('a new shared folder', () => {
     test('opens its dialog on the tab of the grants', async () => {
         const folder = 'Grants tab ' + Math.round(Math.random() * 10000000);
 
-        await expect(page).toClick(`${APP} .tine-mainscreen-centerpanel-west-treecards span`,
+        await expectPuppeteer(page).toClick(`${APP} .tine-mainscreen-centerpanel-west-treecards span`,
             {text: 'Gemeinsame Ordner', timeout: 20000});
         // the button is enabled once the shared folders are selected
         await page.waitForFunction((app) => [...document.querySelectorAll(`${app} table.x-btn`)].some(
             (btn) => btn.textContent.trim() === 'Ordner anlegen' && btn.offsetParent !== null
                 && !btn.classList.contains('x-item-disabled')), {timeout: 20000}, APP);
-        await expect(page).toClick(`${APP} button`, {text: 'Ordner anlegen'});
+        await expectPuppeteer(page).toClick(`${APP} button`, {text: 'Ordner anlegen'});
 
         const editor = '.x-layer.x-editor.x-small-editor.x-grid-editor input';
         await page.waitForSelector(editor, {visible: true});
@@ -37,10 +35,10 @@ describe('a new shared folder', () => {
             return active && active.textContent.trim() === 'Berechtigungen';
         }, {timeout: 20000});
 
-        await expect(dialog).toClick('button', {text: 'Abbrechen'});
+        await expectPuppeteer(dialog).toClick('button', {text: 'Abbrechen'});
     });
 });
 
 afterAll(async () => {
-    browser.close();
+    await lib.closeBrowser();
 });
