@@ -629,9 +629,16 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         $participant = $this->_getNotificationContact(
             $_record->{EventManager_Model_Registration::FLD_PARTICIPANT}
         );
-        $registrant = $_record->{EventManager_Model_Registration::FLD_HAS_REGISTRANT}
-            ? $this->_getNotificationContact($_record->{EventManager_Model_Registration::FLD_REGISTRANT})
-            : null;
+        $registrant = null;
+        if ($_record->{EventManager_Model_Registration::FLD_HAS_REGISTRANT}) {
+            $registrant = $_record->{EventManager_Model_Registration::FLD_REGISTRANT};
+            // the registrant is shared by the registrations of the event, the registration only references it: in the
+            // record of the create / update hooks it is just its id
+            if (is_scalar($registrant) && '' !== (string) $registrant) {
+                $registrant = $this->_getRegisterContact((string) $registrant);
+            }
+            $registrant = $this->_getNotificationContact($registrant);
+        }
 
         $cp = $_record->{EventManager_Model_Registration::FLD_COMMUNICATION_PREFERENCE};
         $cp = (string) ($cp instanceof Tinebase_Record_Interface ? $cp->getId() : $cp);
