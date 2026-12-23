@@ -108,11 +108,15 @@ class Felamimail_Backend_Cache_Sql_Message extends Tinebase_Backend_Sql_Abstract
      * @param string|Felamimail_Model_Folder $_folderId
      * @param integer $_start
      * @param integer $_limit
+     * @param array|null $_messageUids only the messages with these uids
      * @return Tinebase_Record_RecordSet
      */
-    public function getFlagsForFolder($_folderId, $_start = NULL, $_limit = NULL)
+    public function getFlagsForFolder($_folderId, $_start = NULL, $_limit = NULL, ?array $_messageUids = null)
     {
         $filter = $this->_getMessageFilterWithFolderId($_folderId);
+        if ($_messageUids !== null) {
+            $filter->addFilter($filter->createFilter('messageuid', 'in', $_messageUids));
+        }
         $pagination = ($_start !== NULL || $_limit !== NULL) ? new Tinebase_Model_Pagination(array(
             'start' => $_start,
             'limit' => $_limit,
