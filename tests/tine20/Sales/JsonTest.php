@@ -377,6 +377,69 @@ class Sales_JsonTest extends Sales_Document_Abstract
     }
 
     /**
+     * the products of contracts defined by their fields, e.g. contracts with a product that has no invoice position yet
+     */
+    public function testSearchContractsByProductsDefinedBy(): void
+    {
+        $product = (new Sales_ProductControllerTest())->testCreateProduct();
+        $title = 'phpunit contract products ' . Tinebase_Record_Abstract::generateUID(8);
+        $aggregate = [
+            'product_id' => $product->getId(),
+            'quantity' => 1,
+            'interval' => 1,
+            'billing_point' => 1,
+        ];
+        // a quota of 0 is a quota (only an empty one is none)
+        $withPosition = $this->_instance->saveContract($this->_getContract($title . ' with position', 'blabla', [
+            'products' => [$aggregate + [
+                Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER => '10',
+                Sales_Model_ProductAggregate::FLD_QUOTA => 0,
+            ]],
+        ])->toArray());
+        $withoutPosition = $this->_instance->saveContract($this->_getContract($title . ' without position', 'blabla', [
+            'products' => [$aggregate],
+        ])->toArray());
+
+        $search = fn(array $filter) => array_column($this->_instance->searchContracts(
+            array_merge($this->_getFilter($title), [$filter]), $this->_getPaging())['results'], 'id');
+
+        self::assertEqualsCanonicalizing([$withPosition['id'], $withoutPosition['id']], $search([
+            'field' => 'products', 'operator' => 'definedBy', 'value' => [
+                ['field' => 'product_id', 'operator' => 'equals', 'value' => $product->getId()],
+            ],
+        ]), 'both contracts have the product');
+        self::assertEquals([$withoutPosition['id']], $search([
+            'field' => 'products', 'operator' => 'definedBy', 'value' => [
+                ['field' => Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER, 'operator' => 'equals', 'value' => ''],
+            ],
+        ]), 'only the contract with a product without invoice position');
+        self::assertEquals([$withoutPosition['id']], $search([
+            'field' => 'products', 'operator' => 'definedBy?condition=and&setOperator=oneOf', 'value' => [
+                ['field' => Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER, 'operator' => 'equals', 'value' => null],
+            ],
+        ]), 'the same as the filter toolbar sends it (empty value: null)');
+        self::assertEquals([$withPosition['id']], $search([
+            'field' => 'products', 'operator' => 'notDefinedBy', 'value' => [
+                ['field' => Sales_Model_ProductAggregate::FLD_INVOICE_POSITION_NUMBER, 'operator' => 'equals', 'value' => ''],
+            ],
+        ]), 'only the contract without a product without invoice position');
+        self::assertEquals([$withoutPosition['id']], $search([
+            'field' => 'products', 'operator' => 'definedBy', 'value' => [
+                ['field' => Sales_Model_ProductAggregate::FLD_QUOTA, 'operator' => 'equals', 'value' => ''],
+            ],
+        ]), 'only the contract with a product without quota (0 is a quota)');
+        self::assertEquals([$withoutPosition['id']], $search([
+            'field' => 'products', 'operator' => 'definedBy?condition=and&setOperator=oneOf', 'value' => [
+                ['field' => Sales_Model_ProductAggregate::FLD_QUOTA, 'operator' => 'equals', 'value' => null],
+            ],
+        ]), 'quota: the same as the filter toolbar sends it (empty value: null)');
+        // the search of the product names, as before (e.g. in saved favorites)
+        self::assertEqualsCanonicalizing([$withPosition['id'], $withoutPosition['id']], $search([
+            'field' => 'products', 'operator' => 'contains', 'value' => 'product',
+        ]), 'both contracts have a product with "product" in its name');
+    }
+
+    /**
      * testSearchActiveAndInactiveContracts
      */
     public function testSearchActiveAndInactiveContracts()
