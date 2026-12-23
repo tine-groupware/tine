@@ -187,7 +187,38 @@ class Setup_ControllerTest extends \PHPUnit\Framework\TestCase
         // cleanup
         $this->_uninstallAllApplications();
     }
-    
+
+    public function testInitialInstallEndsMaintenanceMode(): void
+    {
+        $this->_uninstallAllApplications();
+        $this->_uit->maintenanceModesSet = [];
+        $this->_uit->installApplications(['Tinebase'], [
+            'adminLoginName' => 'phpunit-admin',
+            'adminPassword' => 'phpunit-password',
+        ]);
+
+        // the mock keeps the RAII of the maintenance mode alive, like Xdebug does (see Setup_ControllerMock)
+        $this->assertNotNull($this->_uit->installMaintenanceModeRaii, 'initial install without maintenance mode');
+        $modesOfTheInstall = [Tinebase_Config::MAINTENANCE_MODE_ALL, ''];
+        $this->assertSame(
+            $modesOfTheInstall,
+            $this->_uit->maintenanceModesSet,
+            'maintenance mode not switched off at the end of the install'
+        );
+        $this->assertSame('', Tinebase_Config::getInstance()->{Tinebase_Config::MAINTENANCE_MODE});
+
+        // a later destruction of the RAII (e.g. at the end of the process) doesn't switch it off again
+        $this->_uit->installMaintenanceModeRaii = null;
+        $this->assertSame(
+            $modesOfTheInstall,
+            $this->_uit->maintenanceModesSet,
+            'maintenance mode switched off again by the destruction of the RAII'
+        );
+
+        // cleanup
+        $this->_uninstallAllApplications();
+    }
+
     /**
      * testSaveAuthenticationRedirectSettings
      */
