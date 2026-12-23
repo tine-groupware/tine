@@ -315,6 +315,42 @@ class Tinebase_TransactionManager
         return count($this->_openTransactions) > 0;
     }
 
+    /**
+     * runs $fn again if the database rolled its transaction back because of a conflict with a concurrent request
+     * (deadlock, snapshot conflict - Tinebase_Exception::isDbTransactionRetryable()), up to $tries times - for the
+     * requests of routes, the JSON API has its own retry (Tinebase_Server_Json::_handle()). $fn starts and commits its
+     * transaction itself and must be safe to run again (e.g. read what it changes inside).
+     *
+     * Inside an open transaction $fn runs only once: the conflict rolled back the whole transaction, the caller that
+     * opened it has to start over. This includes the on-commit callbacks - the transaction ids are committed already,
+     * the transaction of the database is still open.
+     *
+     * @template T
+     * @param callable(): T $fn
+     * @return T
+     */
+    public function retryOnDbConflict(callable $fn, int $tries = 3): mixed
+    {
+        if ($this->hasOpenTransactions() || !empty($this->_openTransactionables)) {
+            return $fn();
+        }
+        $try = 0;
+        while (true) {
+            $try++;
+            try {
+                return $fn();
+            } catch (Throwable $e) {
+                if ($try >= $tries || !Tinebase_Exception::isDbTransactionRetryable($e)) {
+                    throw $e;
+                }
+                // the controllers roll back on their exceptions - a transaction of $fn itself might still be open
+                $this->rollBack();
+                Tinebase_Core::getLogger()->notice(__METHOD__ . '::' . __LINE__
+                    . ' Database conflict, try ' . ($try + 1) . ' of ' . $tries . ': ' . $e->getMessage());
+            }
+        }
+    }
+
     public function getOpenTransactionIds(): array
     {
         return $this->_openTransactions;
