@@ -126,6 +126,6 @@ describe('Picker of a subject in the grants of a container', () => {
     test('anyone is a new row', async () => {
         if (subjects.anyoneDisabled) return;
         await chooseType("'Jeder' hinzufügen");
-        await waitForRow('Jeder');
+        await waitForRow('Jede*r');
     });
 });

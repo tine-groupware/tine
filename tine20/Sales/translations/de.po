@@ -2217,11 +2217,11 @@ msgstr "female"
 
 msgid "Custom Config"
 msgid_plural "Custom Configs"
-msgstr[0] "Benutzerdefinierte Konfiguration"
-msgstr[1] "Benutzerdefinierte Konfigurationen"
+msgstr[0] "Benutzer*innendefinierte Konfiguration"
+msgstr[1] "Benutzer*innendefinierte Konfigurationen"
 
 msgid "Custom Configs"
-msgstr "Benutzerdefinierte Konfigurationen"
+msgstr "Benutzer*innendefinierte Konfigurationen"
 
 msgid "starting to dispatch the following dispatches:"
 msgstr "Beginne mit dem Versand der folgenden Sendungen:"
