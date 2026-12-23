@@ -31,7 +31,7 @@ class HumanResources_Model_WTRCorrection extends Tinebase_Record_NewAbstract
     protected static $_modelConfiguration = [
         self::VERSION               => 1,
         self::RECORD_NAME           => 'Working time correction', // gettext('GENDER_Working time correction')
-        self::RECORDS_NAME          => 'Working time corrections', // ngettext('Working time corrections', 'Working time corrections', n)
+        self::RECORDS_NAME          => 'Working time corrections', // ngettext('Working time correction', 'Working time corrections', n)
         self::MODLOG_ACTIVE         => true,
         self::HAS_ATTACHMENTS       => true,
         self::TITLE_PROPERTY        => self::FLD_TITLE,
