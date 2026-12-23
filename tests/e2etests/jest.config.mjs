@@ -31,6 +31,9 @@ export default {
         "**/tine20/vendor/metaways/*/tests/e2etests/*.test.js"
     ],
     testPathIgnorePatterns: [
+        // TEST_IGNORE: test files an installation can't run, e.g. a customer branch without some modules (regular
+        // expressions on the path, separated by spaces - see README "Configuration")
+        ...(process.env.TEST_IGNORE || '').split(/\s+/).filter(Boolean),
         "node_modules",
         process.env.TEST_DIR + "/monitor"
     ],
