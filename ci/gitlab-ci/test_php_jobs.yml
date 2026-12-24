@@ -163,6 +163,10 @@ php-unit-setup-tests-source:
   extends: .php-unit-all-tests-source
   variables:
     ARG_TEST_PATH_FROM_TINE20ROOT: tests/setup/
+    # These tests install tine again and again in the same database. With the limit of the other php unit jobs (700Mi),
+    # the database vanished late in the run (MySQL server has gone away, then connection refused) - most likely its
+    # container was killed. Same limit as php-unit-all-tests-source-matrix.
+    KUBERNETES_SERVICE_MEMORY_LIMIT: 2Gi
   timeout: 90m
   rules:
     - if: $RUN_NO_TESTS == "true"
