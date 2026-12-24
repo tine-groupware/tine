@@ -581,6 +581,44 @@ class Admin_Controller_User extends Tinebase_Controller_Abstract
 
         $containerIdsToLock = $this->_getContactContainerIdsToLock($_user);
 
+        // a conflict with a concurrent transaction (e.g. a job of the action queue that changes a contact of the same
+        // addressbook) rolls back the transaction: run it again, with the user as it was before the failed try
+        $originalUser = clone $_user;
+        $tries = 0;
+        $user = Tinebase_TransactionManager::getInstance()->retryOnDbConflict(
+            function () use ($_user, $originalUser, $_password, $containerIdsToLock, &$tries) {
+                return $this->_createInTransaction(
+                    0 === $tries++ ? $_user : clone $originalUser,
+                    $_password,
+                    $containerIdsToLock
+                );
+            }
+        );
+
+        if (!empty($_password)) {
+            $this->setAccountPassword($user, $_password, $_passwordRepeat);
+        }
+
+        $event = new Admin_Event_AddAccount(array(
+            'account' => $user,
+            'pwd'     => $_password,
+        ));
+        Tinebase_Event::fireEvent($event);
+
+        return $user;
+    }
+
+    /**
+     * the checks and the creation of the user in a transaction - rolled back on errors
+     *
+     * @param string $_password
+     * @param array<string> $containerIdsToLock
+     */
+    protected function _createInTransaction(
+        Tinebase_Model_FullUser $_user,
+        $_password,
+        array $containerIdsToLock
+    ): Tinebase_Model_FullUser {
         try {
             $transactionId = Tinebase_TransactionManager::getInstance()->startTransaction(Tinebase_Core::getDb());
             $this->_lockContactContainers($containerIdsToLock);
@@ -624,16 +662,6 @@ class Admin_Controller_User extends Tinebase_Controller_Abstract
             }
             throw $e;
         }
-
-        if (!empty($_password)) {
-            $this->setAccountPassword($user, $_password, $_passwordRepeat);
-        }
-
-        $event = new Admin_Event_AddAccount(array(
-            'account' => $user,
-            'pwd'     => $_password,
-        ));
-        Tinebase_Event::fireEvent($event);
 
         return $user;
     }
