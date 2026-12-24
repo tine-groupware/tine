@@ -297,6 +297,64 @@ class Admin_Controller_UserTest extends TestCase
             Addressbook_Controller_Contact::getInstance()->get($user->contact_id)->getIdFromProperty('container_id'));
     }
 
+    /**
+     * a deadlock with a concurrent transaction: the failed try is rolled back, the user is created by the next one
+     */
+    public function testAddUserRetriesOnDbConflict(): void
+    {
+        $this->_skipIfLDAPBackend();
+        // the retry needs its own transaction and a real rollback
+        $this->_testNeedsTransaction();
+        Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(false);
+
+        $controller = Admin_Controller_User::getInstance();
+        $property = new ReflectionProperty(Admin_Controller_User::class, '_userBackend');
+        $userBackend = $property->getValue($controller);
+        $this->_addCleanup(fn () => $property->setValue($controller, $userBackend));
+        // the database reports the conflict after the first try has written the user
+        $conflictingBackend = new class ($userBackend) {
+            public array $ids = [];
+
+            public function __construct(private $_backend)
+            {
+            }
+
+            public function __call(string $name, array $arguments): mixed
+            {
+                $result = $this->_backend->$name(...$arguments);
+                if ('addUser' === $name) {
+                    $this->ids[] = $result->getId();
+                    if (1 === count($this->ids)) {
+                        $message = 'Deadlock found when trying to get lock; try restarting transaction';
+                        $pdoException = new PDOException('SQLSTATE[40001]: Serialization failure: 1213 ' . $message);
+                        $pdoException->errorInfo = ['40001', 1213, $message];
+                        throw new Zend_Db_Statement_Exception($pdoException->getMessage(), 40001, $pdoException);
+                    }
+                }
+                return $result;
+            }
+        };
+        $property->setValue($controller, $conflictingBackend);
+
+        $userToCreate = TestCase::getTestUser();
+        $this->_usernamesToDelete[] = $userToCreate->accountLoginName;
+        $pw = Tinebase_Record_Abstract::generateUID(12);
+        $user = $controller->create($userToCreate, $pw, $pw);
+
+        self::assertCount(2, $conflictingBackend->ids, 'one failed try, one retry');
+        self::assertSame($conflictingBackend->ids[1], $user->getId());
+        self::assertSame(
+            $user->getId(),
+            Tinebase_User::getInstance()->getFullUserByLoginName($userToCreate->accountLoginName)->getId()
+        );
+        self::assertNotEmpty(Addressbook_Controller_Contact::getInstance()->get($user->contact_id)->getId());
+        try {
+            Tinebase_User::getInstance()->getUserById($conflictingBackend->ids[0]);
+            self::fail('the user of the failed try is not rolled back');
+        } catch (Tinebase_Exception_NotFound) {
+        }
+    }
+
     public function testUpdateUserAdbContainer()
     {
         $container = $this->_getTestContainer(Addressbook_Config::APP_NAME, Addressbook_Model_Contact::class, true);
