@@ -264,16 +264,18 @@ class Felamimail_Controller_ExternalImage
     }
 
     /**
-     * replaces the urls of loaded external images (Felamimail.getExternalImage) by the original urls - for mails to
-     * be sent (reply / forward / drafts): the recipients get the original mail, no tine urls leave the server
+     * replaces the urls of loaded external images (Felamimail.getExternalImage) and the placeholders of blocked ones
+     * by the original urls - for mails to be sent (reply / forward / drafts): the recipients get the original mail, no
+     * tine urls leave the server
      */
     public function restoreOriginalUrls(string $html): string
     {
-        if (!str_contains($html, 'Felamimail.getExternalImage')) {
+        $placeholder = '.svg?' . Felamimail_HTMLPurifier_URIFilter_TransformURI::BLOCKED_IMAGE_PARAM . '=';
+        if (!str_contains($html, 'Felamimail.getExternalImage') && !str_contains($html, $placeholder)) {
             return $html;
         }
-        $pattern = '#(?:https?://[^"\'\s()<>]*/)?index\.php\?method=Felamimail\.getExternalImage(?:&amp;|&)id='
-            . '([A-Za-z0-9_%:.\-]+)#';
+        $pattern = '#(?:https?://[^"\'\s()<>]*/)?(?:index\.php\?method=Felamimail\.getExternalImage(?:&amp;|&)id='
+            . '|images/icon-set/[a-z_]+' . preg_quote($placeholder, '#') . ')([A-Za-z0-9_%:.\-]+)#';
         return preg_replace_callback($pattern, function (array $match): string {
             $parts = explode(':', rawurldecode($match[1]), 3);
             $prefix = Felamimail_Model_AttachmentCache::EXTERNAL_IMAGE_PREFIX;
