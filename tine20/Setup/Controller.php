@@ -2977,12 +2977,15 @@ class Setup_Controller
     {
         $cacheDir = rtrim(Tinebase_Core::getCacheDir(), '/');
         if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
-            . ' Clearing routing cache in ' . $cacheDir . ' ...');
+            . ' Clearing routing and DI container cache in ' . $cacheDir . ' ...');
 
         foreach (new DirectoryIterator($cacheDir) as $directoryIterator) {
-            if (strpos($directoryIterator->getFilename(), 'route.cache') !== false && $directoryIterator->isFile()) {
+            if ($directoryIterator->isFile() && (
+                strpos($directoryIterator->getFilename(), 'route.cache') !== false
+                || str_starts_with($directoryIterator->getFilename(), Tinebase_ContainerCache::FILE_NAME)
+            )) {
                 if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) Tinebase_Core::getLogger()->debug(__METHOD__ . '::' . __LINE__
-                    . ' Deleting routing cache file ' . $directoryIterator->getPathname());
+                    . ' Deleting cache file ' . $directoryIterator->getPathname());
                 unlink($directoryIterator->getPathname());
             }
         }

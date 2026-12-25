@@ -53,6 +53,7 @@ class Tinebase_AllTests
         $suite->addTestSuite(Tinebase_CacheTest::class);
         $suite->addTestSuite(Tinebase_MunicipalityKey_ImportTest::class);
         $suite->addTestSuite(Tinebase_MunicipalityKey_ControllerTest::class);
+        $suite->addTestSuite(Tinebase_ContainerCacheTest::class);
         $suite->addTestSuite(Tinebase_CoreTest::class);
         $suite->addTestSuite(Tinebase_DateTimeTest::class);
         $suite->addTestSuite(Tinebase_ExceptionTest::class);
