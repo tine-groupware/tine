@@ -345,6 +345,12 @@
     white-space: nowrap;
 }
 
+// "Loading images..." in the button while the server loads them
+.felamimail-external-images-spinner {
+    margin-right: 6px;
+    vertical-align: -0.125em;
+}
+
 .felamimail-spam-action-group {
     display: flex;
     align-items: center;

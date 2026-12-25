@@ -623,8 +623,14 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
      * external hosts
      */
     async loadExternalImages() {
-        const toolbar = this.getEl().query('#external_images_toolbar')[0];
-        if (toolbar) Ext.fly(toolbar).mask('');
+        // the button shows that the images are loading (a load mask doesn't fit into the low bar)
+        const button = this.getEl().query('#external_images_action_load')[0];
+        const buttonHtml = button?.innerHTML;
+        if (button) {
+            button.disabled = true;
+            button.innerHTML = '<span class="spinner-border spinner-border-sm felamimail-external-images-spinner" aria-hidden="true"></span>'
+                + Ext.util.Format.htmlEncode(this.app.i18n._('Loading images...'));
+        }
         try {
             const mimeType = this.record.get('body_content_type_of_body_property_of_this_record') || 'configured';
             const response = this.nodeRecord || this.record.get('from_node')
@@ -637,7 +643,10 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
             this.tpl.overwrite(this.messageRecordPanel.body, this.record.data);
             this.doLayout();
         } catch (e) {
-            if (toolbar) Ext.fly(toolbar).unmask();
+            if (button) {
+                button.disabled = false;
+                button.innerHTML = buttonHtml;
+            }
             Tine.Tinebase.ExceptionHandler.handleRequestException(e);
         }
     },

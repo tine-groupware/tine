@@ -1841,6 +1841,9 @@ msgstr "Externe Bilder wurden zum Schutz Ihrer Privatsphäre blockiert."
 msgid "Show images"
 msgstr "Bilder anzeigen"
 
+msgid "Loading images..."
+msgstr "Bilder werden geladen..."
+
 msgid "Prefetch external images"
 msgstr "Externe Bilder vorab laden"
 
