@@ -2150,3 +2150,9 @@ msgstr "Abhängig vom Format"
 
 #~ msgid "Mark all messages as read"
 #~ msgstr "Alle Nachrichten als gelesen markieren"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Reply-to"
+msgstr "Antwortadresse"
