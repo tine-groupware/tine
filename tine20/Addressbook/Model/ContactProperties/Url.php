@@ -118,6 +118,10 @@ class Addressbook_Model_ContactProperties_Url extends Tinebase_Record_NewAbstrac
     {
     }
 
+    public static function afterRemoveFromContactModel(Addressbook_Model_ContactProperties_Definition $def): void
+    {
+    }
+
     public static function jsonFacadeToJson(Tinebase_Record_Interface $record, string $fieldKey, array $def): void
     {
     }

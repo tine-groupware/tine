@@ -9,6 +9,8 @@
  * 
  */
 
+use Tinebase_ModelConfiguration_Const as TMCC;
+
 /**
  * Test helper
  */
@@ -659,6 +661,133 @@ class Addressbook_ControllerTest extends TestCase
             $this->assertFalse($ctrl->checkGrant($definition, $action, false), 'no admin: ' . $action);
         }
         $this->assertTrue($ctrl->checkGrant($definition, Tinebase_Controller_Record_Abstract::ACTION_GET, false));
+    }
+
+    /**
+     * a phone property has two system custom fields in the contact: the number and the normalized number. A change of
+     * the property is applied to both of them, and both are removed with it.
+     */
+    public function testChangeAndDeletePhonePropertyDefinition(): void
+    {
+        // NOTE: the definitions are applied after the commit, with an ALTER TABLE: no transaction
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        $this->_transactionId = null;
+
+        $name = 'unittest_phone';
+        $names = [$name, $name . '_normalized'];
+        $ctrl = Addressbook_Controller_ContactProperties_Definition::getInstance();
+        $telFields = Addressbook_Model_Contact::getTelefoneFields();
+        $definition = $this->_createPhoneProperty($name);
+
+        try {
+            $this->assertSame('before', $this->_getContactPropertyField($name)[TMCC::LABEL] ?? null);
+            $this->assertSame($names, $this->_getContactColumns($names));
+
+            $definition = $ctrl->get($definition->getId());
+            $definition->{Addressbook_Model_ContactProperties_Definition::FLD_LABEL} = 'after';
+            $definition->{Addressbook_Model_ContactProperties_Definition::FLD_SORTING} = 110;
+            $definition->{Addressbook_Model_ContactProperties_Definition::FLD_GRANT_MATRIX} =
+                [Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA];
+            $ctrl->update($definition);
+
+            $this->assertTrue($this->_isPropertyApplied($definition), 'the change is applied');
+            $this->assertSame('after', $this->_getContactPropertyField($name)[TMCC::LABEL] ?? null);
+            $this->assertSame(110, (int)$this->_getContactPropertyField($name)[TMCC::UI_CONFIG]['order']);
+            $modelFields = Addressbook_Model_Contact::getConfiguration()->getFields();
+            foreach ($names as $fieldName) {
+                $this->assertSame(
+                    [Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA],
+                    $modelFields[$fieldName][TMCC::REQUIRED_GRANTS] ?? null,
+                    $fieldName
+                );
+            }
+
+            $ctrl->delete($definition->getId());
+            $this->assertNull($this->_getContactPropertyField($name));
+            $this->assertNull($this->_getContactPropertyField($name . '_normalized'));
+            $this->assertSame([], $this->_getContactColumns($names), 'no column is left');
+
+            $definition = $this->_createPhoneProperty($name);
+            $this->assertTrue($this->_isPropertyApplied($definition), 'the name can be used again');
+        } finally {
+            $ctrl->delete($definition->getId());
+            $this->_resetContactModels($telFields);
+        }
+    }
+
+    protected function _createPhoneProperty(string $name): Addressbook_Model_ContactProperties_Definition
+    {
+        /** @var Addressbook_Model_ContactProperties_Definition $definition */
+        $definition = Addressbook_Controller_ContactProperties_Definition::getInstance()->create(
+            new Addressbook_Model_ContactProperties_Definition([
+                Addressbook_Model_ContactProperties_Definition::FLD_NAME => $name,
+                Addressbook_Model_ContactProperties_Definition::FLD_LABEL => 'before',
+                Addressbook_Model_ContactProperties_Definition::FLD_MODEL =>
+                    Addressbook_Model_ContactProperties_Phone::class,
+                Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE =>
+                    Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE,
+            ])
+        );
+
+        return $definition;
+    }
+
+    protected function _isPropertyApplied(Addressbook_Model_ContactProperties_Definition $definition): bool
+    {
+        return (bool)Addressbook_Controller_ContactProperties_Definition::getInstance()
+            ->get($definition->getId())->{Addressbook_Model_ContactProperties_Definition::FLD_IS_APPLIED};
+    }
+
+    /**
+     * the system custom field a property has in the contact
+     */
+    protected function _getContactPropertyCustomField(string $name): ?Tinebase_Model_CustomField_Config
+    {
+        return Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
+            Tinebase_Application::getInstance()->getApplicationByName(Addressbook_Config::APP_NAME)->getId(),
+            $name,
+            Addressbook_Model_Contact::class,
+            true
+        );
+    }
+
+    protected function _getContactPropertyField(string $name): ?array
+    {
+        return $this->_getContactPropertyCustomField($name)
+            ?->definition[Tinebase_Model_CustomField_Config::DEF_FIELD];
+    }
+
+    /**
+     * @param array<string> $names
+     * @return array<string> those that are columns of the contacts
+     */
+    protected function _getContactColumns(array $names): array
+    {
+        return array_values(array_intersect($names, array_keys(
+            Tinebase_Core::getDb()->describeTable(SQL_TABLE_PREFIX . Addressbook_Model_Contact::TABLE_NAME)
+        )));
+    }
+
+    /**
+     * after properties were deleted: the phone fields of the contact, and the tables of the models that inherit from
+     * it. NOTE: deleteCustomField() only updates the table of the contacts (the next update of the installation does
+     * the others)
+     */
+    protected function _resetContactModels(array $telFields): void
+    {
+        Addressbook_Model_Contact::setTelefoneFields($telFields);
+        Addressbook_Model_Contact::resetConfiguration();
+        $driver = new Tinebase_Record_DoctrineMappingDriver();
+        $subModels = array_filter(
+            Tinebase_Application::getInstance()->getInheritedModels([Addressbook_Model_Contact::class]),
+            fn(string $model): bool => $driver->isTransient($model)
+        );
+        foreach ($subModels as $model) {
+            $model::resetConfiguration();
+        }
+        if ($subModels) {
+            Setup_SchemaTool::updateSchema($subModels);
+        }
     }
 
     public function testCustomFieldRelationLoop()
