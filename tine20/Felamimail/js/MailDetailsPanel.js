@@ -294,6 +294,7 @@ Ext.extend(Tine.Felamimail.MailDetailsPanel, Ext.Panel, {
                 },
                 showInfo(values) {
                     const app = Tine.Tinebase.appMgr.get('Felamimail');
+                    // the labels: _('Subject') _('Date') _('From') _('To') _('Reply-to') _('Cc') _('Bcc')
                     const items = ['subject', 'date', 'from', 'to', 'reply-to', 'cc', 'bcc', 'extra'];
                     const headerBlock =  document.createElement('div');
 
