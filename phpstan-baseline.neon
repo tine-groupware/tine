@@ -3472,12 +3472,7 @@ parameters:
 
 		-
 			message: "#^Constant TINE20_CODENAME not found\\.$#"
-			count: 1
-			path: tine20/Tinebase/Core.php
-
-		-
-			message: "#^Instantiated class Tine20Container not found\\.$#"
-			count: 1
+			count: 2
 			path: tine20/Tinebase/Core.php
 
 		-

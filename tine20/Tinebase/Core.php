@@ -11,7 +11,6 @@
  */
 
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Dumper\PhpDumper;
 use Symfony\Component\Intl\Currencies;
 use Psr\Http\Message\RequestInterface;
 use Tinebase_Model_Filter_Abstract as TMFA;
@@ -574,28 +573,15 @@ class Tinebase_Core
             return;
         }
 
-        $cacheFile = self::getCacheDir() . '/cachedTine20Container.php';
-        if (! is_writable($cacheFile)) {
-            $cacheFile = self::getTempDir() . '/cachedTine20Container.php';
-        }
-
-        // be aware of race condition between is_file and include_once => somebody may have deleted the file
-        // yes it does get deleted! => check result of include_once
-        if (defined('TINE20_BUILDTYPE') && TINE20_BUILDTYPE !== Tinebase_Config::BUILD_TYPE_DEVELOPMENT &&
-            is_file($cacheFile) && true === @include_once($cacheFile) &&
-            class_exists('Tine20Container'))
-        {
-            /** @noinspection PhpUndefinedClassInspection */
-            $container = new Tine20Container();
-        } else {
+        // no cache in development: the services change without a new release
+        $cache = defined('TINE20_BUILDTYPE') && TINE20_BUILDTYPE !== Tinebase_Config::BUILD_TYPE_DEVELOPMENT
+            ? Tinebase_ContainerCache::getForInstallation(TINE20_CODENAME . ' ' . TINE20_PACKAGESTRING)
+            : null;
+        $container = $cache?->load();
+        if (null === $container) {
             $container = self::getPreCompiledContainer();
             $container->compile();
-
-            $dumper = new PhpDumper($container);
-            file_put_contents(
-                $cacheFile,
-                $dumper->dump(array('class' => 'Tine20Container'))
-            );
+            $cache?->save($container);
         }
 
         self::setContainer($container);
