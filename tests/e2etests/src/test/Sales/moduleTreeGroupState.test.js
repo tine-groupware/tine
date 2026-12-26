@@ -25,12 +25,42 @@ const getSelectedNode = () => global.page.evaluate((app) => [...document.querySe
 const waitForModuleShown = () => global.page.waitForFunction((app, label) => [...document.querySelectorAll(`${app} .x-btn-text`)]
     .some((el) => el.offsetParent && el.textContent.trim() === label), {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, APP, MODULE_ADD_ACTION);
 
-// the next start of Sales: it applies the saved state of the module tree
-const reloadSales = async () => {
-    await global.page.reload({waitUntil: 'domcontentloaded'});
-    await lib.waitForAppReady(global.page);
-    await global.page.waitForFunction((selector) => [...document.querySelectorAll(selector)].some((el) => el.offsetParent),
-        {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, TREE_NODE);
+// the state of the module tree (Ext.state.Manager): its id, get and set (set saves it for the user)
+const getTreeState = () => global.page.evaluate(() => {
+    const tree = Ext.ComponentMgr.all.items.find((cmp) => cmp instanceof Tine.widgets.ContentTypeTreePanel
+        && cmp.app?.appName === 'Sales');
+    return {id: tree.getStateId(), value: Ext.state.Manager.get(tree.getStateId())};
+});
+const setTreeState = async (state) => {
+    const saved = global.page.waitForResponse((response) => isStateRequest(response.request())
+        && response.request().postData().includes(MODULE_NODE_ID), {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
+    await global.page.evaluate((s) => Ext.state.Manager.set(s.id, s.value), state);
+    await saved;
+};
+
+// the next start of Sales: it applies the saved state of the module tree (state: the one this test saved)
+// NOTE: the test files run in parallel with the same user, and the other tests of Sales save the state of the module
+//       tree too (the module they open). If one of them saved it after this test, the next start gets their module - seen
+//       in the CI as "Produkte" after the reload. Then the state of this test is saved again and Sales started again.
+const reloadSales = async (state) => {
+    expect(JSON.stringify(state.value)).toContain(MODULE_NODE_ID);
+    for (let attempt = 1; ; attempt++) {
+        // the state the next start gets from the server
+        const loaded = global.page.waitForResponse((response) => (response.request().postData() || '').includes('"Tinebase.loadState"'),
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+        await global.page.reload({waitUntil: 'domcontentloaded'});
+        const loadedState = (await (await loaded).json())?.result?.[state.id] ?? '';
+        await lib.waitForAppReady(global.page);
+        await global.page.waitForFunction((selector) => [...document.querySelectorAll(selector)].some((el) => el.offsetParent),
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')}, TREE_NODE);
+        if (String(loadedState).includes(MODULE_NODE_ID)) {
+            return;
+        }
+        if (attempt >= 3) {
+            throw new Error(`other tests saved the state of the module tree ${attempt} times before the next start: ${loadedState}`);
+        }
+        await setTreeState(state);
+    }
 };
 
 beforeAll(async () => {
@@ -66,26 +96,24 @@ describe('module tree of Sales with a group of modules', () => {
         await saved;
         await waitForModuleShown();
 
-        await reloadSales();
+        await reloadSales(await getTreeState());
         await waitForModuleShown();
         expect(await getSelectedNode()).toEqual([MODULE]);
     });
 
     test('a module of a collapsed group is selected at the next start', async () => {
         // the state as the tree saved it with the group collapsed (seen after some starts of Sales)
-        const saved = global.page.waitForResponse((response) => isStateRequest(response.request())
-            && response.request().postData().includes(MODULE_NODE_ID), {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
-        await global.page.evaluate((nodeId) => {
+        const state = await global.page.evaluate((nodeId) => {
             const tree = Ext.ComponentMgr.all.items.find((cmp) => cmp instanceof Tine.widgets.ContentTypeTreePanel
                 && cmp.app?.appName === 'Sales');
-            Ext.state.Manager.set(tree.getStateId(), {
-                expanded: tree.getRootNode().childNodes.map(() => false),
-                selected: nodeId,
-            });
+            return {
+                id: tree.getStateId(),
+                value: {expanded: tree.getRootNode().childNodes.map(() => false), selected: nodeId},
+            };
         }, MODULE_NODE_ID);
-        await saved;
+        await setTreeState(state);
 
-        await reloadSales();
+        await reloadSales(state);
         await waitForModuleShown();
         expect(await getSelectedNode()).toEqual([MODULE]);
     });
@@ -99,7 +127,8 @@ describe('module tree of Sales with a group of modules', () => {
         await lib.clickOnElement(global.page, GROUP_ARROW);
         await saved;
 
-        await reloadSales();
+        // reloadSales() checks that the saved state has the module (not the group node)
+        await reloadSales(await getTreeState());
         await waitForModuleShown();
         expect(await getSelectedNode()).toEqual([MODULE]);
     });
