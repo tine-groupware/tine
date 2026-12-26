@@ -157,18 +157,32 @@ describe('editDialog', () => {
     });
 });
 
+// clicks a button that shows another period and waits until its events are loaded
+// NOTE: the calendar loads 200 ms after the click and removes the events meanwhile. Without waiting for this load, the
+//       test finds the event of the load before, and a right click after the 200 ms meets the empty grid: its context
+//       menu has a disabled "Termin löschen".
+const clickAndWaitForEvents = async (click) => {
+    await Promise.all([
+        page.waitForRequest((request) => (request.postData() || '').includes('"Calendar.searchEvents"'),
+            {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')}),
+        click(),
+    ]);
+    await lib.waitForNetworkIdle(page, {timeout: lib.getEnvInt('TEST_TIMEOUT_CONTENT_READY')});
+};
+
 // the week of the test event: "Heute" shows the week of today in the time zone of the browser, the event is created
 // today in the time zone of the user (Europe/Berlin) - on Sunday between 23:00 and 24:00 UTC the browser (UTC) is still
 // in the week before (the event is on Monday): then the next week is shown
 const showWeekOfTestEvent = async () => {
-    await expectPuppeteer(page).toClick('.t-app-calendar .tine-mainscreen-centerpanel-west button', {text: 'Heute'});
+    await clickAndWaitForEvents(() => expectPuppeteer(page)
+        .toClick('.t-app-calendar .tine-mainscreen-centerpanel-west button', {text: 'Heute'}));
     const shown = await page.waitForFunction(() => [...document.querySelectorAll('.t-app-calendar .cal-daysviewpanel-event-body')]
         .some((el) => el.textContent.trim() === 'Test Event' && el.getBoundingClientRect().width > 0),
         {timeout: lib.getEnvInt('TEST_TIMEOUT_GRID_UPDATED')}).catch(() => null);
     if (!shown) {
         const next = await page.waitForFunction(() => [...document.querySelectorAll('.t-app-calendar .x-tbar-page-next')]
             .find((el) => el.getBoundingClientRect().width > 0) || null, {timeout: lib.getEnvInt('TEST_TIMEOUT_ACTIONABLE')});
-        await next.asElement().click();
+        await clickAndWaitForEvents(() => next.asElement().click());
     }
 };
 
