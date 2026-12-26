@@ -1367,7 +1367,9 @@ class Addressbook_Model_Contact extends Tinebase_Record_NewAbstract
                 Tinebase_Twig::TWIG_LOADER =>
                     new Tinebase_Twig_CallBackLoader(__METHOD__ . $name, time() - 1, function () use ($template) {
                         return $template;
-                    })
+                    }),
+                // text, not html: escaped where it is shown
+                Tinebase_Twig::TWIG_AUTOESCAPE => false,
             ]);
             $_data['n_fn'] = $twig->load(__METHOD__ . $name)->render($_data);
         }
