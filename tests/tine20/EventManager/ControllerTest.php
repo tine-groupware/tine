@@ -2346,6 +2346,45 @@ class EventManager_ControllerTest extends TestCase
      * @param $name
      * @return EventManager_Model_Event
      */
+    /**
+     * the name of the event is text in the mails, also in their HTML version
+     *
+     * @dataProvider getMailTemplates
+     */
+    public function testEventNameInMails(string $template): void
+    {
+        $event = EventManager_Controller_Event::getInstance()->create($this->_getEvent('<i>Event & Co'));
+        $registration = $this->_getRegistration($event->getId());
+        $registration->{EventManager_Model_Registration::FLD_PARTICIPANT}->email = Tinebase_Core::getUser()
+            ->accountEmailAddress;
+        Addressbook_Controller_Contact::getInstance()->update(
+            $registration->{EventManager_Model_Registration::FLD_PARTICIPANT}
+        );
+        $registration = EventManager_Controller_Registration::getInstance()->create($registration);
+        self::flushMailer();
+
+        EventManager_Controller_Registration::getInstance()->_sendProcessEmail($registration, $template);
+
+        $messages = self::getMessages();
+        self::assertCount(1, $messages);
+        $html = $messages[0]->getBodyHtml()->getRawContent();
+        self::assertStringContainsString('>&lt;i&gt;Event &amp; Co</strong>', $html);
+        self::assertStringNotContainsString('<i>', $html);
+        $text = $messages[0]->getBodyText()->getRawContent();
+        self::assertStringContainsString('<i>Event & Co', $text);
+        self::assertStringNotContainsString('strong', $text);
+    }
+
+    public static function getMailTemplates(): array
+    {
+        return [
+            'confirmation' => ['SendConfirmationEmail'],
+            'deregistration' => ['SendDeregistrationEmail'],
+            'waiting list' => ['SendWaitingListEmail'],
+            'waiting list after the registration day' => ['SendWaitingListAfterRegDayEmail'],
+        ];
+    }
+
     protected function _getEvent(?string $name = null): EventManager_Model_Event
     {
         $name ??= 'phpunit event ' . Tinebase_Record_Abstract::generateUID(8);
