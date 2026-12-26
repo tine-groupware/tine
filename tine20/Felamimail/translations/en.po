@@ -1873,3 +1873,6 @@ msgstr "Date"
 
 msgid "Reply-to"
 msgstr "Reply-to"
+
+msgid "Loading images..."
+msgstr "Loading images..."

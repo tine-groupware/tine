@@ -1906,3 +1906,6 @@ msgstr "Datum"
 
 msgid "Reply-to"
 msgstr "Antwortadresse"
+
+msgid "Loading images..."
+msgstr "Bilder werden geladen..."

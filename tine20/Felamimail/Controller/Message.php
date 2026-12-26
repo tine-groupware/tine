@@ -1081,6 +1081,9 @@ class Felamimail_Controller_Message extends Tinebase_Controller_Record_Abstract
                 $filter->externalResourceUrls = $this->_externalResourceUrls;
             } elseif (self::EXTERNAL_IMAGES_BLOCK === $mode) {
                 $filter->externalResourceUrls = $blocked = new ArrayObject();
+                // the user can load them: a placeholder where an image is
+                $filter->placeholderSource = $this->_externalImagesSource
+                    ?? ($messageId ? [Felamimail_Model_Message::class, $messageId] : null);
             } elseif (self::EXTERNAL_IMAGES_PROXY === $mode) {
                 $filter->externalResourceUrls = $proxied = new ArrayObject();
                 $filter->proxySource = $this->_externalImagesSource

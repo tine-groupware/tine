@@ -745,7 +745,12 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
         $message = $this->_getController()->getCompleteMessage($cachedMessage);
         
         $this->assertStringContainsString('Fritz Meier, wir haben Empfehlungen', $message->body);
-        $this->assertStringNotContainsString('<img', $message->body);
+        // the blocked images are placeholders, nothing is loaded from the external hosts
+        preg_match_all('#<img[^>]* src="([^"]*)"#', $message->body, $sources);
+        foreach ($sources[1] as $src) {
+            $this->assertMatchesRegularExpression('#^images/icon-set/icon_[a-z_]+\.svg\?blocked_image=#', $src);
+        }
+        $this->assertSame(substr_count($message->body, '<img'), count($sources[1]), 'every image has a src');
         $this->assertStringNotContainsString('style="background-image:url', $message->body);
         $this->assertStringNotContainsString('http://www.xing.com/img/xing/newsletter/navigation_bg.gif', $message->body);
     }
@@ -2096,7 +2101,10 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
         $rewrittenMessageFromCache = Felamimail_Controller_Message::getInstance()->getCompleteMessage($messageBySubject['id']);
         $this->_createdMessages->addRecord($rewrittenMessageFromCache);
 
-        self::assertEquals($completeCachedMessage->body, $rewrittenMessageFromCache->body,
+        // the placeholders of blocked external images have the id of their message
+        $withoutMessageIds = fn(string $body) => preg_replace('#(\?blocked_image=)[^"]*#', '$1', $body);
+        self::assertEquals($withoutMessageIds($completeCachedMessage->body),
+            $withoutMessageIds($rewrittenMessageFromCache->body),
             'body mismatch: ' . print_r($rewrittenMessageFromCache->toArray(), true));
         self::assertEquals('2009-04-09 21:12:42', $rewrittenMessageFromCache->received->toString(),
             'received date mismatch: ' . print_r($rewrittenMessageFromCache->toArray(), true));
