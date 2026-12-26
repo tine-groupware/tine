@@ -33,7 +33,28 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
      * @var array|null
      */
     public ?array $proxySource = null;
-    
+
+    /**
+     * the placeholder of a blocked external image is the icon of its mimetype (a relative url: the browser loads it
+     * from tine), this parameter has the cache id of the image
+     * (Felamimail_Controller_ExternalImage::restoreOriginalUrls())
+     */
+    public const BLOCKED_IMAGE_PARAM = 'blocked_image';
+
+    /**
+     * file extensions of images with an own icon (images/icon-set/icon_mime_*.svg)
+     */
+    protected const IMAGE_ICON_EXTENSIONS = ['gif', 'ico', 'jpeg', 'jpg', 'png', 'svg', 'tif', 'tiff', 'webp'];
+
+    /**
+     * if set ([model, id] of the message), blocked external images (src of img) are replaced by a placeholder - with
+     * the size the mail gives the image, like the placeholders of other mail clients. Other urls (e.g. css url()) are
+     * removed.
+     *
+     * @var array|null
+     */
+    public ?array $placeholderSource = null;
+
     /**
      * filter
      * 
@@ -61,9 +82,29 @@ class Felamimail_HTMLPurifier_URIFilter_TransformURI extends HTMLPurifier_URIFil
             return true;
         }
 
+        $isImage = 'img' === ($token->name ?? null) && 'src' === $context->get('CurrentAttr', true);
+        if (!$result && null !== $this->placeholderSource && $isExternal && $isImage) {
+            [$sourceModel, $sourceId] = $this->placeholderSource;
+            $id = Felamimail_Controller_ExternalImage::getCacheId($sourceModel, $sourceId, $uri->toString());
+            $query = self::BLOCKED_IMAGE_PARAM . '=' . rawurlencode($id);
+            $uri = new HTMLPurifier_URI(null, null, null, null, $this->_getImageIcon($uri), $query, null);
+            return true;
+        }
+
         return $result;
     }
     
+    /**
+     * icon of the mimetype of an image - the image isn't loaded, so only the extension in its url tells the type.
+     * Without a known one: the general icon of images
+     */
+    protected function _getImageIcon(HTMLPurifier_URI $uri): string
+    {
+        $extension = strtolower(pathinfo((string)$uri->path, PATHINFO_EXTENSION));
+        return 'images/icon-set/' . (in_array($extension, self::IMAGE_ICON_EXTENSIONS, true) ?
+            'icon_mime_' . $extension : 'icon_file_image') . '.svg';
+    }
+
     /**
      * check external url
      * 

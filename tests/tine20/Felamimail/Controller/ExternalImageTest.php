@@ -235,6 +235,65 @@ class Felamimail_Controller_ExternalImageTest extends Felamimail_TestCase
     }
 
     /**
+     * on demand: a blocked image is a placeholder (with the size the mail gives it) - and a reply / forward of the
+     * mail gets the original urls again
+     */
+    public function testBlockedImagePlaceholder(): void
+    {
+        // the mimetype icon of the image
+        $placeholder = fn(Felamimail_Model_Message|string $message, string $url, string $icon) =>
+            'images/icon-set/' . $icon . '.svg?blocked_image=' . rawurlencode(
+                Felamimail_Controller_ExternalImage::getCacheId(Felamimail_Model_Message::class,
+                    is_string($message) ? $message : $message->getId(), $url));
+
+        $ctrl = Felamimail_Controller_Message::getInstance();
+        try {
+            $ctrl->setExternalImagesMode(Felamimail_Controller_Message::EXTERNAL_IMAGES_BLOCK);
+            $body = $ctrl->purifyBodyContent('<p><img src="' . self::PNG_URL . '" width="120" height="40" alt="logo">'
+                . '<span style="background-image:url(' . self::CSS_URL . ')">offer</span></p>', 'msgid');
+            self::assertStringContainsString('<img src="' . $placeholder('msgid', self::PNG_URL, 'icon_mime_png')
+                . '" width="120" height="40" alt="logo"', $body);
+            // only images get a placeholder, css url() is removed as before
+            self::assertStringNotContainsString('url(', $body);
+            self::assertStringNotContainsString('images.example', $body);
+
+            foreach ([
+                'https://images.example/photo.JPG?size=big' => 'icon_mime_jpg',
+                'https://images.example/photo.jpeg' => 'icon_mime_jpeg',
+                'https://images.example/a.b/anim.gif' => 'icon_mime_gif',
+                // no (image) extension in the path: the general image icon
+                'https://images.example/image' => 'icon_file_image',
+                'https://images.example/image.php?file=logo.png' => 'icon_file_image',
+                'https://images.example' => 'icon_file_image',
+            ] as $url => $icon) {
+                self::assertStringContainsString('<img src="' . $placeholder('msgid', $url, $icon) . '"',
+                    $ctrl->purifyBodyContent('<p><img src="' . $url . '" alt=""></p>', 'msgid'));
+                self::assertFileExists(dirname(__DIR__, 4) . '/tine20/images/icon-set/' . $icon . '.svg');
+            }
+        } finally {
+            $ctrl->setExternalImagesMode(null);
+        }
+
+        Felamimail_Config::getInstance()->set(Felamimail_Config::EXTERNAL_IMAGES,
+            Felamimail_Config::EXTERNAL_IMAGES_ON_DEMAND);
+        $message = $this->_appendHtmlMessage('external images ' . Tinebase_Record_Abstract::generateUID(8));
+        $data = $this->_json->getMessage($message->getId(), 'text/html');
+        self::assertSame(3, (int)$data['blocked_external_images']);
+        self::assertStringContainsString('<img src="' . $placeholder($message, self::PNG_URL, 'icon_mime_png')
+            . '" alt="logo"', $data['body']);
+        self::assertStringContainsString('<img src="' . $placeholder($message, self::SVG_URL, 'icon_mime_svg')
+            . '"', $data['body']);
+        self::assertStringNotContainsString('images.example', $data['body']);
+        self::assertSame([], $this->_requested, 'nothing is loaded for the placeholders');
+
+        // reply / forward: the recipients get the original urls
+        $restored = Felamimail_Controller_ExternalImage::getInstance()->restoreOriginalUrls($data['body']);
+        self::assertStringContainsString('src="' . self::PNG_URL . '"', $restored);
+        self::assertStringContainsString('src="' . self::SVG_URL . '"', $restored);
+        self::assertStringNotContainsString('images/icon-set/', $restored);
+    }
+
+    /**
      * @return string[] ids of the messages for which the prefetch is queued (until the commit in tests)
      */
     protected function _getQueuedPrefetches(): array
