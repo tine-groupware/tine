@@ -13,6 +13,7 @@
           :noCloseOnBackdrop="true"
           :noCloseOnEsc="true"
           :no-trap="true"
+          :focus="false"
           :teleport-disabled="true"
           @shown="onShown"
           @hidden="onHidden"
@@ -181,6 +182,14 @@ const buttonToShow = computed(() => {
 const showModal = ref(false)
 const modalContentRef = ref()
 let ft = null
+// NOTE: the focus is handled here, not by the modal (focus = false): the modal returns it after it is hidden, and would
+//       take it away from an element the callback of the box focused meanwhile (e.g. the password after a failed login)
+let focusedBefore = null
+const returnFocus = () => {
+  const el = focusedBefore
+  focusedBefore = null
+  if (el?.isConnected) el.focus()
+}
 const isKeyForward = (event) => {
   return !(['text', 'password'].includes(event.target?.type)) && (event.key === 'ArrowDown' || event.key === 'ArrowRight' || (event.key === 'Tab' && !event.shiftKey))
 }
@@ -209,6 +218,8 @@ const onShown = async () => {
     const msg = "Your focus-trap must have at least one container with at least one tabbable node in it at all times"
     if (e.message !== msg) throw e
     deactivateTrap()
+    // nothing to focus in the box (e.g. wait): take the focus away from the page behind it
+    container.closest('.modal')?.focus()
   }
 }
 
@@ -219,8 +230,12 @@ const onHidden = () => {
 watch(() => props.otherConfigs.visible, newVal => {
   if (newVal) {
     init();
+    focusedBefore = document.activeElement
     showModal.value = newVal
   } else {
+    // before the callback of the box runs: it may focus another element
+    deactivateTrap()
+    returnFocus()
     showModal.value = newVal
   }
 })
