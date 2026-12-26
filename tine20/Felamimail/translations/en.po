@@ -1867,3 +1867,9 @@ msgstr "External images have been blocked to protect your privacy."
 
 msgid "Show images"
 msgstr "Show images"
+
+msgid "Date"
+msgstr "Date"
+
+msgid "Reply-to"
+msgstr "Reply-to"
