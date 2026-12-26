@@ -67,4 +67,19 @@ class Addressbook_Model_ContactTest extends TestCase
         $this->assertEquals('email_home', $contact->getEmailField('email_home@mail.test'));
         $this->assertNull($contact->getEmailField('notInContact@mail.test'));
     }
+
+    /**
+     * the full name is text (its template must not escape html): it is escaped where it is shown
+     */
+    public function testFullNameIsNotEscaped(): void
+    {
+        $contact = new Addressbook_Model_Contact([
+            'n_given' => "Conan",
+            'n_family' => "O'Brien <x>",
+        ], true);
+        static::assertSame("Conan O'Brien <x>", $contact->n_fn);
+
+        $company = new Addressbook_Model_Contact(['org_name' => 'Müller & Co'], true);
+        static::assertSame('Müller & Co', $company->n_fn);
+    }
 }
