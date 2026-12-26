@@ -10,27 +10,27 @@
  *
  */
 ?>
-<h1><?php echo $this->lead->lead_name ?></h1>
-<?php echo nl2br((string)$this->lead->description) ?>
+<h1><?php echo $this->escape((string)$this->lead->lead_name) ?></h1>
+<?php echo nl2br($this->escape((string)$this->lead->description)) ?>
 
 <br>
 
 <table>
   <tr>
     <td><?php echo $this->lang_customer ?></td>
-    <td><?php echo $this->customer ?></td>
+    <td><?php echo $this->escape((string)$this->customer) ?></td>
   </tr>
 <tr>
     <td><?php echo $this->lang_state ?></td>
-    <td><?php echo (isset($this->leadState['leadstate']) ? $this->leadState['leadstate'] : '') ?></td>
+    <td><?php echo $this->escape((string)($this->leadState['leadstate'] ?? '')) ?></td>
   </tr>
   <tr>
     <td><?php echo $this->lang_type ?></td>
-    <td><?php echo (isset($this->leadType['leadtype']) ? $this->leadType['leadtype'] : '') ?></td>
+    <td><?php echo $this->escape((string)($this->leadType['leadtype'] ?? '')) ?></td>
   </tr>
   <tr>
     <td><?php echo $this->lang_source ?></td>
-    <td><?php echo (isset($this->leadSource['leadsource']) ? $this->leadSource['leadsource'] : '') ?></td>
+    <td><?php echo $this->escape((string)($this->leadSource['leadsource'] ?? '')) ?></td>
   </tr>
   <tr>
     <td><?php echo $this->lang_start ?></td>
@@ -46,26 +46,31 @@
   </tr>
   <tr>
     <td><?php echo $this->lang_turnover ?></td>
-    <td><?php echo $this->lead->turnover ?></td>
+    <td><?php echo $this->escape((string)$this->lead->turnover) ?></td>
   </tr>
   <tr>
     <td><?php echo $this->lang_probability ?></td>
-    <td><?php echo $this->lead->probability ?>%</td>
+    <td><?php echo $this->escape((string)$this->lead->probability) ?>%</td>
   </tr>
   <tr>
     <td><?php echo $this->lang_folder ?></td>
-    <td><?php echo $this->container->name ?></td>
+    <td><?php echo $this->escape((string)$this->container->name) ?></td>
   </tr>
   <tr>
     <td><?php echo $this->lang_updatedBy ?></td>
-    <td><?php echo $this->updater->accountDisplayName ?></td>
+    <td><?php echo $this->escape((string)$this->updater->accountDisplayName) ?></td>
   </tr>
 </table>
 
 <?php if (count($this->updates) > 0): ?>
   <b><?php echo $this->lang_updatedFields ?></b><br />
   <?php foreach ($this->updates as $update): ?>
-    <?php echo sprintf($this->lang_updatedFieldMsg, $update['modified_attribute'], $update['old_value'], $update['new_value']) ?><br />
+    <?php echo $this->escape(sprintf(
+        $this->lang_updatedFieldMsg,
+        $update['modified_attribute'],
+        $update['old_value'],
+        $update['new_value']
+    )) ?><br />
   <?php endforeach; ?>
 <?php endif;?>
 
@@ -74,6 +79,6 @@
 <?php if (count($this->tags) > 0): ?>
   <b><?php echo $this->lang_tags ?></b><br />
   <?php foreach ($this->tags as $tag): ?>
-    <?php echo $tag->name ?><br />
+    <?php echo $this->escape((string)$tag->name) ?><br />
   <?php endforeach; ?>
 <?php endif;?>

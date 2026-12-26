@@ -77,6 +77,57 @@ class Crm_NotificationsTests extends Crm_AbstractTest
     }
 
     /**
+     * the values in the mail are text, also in its HTML version
+     */
+    public function testNotificationValuesAreText(): void
+    {
+        $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+            'n_family' => '<i>Family</i>',
+            'org_name' => 'Org <b>& Co</b>',
+        ]));
+        $lead = $this->_getLead();
+        $lead->lead_name = '<i>Lead</i> "1" & Co';
+        $lead->description = "first line\n<img src=\"https://example.org/image.png\">";
+        $lead->tags = [['name' => '<u>tag</u>', 'type' => Tinebase_Model_Tag::TYPE_PERSONAL]];
+        $lead->relations = [new Tinebase_Model_Relation([
+            'type'              => 'CUSTOMER',
+            'related_id'        => $contact->getId(),
+            'own_model'         => Crm_Model_Lead::class,
+            'own_backend'       => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+            'related_degree'    => Tinebase_Model_Relation::DEGREE_SIBLING,
+            'related_model'     => Addressbook_Model_Contact::class,
+            'related_backend'   => Tinebase_Model_Relation::DEFAULT_RECORD_BACKEND,
+        ], true)];
+        $lead = $this->_leadController->create($lead);
+        self::flushMailer();
+
+        $lead->description = "changed\n<a href=\"https://example.org\">link</a>";
+        $this->_leadController->update($lead);
+
+        $messages = self::getMessages();
+        $this->assertGreaterThan(0, count($messages));
+        $html = $messages[0]->getBodyHtml()->getRawContent();
+        foreach (['<i', '<b>&', '<img', '<u>', '<a '] as $tag) {
+            $this->assertStringNotContainsString($tag, $html);
+        }
+        foreach ([
+            '<h1>&lt;i&gt;Lead&lt;/i&gt; &quot;1&quot; &amp; Co</h1>',
+            // the line breaks stay
+            "changed<br />\n&lt;a href=&quot;https://example.org&quot;&gt;link&lt;/a&gt;",
+            '&lt;i&gt;Family&lt;/i&gt; (Org &lt;b&gt;&amp; Co&lt;/b&gt;)',
+            '&lt;u&gt;tag&lt;/u&gt;',
+            // the changed field
+            '&lt;img src=&quot;https://example.org/image.png&quot;&gt;',
+        ] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+
+        $plain = $messages[0]->getBodyText()->getRawContent();
+        $this->assertStringContainsString('<i>Lead</i> "1" & Co', $plain);
+        $this->assertStringContainsString('<a href="https://example.org">link</a>', $plain);
+    }
+
+    /**
      * testNotificationToResponsible
      */
     public function testNotificationToResponsible()
