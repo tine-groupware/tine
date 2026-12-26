@@ -9,6 +9,8 @@
  * 
  */
 
+use Tinebase_ModelConfiguration_Const as TMCC;
+
 /**
  * Test helper
  */
@@ -659,6 +661,233 @@ class Addressbook_ControllerTest extends TestCase
             $this->assertFalse($ctrl->checkGrant($definition, $action, false), 'no admin: ' . $action);
         }
         $this->assertTrue($ctrl->checkGrant($definition, Tinebase_Controller_Record_Abstract::ACTION_GET, false));
+    }
+
+    /**
+     * a phone property has two system custom fields in the contact: the number and the normalized number. A change of
+     * the property is applied to both of them, and both are removed with it.
+     */
+    public function testChangeAndDeletePhonePropertyDefinition(): void
+    {
+        // NOTE: the definitions are applied after the commit, with an ALTER TABLE: no transaction
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        $this->_transactionId = null;
+
+        $name = 'unittest_phone';
+        $names = [$name, $name . '_normalized'];
+        $ctrl = Addressbook_Controller_ContactProperties_Definition::getInstance();
+        $telFields = Addressbook_Model_Contact::getTelefoneFields();
+        $definition = $this->_createPhoneProperty($name);
+
+        try {
+            $this->assertSame('before', $this->_getContactPropertyField($name)[TMCC::LABEL] ?? null);
+            $this->assertSame($names, $this->_getContactColumns($names));
+
+            $definition = $ctrl->get($definition->getId());
+            $definition->{Addressbook_Model_ContactProperties_Definition::FLD_LABEL} = 'after';
+            $definition->{Addressbook_Model_ContactProperties_Definition::FLD_SORTING} = 110;
+            $definition->{Addressbook_Model_ContactProperties_Definition::FLD_GRANT_MATRIX} =
+                [Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA];
+            $ctrl->update($definition);
+
+            $this->assertTrue($this->_isPropertyApplied($definition), 'the change is applied');
+            $this->assertSame('after', $this->_getContactPropertyField($name)[TMCC::LABEL] ?? null);
+            $this->assertSame(110, (int)$this->_getContactPropertyField($name)[TMCC::UI_CONFIG]['order']);
+            $modelFields = Addressbook_Model_Contact::getConfiguration()->getFields();
+            foreach ($names as $fieldName) {
+                $this->assertSame(
+                    [Addressbook_Model_ContactGrants::GRANT_PRIVATE_DATA],
+                    $modelFields[$fieldName][TMCC::REQUIRED_GRANTS] ?? null,
+                    $fieldName
+                );
+            }
+
+            $ctrl->delete($definition->getId());
+            $this->assertNull($this->_getContactPropertyField($name));
+            $this->assertNull($this->_getContactPropertyField($name . '_normalized'));
+            $this->assertSame([], $this->_getContactColumns($names), 'no column is left');
+
+            $definition = $this->_createPhoneProperty($name);
+            $this->assertTrue($this->_isPropertyApplied($definition), 'the name can be used again');
+        } finally {
+            $ctrl->delete($definition->getId());
+            $this->_resetContactModels($telFields);
+        }
+    }
+
+    /**
+     * update 18.5: applies the changes of phone properties that had no effect, and removes what deleted ones left
+     * behind - without touching the numbers of the contacts
+     */
+    public function testUpdateRepairsPhoneProperties(): void
+    {
+        Tinebase_TransactionManager::getInstance()->rollBack();
+        $this->_transactionId = null;
+
+        $changed = 'unittest_phone_changed';
+        $deleted = 'unittest_phone_deleted';
+        $reused = 'unittest_phone_reused';
+        $columnsOf = fn(string $name): array => [$name, $name . '_normalized'];
+        $db = Tinebase_Core::getDb();
+        $contactTable = SQL_TABLE_PREFIX . Addressbook_Model_Contact::TABLE_NAME;
+        $definitionTable = SQL_TABLE_PREFIX . Addressbook_Model_ContactProperties_Definition::TABLE_NAME;
+        $ctrl = Addressbook_Controller_ContactProperties_Definition::getInstance();
+        $telFields = Addressbook_Model_Contact::getTelefoneFields();
+        $builtIn = $ctrl->getAll()->find(Addressbook_Model_ContactProperties_Definition::FLD_NAME, 'tel_car');
+        $builtInLabel = $builtIn->{Addressbook_Model_ContactProperties_Definition::FLD_LABEL};
+        $definitions = [];
+        $contact = null;
+
+        try {
+            foreach ([$changed, $deleted, $reused] as $name) {
+                $definitions[$name] = $this->_createPhoneProperty($name);
+            }
+            $contact = $this->_instance->create(new Addressbook_Model_Contact([
+                'n_family' => 'phone properties ' . Tinebase_Record_Abstract::generateUID(8),
+                'tel_work' => '+49 40 1111',
+                'tel_car' => '+49 171 2222',
+            ]));
+            $whereContact = $db->quoteInto('id = ?', $contact->getId());
+            $getRow = fn(): array => $db->fetchRow('SELECT * FROM ' . $contactTable . ' WHERE ' . $whereContact);
+            foreach ([$changed, $deleted, $reused] as $name) {
+                $db->update($contactTable, [$name => '040 3333', $name . '_normalized' => '+49403333'], $whereContact);
+            }
+
+            // a change, as it was left behind: in the definition only
+            foreach ([$definitions[$changed], $builtIn] as $definition) {
+                $db->update(
+                    $definitionTable,
+                    ['label' => 'after', 'is_applied' => 0],
+                    $db->quoteInto('id = ?', $definition->getId())
+                );
+            }
+            // deleted, as it was left behind: without the custom field of the number only
+            foreach ([$deleted, $reused] as $name) {
+                $db->update(
+                    $definitionTable,
+                    ['is_deleted' => 1],
+                    $db->quoteInto('id = ?', $definitions[$name]->getId())
+                );
+                Tinebase_CustomField::getInstance()->deleteCustomField($this->_getContactPropertyCustomField($name));
+            }
+            // a new property with the name of a deleted one could not be applied
+            Addressbook_Model_ContactProperties_Definition::$doNotApplyToContactModel = true;
+            $definitions[$reused] = $this->_createPhoneProperty($reused);
+            Addressbook_Model_ContactProperties_Definition::$doNotApplyToContactModel = false;
+            $this->assertFalse($this->_isPropertyApplied($definitions[$reused]));
+            $this->assertSame([$deleted . '_normalized'], $this->_getContactColumns($columnsOf($deleted)));
+            $this->assertSame([$reused . '_normalized'], $this->_getContactColumns($columnsOf($reused)));
+            $row = $getRow();
+
+            Addressbook_Setup_Update_18::repairPhoneProperties();
+
+            foreach ([$changed, 'tel_car'] as $name) {
+                $this->assertSame('after', $this->_getContactPropertyField($name)[TMCC::LABEL] ?? null, $name);
+            }
+            foreach ([$definitions[$changed], $builtIn, $definitions[$reused]] as $definition) {
+                $this->assertTrue($this->_isPropertyApplied($definition));
+            }
+            $this->assertSame([], $this->_getContactColumns($columnsOf($deleted)));
+            $this->assertNull($this->_getContactPropertyField($deleted . '_normalized'));
+            $this->assertSame($columnsOf($reused), $this->_getContactColumns($columnsOf($reused)));
+
+            unset($row[$deleted . '_normalized']);
+            $this->assertSame('040 3333', $row[$changed]);
+            // the number of the deleted property is not the one of the new property
+            $expected = [$reused => null, $reused . '_normalized' => null] + $row;
+            $this->assertEquals($expected, $getRow(), 'all other data of the contact is the same');
+
+            Addressbook_Setup_Update_18::repairPhoneProperties();
+            $this->assertEquals($expected, $getRow(), 'nothing to do the second time');
+        } finally {
+            Addressbook_Model_ContactProperties_Definition::$doNotApplyToContactModel = false;
+            $builtIn = $ctrl->get($builtIn->getId());
+            $builtIn->{Addressbook_Model_ContactProperties_Definition::FLD_LABEL} = $builtInLabel;
+            $ctrl->update($builtIn);
+            if ($contact) {
+                $this->_instance->delete($contact->getId());
+            }
+            foreach ($definitions as $definition) {
+                $db->update($definitionTable, ['is_deleted' => 0], $db->quoteInto('id = ?', $definition->getId()));
+                $ctrl->delete($definition->getId());
+            }
+            $this->_resetContactModels($telFields);
+        }
+    }
+
+    protected function _createPhoneProperty(string $name): Addressbook_Model_ContactProperties_Definition
+    {
+        /** @var Addressbook_Model_ContactProperties_Definition $definition */
+        $definition = Addressbook_Controller_ContactProperties_Definition::getInstance()->create(
+            new Addressbook_Model_ContactProperties_Definition([
+                Addressbook_Model_ContactProperties_Definition::FLD_NAME => $name,
+                Addressbook_Model_ContactProperties_Definition::FLD_LABEL => 'before',
+                Addressbook_Model_ContactProperties_Definition::FLD_MODEL =>
+                    Addressbook_Model_ContactProperties_Phone::class,
+                Addressbook_Model_ContactProperties_Definition::FLD_LINK_TYPE =>
+                    Addressbook_Model_ContactProperties_Definition::LINK_TYPE_INLINE,
+            ])
+        );
+
+        return $definition;
+    }
+
+    protected function _isPropertyApplied(Addressbook_Model_ContactProperties_Definition $definition): bool
+    {
+        return (bool)Addressbook_Controller_ContactProperties_Definition::getInstance()
+            ->get($definition->getId())->{Addressbook_Model_ContactProperties_Definition::FLD_IS_APPLIED};
+    }
+
+    /**
+     * the system custom field a property has in the contact
+     */
+    protected function _getContactPropertyCustomField(string $name): ?Tinebase_Model_CustomField_Config
+    {
+        return Tinebase_CustomField::getInstance()->getCustomFieldByNameAndApplication(
+            Tinebase_Application::getInstance()->getApplicationByName(Addressbook_Config::APP_NAME)->getId(),
+            $name,
+            Addressbook_Model_Contact::class,
+            true
+        );
+    }
+
+    protected function _getContactPropertyField(string $name): ?array
+    {
+        return $this->_getContactPropertyCustomField($name)
+            ?->definition[Tinebase_Model_CustomField_Config::DEF_FIELD];
+    }
+
+    /**
+     * @param array<string> $names
+     * @return array<string> those that are columns of the contacts
+     */
+    protected function _getContactColumns(array $names): array
+    {
+        return array_values(array_intersect($names, array_keys(
+            Tinebase_Core::getDb()->describeTable(SQL_TABLE_PREFIX . Addressbook_Model_Contact::TABLE_NAME)
+        )));
+    }
+
+    /**
+     * after properties were deleted: the phone fields of the contact, and the tables of the models that inherit from
+     * it. NOTE: deleteCustomField() only updates the table of the contacts (the next update of the installation does
+     * the others)
+     */
+    protected function _resetContactModels(array $telFields): void
+    {
+        Addressbook_Model_Contact::setTelefoneFields($telFields);
+        Addressbook_Model_Contact::resetConfiguration();
+        $driver = new Tinebase_Record_DoctrineMappingDriver();
+        $subModels = array_filter(
+            Tinebase_Application::getInstance()->getInheritedModels([Addressbook_Model_Contact::class]),
+            fn(string $model): bool => $driver->isTransient($model)
+        );
+        foreach ($subModels as $model) {
+            $model::resetConfiguration();
+        }
+        if ($subModels) {
+            Setup_SchemaTool::updateSchema($subModels);
+        }
     }
 
     public function testCustomFieldRelationLoop()

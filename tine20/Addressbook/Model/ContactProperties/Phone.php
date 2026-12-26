@@ -107,7 +107,7 @@ class Addressbook_Model_ContactProperties_Phone extends Tinebase_Record_NewAbstr
                 }
 
                 $cfCtrl = Tinebase_CustomField::getInstance();
-                $nameNorm = $cfc->name . '_normalized';
+                $nameNorm = static::getNormalizedFieldName($cfc->name);
                 $cfcNorm = $cfCtrl->getCustomFieldByNameAndApplication($cfc->application_id, $nameNorm,
                     Addressbook_Model_Contact::class, true);
                 if (null === $cfcNorm) {
@@ -128,7 +128,11 @@ class Addressbook_Model_ContactProperties_Phone extends Tinebase_Record_NewAbstr
                 if (!empty($grants)) {
                     $cfcNorm->xprops('definition')[Tinebase_Model_CustomField_Config::DEF_FIELD][self::REQUIRED_GRANTS] = $grants;
                 }
-                $cfCtrl->addCustomField($cfcNorm);
+                if ($cfcNorm->getId()) {
+                    $cfCtrl->updateCustomField($cfcNorm);
+                } else {
+                    $cfCtrl->addCustomField($cfcNorm);
+                }
 
                 break;
             case Addressbook_Model_ContactProperties_Definition::LINK_TYPE_RECORDS:
@@ -157,8 +161,33 @@ class Addressbook_Model_ContactProperties_Phone extends Tinebase_Record_NewAbstr
         if (empty($grants)) {
             return;
         }
-        $fields[$def->{Addressbook_Model_ContactProperties_Definition::FLD_NAME} . '_normalized']
+        $fields[static::getNormalizedFieldName($def->{Addressbook_Model_ContactProperties_Definition::FLD_NAME})]
             [self::REQUIRED_GRANTS] = $grants;
+    }
+
+    /**
+     * removes the system custom field of the normalized number
+     */
+    public static function afterRemoveFromContactModel(Addressbook_Model_ContactProperties_Definition $def): void
+    {
+        $cfCtrl = Tinebase_CustomField::getInstance();
+        $cfcNorm = $cfCtrl->getCustomFieldByNameAndApplication(
+            Tinebase_Application::getInstance()->getApplicationByName(Addressbook_Config::APP_NAME)->getId(),
+            static::getNormalizedFieldName($def->{Addressbook_Model_ContactProperties_Definition::FLD_NAME}),
+            Addressbook_Model_Contact::class,
+            true
+        );
+        if (null !== $cfcNorm) {
+            $cfCtrl->deleteCustomField($cfcNorm);
+        }
+    }
+
+    /**
+     * the contact field with the normalized number of a phone property, a system custom field of its own
+     */
+    public static function getNormalizedFieldName(string $name): string
+    {
+        return $name . '_normalized';
     }
 
     public static function jsonFacadeToJson(Tinebase_Record_Interface $record, string $fieldKey, array $def): void

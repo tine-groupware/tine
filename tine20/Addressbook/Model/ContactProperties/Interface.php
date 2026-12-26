@@ -17,4 +17,9 @@ interface Addressbook_Model_ContactProperties_Interface
                                                    Addressbook_Model_ContactProperties_Definition $def): void;
 
     static public function applyJsonFacadeMC(array &$fields, Addressbook_Model_ContactProperties_Definition $def): void;
+
+    /**
+     * called after the custom field of the definition was removed from the contact, for what else belongs to it
+     */
+    static public function afterRemoveFromContactModel(Addressbook_Model_ContactProperties_Definition $def): void;
 }

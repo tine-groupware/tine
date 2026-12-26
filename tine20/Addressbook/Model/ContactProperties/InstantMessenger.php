@@ -118,6 +118,10 @@ class Addressbook_Model_ContactProperties_InstantMessenger extends Tinebase_Reco
     {
     }
 
+    public static function afterRemoveFromContactModel(Addressbook_Model_ContactProperties_Definition $def): void
+    {
+    }
+
     public static function jsonFacadeToJson(Tinebase_Record_Interface $record, string $fieldKey, array $def): void
     {
     }
