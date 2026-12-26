@@ -198,6 +198,10 @@ class Addressbook_Model_ContactProperties_Address extends Tinebase_Record_NewAbs
         }
     }
 
+    public static function afterRemoveFromContactModel(Addressbook_Model_ContactProperties_Definition $def): void
+    {
+    }
+
     public static function jsonFacadeToJson(Tinebase_Record_Interface $record, string $fieldKey, array $def): void
     {
         if (!isset($def[self::CONFIG][self::JSON_FACADE])) {

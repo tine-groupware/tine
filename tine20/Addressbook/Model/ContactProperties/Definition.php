@@ -208,6 +208,10 @@ class Addressbook_Model_ContactProperties_Definition extends Tinebase_Record_New
         }
 
         $cfCtrl->deleteCustomField($cfc);
+
+        /** @var Addressbook_Model_ContactProperties_Interface $model */
+        $model = $this->{self::FLD_MODEL};
+        $model::afterRemoveFromContactModel($this);
     }
 
     public function applyToContactModel(): void
