@@ -1011,3 +1011,6 @@ msgstr "The registration date for the event %1$s is overdue. We add you to our w
 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
+
+msgid "This export can only be created for exactly one event."
+msgstr "This export can only be created for exactly one event."

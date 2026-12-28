@@ -1007,3 +1007,6 @@ msgstr ""
 
 msgid "Unfortunately the event %1$s is currently full. We add you to our waiting list. If a space opens we will inform you."
 msgstr ""
+
+msgid "This export can only be created for exactly one event."
+msgstr ""
