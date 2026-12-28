@@ -464,6 +464,9 @@ msgstr ""
 msgid "Delete condition"
 msgstr ""
 
+msgid "This value does not fit the question - the condition does not work."
+msgstr ""
+
 msgid "No options yet."
 msgstr ""
 

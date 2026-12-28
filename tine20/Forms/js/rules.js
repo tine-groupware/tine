@@ -246,3 +246,90 @@ export const ruleFits = (rule, refItem, itemTypes) => {
   }
   return !['greater_or_equal', 'less'].includes(rule.operator) || isNumeric(rule.value)
 }
+
+/**
+ * "YYYY-MM-DD" (with time: "YYYY-MM-DD HH:MM", also "T" and seconds) of a real date
+ */
+export const isValidDate = (value, withTime) => {
+  const m = withTime
+    ? /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(:\d{2})?$/.exec(value)
+    : /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!m) {
+    return false
+  }
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  const dateOk = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  return dateOk && (!withTime || (Number(m[4]) <= 23 && Number(m[5]) <= 59))
+}
+
+/**
+ * whether the condition compares the value (or the option) - "answered" / "not answered" don't
+ */
+export const usesValue = (operator) => !['answered', 'not_answered'].includes(operator)
+
+/**
+ * how the value of a condition on the question is entered and stored: 'number', 'date' (YYYY-MM-DD), 'datetime'
+ * (YYYY-MM-DD HH:MM, a date with time) or 'text'
+ */
+export const getValueKind = (refItem, itemTypes) => {
+  if (itemTypes?.[refItem?.type]?.valueField === 'value_number') {
+    return 'number'
+  }
+  if (refItem?.type === 'date') {
+    return refItem.config?.with_time ? 'datetime' : 'date'
+  }
+  return 'text'
+}
+
+const isDateKind = (kind) => kind === 'date' || kind === 'datetime'
+
+/**
+ * the stored value of a condition as number / Date (local time) / text
+ *
+ * The condition compares dates as text with the stored answer (Forms_Controller_FormResponse::_ruleMatches()), so only
+ * the format of the answers fits: no "T", no seconds.
+ *
+ * @return {Number|Date|String|null} null: no value or a value that doesn't fit the question
+ */
+export const parseRuleValue = (kind, value) => {
+  if (value === null || value === undefined || value === '') {
+    return null
+  }
+  if (kind === 'number') {
+    return parseNumber(value)
+  }
+  if (isDateKind(kind)) {
+    const text = String(value).trim()
+    if (text.length !== (kind === 'date' ? 10 : 16) || text.includes('T') || !isValidDate(text, kind === 'datetime')) {
+      return null
+    }
+    const [year, month, day, hours = 0, minutes = 0] = text.split(/[- :]/).map(Number)
+    return new Date(year, month - 1, day, hours, minutes)
+  }
+  return String(value)
+}
+
+/**
+ * the value of the field as stored in the condition, see parseRuleValue()
+ *
+ * @return {String|null} null: no value
+ */
+export const formatRuleValue = (kind, value) => {
+  if (value === null || value === undefined || value === '') {
+    return null
+  }
+  if (kind === 'number') {
+    const number = parseNumber(value)
+    return number === null ? null : String(number)
+  }
+  if (isDateKind(kind)) {
+    if (!(value instanceof Date)) {
+      return null
+    }
+    const pad = (number, length = 2) => String(number).padStart(length, '0')
+    const date = [pad(value.getFullYear(), 4), pad(value.getMonth() + 1), pad(value.getDate())].join('-')
+    return kind === 'date' ? date : date + ' ' + pad(value.getHours()) + ':' + pad(value.getMinutes())
+  }
+  return String(value)
+}

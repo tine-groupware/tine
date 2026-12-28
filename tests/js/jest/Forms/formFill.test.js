@@ -1,7 +1,8 @@
 import {
-  createAnswerState, getVisibleItems, toAnswers, validate, isChoiceFull, getStoredChoiceIds, isValidDate,
+  createAnswerState, getVisibleItems, toAnswers, validate, isChoiceFull, getStoredChoiceIds,
   getMaxLength
 } from 'Forms/vue/formFill'
+import { isValidDate } from 'Forms/rules'
 
 const itemTypes = {
   section: { expectsAnswer: false, hasChoices: false, valueField: null },

@@ -15,7 +15,9 @@
  * errors before sending.
  */
 
-import { RuleEvaluator, getChosenIds, isEmpty, isNumeric, isYesNo, parseBool, parseNumber } from '../rules'
+import {
+  RuleEvaluator, getChosenIds, isEmpty, isNumeric, isValidDate, isYesNo, parseBool, parseNumber
+} from '../rules'
 
 export const getSortedItems = (form) => [...(form?.items || [])]
   .sort((a, b) => (a.sorting || 0) - (b.sorting || 0))
@@ -107,22 +109,6 @@ export const toAnswers = (form, state, itemTypes) => {
     answers.push(answer)
   }
   return answers
-}
-
-/**
- * "YYYY-MM-DD" (with time: "YYYY-MM-DD HH:MM", also "T" and seconds) of a real date
- */
-export const isValidDate = (value, withTime) => {
-  const m = withTime
-    ? /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(:\d{2})?$/.exec(value)
-    : /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
-  if (!m) {
-    return false
-  }
-  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
-  const date = new Date(Date.UTC(year, month - 1, day))
-  const dateOk = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-  return dateOk && (!withTime || (Number(m[4]) <= 23 && Number(m[5]) <= 59))
 }
 
 const isNumber = (value) => isNumeric(value)

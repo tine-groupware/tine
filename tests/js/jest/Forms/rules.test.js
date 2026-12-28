@@ -1,5 +1,6 @@
 import {
-  RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool, parseNumber, ruleFits
+  RuleEvaluator, getChosenIds, getOperators, isEmpty, isYesNo, parseBool, parseNumber, ruleFits, getValueKind,
+  parseRuleValue, formatRuleValue, usesValue
 } from 'Forms/rules'
 
 const itemTypes = {
@@ -154,5 +155,73 @@ describe('Forms rules', () => {
     expect(ruleFits({ item_id: 'children', operator: 'greater_or_equal', value: '1' }, children, itemTypes)).toBe(true)
     expect(ruleFits({ item_id: 'children', operator: 'less', value: 'ten' }, children, itemTypes)).toBe(false)
     expect(ruleFits({ item_id: 'children', operator: 'equals', value: 'ten' }, children, itemTypes)).toBe(true)
+  })
+})
+
+describe('value of a condition', () => {
+  const types = {
+    short_text: { expectsAnswer: true, hasChoices: false, valueField: 'value_text' },
+    number: { expectsAnswer: true, hasChoices: false, valueField: 'value_number' },
+    date: { expectsAnswer: true, hasChoices: false, valueField: 'value_text' }
+  }
+
+  test('getValueKind: by the type of the question', () => {
+    expect(getValueKind({ type: 'number' }, types)).toBe('number')
+    expect(getValueKind({ type: 'date' }, types)).toBe('date')
+    expect(getValueKind({ type: 'date', config: { with_time: true } }, types)).toBe('datetime')
+    expect(getValueKind({ type: 'short_text' }, types)).toBe('text')
+    expect(getValueKind(undefined, types)).toBe('text')
+  })
+
+  test('parseRuleValue: numbers', () => {
+    expect(parseRuleValue('number', '12.5')).toBe(12.5)
+    expect(parseRuleValue('number', '0')).toBe(0)
+    expect(parseRuleValue('number', 'abc')).toBeNull()
+  })
+
+  test('parseRuleValue: dates only as the server compares them', () => {
+    expect(parseRuleValue('date', '2026-06-15')).toEqual(new Date(2026, 5, 15))
+    expect(parseRuleValue('date', '15.06.2026')).toBeNull()
+    expect(parseRuleValue('date', '2026-06-15 10:30')).toBeNull()
+    // a date that doesn't exist is not another date
+    expect(parseRuleValue('date', '2026-02-31')).toBeNull()
+  })
+
+  test('parseRuleValue: dates with time', () => {
+    expect(parseRuleValue('datetime', '2026-06-15 10:30')).toEqual(new Date(2026, 5, 15, 10, 30))
+    expect(parseRuleValue('datetime', '2026-06-15')).toBeNull()
+    expect(parseRuleValue('datetime', '2026-06-15 25:00')).toBeNull()
+    // answers are stored without "T" and seconds, the text would never be equal
+    expect(parseRuleValue('datetime', '2026-06-15T10:30')).toBeNull()
+    expect(parseRuleValue('datetime', '2026-06-15 10:30:00')).toBeNull()
+  })
+
+  test('parseRuleValue: no value', () => {
+    for (const kind of ['text', 'number', 'date', 'datetime']) {
+      for (const value of [null, undefined, '']) {
+        expect(parseRuleValue(kind, value)).toBeNull()
+      }
+    }
+    expect(parseRuleValue('text', 'abc')).toBe('abc')
+  })
+
+  test('formatRuleValue: the value of the field as stored', () => {
+    expect(formatRuleValue('number', 12.5)).toBe('12.5')
+    expect(formatRuleValue('number', 0)).toBe('0')
+    expect(formatRuleValue('date', new Date(2026, 6, 5))).toBe('2026-07-05')
+    expect(formatRuleValue('datetime', new Date(2026, 6, 5, 9, 5))).toBe('2026-07-05 09:05')
+    expect(formatRuleValue('date', 'abc')).toBeNull()
+    expect(formatRuleValue('text', 'abc')).toBe('abc')
+    for (const kind of ['text', 'number', 'date', 'datetime']) {
+      expect(formatRuleValue(kind, '')).toBeNull()
+      expect(formatRuleValue(kind, null)).toBeNull()
+    }
+  })
+
+  test('usesValue: not for answered / not answered', () => {
+    expect(usesValue('answered')).toBe(false)
+    expect(usesValue('not_answered')).toBe(false)
+    expect(usesValue('not_equals')).toBe(true)
+    expect(usesValue('less')).toBe(true)
   })
 })
