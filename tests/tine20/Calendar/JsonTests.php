@@ -341,6 +341,56 @@ class Calendar_JsonTests extends Calendar_TestCase
     }
 
     /**
+     * an individual date added in the edit dialog of a recur instance: the client sends the (fake) id of the instance
+     * as base_event_id
+     */
+    public function testCreateIndividualExceptionFromRecurInstance()
+    {
+        $this->_testNeedsTransaction();
+        $eventData = (new Calendar_Model_Event($this->testCreateEvent(), true))->toArray();
+        $eventData['rrule'] = [
+            'freq'     => 'INDIVIDUAL',
+            'interval' => 1,
+            'count'    => 2
+        ];
+        $savedEvent = $this->_uit->saveEvent($eventData);
+
+        $events = $this->_uit->searchEvents([
+            ['field' => 'container_id', 'operator' => 'equals', 'value' => $savedEvent['container_id']['id']],
+            ['field' => 'period', 'operator' => 'within', 'value' => [
+                'from' => '2009-02-10 06:00:00',
+                'until' => '2009-06-14 18:15:00',
+            ]]
+        ], []);
+        $recurInstance = null;
+        foreach ($events['results'] as $event) {
+            if (str_starts_with($event['id'], 'fakeid')) {
+                $recurInstance = $event;
+            }
+        }
+        $this->assertNotNull($recurInstance, 'recur instance not found: ' . print_r($events['results'], true));
+
+        // like Tine.Calendar.RrulePanel createIndividualEvent() in the edit dialog of the recur instance
+        $individualEvent = $recurInstance;
+        $individualEvent['base_event_id'] = $recurInstance['id'];
+        $individualEvent['id'] = '';
+        $individualEvent['recurid'] = '';
+        $individualEvent['dtstart'] = '2009-04-25 08:00:00';
+        $individualEvent['dtend'] = '2009-04-25 08:15:00';
+        $individualEvent['rrule'] = [
+            'freq'     => 'INDIVIDUAL',
+            'interval' => 1,
+            'count'    => 2
+        ];
+
+        $exception = $this->_uit->createRecurException($individualEvent, false, false);
+
+        $this->assertEquals($savedEvent['id'], $exception['base_event_id']);
+        $updatedBaseEvent = $this->_uit->getEvent($savedEvent['id']);
+        $this->assertEquals(3, $updatedBaseEvent['rrule']['count']);
+    }
+
+    /**
      * testDeleteEvent
      */
     public function testDeleteEvent()
