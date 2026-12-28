@@ -34,6 +34,12 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
     protected const RELEASE019_UPDATE018 = __CLASS__ . '::update018';
     protected const RELEASE019_UPDATE019 = __CLASS__ . '::update019';
     protected const RELEASE019_UPDATE020 = __CLASS__ . '::update020';
+    protected const RELEASE019_UPDATE021 = __CLASS__ . '::update021';
+
+    /**
+     * the update of main (2027.11) that gives the event folders the same grants as update 19.21 - see update021()
+     */
+    protected const RELEASE020_UPDATE006 = 'EventManager_Setup_Update_20::update006';
 
     static protected $_allUpdates = [
         self::PRIO_NORMAL_APP_UPDATE        => [
@@ -52,6 +58,10 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
             self::RELEASE019_UPDATE020          => [
                 self::CLASS_CONST                   => self::class,
                 self::FUNCTION_CONST                => 'update020',
+            ],
+            self::RELEASE019_UPDATE021          => [
+                self::CLASS_CONST                   => self::class,
+                self::FUNCTION_CONST                => 'update021',
             ],
         ],
         self::PRIO_NORMAL_APP_STRUCTURE     => [
@@ -463,5 +473,119 @@ class EventManager_Setup_Update_19 extends Setup_Update_Abstract
         }
 
         $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.20', self::RELEASE019_UPDATE020);
+    }
+
+    /**
+     * the events have the grants of their folder now, the registrations, options, appointments, images and texts the
+     * grants of their event - before, every user with the run right of EventManager had all of them. To keep that
+     * access, the group of all users gets read, add, edit, delete and export on every event folder (as the folders of
+     * the setup); the other grants of the folders are kept
+     */
+    public function update021(): void
+    {
+        // main gives the folders the same grants with its update 20.6. If that ran first (an installation of main
+        // before this update was merged up), the admins may have narrowed folders since: giving the grants again
+        // would undo that
+        if ($this->hasApplicationUpdateRan(EventManager_Config::APP_NAME, self::RELEASE020_UPDATE006)) {
+            $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.21', self::RELEASE019_UPDATE021);
+            return;
+        }
+
+        if (Tinebase_Core::isReplica()) {
+            // the folders of the primary and their grants are replicated: they get the grant from the primary (its
+            // update 19.21). The replica applies all modlogs of the primary first - then only the folders made on the
+            // replica itself still lack the grant, the loop doesn't change the folders of the primary
+            $position = false; // not read yet (the state can be null)
+            $this->_waitForThePrimary(function () use (&$position): bool {
+                $current = Tinebase_Application::getInstance()->getApplicationState(
+                    Tinebase_Config::APP_NAME,
+                    Tinebase_Application::STATE_REPLICATION_MASTER_ID
+                );
+                $caughtUp = false !== $position && $current === $position;
+                $position = $current;
+                return $caughtUp;
+            }, 'all changes');
+        }
+        $this->_grantAllUsersTheEventFolders();
+
+        $this->addApplicationUpdate(EventManager_Config::APP_NAME, '19.21', self::RELEASE019_UPDATE021);
+    }
+
+    /**
+     * a replica gets the changes of the primary with the modlogs of the primary (e.g. the grants of a folder): the
+     * update of the replica applies them until $isReplicated() - the primary is updated first
+     *
+     * @param callable(): bool $isReplicated
+     * @param string $what what the replica waits for (message of the exception)
+     * @throws Setup_Exception not replicated (the primary isn't updated yet) or the replication failed
+     */
+    protected function _waitForThePrimary(callable $isReplicated, string $what): void
+    {
+        // applyPrimaryModlogs() reads 1000 modlogs of the primary per try
+        $maxTries = 100;
+        $isReplicatedNow = function () use ($isReplicated): bool {
+            // the replication changes them in this process
+            Tinebase_Application::getInstance()->resetClassCache();
+            Tinebase_CustomField::getInstance()->clearCacheForConfig();
+            return $isReplicated();
+        };
+        for ($tries = 0; !$isReplicatedNow(); ++$tries) {
+            if ($tries >= $maxTries) {
+                throw new Setup_Exception('This replica has not got ' . $what . ' from its primary yet: update the'
+                    . ' primary first, then run the update of this replica again');
+            }
+            if (!$this->applyPrimaryModlogs()) {
+                throw new Setup_Exception('The replication of the primary failed (see the log), this replica needs '
+                    . $what . ' from it: run the update again after fixing the replication');
+            }
+        }
+    }
+
+    protected function _grantAllUsersTheEventFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $allGrants = [
+            Tinebase_Model_Grants::GRANT_READ,
+            Tinebase_Model_Grants::GRANT_ADD,
+            Tinebase_Model_Grants::GRANT_EDIT,
+            Tinebase_Model_Grants::GRANT_DELETE,
+            Tinebase_Model_Grants::GRANT_EXPORT,
+        ];
+        $containerController = Tinebase_Container::getInstance();
+        // all event folders, not only those the user who runs the update (the setup user) may read
+        $searchAclFilter = $containerController->doSearchAclFilter(false);
+        try {
+            $containers = $containerController->search(new Tinebase_Model_ContainerFilter([
+                ['field' => 'application_id', 'operator' => 'equals', 'value' => Tinebase_Application::getInstance()
+                    ->getApplicationByName(EventManager_Config::APP_NAME)->getId()],
+                ['field' => 'model', 'operator' => 'equals', 'value' => EventManager_Model_Event::class],
+            ]));
+        } finally {
+            $containerController->doSearchAclFilter($searchAclFilter);
+        }
+        foreach ($containers as $container) {
+            $grants = $containerController->getGrantsOfContainer($container, true);
+            $groupGrant = $grants->find(fn ($grant) =>
+                Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id, null);
+            if (null === $groupGrant) {
+                $grantModel = $grants->getRecordClassName();
+                $groupGrant = new $grantModel([
+                    'account_id'    => $defaultGroupId,
+                    'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                ]);
+                $grants->addRecord($groupGrant);
+            }
+            $changed = false;
+            foreach ($allGrants as $grant) {
+                if (!$groupGrant->{$grant}) {
+                    $groupGrant->{$grant} = true;
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $containerController->setGrants($container, $grants, true, false);
+            }
+        }
     }
 }
