@@ -1944,6 +1944,11 @@ class Calendar_Controller_Event extends Tinebase_Controller_Record_Abstract impl
             throw new Tinebase_Exception_NotFound('base event of a recurring series not found');
         }
 
+        // the id of a recur instance (fakeid<base event id>/<timestamp>) is no base event id
+        if (preg_match('/^fakeid(.*)\/(.*)/', $baseEventId, $matches)) {
+            $baseEventId = $matches[1];
+        }
+
         // make sure we have a 'fully featured' event
         return $this->get($baseEventId);
     }
