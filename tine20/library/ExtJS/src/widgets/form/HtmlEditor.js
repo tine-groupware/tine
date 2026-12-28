@@ -288,6 +288,7 @@ Ext.form.HtmlEditor = Ext.extend(Ext.form.Field, {
                 iconCls: 'x-edit-forecolor',
                 clickEvent:'mousedown',
                 tooltip: tipsEnabled ? editor.buttonTips.forecolor || undefined : undefined,
+                overflowText: editor.buttonTips.forecolor?.title,
                 tabIndex:-1,
                 menu : new Ext.menu.ColorMenu({
                     allowReselect: true,
@@ -328,6 +329,7 @@ Ext.form.HtmlEditor = Ext.extend(Ext.form.Field, {
                 iconCls: 'x-edit-backcolor',
                 clickEvent:'mousedown',
                 tooltip: tipsEnabled ? editor.buttonTips.backcolor || undefined : undefined,
+                overflowText: editor.buttonTips.backcolor?.title,
                 tabIndex:-1,
                 menu : new Ext.menu.ColorMenu({
                     focus: Ext.emptyFn,
@@ -418,9 +420,8 @@ Ext.form.HtmlEditor = Ext.extend(Ext.form.Field, {
         var tb = new Ext.Toolbar({
             renderTo: this.wrap.dom.firstChild,
             items: items,
-            layoutConfig: {
-                enableResponsive: true,
-            },
+            // NOTE: no layoutConfig.enableResponsive - it suppresses the more button, the user wouldn't see that
+            //       buttons are hidden (items are hidden by their displayPriority anyway)
             enableOverflow: true,
         });
 
