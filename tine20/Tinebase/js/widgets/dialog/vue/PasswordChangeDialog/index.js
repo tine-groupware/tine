@@ -101,6 +101,24 @@ Tine.Tinebase.PasswordChangeDialog = Ext.extend(Tine.widgets.dialog.ModalDialog,
                         });
                     }
                 },
+                // the server threw an error it doesn't turn into errorMessage (e.g. the ldap backend refused the
+                // password): without this the mask stayed and only the generic error dialog appeared
+                failure: function(_result, _request) {
+                    me.hideMask()
+                    let error = {}
+                    try {
+                        error = Ext.util.JSON.decode(_result.responseText) || {}
+                    } catch (e) {
+                        // no json (e.g. timeout)
+                    }
+                    const message = error.data?.message || error.message || i18n._('Error')
+                    Ext.MessageBox.show({
+                        title: i18n._('Failure'),
+                        msg: Ext.util.Format.nl2br(Ext.util.Format.htmlEncode(message)),
+                        buttons: Ext.MessageBox.OK,
+                        icon: Ext.MessageBox.ERROR
+                    });
+                },
                 scope: this
             });
         } else {
