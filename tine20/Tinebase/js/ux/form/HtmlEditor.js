@@ -742,6 +742,7 @@ Ext.ux.form.HtmlEditor.PlainText = Ext.extend(Ext.util.Observable, {
         var btn = this.cmp.getToolbar().addButton({
             iconCls: 'x-edit-toggleFormat',
             displayPriority: 95, // @fixme: hard coded value
+            overflowText: i18n._('Convert to pure text'),
             handler: function () {
                 this.cmp.fireEvent('toggleFormat', 'text/plain');
             },
