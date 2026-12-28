@@ -22,6 +22,12 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
     protected const RELEASE020_UPDATE006 = __CLASS__ . '::update006';
     protected const RELEASE020_UPDATE007 = __CLASS__ . '::update007';
 
+    /**
+     * the update of 2026.11 that gives the event folders the same grants as update 20.6 (its fix of the grants of the
+     * events) - this branch gets it with the merge of 2026.11
+     */
+    protected const RELEASE019_UPDATE021 = 'EventManager_Setup_Update_19::update021';
+
     static protected $_allUpdates = [
         // before the schema updates of all apps: they drop the column booked_options of the registrations
         self::PRIO_TINEBASE_BEFORE_STRUCT   => [
@@ -254,9 +260,17 @@ class EventManager_Setup_Update_20 extends Setup_Update_Abstract
      * event - before, every user with the run right of EventManager had all of them. To keep that access, the group
      * of all users gets read, add, edit, delete and export on every event folder (as the folders of the setup); the
      * other grants of the folders are kept
+     *
+     * not if update 19.21 of 2026.11 gave the folders these grants already: the admins may have narrowed folders since
+     * (its release notes ask them to), giving the grants again would undo that
      */
     public function update006(): void
     {
+        if ($this->hasApplicationUpdateRan(EventManager_Config::APP_NAME, self::RELEASE019_UPDATE021)) {
+            $this->addApplicationUpdate(EventManager_Config::APP_NAME, '20.6', self::RELEASE020_UPDATE006);
+            return;
+        }
+
         if (Tinebase_Core::isReplica()) {
             // the folders of the primary and their grants are replicated: they get the grant from the primary (its
             // update 20.6). The replica applies all modlogs of the primary first - then only the folders made on the

@@ -1846,6 +1846,8 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testUpdateKeepsTheAccessOfAllUsersToTheEventFolders(): void
     {
+        // an installation without the same grants of update 19.21 of 2026.11 (the install records all updates as run)
+        $this->_forgetUpdate('EventManager_Setup_Update_19::update021');
         $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
         $allGrants = [
             Tinebase_Model_Grants::GRANT_READ,
@@ -1914,6 +1916,7 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testUpdateOfAReplicaGivesTheGrantsToItsOwnFolders(): void
     {
+        $this->_forgetUpdate('EventManager_Setup_Update_19::update021');
         $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
         $reader = $this->_createTestUser();
         $ownFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
@@ -1985,6 +1988,7 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testUpdateOfAReplicaWithoutNewModlogsOfThePrimary(): void
     {
+        $this->_forgetUpdate('EventManager_Setup_Update_19::update021');
         self::assertNull(Tinebase_Application::getInstance()->getApplicationState(
             Tinebase_Config::APP_NAME,
             Tinebase_Application::STATE_REPLICATION_MASTER_ID
@@ -1998,6 +2002,84 @@ class EventManager_ControllerTest extends TestCase
             fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
                 && $defaultGroupId === (string) $grant->account_id
         ));
+    }
+
+    /**
+     * 2026.11 gives the event folders the same grants with its own update 19.21. If that ran, the admins may have
+     * narrowed folders since (its release notes ask them to): update 20.6 leaves all folders as they are then - on a
+     * replica too, without waiting for the primary
+     */
+    public function testUpdateKeepsTheFoldersIfUpdate1921GaveTheGrants(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $containers = Tinebase_Container::getInstance();
+        $reader = $this->_createTestUser();
+        // narrowed by an admin after update 19.21: the group of all users may only read
+        $narrowed = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $grants = $containers->getGrantsOfContainer($narrowed, true);
+        $grants->addRecord(new Tinebase_Model_Grants([
+            'account_id'    => $defaultGroupId,
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+            Tinebase_Model_Grants::GRANT_READ => true,
+        ]));
+        $containers->setGrants($narrowed, $grants, true);
+        // the admin removed the group of all users
+        $withoutGroup = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $folders = ['narrowed' => $narrowed, 'without group grant' => $withoutGroup];
+        $seqs = array_map(fn ($folder) => $containers->getContainerById($folder->getId())->seq, $folders);
+
+        $update = new class (Setup_Backend_Factory::factory()) extends EventManager_Setup_Update_20 {
+            public int $replicationRuns = 0;
+
+            public function applyPrimaryModlogs(): bool
+            {
+                ++$this->replicationRuns;
+                return true;
+            }
+        };
+        $update->addApplicationUpdate(
+            EventManager_Config::APP_NAME,
+            '19.21',
+            'EventManager_Setup_Update_19::update021'
+        );
+
+        $assertUnchanged = function (string $when) use ($containers, $folders, $seqs, $reader, $defaultGroupId) {
+            foreach ($folders as $name => $folder) {
+                self::assertSame(
+                    $seqs[$name],
+                    $containers->getContainerById($folder->getId())->seq,
+                    $when . ', ' . $name . ': grants not set again'
+                );
+                self::assertFalse(
+                    $containers->hasGrant($reader, $folder, Tinebase_Model_Grants::GRANT_EDIT),
+                    $when . ', ' . $name . ': the reader may still only read'
+                );
+            }
+            $groupGrants = $containers->getGrantsOfContainer($folders['narrowed'], true)->filter(
+                fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                    && $defaultGroupId === (string) $grant->account_id
+            );
+            self::assertCount(1, $groupGrants, $when);
+            self::assertFalse(
+                (bool) $groupGrants->getFirstRecord()->{Tinebase_Model_Grants::GRANT_EDIT},
+                $when . ': the group of all users may still only read'
+            );
+            self::assertCount(0, $containers->getGrantsOfContainer($folders['without group grant'], true)->filter(
+                fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                    && $defaultGroupId === (string) $grant->account_id
+            ), $when . ': the group of all users stays removed');
+        };
+
+        $update->update006();
+        $assertUnchanged('primary');
+        self::assertTrue($update->hasApplicationUpdateRan(
+            EventManager_Config::APP_NAME,
+            'EventManager_Setup_Update_20::update006'
+        ), 'update 20.6 is done');
+
+        $this->_asReplica(fn () => $update->update006());
+        $assertUnchanged('replica');
+        self::assertSame(0, $update->replicationRuns, 'the replica doesn\'t wait for the primary');
     }
 
     /**
@@ -2328,6 +2410,22 @@ class EventManager_ControllerTest extends TestCase
             $replicaProp->setValue(null, $oldReplica);
             $primaryProp->setValue(null, $oldPrimary);
         }
+    }
+
+    /**
+     * the update didn't run: the install records all updates of the code as run, a test of an update that checks
+     * whether another update ran is an installation from before that one (rolled back with the test)
+     */
+    protected function _forgetUpdate(string $updateKey): void
+    {
+        $applications = Tinebase_Application::getInstance();
+        $appId = $applications->getApplicationByName(EventManager_Config::APP_NAME)->getId();
+        $state = json_decode(
+            (string) $applications->getApplicationState($appId, Tinebase_Application::STATE_UPDATES, true),
+            true
+        ) ?: [];
+        unset($state[$updateKey]);
+        $applications->setApplicationState($appId, Tinebase_Application::STATE_UPDATES, json_encode($state));
     }
 
     protected function _getDeregisteredName(): string
