@@ -768,6 +768,30 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
     }
 
     /**
+     * search messages by the date they were sent
+     */
+    public function testSearchMessageBySent(): void
+    {
+        $sentMessage = $this->_sendMessage();
+        $search = fn(string $operator, $value): array => $this->_json->searchMessages([
+            ['field' => 'path', 'operator' => 'in', 'value' => Felamimail_Model_MessageFilter::PATH_ALLINBOXES],
+            ['field' => 'subject', 'operator' => 'equals', 'value' => $sentMessage['subject']],
+            ['field' => 'sent', 'operator' => $operator, 'value' => $value],
+        ], []);
+
+        $date = Tinebase_DateTime::now()->subDay(2)->toString();
+        $this->assertGreaterThan(0, $search('after', $date)['totalcount']);
+        $this->assertSame(0, (int) $search('before', $date)['totalcount']);
+
+        $period = fn(int $from, int $until): array => [
+            'from' => Tinebase_DateTime::now()->addDay($from)->toString(),
+            'until' => Tinebase_DateTime::now()->addDay($until)->toString(),
+        ];
+        $this->assertGreaterThan(0, $search('within', $period(-2, 2))['totalcount']);
+        $this->assertSame(0, (int) $search('within', $period(-9, -2))['totalcount']);
+    }
+
+    /**
      * try search for a message with three cache filters to force a foreign relation join with at least 2 tables
      */
     public function testSearchMessageWithThreeCacheFilter()
