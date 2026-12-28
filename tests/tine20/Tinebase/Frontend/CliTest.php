@@ -896,6 +896,143 @@ class Tinebase_Frontend_CliTest extends TestCase
         self::assertEquals(['OK' => 0, 'WARN' => 1, 'CRIT' => 2][$matches[1]], $result, $out);
     }
 
+    /**
+     * @dataProvider externalMonitoringProvider
+     */
+    public function testMonitoringCheckExternal(
+        array $config,
+        ?array $response,
+        int $expectedResult,
+        string $expectedOutput
+    ): void {
+        $this->_setExternalMonitoringConfig($config);
+        $cli = new Tinebase_Frontend_Cli_Mock();
+        $cli->externalMonitoringResponse = $response ?? [];
+
+        ob_start();
+        $result = $cli->monitoringCheckExternal();
+        $out = ob_get_clean();
+
+        self::assertSame($expectedOutput . "\n", $out);
+        self::assertSame($expectedResult, $result);
+        self::assertSame(
+            $response === null ? [] : [['http://monitor.example.org:3000', 60]],
+            $cli->externalMonitoringRequests
+        );
+    }
+
+    public static function externalMonitoringProvider(): array
+    {
+        $config = [
+            Tinebase_Config::EXTERNAL_MONITORING_ENABLED => true,
+            Tinebase_Config::EXTERNAL_MONITORING_SERVER_URL => 'http://monitor.example.org:3000',
+            Tinebase_Config::EXTERNAL_MONITORING_REQUEST_TIMEOUT => 60,
+        ];
+        $response = fn(int $httpCode, string $body, int $errorCode = 0, string $error = ''): array => [
+            'body' => $body,
+            'httpCode' => $httpCode,
+            'errorCode' => $errorCode,
+            'error' => $error,
+        ];
+        $payload = [
+            'name' => 'monitor',
+            'status' => 'OK',
+            'failedTests' => '',
+            'testErrors' => '',
+            'timestamp' => '2026-12-28T10-00-00Z',
+        ];
+
+        return [
+            'disabled' => [
+                [Tinebase_Config::EXTERNAL_MONITORING_ENABLED => false] + $config,
+                null,
+                0,
+                'EXTERNAL MONITORING INACTIVE',
+            ],
+            'server url missing' => [
+                [Tinebase_Config::EXTERNAL_MONITORING_SERVER_URL => ''] + $config,
+                null,
+                2,
+                'EXTERNAL MONITORING CRIT: server URL missing',
+            ],
+            'tests ok' => [
+                $config,
+                $response(200, json_encode(['ok' => true, 'durationMs' => 1234, 'payload' => $payload])),
+                0,
+                'EXTERNAL MONITORING OK | name=monitor;status=OK;duration=1234;timestamp=2026-12-28T10-00-00Z;',
+            ],
+            'tests failed' => [
+                $config,
+                $response(200, json_encode(['ok' => false, 'durationMs' => 1234, 'payload' => [
+                    'status' => 'NOT OK',
+                    'failedTests' => 'bookmark',
+                    'testErrors' => 'Error: not found',
+                ] + $payload])),
+                1,
+                'EXTERNAL MONITORING FAIL: tests with errors | name=monitor;status=NOT_OK;failedTests=bookmark;'
+                    . 'testErrors=Error__not_found;duration=1234;timestamp=2026-12-28T10-00-00Z;',
+            ],
+            'run in progress' => [
+                $config,
+                $response(409, json_encode(['ok' => false, 'error' => 'busy'])),
+                1,
+                'EXTERNAL MONITORING WARN: a monitor test run is already in progress',
+            ],
+            'monitor error' => [
+                $config,
+                $response(500, json_encode(['ok' => false, 'error' => 'not writable', 'durationMs' => 5])),
+                2,
+                'EXTERNAL MONITORING CRIT: monitor error | httpCode=500;error=not_writable;duration=5;',
+            ],
+            'curl error' => [
+                $config,
+                $response(0, '', 6, 'Could not resolve host: monitor.example.org'),
+                2,
+                'EXTERNAL MONITORING CRIT: invalid response | responseCode=6;httpCode=0;'
+                    . 'lastLine=Could_not_resolve_host__monitor.example.org;',
+            ],
+            'response is not json' => [
+                $config,
+                $response(200, "<html>\nBad Gateway\n\n"),
+                2,
+                'EXTERNAL MONITORING CRIT: invalid response | responseCode=0;httpCode=200;lastLine=Bad_Gateway;',
+            ],
+        ];
+    }
+
+    /**
+     * real request (not mocked): nothing listens on the port
+     */
+    public function testMonitoringCheckExternalConnectionRefused(): void
+    {
+        $this->_setExternalMonitoringConfig([
+            Tinebase_Config::EXTERNAL_MONITORING_ENABLED => true,
+            Tinebase_Config::EXTERNAL_MONITORING_SERVER_URL => 'http://127.0.0.1:1',
+            Tinebase_Config::EXTERNAL_MONITORING_REQUEST_TIMEOUT => 5,
+        ]);
+
+        ob_start();
+        $result = $this->_cli->monitoringCheckExternal();
+        $out = ob_get_clean();
+
+        self::assertStringStartsWith(
+            'EXTERNAL MONITORING CRIT: invalid response | responseCode=7;httpCode=0;lastLine=Failed_to_connect',
+            $out
+        );
+        self::assertSame(2, $result);
+    }
+
+    protected function _setExternalMonitoringConfig(array $config): void
+    {
+        $tinebaseConfig = Tinebase_Config::getInstance();
+        $oldConfig = $tinebaseConfig->get(Tinebase_Config::EXTERNAL_MONITORING);
+        $this->_addCleanup(fn() => $tinebaseConfig->setInMemory(
+            Tinebase_Config::EXTERNAL_MONITORING,
+            $oldConfig->toArray()
+        ));
+        $tinebaseConfig->setInMemory(Tinebase_Config::EXTERNAL_MONITORING, $config);
+    }
+
     public function testLogMonitoringResultWithEmailNotification()
     {
         $smtpConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::SMTP, new Tinebase_Config_Struct())->toArray();
