@@ -32,7 +32,7 @@ class Sales_InvoiceControllerTests extends Sales_InvoiceTestCase
      */
     protected function setUp(): void
     {
-        if (! Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        if (! Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
             $this->markTestSkipped('0011670: fix Sales_Invoices Tests with postgresql backend');
         }
 

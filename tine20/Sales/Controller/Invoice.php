@@ -1374,7 +1374,7 @@ class Sales_Controller_Invoice extends Sales_Controller_NumberableAbstract
      */
     public function createAutoInvoices(?\Tinebase_DateTime $currentDate = NULL, ?\Sales_Model_Contract $contract = NULL, $merge = false, $checkUpdate = false)
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
             return [
                 'failures'       => 0,
                 'failures_count' => 0,

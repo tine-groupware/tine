@@ -6,7 +6,7 @@ import lib from '../../lib/browser.js';
 //   stayed where the title was before the rows grew: on a row above.
 // - the discount of a position without discount type: its editor sets the type when it starts, the row is rendered
 //   again. Before, the editor was aligned to the removed cell: at the left edge of the grid.
-// NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Position Editors ${suffix}`;
 // wide enough for the discount column (responsive layout of the positions grid)

@@ -6,8 +6,8 @@ import lib from '../../lib/browser.js';
 // The layout chosen by the width of the grid (auto) fits into it, so the test chooses the layout "Large" (all columns,
 // about 1800 px) in the column menu of a dialog whose grid is about 1070 px wide (the layout "big" in auto).
 // NOTE: an order: the chosen layout is remembered for the user per positions model, and the other tests of the positions
-//       grid use invoices, credits and deliveries (in parallel, with the same user). Not offers - "Angebote" are the
-//       legacy offers where the feature legacyOffers is on.
+//       grid use invoices, credits and deliveries (in parallel, with the same user). Not offers - the module offers can
+//       be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Positions Scroll ${suffix}`;
 const POPUP_WIDTH = 1320;

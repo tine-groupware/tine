@@ -228,14 +228,43 @@ class Sales_Config extends Tinebase_Config_Abstract
      */
     const INVOICE_CLEARED = 'invoiceCleared';
 
-    
+
     /**
-     * invoices module feature
+     * the modules of the documents (each with its positions): the document modules are on by default
      *
      * @var string
      */
-    const FEATURE_INVOICES_MODULE = 'invoicesModule';
-    
+    public const FEATURE_DOCUMENT_OFFERS_MODULE = 'documentOffersModule';
+    public const FEATURE_DOCUMENT_ORDERS_MODULE = 'documentOrdersModule';
+    public const FEATURE_DOCUMENT_DELIVERIES_MODULE = 'documentDeliveriesModule';
+    public const FEATURE_DOCUMENT_INVOICES_MODULE = 'documentInvoicesModule';
+    public const FEATURE_DOCUMENT_CREDITS_MODULE = 'documentCreditsModule';
+
+    /**
+     * the legacy (non-document) modules: off by default
+     *
+     * @var string
+     */
+    public const FEATURE_LEGACY_OFFERS_MODULE = 'legacyOffersModule';
+    public const FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE = 'legacyOrderConfirmationsModule';
+    public const FEATURE_LEGACY_INVOICES_MODULE = 'legacyInvoicesModule';
+
+    /**
+     * auto invoices: the billing of contracts (cli create_auto_invoices, "Bill Contract") - it creates document
+     * invoices, independent of the modules
+     *
+     * @var string
+     */
+    public const FEATURE_AUTO_INVOICES = 'autoInvoices';
+
+    /**
+     * the invoices of the timetracker: the invoice of timeaccounts and timesheets, the invoice of a billed timeaccount
+     * goes to its timesheets - independent of the modules
+     *
+     * @var string
+     */
+    public const FEATURE_TIMETRACKER_INVOICES = 'timetrackerInvoices';
+
     /**
      * suppliers module feature
      *
@@ -249,29 +278,8 @@ class Sales_Config extends Tinebase_Config_Abstract
      * @var string
      */
     const FEATURE_PURCHASE_INVOICES_MODULE = 'purchaseInvoicesModule';
-    
-    /**
-     * offers module feature
-     *
-     * @var string
-     */
-    const FEATURE_OFFERS_MODULE = 'offersModule';
-
-    /**
-     * legacy offers feature
-     *
-     * @var string
-     */
-    const FEATURE_LEGACY_OFFERS = 'legacyOffers';
 
     const XRECHNUNG_OVERWRITE_ACTION = 'xRechnungOverwriteAction';
-
-    /**
-     * order confirmations module feature
-     *
-     * @var string
-     */
-    const FEATURE_ORDERCONFIRMATIONS_MODULE = 'orderConfirmationsModule';
 
     /**
      * positions of the documents can be (de)activated in the client: inactive positions are not exported, not in the
@@ -1668,18 +1676,16 @@ class Sales_Config extends Tinebase_Config_Abstract
 
         /**
          * enabled Sales features
-         * 
-         * to overwrite the defaults, you can add a Sales/config.inc.php like this:
-         * 
-         * <?php
-            return array (
-                // this switches some modules off
-                'features' => array(
-                    'invoicesModule'             => false,
-                    'offersModule'               => false,
-                    'orderConfirmationsModule'   => false,
-                )
-            );
+         *
+         * to overwrite the defaults, the config of the installation (config.inc.php / conf.d) has e.g.:
+         *
+         *  'Sales' => [
+         *      'features' => [
+         *          'legacyInvoicesModule'  => true,
+         *          'documentOffersModule'  => false,
+         *          'autoInvoices'          => true,
+         *      ],
+         *  ],
          */
         self::ENABLED_FEATURES => [
             //_('Enabled Features')
@@ -1691,35 +1697,85 @@ class Sales_Config extends Tinebase_Config_Abstract
             self::CLIENTREGISTRYINCLUDE => true,
             self::CONTENT               => [
 
-                self::FEATURE_INVOICES_MODULE           => [
-                    self::LABEL                             => 'Invoices Module',
-                    //_('Invoices Module')
-                    self::DESCRIPTION                       => 'Invoices Module',
-                    self::TYPE                              => self::TYPE_BOOL,
-                    self::DEFAULT_STR                       => true,
-                ],
-                self::FEATURE_OFFERS_MODULE             => [
+                self::FEATURE_DOCUMENT_OFFERS_MODULE    => [
                     self::LABEL                             => 'Offers Module',
                     //_('Offers Module')
-                    self::DESCRIPTION                       => 'Offers Module',
+                    self::DESCRIPTION                       => 'Offers and their positions',
+                    //_('Offers and their positions')
                     self::TYPE                              => self::TYPE_BOOL,
                     self::DEFAULT_STR                       => true,
                 ],
-                // TODO remove that after migration (maybe in 2023.11)
-                self::FEATURE_LEGACY_OFFERS             => [
-                    self::LABEL                             => 'Legacy Offers',
-                    //_('Legacy Offers')
+                self::FEATURE_DOCUMENT_ORDERS_MODULE    => [
+                    self::LABEL                             => 'Orders Module',
+                    //_('Orders Module')
+                    self::DESCRIPTION                       => 'Orders and their positions',
+                    //_('Orders and their positions')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => true,
+                ],
+                self::FEATURE_DOCUMENT_DELIVERIES_MODULE => [
+                    self::LABEL                             => 'Deliveries Module',
+                    //_('Deliveries Module')
+                    self::DESCRIPTION                       => 'Deliveries and their positions',
+                    //_('Deliveries and their positions')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => true,
+                ],
+                self::FEATURE_DOCUMENT_INVOICES_MODULE  => [
+                    self::LABEL                             => 'Invoices Module',
+                    //_('Invoices Module')
+                    self::DESCRIPTION                       => 'Invoices and their positions',
+                    //_('Invoices and their positions')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => true,
+                ],
+                self::FEATURE_DOCUMENT_CREDITS_MODULE   => [
+                    self::LABEL                             => 'Credits Module',
+                    //_('Credits Module')
+                    self::DESCRIPTION                       => 'Credits and their positions',
+                    //_('Credits and their positions')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => true,
+                ],
+                self::FEATURE_LEGACY_OFFERS_MODULE      => [
+                    self::LABEL                             => 'Legacy Offers Module',
+                    //_('Legacy Offers Module')
                     self::DESCRIPTION                       => 'Legacy (non-document) Offers',
                     //_('Legacy (non-document) Offers')
                     self::TYPE                              => self::TYPE_BOOL,
                     self::DEFAULT_STR                       => false,
                 ],
-                self::FEATURE_ORDERCONFIRMATIONS_MODULE => [
-                    self::LABEL                             => 'Order Confirmations Module',
-                    //_('Order Confirmations Module')
-                    self::DESCRIPTION                       => 'Order Confirmations Module',
+                self::FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE => [
+                    self::LABEL                             => 'Legacy Order Confirmations Module',
+                    //_('Legacy Order Confirmations Module')
+                    self::DESCRIPTION                       => 'Legacy (non-document) Order Confirmations',
+                    //_('Legacy (non-document) Order Confirmations')
                     self::TYPE                              => self::TYPE_BOOL,
-                    self::DEFAULT_STR                       => true,
+                    self::DEFAULT_STR                       => false,
+                ],
+                self::FEATURE_LEGACY_INVOICES_MODULE    => [
+                    self::LABEL                             => 'Legacy Invoices Module',
+                    //_('Legacy Invoices Module')
+                    self::DESCRIPTION                       => 'Legacy (non-document) Invoices',
+                    //_('Legacy (non-document) Invoices')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => false,
+                ],
+                self::FEATURE_AUTO_INVOICES             => [
+                    self::LABEL                             => 'Auto Invoices',
+                    //_('Auto Invoices')
+                    self::DESCRIPTION                       => 'Invoices of contracts are created automatically (and with "Bill Contract")',
+                    //_('Invoices of contracts are created automatically (and with "Bill Contract")')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => false,
+                ],
+                self::FEATURE_TIMETRACKER_INVOICES      => [
+                    self::LABEL                             => 'Timetracker Invoices',
+                    //_('Timetracker Invoices')
+                    self::DESCRIPTION                       => 'Timeaccounts and timesheets have an invoice, a billed timeaccount gives its invoice to its timesheets',
+                    //_('Timeaccounts and timesheets have an invoice, a billed timeaccount gives its invoice to its timesheets')
+                    self::TYPE                              => self::TYPE_BOOL,
+                    self::DEFAULT_STR                       => false,
                 ],
                 self::FEATURE_SUPPLIERS_MODULE          => [
                     self::LABEL                             => 'Suppliers Module',

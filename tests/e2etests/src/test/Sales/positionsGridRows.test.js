@@ -4,7 +4,7 @@ import lib from '../../lib/browser.js';
 // a position was removed or changed in the position dialog (the dialog replaces the position in the grid: removed
 // and inserted again). The renumbering after a removal refreshed the view before the view removed the row itself:
 // the row of the next position disappeared, or the quick add fields replaced the title of a position.
-// NOTE: invoices, not offers - "Angebote" are the legacy offers where the feature legacyOffers is on.
+// NOTE: invoices, not offers - the module offers can be switched off (feature documentOffersModule).
 const suffix = Math.round(Math.random() * 10000000);
 const TITLE = `E2E Position Rows ${suffix}`;
 

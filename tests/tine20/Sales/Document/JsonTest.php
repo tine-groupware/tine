@@ -1722,11 +1722,12 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
     }
 
 
-    public function testExportInvoiceToDatev()
+    public function testExportInvoicesToDatev()
     {
         Sales_Config::getInstance()->set(Sales_Config::DATEV_RECIPIENT_EMAILS_INVOICE, [Tinebase_Core::getUser()->accountEmailAddress]);
         $testData = $this->getTrackingTestData();
         //insert attachment to invoice
+        $invoices = [];
         $invoice = null;
         foreach ($testData as $document) {
             if ($document instanceof Sales_Model_Document_Invoice) {
@@ -1737,27 +1738,41 @@ class Sales_Document_JsonTest extends Sales_Document_Abstract
         file_put_contents($path1, 'testAtt1');
         $path2 = Tinebase_TempFile::getTempPath();
         file_put_contents($path2, 'testAtt2');
-        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice['id']);
-        $invoice->attachments = new Tinebase_Record_RecordSet('Tinebase_Model_Tree_Node', [
+        $attachments = new Tinebase_Record_RecordSet('Tinebase_Model_Tree_Node', [
             ['name' => 'testAtt1.txt', 'tempFile' => Tinebase_TempFile::getInstance()->createTempFile($path1)],
             ['name' => 'testAtt2.txt', 'tempFile' => Tinebase_TempFile::getInstance()->createTempFile($path2)],
         ], true);
-        $invoice = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+
         //feed test invoice data
-        Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($invoice);
-        $attachments = $invoice->attachments;
-        $invoiceData[$invoice['id']] = $attachments->id;
+        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice['id']);
+        $invoice->attachments = $attachments;
+        $invoice1 = Sales_Controller_Document_Invoice::getInstance()->update($invoice);
+        $invoices[] = $invoice1;
+        Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($invoice1);
+        $attachments1 = $invoice1->attachments;
+        $invoiceData[$invoice1['id']] = $attachments1->id;
+
+        $invoice->id = null;
+        $invoice->document_number = null;
+        $invoice->document_proforma_number = null;
+        $invoice2 = Sales_Controller_Document_Invoice::getInstance()->create($invoice);
+        $invoice2->attachments = $attachments;
+        $invoice2 = Sales_Controller_Document_Invoice::getInstance()->update($invoice2);
+        $invoices[] = $invoice2;
+        Tinebase_FileSystem_RecordAttachments::getInstance()->getRecordAttachments($invoice2);
+        $attachments2 = $invoice2->attachments;
+        $invoiceData[$invoice2['id']] = $attachments2->id;
+
         $this->_instance->exportInvoicesToDatevEmail('Document_Invoice', $invoiceData);
         //assert acitionLog and decode data
-        $actionLog = Tinebase_ControllerTest::assertActionLogEntry(Tinebase_Model_ActionLog::TYPE_DATEV_EMAIL, 1);
-        $actionLog = $actionLog->getFirstRecord();
-        $data = json_decode($actionLog->data, true);
-
-        $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoice['id']);
-        $this->assertEquals($invoice['last_datev_send_date'], $actionLog->datetime, 'invoice datev sent date should be the same as action log datetime');
-        $this->assertStringContainsString('testAtt1.txt', $data['attachments'][0], 'attachement1 is invalid');
-        $this->assertStringContainsString('testAtt2.txt', $data['attachments'][1], 'attachement1 is invalid');
-
+        $actionLogs = Tinebase_ControllerTest::assertActionLogEntry(Tinebase_Model_ActionLog::TYPE_DATEV_EMAIL, 2);
+        foreach($actionLogs as $idx => $actionLog) {
+            $data = json_decode($actionLog->data, true);
+            $invoice = Sales_Controller_Document_Invoice::getInstance()->get($invoices[$idx]);
+            $this->assertEquals($invoice['last_datev_send_date'], $actionLog->datetime, 'invoice datev sent date should be the same as action log datetime');
+            $this->assertStringContainsString('testAtt1.txt', $data['attachments'][0], 'attachement1 is invalid');
+            $this->assertStringContainsString('testAtt2.txt', $data['attachments'][1], 'attachement1 is invalid');
+        }
     }
 
     public function testPurchaseInvoiceSalesTaxByRate()

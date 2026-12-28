@@ -189,7 +189,7 @@ class Timetracker_Model_Timesheet extends Tinebase_Record_Abstract implements Sa
                 self::UI_CONFIG         => [
                     self::UI_CONFIG_FEATURE     => [
                         self::APP_NAME              => 'Sales',
-                        self::UI_CONFIG_FEATURE     => 'invoicesModule'
+                        self::UI_CONFIG_FEATURE     => 'timetrackerInvoices'
                     ],
                 ],
                 'copyOmit'              => true,

@@ -65,7 +65,7 @@ class Sales_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
      */
     public function create_auto_invoices($_opts)
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
             return false;
         }
 
@@ -160,8 +160,8 @@ class Sales_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
      */
     public function transferContractsToOrderConfirmation()
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_ORDERCONFIRMATIONS_MODULE)) {
-            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' transferContractsToOrderConfirmation ran allthoug feature ' . Sales_Config::FEATURE_ORDERCONFIRMATIONS_MODULE . ' is disabled');
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE)) {
+            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' transferContractsToOrderConfirmation ran allthoug feature ' . Sales_Config::FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE . ' is disabled');
             return false;
         }
 
@@ -281,8 +281,8 @@ class Sales_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
     
     public function setLastAutobill()
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
-            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' setLastAutobill ran allthoug feature ' . Sales_Config::FEATURE_INVOICES_MODULE . ' is disabled');
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
+            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' setLastAutobill ran allthoug feature ' . Sales_Config::FEATURE_AUTO_INVOICES . ' is disabled');
             return false;
         }
 
@@ -329,8 +329,8 @@ class Sales_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
      */
     public function removeUnbilledAutoInvoices(?\Sales_Model_Contract $contract = NULL)
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
-            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' removeUnbilledAutoInvoices ran allthoug feature ' . Sales_Config::FEATURE_INVOICES_MODULE . ' is disabled');
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
+            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' removeUnbilledAutoInvoices ran allthoug feature ' . Sales_Config::FEATURE_AUTO_INVOICES . ' is disabled');
             return false;
         }
 
@@ -371,8 +371,8 @@ class Sales_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
      */
     public function transferBillingInformation()
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
-            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' transferBillingInformation ran allthoug feature ' . Sales_Config::FEATURE_INVOICES_MODULE . ' is disabled');
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
+            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' transferBillingInformation ran allthoug feature ' . Sales_Config::FEATURE_AUTO_INVOICES . ' is disabled');
             return false;
         }
 
@@ -384,8 +384,8 @@ class Sales_Frontend_Cli extends Tinebase_Frontend_Cli_Abstract
      */
     public function updateBillingInformation()
     {
-        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
-            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' updateBillingInformation ran allthoug feature ' . Sales_Config::FEATURE_INVOICES_MODULE . ' is disabled');
+        if (!Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_AUTO_INVOICES)) {
+            Tinebase_Core::getLogger()->crit(__METHOD__ . '::' . __LINE__ . ' updateBillingInformation ran allthoug feature ' . Sales_Config::FEATURE_AUTO_INVOICES . ' is disabled');
             return false;
         }
 

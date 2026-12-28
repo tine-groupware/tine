@@ -89,16 +89,18 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
         Sales_Model_Product::MODEL_NAME_PART,
         Sales_Model_ProductLocalization::MODEL_NAME_PART,
         Sales_Model_SubProductMapping::MODEL_NAME_PART,
-//        'OrderConfirmation',
 //        'PurchaseInvoice',
-//        'Offer',
 //        'Supplier',
         'Contract',
         'Customer',
         'Address',
         'ProductAggregate',
         'Boilerplate',
+        // the legacy models: always configured, see __construct()
         'Invoice',
+        'InvoicePosition',
+        'Offer',
+        'OrderConfirmation',
     );
 
     /**
@@ -106,21 +108,17 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
      */
     public function __construct()
     {
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_INVOICES_MODULE)) {
+        // NOTE: the models of the documents and the legacy models are always configured (they refer to each other, and
+        //       models of other apps refer to them), the switches of their modules hide the modules, their rights
+        //       (Sales_Acl_Rights) and their relations
+        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_LEGACY_INVOICES_MODULE)) {
             $this->_relatableModels[]  = 'Sales_Model_Invoice';
-            $this->_configuredModels[] = 'InvoicePosition';
-            $this->_configuredModels[] = 'Invoice';
-        } else if (Tinebase_Core::isLogLevel(Zend_Log::TRACE)) {
-            Tinebase_Core::getLogger()->trace(__METHOD__ . '::' . __LINE__ . ' Invoices module disabled');
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_OFFERS_MODULE)) {
-            if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_LEGACY_OFFERS)) {
-                $this->_relatableModels[] = Sales_Model_Offer::class;
-                $this->_configuredModels[] = 'Offer';
-            } else {
-                $this->_relatableModels[] = Sales_Model_Document_Offer::class;
-                $this->_configuredModels[] = Sales_Model_Document_Offer::MODEL_NAME_PART;
-            }
+        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_LEGACY_OFFERS_MODULE)) {
+            $this->_relatableModels[] = Sales_Model_Offer::class;
+        }
+        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_DOCUMENT_OFFERS_MODULE)) {
+            $this->_relatableModels[] = Sales_Model_Document_Offer::class;
         }
         if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_SUPPLIERS_MODULE)) {
             $this->_relatableModels[]  = 'Sales_Model_Supplier';
@@ -133,9 +131,8 @@ class Sales_Frontend_Json extends Tinebase_Frontend_Json_Abstract
             $this->_configuredModels[] = Sales_Model_DocumentPosition_PurchaseInvoice::MODEL_NAME_PART;
             $this->_configuredModels[] = Sales_Model_Document_PurchaseInvoice::MODEL_NAME_PART;
         }
-        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_ORDERCONFIRMATIONS_MODULE)) {
+        if (Sales_Config::getInstance()->featureEnabled(Sales_Config::FEATURE_LEGACY_ORDERCONFIRMATIONS_MODULE)) {
             $this->_relatableModels[]  = 'Sales_Model_OrderConfirmation';
-            $this->_configuredModels[] = 'OrderConfirmation';
         }
     }
 
