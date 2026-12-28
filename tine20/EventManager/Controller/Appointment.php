@@ -23,6 +23,7 @@ class EventManager_Controller_Appointment extends Tinebase_Controller_Record_Abs
 {
     /** @use Tinebase_Controller_SingletonTrait<EventManager_Controller_Appointment> */
     use Tinebase_Controller_SingletonTrait;
+    use EventManager_Controller_EventGrantsTrait;
 
     /**
      * the constructor
@@ -40,6 +41,7 @@ class EventManager_Controller_Appointment extends Tinebase_Controller_Record_Abs
         ]);
 
         $this->_purgeRecords = false;
-        $this->_doContainerACLChecks = false;
+        // the grants of their event (delegated acl)
+        $this->_doContainerACLChecks = true;
     }
 }

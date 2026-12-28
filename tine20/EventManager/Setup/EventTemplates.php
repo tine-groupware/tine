@@ -90,13 +90,30 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
                 ['field' => 'container_id', 'operator' => 'equals', 'value' => $container->getId()],
             ]);
 
-            return EventManager_Controller_Event::getInstance()->search($filter)->count() > 0;
+            // the templates, whatever the grants of the user who installs the app
+            $restoreAcl = EventManager_Controller::setAclChecks(false);
+            try {
+                return EventManager_Controller_Event::getInstance()->searchCount($filter) > 0;
+            } finally {
+                $restoreAcl();
+            }
         } catch (Tinebase_Exception_NotFound) {
             return false;
         }
     }
 
     public static function hasOptionTemplatesBeenRun(): bool
+    {
+        // the template, whatever the grants of the user who installs the app
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            return self::_hasOptionTemplatesBeenRun();
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    protected static function _hasOptionTemplatesBeenRun(): bool
     {
         try {
             $containerName = EventManager_Config::getInstance()
@@ -164,6 +181,17 @@ class EventManager_Setup_EventTemplates extends EventManager_Setup_DemoData
     }
 
     public function createTemplates(): void
+    {
+        // the templates are created in their shared folder, whatever the grants of the user who installs the app
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            $this->_createTemplates();
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    protected function _createTemplates(): void
     {
         if (self::hasBeenRun()) {
             return;
@@ -314,6 +342,17 @@ Waldspiele, Schwimmen, Küchen- & Klodienst';
      * @return void
      */
     public function createEventForOptionTemplates(): void
+    {
+        // the template is created in its shared folder, whatever the grants of the user who installs the app
+        $restoreAcl = EventManager_Controller::setAclChecks(false);
+        try {
+            $this->_createEventForOptionTemplates();
+        } finally {
+            $restoreAcl();
+        }
+    }
+
+    protected function _createEventForOptionTemplates(): void
     {
         if (self::hasOptionTemplatesBeenRun()) {
             if (Tinebase_Core::isLogLevel(Zend_Log::DEBUG)) {

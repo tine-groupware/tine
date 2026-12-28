@@ -79,7 +79,16 @@ class Tinebase_Record_Expander_DataRequest_AccountGrants extends Tinebase_Record
             } else {
                 // this is important, we allow the record to process the account grants here and then inherit that processed grants down the line
                 // the model down the line do not need to know how to process the grants. HR: Division -> Employee (process grants) -> FreeTime (does not need to know!)
-                $record->setAccountGrants(Tinebase_Container::getInstance()->getGrantsOfAccount(Tinebase_Core::getUser(), $record->{$mc->getContainerProperty()}));
+                $grants = Tinebase_Container::getInstance()->getGrantsOfAccount(
+                    Tinebase_Core::getUser(),
+                    $record->{$mc->getContainerProperty()}
+                );
+                if (!$record->has(Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS)) {
+                    // the delegate of a delegated acl field whose model doesn't know about account grants (a model with
+                    // container, but without grants model of its own, e.g. the events of EventManager)
+                    return $grants;
+                }
+                $record->setAccountGrants($grants);
             }
             return $record->{Tinebase_ModelConfiguration::FLD_ACCOUNT_GRANTS};
         };

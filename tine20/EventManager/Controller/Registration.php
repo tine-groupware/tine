@@ -28,6 +28,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
 {
     /** @use Tinebase_Controller_SingletonTrait<EventManager_Controller_Registration> */
     use Tinebase_Controller_SingletonTrait;
+    use EventManager_Controller_PublicUsageTrait;
+    use EventManager_Controller_EventGrantsTrait;
 
     /**
      * Store notification data (recipients, participant, registrant) before deletion
@@ -62,7 +64,8 @@ class EventManager_Controller_Registration extends Tinebase_Controller_Record_Ab
         ]);
 
         $this->_purgeRecords = false;
-        $this->_doContainerACLChecks = false;
+        // the grants of the event (delegated acl)
+        $this->_doContainerACLChecks = true;
         $this->_duplicateCheckOnUpdate = true;
     }
 

@@ -48,6 +48,8 @@ class EventManager_Model_Option extends Tinebase_Record_NewAbstract
         self::RECORDS_NAME              => 'Options', // ngettext('Option', 'Options', n)
         self::TITLE_PROPERTY            => self::FLD_NAME_OPTION,
         self::IS_DEPENDENT              => true,
+        // the grants of the event (its folder)
+        self::DELEGATED_ACL_FIELD       => self::FLD_EVENT_ID,
         self::HAS_RELATIONS             => true,
         self::HAS_CUSTOM_FIELDS         => false,
         self::HAS_SYSTEM_CUSTOM_FIELDS  => true,

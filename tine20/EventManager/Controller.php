@@ -31,6 +31,39 @@ class EventManager_Controller extends Tinebase_Controller_Event
         $this->_applicationName = EventManager_Config::APP_NAME;
     }
 
+    /**
+     * switches the access checks of the record controllers of EventManager off for trusted code without the grants of
+     * a user - the public pages (anonymous, they check the published events and the tokens themselves), scheduler
+     * jobs, e-mails, the statistics of an event, templates and demo data - or on again
+     *
+     * The events have the grants of their folder (container), the registrations, options, appointments, images, texts
+     * and register contacts the grants of their event (delegated acl).
+     *
+     * @return Closure restores the old values
+     */
+    public static function setAclChecks(bool $value): Closure
+    {
+        $controllers = [
+            EventManager_Controller_Event::getInstance(),
+            EventManager_Controller_EventLocalization::getInstance(),
+            EventManager_Controller_Registration::getInstance(),
+            EventManager_Controller_Option::getInstance(),
+            EventManager_Controller_Appointment::getInstance(),
+            EventManager_Controller_ImageMetadata::getInstance(),
+            EventManager_Controller_Register_Contact::getInstance(),
+            EventManager_Controller_Register_ContactPropertiesAddress::getInstance(),
+        ];
+        $oldValues = [];
+        foreach ($controllers as $controller) {
+            $oldValues[] = [$controller, $controller->doContainerACLChecks($value)];
+        }
+        return function () use ($oldValues) {
+            foreach ($oldValues as [$controller, $oldValue]) {
+                $controller->doContainerACLChecks($oldValue);
+            }
+        };
+    }
+
     public static function addFastRoutes(\FastRoute\RouteCollector $routeCollector): void
     {
         $routeCollector->addGroup('/EventManager', function (\FastRoute\RouteCollector $routeCollector) {
