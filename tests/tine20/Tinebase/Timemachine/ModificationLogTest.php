@@ -355,6 +355,28 @@ class Tinebase_Timemachine_ModificationLogTest extends \PHPUnit\Framework\TestCa
         $this->assertEquals((string)$task->due, (string)($diff->diff['due']), 'new value mismatch: ' . print_r($modlog->toArray(), TRUE));
     }
 
+    public function testLongUserAgent(): void
+    {
+        $oldUserAgent = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 ' . str_repeat('ü', 300);
+        try {
+            $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([
+                'n_family' => 'long user agent',
+            ]));
+        } finally {
+            if (null === $oldUserAgent) {
+                unset($_SERVER['HTTP_USER_AGENT']);
+            } else {
+                $_SERVER['HTTP_USER_AGENT'] = $oldUserAgent;
+            }
+        }
+
+        $modLog = $this->_modLogClass->getModifications('Addressbook', $contact->getId())->getFirstRecord();
+        static::assertNotNull($modLog, 'modlog of the contact not found');
+        static::assertStringContainsString('Mozilla/5.0 ü', $modLog->client);
+        static::assertSame(255, mb_strlen($modLog->client));
+    }
+
     public function testGetReplicationModificationsByInstanceSeq()
     {
         $instance_seq = Tinebase_Timemachine_ModificationLog::getInstance()->getMaxInstanceSeq();
