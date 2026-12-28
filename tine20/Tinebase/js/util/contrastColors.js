@@ -9,6 +9,8 @@ const contrastColors = {
   lightBg: '#F3F6F7',
   darkBg: '#171717',
   darkMode: false,
+  // texts with a lower contrast ratio (WCAG 2) to their background get another color
+  minContrast: 3,
 
   findBackground: (element, brightnesses = [], isRoot = true) => {
     if (element.innerHTML === '') {
@@ -33,85 +35,146 @@ const contrastColors = {
       fgColor = element.getAttribute('color') || ''
     }
 
-    if (bgColor === '' && fgColor !== '') {
-      brightnesses.push(contrastColors.getBrightness(fgColor))
+    if (contrastColors.isTransparent(bgColor) && fgColor !== '' && fgColor !== 'inherit') {
+      // the computed color resolves color names
+      const color = contrastColors.parseColor(getComputedStyle(element).color)
+      if (color && color.a > 0) {
+        brightnesses.push(contrastColors.getBrightness(`rgb(${color.r}, ${color.g}, ${color.b})`))
+      }
     }
 
     if (isRoot) {
-      if (brightnesses.length === 0) {
-        return
-      }
+      // without text colors in the mail the root keeps its background, but boxes with an own background may need
+      // another text color
+      if (brightnesses.length > 0) {
+        const brightness = brightnesses.reduce((a, current) => a + current, 0) / brightnesses.length
+        const computedBg = getComputedStyle(element).backgroundColor
 
-      let sum = brightnesses.reduce((a, current) => {
-        return a + current
-      }, 0)
-
-      let computedBg = getComputedStyle(element).backgroundColor
-
-      let brightness = sum / brightnesses.length;
-      if (brightness > 160) {
-        if (contrastColors.getBrightness(computedBg) > 160
-          || computedBg === 'rgba(0, 0, 0, 0)')
-        {
-          element.style.backgroundColor = contrastColors.darkBg
-          element.style.color = contrastColors.lightFg
-          computedBg = element.style.backgroundColor
-        }
-      } else if (brightness < 95) {
-        if (contrastColors.getBrightness(computedBg) < 95) {
-          element.style.backgroundColor = contrastColors.lightBg
-          element.style.color = contrastColors.darkFg
-          computedBg = element.style.backgroundColor
+        if (brightness > 160) {
+          if (contrastColors.getBrightness(computedBg) > 160
+            || computedBg === 'rgba(0, 0, 0, 0)')
+          {
+            element.style.backgroundColor = contrastColors.darkBg
+            element.style.color = contrastColors.lightFg
+          }
+        } else if (brightness < 95) {
+          if (contrastColors.getBrightness(computedBg) < 95) {
+            element.style.backgroundColor = contrastColors.lightBg
+            element.style.color = contrastColors.darkFg
+          }
         }
       }
 
       if (contrastColors.darkMode) {
-        contrastColors.adaptFg(element, computedBg)
+        contrastColors.adaptFg(element, contrastColors.getBackground(element.parentElement))
       }
     }
   },
 
-  adaptFg: (element, outerBg = '') => {
-    let bgColor = element.style.getPropertyValue('background-color')
-    if (bgColor !== '' && bgColor !== 'transparent') {
-      outerBg = bgColor
+  /**
+   * sets a readable color for all texts of the element that are not readable on their background
+   *
+   * Works on the computed colors: they include inherited colors, color names, the colors of the stylesheets and of
+   * attributes. Parents come first, as their children may inherit the new color.
+   *
+   * @param {Element} element
+   * @param {Object} outerBg color behind the element
+   */
+  adaptFg: (element, outerBg) => {
+    const style = getComputedStyle(element)
+    const bg = contrastColors.blend(contrastColors.parseColor(style.backgroundColor), outerBg)
+
+    if (_.some(element.childNodes, (n) => n.nodeType === Node.TEXT_NODE && n.nodeValue.trim() !== '')) {
+      const readableFg = contrastColors.getReadableFg(contrastColors.parseColor(style.color), bg)
+      if (readableFg) {
+        element.style.color = readableFg
+      }
     }
 
     _.forEach(element.children, (c) => {
-      contrastColors.adaptFg(c, outerBg)
+      contrastColors.adaptFg(c, bg)
     })
+  },
 
-    let hasText = false
-    _.forEach(element.childNodes, (n) => {
-      if (n.nodeType === Node.TEXT_NODE && n.nodeValue !== '') {
-        hasText = true
-      }
-    })
-    if (!hasText) {
-      return
+  /**
+   * color that is visible behind the content of the element
+   *
+   * @param {Element|null} element
+   * @return {Object}
+   */
+  getBackground: (element) => {
+    if (!element) {
+      return contrastColors.parseColor(contrastColors.darkMode ? contrastColors.darkBg : contrastColors.lightBg)
     }
-    let computedBg = element.style.getPropertyValue('background-color')
-    if (computedBg === '') {
-      computedBg = outerBg
-    }
+    const bg = contrastColors.parseColor(getComputedStyle(element).backgroundColor)
+    return bg && bg.a === 1 ? bg : contrastColors.blend(bg, contrastColors.getBackground(element.parentElement))
+  },
 
-    let fgColor = element.style.getPropertyValue('color')
-    if (element.tagName === 'FONT' && fgColor === '') {
-      fgColor = element.getAttribute('color') || ''
+  /**
+   * @param {Object|null} fg
+   * @param {Object} bg opaque color
+   * @return {String|null} color to use instead of fg, null if fg is readable (or meant to be invisible)
+   */
+  getReadableFg: (fg, bg) => {
+    if (!fg || fg.a === 0 || contrastColors.getContrast(contrastColors.blend(fg, bg), bg) >= contrastColors.minContrast) {
+      return null
     }
-    if (fgColor === '') {
-      fgColor = contrastColors.darkMode ? contrastColors.lightBg : contrastColors.darkFg
+    const contrast = (color) => contrastColors.getContrast(contrastColors.parseColor(color), bg)
+    return contrast(contrastColors.lightFg) > contrast(contrastColors.darkFg) ? contrastColors.lightFg : contrastColors.darkFg
+  },
+
+  /**
+   * contrast ratio of two opaque colors (WCAG 2): 1 (same color) to 21 (black / white)
+   */
+  getContrast: (color1, color2) => {
+    const luminance = ({ r, g, b }) => {
+      const [lr, lg, lb] = [r, g, b].map((v) => {
+        v /= 255
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+      })
+      return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb
     }
-    if (fgColor !== '') {
-      let brightness = contrastColors.getBrightness(fgColor)
-      let brightnessBg = contrastColors.getBrightness(computedBg)
-      if (brightness < 95 && brightnessBg < 95) {
-        element.style.color = contrastColors.lightFg
-      }
-      if (brightness > 160 && brightnessBg > 160) {
-        element.style.color = contrastColors.darkFg
-      }
+    const l1 = luminance(color1)
+    const l2 = luminance(color2)
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
+  },
+
+  /**
+   * @param {Object|null} color
+   * @param {Object} behind opaque color
+   * @return {Object} opaque color that is visible if color is painted over behind
+   */
+  blend: (color, behind) => {
+    if (!color) {
+      return behind
     }
+    const mix = (c) => Math.round(color[c] * color.a + behind[c] * (1 - color.a))
+    return { r: mix('r'), g: mix('g'), b: mix('b'), a: 1 }
+  },
+
+  /**
+   * @param {String} color css color: hex, rgb(), rgba() or transparent
+   * @return {Object|null} {r, g, b, a}, null for other values (e.g. inherit)
+   */
+  parseColor: (color) => {
+    if (color === 'transparent') {
+      return { r: 0, g: 0, b: 0, a: 0 }
+    }
+    const hex = color.match(/^#(?:([\da-f]{3})|([\da-f]{6}))$/i)
+    if (hex) {
+      const [r, g, b] = (hex[2] || hex[1].replace(/./g, '$&$&')).match(/../g).map((v) => parseInt(v, 16))
+      return { r, g, b, a: 1 }
+    }
+    const rgb = color.match(/^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)$/i)
+    if (rgb) {
+      const [r, g, b, a] = rgb.slice(1).map(Number)
+      return { r, g, b, a: rgb[4] === undefined ? 1 : a }
+    }
+    return null
+  },
+
+  isTransparent: (color) => {
+    return color === '' || contrastColors.parseColor(color)?.a === 0
   },
 
   getBrightness: (color) => {
