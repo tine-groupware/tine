@@ -1654,7 +1654,7 @@ fi';
         $enabled = $monitorConfig->{Tinebase_Config::EXTERNAL_MONITORING_ENABLED};
         $serverUrl = $monitorConfig->{Tinebase_Config::EXTERNAL_MONITORING_SERVER_URL};
         $confTimeoutValue = $monitorConfig->{Tinebase_Config::EXTERNAL_MONITORING_REQUEST_TIMEOUT};
-        $requestTimeout = (is_numeric($confTimeoutValue) && (float)$confTimeoutValue > 0) ? (float)$confTimeoutValue : 180;
+        $requestTimeout = (is_numeric($confTimeoutValue) && (int)$confTimeoutValue > 0) ? (int)$confTimeoutValue : 180;
 
         if (!$enabled) {
             $result = 0;
@@ -1672,18 +1672,10 @@ fi';
             return $result;
         }
 
-        $cmd = sprintf('curl -s -S -m %d -X POST -w "\n%%{http_code}" %s/run 2>&1', $requestTimeout, $serverUrl);
-
-        $responseLines = [];
-        $responseCode = 0;
-        exec($cmd, $responseLines, $responseCode);
-
-        // stderr is merged (2>&1) so curl error messages (e.g. "Could not resolve host") are captured in $responseLines, not the console.
-        // Last line is always the HTTP status code, written by curl (-w "%{http_code}"); 0 if no response was received.
-        $httpCode = (int)array_pop($responseLines);
-
-        // Response should now be valid JSON after removing the last array element.
-        $rawResponse = implode("\n", $responseLines);
+        $response = $this->_requestExternalMonitoring($serverUrl, $requestTimeout);
+        $responseCode = $response['errorCode'];
+        $httpCode = $response['httpCode'];
+        $rawResponse = $response['body'];
         $jsonResponse = json_decode($rawResponse, true);
 
         // A run is already in progress (e.g. check interval shorter than run duration).
@@ -1700,16 +1692,29 @@ fi';
                 . ' json response: ' . $rawResponse);
         }
 
+        // The monitor server reports an error (result.json not writable, run timeout, no valid result).
+        if (is_array($jsonResponse) && !empty($jsonResponse['error'])) {
+            $result = 2;
+            $message = sprintf(
+                'EXTERNAL MONITORING CRIT: monitor error'
+                    . ' | httpCode=%s;error=%s;duration=%d;',
+                $httpCode,
+                $this->_sanitizeMonitoringValue($jsonResponse['error'], 300),
+                (float) ($jsonResponse['durationMs'] ?? 0)
+            );
+            $this->_logMonitoringResult($result, $message, false);
+            echo $message . "\n";
+            return $result;
+        }
+
         // Invalid response: curl failed, unexpected HTTP status code, or body is not JSON.
         if ($responseCode > 0 || $httpCode !== 200 || is_null($jsonResponse)) {
             $result = 2;
-            // Last non-empty line (e.g. a curl error message) for diagnostics.
-            $lastLine = '';
-            foreach (array_reverse($responseLines) as $line) {
-                if ($line !== '') {
-                    $lastLine = $line;
-                    break;
-                }
+            // curl error message or last line of the response for diagnostics.
+            $lastLine = $response['error'];
+            if ($lastLine === '') {
+                $responseLines = explode("\n", trim($rawResponse));
+                $lastLine = end($responseLines);
             }
             $message = sprintf('EXTERNAL MONITORING CRIT: invalid response | responseCode=%s;httpCode=%s;lastLine=%s;', $responseCode, $httpCode, $this->_sanitizeMonitoringValue($lastLine));
             $this->_logMonitoringResult($result, $message, false);
@@ -1722,7 +1727,7 @@ fi';
         $testsName = $this->_sanitizeMonitoringValue($payload['name'] ?? '');
         $testsStatus = $this->_sanitizeMonitoringValue($payload['status'] ?? '');
         $testsFailed = $this->_sanitizeMonitoringValue($payload['failedTests'] ?? '');
-        $errorMessages = $this->_sanitizeMonitoringValue($payload['errorMessages'] ?? '');
+        $testErrors = $this->_sanitizeMonitoringValue($payload['testErrors'] ?? '');
         $testsDuration = (float) ($jsonResponse['durationMs'] ?? 0);
         $testsTimestamp = $this->_sanitizeMonitoringValue($payload['timestamp'] ?? '');
 
@@ -1730,7 +1735,7 @@ fi';
         if (!$testsOk || $testsStatus !== 'OK' || !empty($testsFailed)) {
             $result = 1;
             $message = 'EXTERNAL MONITORING FAIL: tests with errors';
-            $message .= sprintf(' | name=%s;status=%s;failedTests=%s;errorMessages=%s;duration=%d;timestamp=%s;', $testsName, $testsStatus, $testsFailed, $errorMessages, $testsDuration, $testsTimestamp);
+            $message .= sprintf(' | name=%s;status=%s;failedTests=%s;testErrors=%s;duration=%d;timestamp=%s;', $testsName, $testsStatus, $testsFailed, $testErrors, $testsDuration, $testsTimestamp);
             $this->_logMonitoringResult($result, $message, false);
             echo $message . "\n";
             return $result;
@@ -1743,6 +1748,33 @@ fi';
         $this->_logMonitoringResult($result, $message, false);
         echo $message . "\n";
         return $result;
+    }
+
+    /**
+     * starts a test run on the external monitoring server and waits for its result
+     *
+     * @param string $serverUrl
+     * @param int $requestTimeout in seconds
+     * @return array{body: string, httpCode: int, errorCode: int, error: string} httpCode is 0 without a response,
+     *               errorCode / error are the curl error (0 / '' if there is none)
+     */
+    protected function _requestExternalMonitoring(string $serverUrl, int $requestTimeout): array
+    {
+        $ch = curl_init($serverUrl . '/run');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => '',
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => $requestTimeout,
+        ]);
+        $body = curl_exec($ch);
+
+        return [
+            'body' => (string)$body,
+            'httpCode' => (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE),
+            'errorCode' => curl_errno($ch),
+            'error' => curl_error($ch),
+        ];
     }
 
     /**

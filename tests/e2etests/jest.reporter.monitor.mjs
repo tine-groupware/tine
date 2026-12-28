@@ -1,7 +1,7 @@
-import fs from 'fs';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import dotenv from 'dotenv';
+import {getResultFilePath, writeResultFile} from './src/monitor/result-file.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,7 +40,7 @@ export default class MonitorResultReporter {
             && results.numFailedTests === 0
             && results.numFailedTestSuites === 0;
         const failedTests = [];
-        const errorMessages = [];
+        const testErrors = [];
 
         results.testResults.forEach(outerTest => {
             outerTest.testResults.forEach((innerTest) => {
@@ -48,12 +48,12 @@ export default class MonitorResultReporter {
                     failedTests.push(innerTest.title);
                     const message = extractErrorMessage(innerTest.failureMessages);
                     if (message) {
-                        errorMessages.push(message);
+                        testErrors.push(message);
                     }
                 }
             });
             if (outerTest.testExecError) {
-                errorMessages.push(outerTest.testExecError.message);
+                testErrors.push(outerTest.testExecError.message);
             }
         });
 
@@ -61,10 +61,9 @@ export default class MonitorResultReporter {
             name: process.env.MONITOR_TESTS_NAME || 'E2E Monitoring Tests',
             status: ok ? 'OK' : 'NOT OK',
             failedTests: failedTests.join(', '),
-            errorMessages: errorMessages.join(', '),
+            testErrors: testErrors.join(', '),
             timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
         };
-        const outPath = path.resolve(__dirname, 'src', 'monitor', 'result.json');
-        fs.writeFileSync(outPath, JSON.stringify(payload, null, 2) + '\n');
+        writeResultFile(getResultFilePath(), JSON.stringify(payload, null, 2) + '\n');
     }
 }
