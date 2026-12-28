@@ -11,6 +11,26 @@
 class Tinebase_Frontend_Cli_Mock extends Tinebase_Frontend_Cli
 {
     /**
+     * response of the mocked external monitoring request
+     *
+     * @var array
+     */
+    public array $externalMonitoringResponse = [];
+
+    /**
+     * arguments of the external monitoring requests
+     *
+     * @var array
+     */
+    public array $externalMonitoringRequests = [];
+
+    protected function _requestExternalMonitoring(string $serverUrl, int $requestTimeout): array
+    {
+        $this->externalMonitoringRequests[] = [$serverUrl, $requestTimeout];
+        return $this->externalMonitoringResponse;
+    }
+
+    /**
      * @param array $dfOutput
      * @return int
      */
