@@ -95,14 +95,14 @@ Tine.SimpleFAQ.FaqGridPanel = Ext.extend(Tine.widgets.grid.GridPanel, {
             header: this.app.i18n._("Question"),
             width: 150,            
             dataIndex: 'question',
-            renderer: function(value){return value}
+            renderer: Ext.util.Format.htmlEncode
             
         },{
             id: 'answer',
             header: this.app.i18n._("Answer"),
             width: 200,
             dataIndex: 'answer',
-            renderer: function(value){return value}
+            renderer: Ext.util.Format.htmlEncode
         }].concat(this.getModlogColumns())
        });
     },
