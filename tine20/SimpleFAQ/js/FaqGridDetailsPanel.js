@@ -44,30 +44,20 @@ Tine.SimpleFAQ.FaqGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, 
         return result;
     },
     
-    htmlRenderer: function(text) {
+    /**
+     * question and answer are plain text (textarea in the edit dialog)
+     *
+     * @param   {String} text
+     * @return  {String} encoded text with line breaks
+     */
+    textRenderer: function(text) {
+        text = Ext.util.Format.nl2br(Ext.util.Format.htmlEncode(text));
         var result = '';
         if(text) {
             result +='<div style="float:left; margin:3px; font-size: 11px;">' + text + '</div>'
         }
         return result;
     },
-
-     /**
-     * faq status renderer
-     *
-     * @param   {Number} id
-     * @param   {Store} store
-     * @return  {String} label
-     */
-    dataRenderer: function(id, store, definitionsLabel) {
-        record = store.getById(id);
-        if (record) {
-            return record.data[definitionsLabel];
-        } else {
-            return 'undefined';
-        }
-    },
-
 
     /**
      * default panel
@@ -197,12 +187,12 @@ Tine.SimpleFAQ.FaqGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, 
                                     xtype: 'ux.displayfield',
                                     name: 'faqstatus_id',
                                     fieldLabel: this.app.i18n._('FAQ Status'),
-                                    renderer: this.dataRenderer.createDelegate(this, [Tine.SimpleFAQ.FaqStatus.getStore(), 'faqstatus'], true)
+                                    renderer: Tine.SimpleFAQ.FaqStatus.Renderer
                                 },{
                                     xtype: 'ux.displayfield',
                                     name: 'faqtype_id',
                                     fieldLabel: this.app.i18n._('FAQ Type'),
-                                    renderer: this.dataRenderer.createDelegate(this, [Tine.SimpleFAQ.FaqType.getStore(), 'faqtype'], true)
+                                    renderer: Tine.SimpleFAQ.FaqType.Renderer
                                 }]
                             },{
                                 flex: 1,
@@ -213,7 +203,7 @@ Tine.SimpleFAQ.FaqGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, 
                                     xtype: 'ux.displayfield',
                                     name: 'question',
                                     htmlEncode: false,
-                                    renderer: this.htmlRenderer
+                                    renderer: this.textRenderer
                                 }]
                             },{
                                 flex: 1,
@@ -225,7 +215,7 @@ Tine.SimpleFAQ.FaqGridDetailsPanel = Ext.extend(Tine.widgets.grid.DetailsPanel, 
                                     name: 'answer',
                                     emptyText: this.app.i18n._('No answer yet'),
                                     htmlEncode: false,
-                                    renderer: this.htmlRenderer
+                                    renderer: this.textRenderer
                                 }]
                             },{
                                 width: 150,
