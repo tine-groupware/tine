@@ -315,7 +315,10 @@ Ext.extend(Ext.ux.PopupWindow, Ext.Component, {
             if (this.navigateBackOnClose) {
                 popup.history.back();
             } else {
-                Ext.ux.PopupWindow.close(popup);
+                // NOTE: this window object might come from another popup (e.g. a dialog opened by a dialog). Once
+                //       that popup is closed, the browser ignores window.close() called by its code -> the window
+                //       closes itself with its own code
+                (popup?.Ext?.ux?.PopupWindow?.close || Ext.ux.PopupWindow.close)(popup);
             }
 
             return true;

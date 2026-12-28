@@ -526,7 +526,11 @@ Ext.zip(
         callback : function(cb, scope, args, delay){
             if(Ext.isFunction(cb)){
                 if(delay){
-                    cb.defer(delay, scope, args || []);
+                    // NOTE: cb might come from another window (e.g. a dialog opened by a popup), cb.defer would use
+                    //       the timer of that window, which never fires once the window is closed
+                    setTimeout(function() {
+                        cb.apply(scope, args || []);
+                    }, delay);
                 }else{
                     cb.apply(scope, args || []);
                 }
