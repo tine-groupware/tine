@@ -1,6 +1,7 @@
-const expectPuppeteer = require('expect-puppeteer');
-const lib = require('../../lib/browser');
-require('dotenv').config();
+import { expect as expectPuppeteer } from 'expect-puppeteer';
+import lib from '../../lib/browser.js';
+import dotenv from 'dotenv';
+dotenv.config();
 
 // A user without the right "Use main screen" (mainscreen) of Admin doesn't see Admin in the app menu. Admin (a legacy
 // app) created its main screen anyway, so the user could open it via its route (#/Admin).
@@ -52,13 +53,13 @@ afterAll(async () => {
     if (user) {
         await rpc('Admin.deleteUsers', {ids: [user.accountId]});
     }
-    await browser.close();
+    await lib.closeBrowser();
 });
 
 describe('route of an app without main screen right', () => {
     test('the route of Admin doesn\'t open it', async () => {
         // the user opens the url with the route (e.g. a bookmark) in a browser of its own and logs in
-        userContext = await browser.createIncognitoBrowserContext();
+        userContext = await browser.createBrowserContext();
         const userPage = await userContext.newPage();
         await userPage.setViewport(await page.viewport());
         await userPage.goto(`${process.env.TEST_URL}/#/Admin`, {waitUntil: 'domcontentloaded'});
