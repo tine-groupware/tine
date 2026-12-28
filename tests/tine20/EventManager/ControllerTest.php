@@ -1864,8 +1864,10 @@ class EventManager_ControllerTest extends TestCase
      * merged into its grant - and the other grants are kept; also on the folders that the user who runs the update
      * (the setup user) has no grant on
      */
-    public function testUpdateKeepsTheAccessOfAllUsersToTheEventFolders(): void
+    public function testUpdate1921KeepsTheAccessOfAllUsersToTheEventFolders(): void
     {
+        // an installation without the same grants of update 20.6 of main (the install records all updates as run)
+        $this->_forgetUpdate('EventManager_Setup_Update_20::update006');
         $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
         $allGrants = [
             Tinebase_Model_Grants::GRANT_READ,
@@ -1934,6 +1936,7 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testUpdate1921OfAReplicaGivesTheGrantsToItsOwnFolders(): void
     {
+        $this->_forgetUpdate('EventManager_Setup_Update_20::update006');
         $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
         $reader = $this->_createTestUser();
         $ownFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
@@ -2005,6 +2008,7 @@ class EventManager_ControllerTest extends TestCase
      */
     public function testUpdate1921OfAReplicaWithoutNewModlogsOfThePrimary(): void
     {
+        $this->_forgetUpdate('EventManager_Setup_Update_20::update006');
         self::assertNull(Tinebase_Application::getInstance()->getApplicationState(
             Tinebase_Config::APP_NAME,
             Tinebase_Application::STATE_REPLICATION_MASTER_ID
@@ -2254,5 +2258,21 @@ class EventManager_ControllerTest extends TestCase
             $replicaProp->setValue(null, $oldReplica);
             $primaryProp->setValue(null, $oldPrimary);
         }
+    }
+
+    /**
+     * the update didn't run: the install records all updates of the code as run, a test of an update that checks
+     * whether another update ran is an installation from before that one (rolled back with the test)
+     */
+    protected function _forgetUpdate(string $updateKey): void
+    {
+        $applications = Tinebase_Application::getInstance();
+        $appId = $applications->getApplicationByName(EventManager_Config::APP_NAME)->getId();
+        $state = json_decode(
+            (string) $applications->getApplicationState($appId, Tinebase_Application::STATE_UPDATES, true),
+            true
+        ) ?: [];
+        unset($state[$updateKey]);
+        $applications->setApplicationState($appId, Tinebase_Application::STATE_UPDATES, json_encode($state));
     }
 }
