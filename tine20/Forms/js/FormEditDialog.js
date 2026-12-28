@@ -56,7 +56,9 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
       getForm: () => this.storedForm,
       // the grants of the folder of the stored form (onAfterRecordLoad()): the answers are changed with the edit grant,
       // deleted with the delete grant
-      getGrants: () => this.storedGrants
+      getGrants: () => this.storedGrants,
+      // the booked places of the options changed (answers saved, a response deleted)
+      onPlacesChanged: () => this.reloadBookedPlaces()
     })
     // the evaluation of the stored responses (not of unsaved changes of the answers)
     this.evaluationPanel = new Tine.Forms.EvaluationPanel()
@@ -78,23 +80,84 @@ Tine.Forms.FormEditDialog = Ext.extend(Tine.widgets.dialog.EditDialog, {
 
   /**
    * the changed answers of the responses (tab "Answers") are saved before the form - after a warning if answers of
-   * someone else were changed: "No" discards them, "Cancel" keeps the dialog open
+   * someone else were changed: "No" discards them when the dialog is closed (else they stay changed), "Cancel" keeps
+   * the dialog open. One save at a time: while the answers are saved the whole dialog is masked - a second "Ok" would
+   * save them twice (the second one fails: "saved by someone else in the meantime").
+   *
+   * @param {Boolean} closeWindow
    */
-  async onSaveAndClose () {
-    const saveAndClose = () => Tine.Forms.FormEditDialog.superclass.onSaveAndClose.call(this)
-    if (this.readOnly || !this.responsesPanel.isDirty()) {
-      return saveAndClose()
+  async onApplyChanges (closeWindow) {
+    if (this.saving || this.savingAnswers) {
+      return
     }
-    const answer = await this.responsesPanel.confirmSave(true)
-    if (answer === 'yes') {
-      // not saved (e.g. an error of the server, shown at the answers): the dialog stays open
-      if (await this.responsesPanel.saveChanges()) {
-        saveAndClose()
+    if (!this.readOnly && this.responsesPanel.isDirty()) {
+      this.savingAnswers = true
+      try {
+        const answer = await this.responsesPanel.confirmSave(closeWindow)
+        if (answer === 'cancel') {
+          return
+        }
+        if (answer === 'yes') {
+          this.showLoadMask()
+          let saved
+          try {
+            saved = await this.responsesPanel.saveChanges()
+          } finally {
+            await this.hideLoadMask()
+          }
+          // not saved (e.g. an error of the server, shown at the answers): the dialog stays open
+          if (!saved) {
+            return
+          }
+        } else if (closeWindow) {
+          this.responsesPanel.discardChanges()
+        }
+      } finally {
+        this.savingAnswers = false
       }
-    } else if (answer === 'no') {
-      this.responsesPanel.discardChanges()
-      saveAndClose()
     }
+    return Tine.Forms.FormEditDialog.superclass.onApplyChanges.call(this, closeWindow)
+  },
+
+  /**
+   * the booked places of the options of the stored form after answers were saved or a response was deleted: the
+   * answers show the fully booked options of the server (also of the other responses)
+   */
+  async reloadBookedPlaces () {
+    const formId = this.storedForm?.id
+    if (!formId) {
+      return
+    }
+    let form
+    try {
+      form = await Tine.Forms.getForm(formId)
+    } catch (e) {
+      // the places are checked by the server anyway
+      return
+    }
+    // e.g. closed with "Ok" meanwhile
+    if (this.isDestroyed || this.storedForm?.id !== formId) {
+      return
+    }
+    const booked = {}
+    for (const item of form.items || []) {
+      for (const choice of item.choices || []) {
+        booked[choice.id] = choice.booked_places
+      }
+    }
+    // a new object, not changed in place: the answers (shallowReactive props) render again only for another form object
+    this.storedForm = {
+      ...this.storedForm,
+      items: (this.storedForm.items || []).map((item) => item.choices
+        ? {
+            ...item,
+            choices: item.choices.map((choice) => choice.id in booked
+              ? { ...choice, booked_places: booked[choice.id] }
+              : choice)
+          }
+        : item)
+    }
+    this.responsesPanel.refreshForm()
   },
 
   /**
