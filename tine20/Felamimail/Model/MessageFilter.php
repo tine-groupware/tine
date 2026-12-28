@@ -56,6 +56,7 @@ class Felamimail_Model_MessageFilter extends Tinebase_Model_Filter_FilterGroup
         'from_email'    => array('filter' => 'Tinebase_Model_Filter_Text'),
         'from_name'     => array('filter' => 'Tinebase_Model_Filter_Text'),
         'received'      => array('filter' => Tinebase_Model_Filter_DateTime::class),
+        'sent'          => array('filter' => Tinebase_Model_Filter_DateTime::class),
         'messageuid'    => array('filter' => 'Tinebase_Model_Filter_Int'),
         'message_id'    => array('filter' => 'Tinebase_Model_Filter_Text'),
         'size'          => array('filter' => 'Tinebase_Model_Filter_Int'),
