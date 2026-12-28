@@ -22,7 +22,12 @@ class EventManager_Export_Document extends Tinebase_Export_DocV2
         // the export grant of the folder of the event
         $this->_records = $this->_controller->search($this->_filter, null, false, false, 'export');
         if ($this->_records->count() !== 1) {
-            throw new Tinebase_Exception_Record_Validation('can only export exactly one event at a time');
+            $e = new Tinebase_Exception_SystemGeneric(
+                $this->_translate->_('This export can only be created for exactly one event.')
+            );
+            // the selection of the user, not an error of the system
+            $e->setLogToSentry(false);
+            throw $e;
         }
 
         $event = $this->_records->getFirstRecord();
