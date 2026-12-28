@@ -150,7 +150,8 @@ class Sales_Model_Contract extends Tinebase_Record_Abstract
                 ),
             ),
             'products' => array(
-                // TODO generalize this for "records" type (Tinebase_Model_Filter_ForeignRecords?)
+                // the products of the contract defined by their fields (Tinebase_Model_Filter_ForeignRecords), or the
+                // names of the products (contains)
                 'filter' => 'Sales_Model_Filter_ContractProductAggregateFilter',
                 'label' => 'Products', // _('Products')
                 'jsConfig' => array('filtertype' => 'sales.contract-product')
