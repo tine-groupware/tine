@@ -137,8 +137,10 @@ class Forms_Controller_FormTest extends TestCase
         self::assertSame(7, (int)$item->{Forms_Model_FormItem::FLD_SORTING});
         self::assertNotNull($this->_getItemByType($form, Forms_Model_FormItem::TYPE_NUMBER));
 
-        // a copy: new questions
-        $copy = $this->_getExpandedForm($controller->copy($form->getId(), true)->getId());
+        // a copy for another owner: new questions
+        $copy = $this->_getExpandedForm(
+            $controller->copyForm($form->getId(), 'Forms_Test_Owner', 'test-owner-copy')->getId()
+        );
         self::assertSame(
             $form->{Forms_Model_Form::FLD_ITEMS}->{Forms_Model_FormItem::FLD_TYPE},
             $copy->{Forms_Model_Form::FLD_ITEMS}->{Forms_Model_FormItem::FLD_TYPE}
