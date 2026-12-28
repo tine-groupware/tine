@@ -2021,6 +2021,84 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * main gives the event folders the same grants with its update 20.6. If that ran first (an installation of main
+     * before 19.21 was merged up), the admins may have narrowed folders since: update 19.21 leaves all folders as they
+     * are then - on a replica too, without waiting for the primary
+     */
+    public function testUpdate1921KeepsTheFoldersIfUpdate206OfMainRan(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $containers = Tinebase_Container::getInstance();
+        $reader = $this->_createTestUser();
+        // narrowed by an admin after update 20.6: the group of all users may only read
+        $narrowed = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $grants = $containers->getGrantsOfContainer($narrowed, true);
+        $grants->addRecord(new Tinebase_Model_Grants([
+            'account_id'    => $defaultGroupId,
+            'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+            Tinebase_Model_Grants::GRANT_READ => true,
+        ]));
+        $containers->setGrants($narrowed, $grants, true);
+        // the admin removed the group of all users
+        $withoutGroup = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $folders = ['narrowed' => $narrowed, 'without group grant' => $withoutGroup];
+        $seqs = array_map(fn ($folder) => $containers->getContainerById($folder->getId())->seq, $folders);
+
+        $update = new class (Setup_Backend_Factory::factory()) extends EventManager_Setup_Update_19 {
+            public int $replicationRuns = 0;
+
+            public function applyPrimaryModlogs(): bool
+            {
+                ++$this->replicationRuns;
+                return true;
+            }
+        };
+        $update->addApplicationUpdate(
+            EventManager_Config::APP_NAME,
+            '20.6',
+            'EventManager_Setup_Update_20::update006'
+        );
+
+        $assertUnchanged = function (string $when) use ($containers, $folders, $seqs, $reader, $defaultGroupId) {
+            foreach ($folders as $name => $folder) {
+                self::assertSame(
+                    $seqs[$name],
+                    $containers->getContainerById($folder->getId())->seq,
+                    $when . ', ' . $name . ': grants not set again'
+                );
+                self::assertFalse(
+                    $containers->hasGrant($reader, $folder, Tinebase_Model_Grants::GRANT_EDIT),
+                    $when . ', ' . $name . ': the reader may still only read'
+                );
+            }
+            $groupGrants = $containers->getGrantsOfContainer($folders['narrowed'], true)->filter(
+                fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                    && $defaultGroupId === (string) $grant->account_id
+            );
+            self::assertCount(1, $groupGrants, $when);
+            self::assertFalse(
+                (bool) $groupGrants->getFirstRecord()->{Tinebase_Model_Grants::GRANT_EDIT},
+                $when . ': the group of all users may still only read'
+            );
+            self::assertCount(0, $containers->getGrantsOfContainer($folders['without group grant'], true)->filter(
+                fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                    && $defaultGroupId === (string) $grant->account_id
+            ), $when . ': the group of all users stays removed');
+        };
+
+        $update->update021();
+        $assertUnchanged('primary');
+        self::assertTrue($update->hasApplicationUpdateRan(
+            EventManager_Config::APP_NAME,
+            'EventManager_Setup_Update_19::update021'
+        ), 'update 19.21 is done');
+
+        $this->_asReplica(fn () => $update->update021());
+        $assertUnchanged('replica');
+        self::assertSame(0, $update->replicationRuns, 'the replica doesn\'t wait for the primary');
+    }
+
+    /**
      * a folder of events: the test user has all grants, the users the given ones (nobody else has any)
      *
      * @param array<int, array{0: Tinebase_Model_User, 1: array<string, bool>}> $userGrants
