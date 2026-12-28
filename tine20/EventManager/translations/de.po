@@ -318,6 +318,9 @@ msgstr "Veranstaltungen exportieren"
 msgid "The participant list can only be exported for exactly one event."
 msgstr "Die Teilnehmendenliste kann nur für genau eine Veranstaltung exportiert werden."
 
+msgid "This export can only be created for exactly one event."
+msgstr "Dieser Export kann nur für genau eine Veranstaltung erstellt werden."
+
 msgid "Registration date"
 msgstr "Anmeldedatum"
 

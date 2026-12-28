@@ -114,6 +114,34 @@ class EventManager_Export_RegistrationListTest extends TestCase
     }
 
     /**
+     * the document templates are made for one event, too: the user gets a translated message
+     */
+    public function testDocumentExportOfMoreThanOneEventFails(): void
+    {
+        $this->_createEventWithRegistrations();
+        $otherEvent = EventManager_Controller_Event::getInstance()->create(
+            $this->_getEvent('phpunit export ' . Tinebase_Record_Abstract::generateUID(8))
+        );
+
+        // one event still works
+        $this->_getExport('teilnehmerliste', [$this->_event->getId()])->generate();
+
+        $export = $this->_getExport('teilnehmerliste', [
+            $this->_event->getId(),
+            $otherEvent->getId(),
+        ]);
+
+        try {
+            $export->generate();
+            self::fail('an export of two events should fail');
+        } catch (Tinebase_Exception_SystemGeneric $e) {
+            self::assertSame(Tinebase_Translation::getTranslation(EventManager_Config::APP_NAME)
+                ->_('This export can only be created for exactly one event.'), $e->getMessage());
+            self::assertFalse($e->logToSentry());
+        }
+    }
+
+    /**
      * header: participant contact fields of the form, registration data, then the options:
      *  Bus, Insurance (checkboxes), Food (group of checkboxes), Food: Allergies (text input in the group),
      *  Privacy policy (file acknowledgement)
