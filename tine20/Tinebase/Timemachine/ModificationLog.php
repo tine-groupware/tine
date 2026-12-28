@@ -885,7 +885,8 @@ class Tinebase_Timemachine_ModificationLog implements Tinebase_Controller_Interf
             'modification_time'    => $currentTime,
             'modification_account' => $currentAccountId ?: 'unknown',
             'seq'                  => $_updateMetaData['seq'] ?? 0,
-            'client'               => $client
+            // the user agent is sent by the client, it might be longer than the column
+            'client'               => mb_substr($client, 0, 255),
         ), TRUE);
         
         return $commonModLogEntry;
