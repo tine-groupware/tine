@@ -39,12 +39,26 @@ const waitForHidden = (page, selector, text) => page.waitForFunction((selector, 
         && getComputedStyle(el).visibility !== 'hidden';
 }), {timeout: timeout()}, selector, text);
 
-// a cell of the row of the first event: of a role (the column of a role has the class x-grid3-td-:<key of the role>),
-// or of the event itself
-const getFirstEventCell = (roleKey) => global.page.waitForFunction((grid, roleKey) => document
-    .querySelector(`${grid} .x-grid3-row`)
-    ?.querySelector(roleKey ? `td[class~="x-grid3-td-:${roleKey}"]` : 'td.cs-members-event-wrap') || null,
-{timeout: timeout()}, GRID, roleKey);
+// the cell of the event itself in the row of the first event
+const getFirstEventCell = () => global.page.waitForFunction((grid) => document
+    .querySelector(`${grid} .x-grid3-row`)?.querySelector('td.cs-members-event-wrap') || null,
+{timeout: timeout()}, GRID);
+
+// the first cell of a role (its column has the class x-grid3-td-:<key of the role>) that some of the members can
+// take, but not all of them
+// NOTE: who has time for an event and who is assigned to it already is different in each installation of the demo data:
+//       nobody may be left for the cell of the first event - the members are empty after its selection then
+const getCellWithMembers = (roleKey) => global.page.waitForFunction((grid, roleKey) => {
+    const members = Ext.ComponentMgr.all.items.find((cmp) => cmp.csMembersStore)?.csMembersStore.data.items || [];
+    return [...document.querySelectorAll(`${grid} .x-grid3-row td[class~="x-grid3-td-:${roleKey}"]`)].find((td) => {
+        const cellId = td.querySelector('.cs-members-cell')?.id;
+        const count = members.filter((member) => {
+            const usages = member.data.user_id?.possibleUsages;
+            return cellId && Array.isArray(usages) && usages.includes(cellId);
+        }).length;
+        return count && count < members.length;
+    }) || null;
+}, {timeout: timeout()}, GRID, roleKey);
 
 // the overflow menu » of the toolbar - its button opens no menu while the last one fades out and for 250 ms after it
 // (Ext.Button), the tests are fast enough to click it in that time
@@ -128,7 +142,7 @@ describe('crew scheduling', () => {
         const countTokens = () => global.page.evaluate((panel) => [...document.querySelectorAll(`${panel} .cs-member-token`)]
             .filter((token) => token.offsetParent).length, PANEL);
         const all = await countTokens();
-        await (await getFirstEventCell('SEC')).asElement().click();
+        await (await getCellWithMembers('SEC')).asElement().click();
         // the members are filtered after the selection
         await global.page.waitForFunction((panel, all) => {
             const shown = [...document.querySelectorAll(`${panel} .cs-member-token`)].filter((token) => token.offsetParent);
