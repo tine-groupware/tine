@@ -1928,6 +1928,99 @@ class EventManager_ControllerTest extends TestCase
     }
 
     /**
+     * update 19.21 on a replica: the folders of the primary get the grant from the primary (its update 19.21,
+     * replicated) - the replica applies all modlogs of the primary first and then gives the grant only to the folders
+     * that still lack it: the ones made on the replica itself
+     */
+    public function testUpdate1921OfAReplicaGivesTheGrantsToItsOwnFolders(): void
+    {
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $reader = $this->_createTestUser();
+        $ownFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $primaryFolder = $this->_createEventFolder([[$reader, [Tinebase_Model_Grants::GRANT_READ => true]]]);
+        $containers = Tinebase_Container::getInstance();
+
+        // the replication: two runs bring changes of the primary (the first one the grant of the folder of the primary
+        // of its update 19.21), the third one nothing
+        $update = new class (Setup_Backend_Factory::factory()) extends EventManager_Setup_Update_19 {
+            public array $replicationRuns = [];
+            public $onFirstRun;
+
+            public function applyPrimaryModlogs(): bool
+            {
+                $this->replicationRuns[] = true;
+                if (count($this->replicationRuns) <= 2) {
+                    if (1 === count($this->replicationRuns)) {
+                        ($this->onFirstRun)();
+                    }
+                    $applications = Tinebase_Application::getInstance();
+                    $applications->setApplicationState(
+                        Tinebase_Config::APP_NAME,
+                        Tinebase_Application::STATE_REPLICATION_MASTER_ID,
+                        (string) ((int) $applications->getApplicationState(
+                            Tinebase_Config::APP_NAME,
+                            Tinebase_Application::STATE_REPLICATION_MASTER_ID
+                        ) + 10)
+                    );
+                }
+                return true;
+            }
+        };
+        $primarySeq = null;
+        $update->onFirstRun = function () use ($containers, $primaryFolder, $defaultGroupId, &$primarySeq) {
+            $grants = $containers->getGrantsOfContainer($primaryFolder, true);
+            $grants->addRecord(new Tinebase_Model_Grants([
+                'account_id'    => $defaultGroupId,
+                'account_type'  => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP,
+                Tinebase_Model_Grants::GRANT_READ   => true,
+                Tinebase_Model_Grants::GRANT_ADD    => true,
+                Tinebase_Model_Grants::GRANT_EDIT   => true,
+                Tinebase_Model_Grants::GRANT_DELETE => true,
+                Tinebase_Model_Grants::GRANT_EXPORT => true,
+            ]));
+            $containers->setGrants($primaryFolder, $grants, true, false);
+            $primarySeq = $containers->getContainerById($primaryFolder->getId())->seq;
+        };
+
+        $this->_asReplica(fn () => $update->update021());
+
+        self::assertCount(3, $update->replicationRuns, 'the modlogs of the primary are applied until there are no new');
+        self::assertSame(
+            $primarySeq,
+            $containers->getContainerById($primaryFolder->getId())->seq,
+            'the folder of the primary is left to the primary'
+        );
+        $groupGrants = $containers->getGrantsOfContainer($ownFolder, true)->filter(fn ($grant) =>
+            Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+            && $defaultGroupId === (string) $grant->account_id);
+        self::assertCount(1, $groupGrants, 'the own folder of the replica gets the grant');
+        foreach ([Tinebase_Model_Grants::GRANT_READ, Tinebase_Model_Grants::GRANT_EDIT] as $grant) {
+            self::assertTrue((bool) $groupGrants->getFirstRecord()->{$grant}, $grant);
+        }
+    }
+
+    /**
+     * update 19.21 on a replica without new modlogs of the primary (here: without a primary, the replication state
+     * isn't set) goes on at once
+     */
+    public function testUpdate1921OfAReplicaWithoutNewModlogsOfThePrimary(): void
+    {
+        self::assertNull(Tinebase_Application::getInstance()->getApplicationState(
+            Tinebase_Config::APP_NAME,
+            Tinebase_Application::STATE_REPLICATION_MASTER_ID
+        ), 'precondition: no replication state');
+        $defaultGroupId = (string) Tinebase_Group::getInstance()->getDefaultGroup()->getId();
+        $folder = $this->_createEventFolder();
+
+        $this->_asReplica(fn () => (new EventManager_Setup_Update_19(Setup_Backend_Factory::factory()))->update021());
+
+        self::assertCount(1, Tinebase_Container::getInstance()->getGrantsOfContainer($folder, true)->filter(
+            fn ($grant) => Tinebase_Acl_Rights::ACCOUNT_TYPE_GROUP === $grant->account_type
+                && $defaultGroupId === (string) $grant->account_id
+        ));
+    }
+
+    /**
      * a folder of events: the test user has all grants, the users the given ones (nobody else has any)
      *
      * @param array<int, array{0: Tinebase_Model_User, 1: array<string, bool>}> $userGrants
@@ -2064,5 +2157,24 @@ class EventManager_ControllerTest extends TestCase
             }
         }
         return null;
+    }
+
+    /**
+     * runs $fn as a replica (Tinebase_Core::isReplica())
+     */
+    protected function _asReplica(callable $fn): mixed
+    {
+        $replicaProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationSlave');
+        $primaryProp = new ReflectionProperty(Tinebase_Core::class, '_isReplicationMaster');
+        $oldReplica = $replicaProp->getValue();
+        $oldPrimary = $primaryProp->getValue();
+        try {
+            $replicaProp->setValue(null, true);
+            $primaryProp->setValue(null, false);
+            return $fn();
+        } finally {
+            $replicaProp->setValue(null, $oldReplica);
+            $primaryProp->setValue(null, $oldPrimary);
+        }
     }
 }
