@@ -2079,6 +2079,9 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAAFAAMA
      */
     public function testMeetingResponse161()
     {
+        // notifications need a sender address - without smtp config (e.g. CI on GitHub) none are sent
+        $this->_setMailDomainIfEmpty();
+
         $syncrotonFolder = $this->testCreateFolder();
         $sclever = Tinebase_User::getInstance()->getFullUserByLoginName('sclever');
         $event = ActiveSync_TestCase::getTestEvent(null, Calendar_Model_Attender::STATUS_NEEDSACTION, true);

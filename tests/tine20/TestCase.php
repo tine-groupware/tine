@@ -210,6 +210,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
         if ($this->_originalSmtpConfig) {
             Tinebase_Config::getInstance()->set(Tinebase_Config::SMTP, $this->_originalSmtpConfig);
+            Tinebase_Notification::destroyInstance();
         }
 
         foreach ($this->_originalGrants as $container => $grants) {
@@ -296,6 +297,8 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             $this->_smtpConfig = clone($this->_originalSmtpConfig);
             $this->_smtpConfig->primarydomain = $domain;
             Tinebase_Config::getInstance()->set(Tinebase_Config::SMTP, $this->_smtpConfig);
+            // the notification backend keeps the sender address of its construction
+            Tinebase_Notification::destroyInstance();
         }
     }
 
