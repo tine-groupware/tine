@@ -12,7 +12,7 @@
        'password'      => 'github'
     ),
     'caching' => array (
-        'active' => false,
+        'active' => true,
         'path' => '/tmp',
         'lifetime' => 3600,
     ),
