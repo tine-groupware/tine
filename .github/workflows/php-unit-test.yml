@@ -46,6 +46,8 @@ jobs:
         sudo systemctl start mysql.service
         mysql -uroot -proot --host 127.0.0.1 -e 'CREATE DATABASE IF NOT EXISTS tine20;'
         mysql -uroot -proot --host 127.0.0.1 -e "ALTER USER root@localhost IDENTIFIED WITH mysql_native_password BY 'root';"
+        # the database is thrown away, no need to sync every commit to disk
+        mysql -uroot -proot --host 127.0.0.1 -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0; SET GLOBAL sync_binlog = 0;"
 
     - name: Install tine20
       run: |
