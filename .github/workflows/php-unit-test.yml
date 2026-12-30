@@ -39,7 +39,6 @@ jobs:
       uses: ramsey/composer-install@v4
       with:
         working-directory: tine20
-        composer-options: --ignore-platform-reqs
 
     - name: Run mysql
       run: |
