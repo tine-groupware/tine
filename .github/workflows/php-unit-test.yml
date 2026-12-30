@@ -34,7 +34,13 @@ jobs:
       with:
         php-version: ${{ matrix.php-versions }}
         coverage: none
-      
+
+    - name: Install composer dependencies
+      uses: ramsey/composer-install@v4
+      with:
+        working-directory: tine20
+        composer-options: --ignore-platform-reqs
+
     - name: Run mysql
       run: |
         sudo systemctl start mysql.service
@@ -44,7 +50,6 @@ jobs:
     - name: Install tine20
       run: |
         cd tine20
-        composer install --ignore-platform-reqs
         cp config.inc.github.php config.inc.php
         php -d include_path=.:${configdir} setup.php --install -- adminLoginName=github adminPassword=github adminEmailAddress=github@example.org acceptedTermsVersion=1000
 
