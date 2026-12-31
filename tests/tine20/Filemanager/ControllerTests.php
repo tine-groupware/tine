@@ -28,9 +28,8 @@ class Filemanager_ControllerTests extends TestCase
     /**
      * @throws Admin_Exception
      * @throws Exception
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testCreatePersonalContainer()
     {
         $user = $this->_createTestUser();
@@ -48,9 +47,8 @@ class Filemanager_ControllerTests extends TestCase
     /**
      * @throws Admin_Exception
      * @throws Exception
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testDeletePersonalContainer()
     {
         Tinebase_Config::getInstance()->set(Tinebase_Config::ACCOUNT_DELETION_EVENTCONFIGURATION, new Tinebase_Config_Struct(array(
@@ -69,9 +67,7 @@ class Filemanager_ControllerTests extends TestCase
         Tinebase_FileSystem::getInstance()->stat($personalFolderPath);
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testNotificationUpdateForReadOnly()
     {
         $oldUser = Tinebase_Core::getUser();
@@ -147,9 +143,7 @@ class Filemanager_ControllerTests extends TestCase
         }
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testRenameFolderCaseSensitive()
     {
         // check if personal folder exists

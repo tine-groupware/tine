@@ -167,9 +167,7 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
         }
     }
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testSaveAccountWithAndWithoutEmail()
     {
         $this->_skipWithoutEmailSystemAccountConfig();
@@ -236,9 +234,8 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
 
     /**
      * try to save a hidden account
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testSaveHiddenAccount()
     {
         $accountData = $this->_getUserArrayWithPw();
@@ -375,9 +372,8 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
      * testUpdateUserRemovedPrimaryGroup
      *
      * @see 0006710: save user fails if primary group no longer exists
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testUpdateUserRemovedPrimaryGroup()
     {
         $this->_createGroup();
@@ -544,9 +540,8 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
      * @param string $localPart
      * @throws Admin_Exception
      * @throws Tinebase_Exception_SystemGeneric
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testAdditionalDomainInUserAccount($domain = 'anotherdomain.com', $localPart = 'somemail')
     {
         $this->_skipWithoutEmailSystemAccountConfig();
@@ -630,9 +625,7 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
     }
 
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testExternalDomainInUserAccountUpdate()
     {
         $this->_skipWithoutEmailSystemAccountConfig();
@@ -654,9 +647,7 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
         self::assertEquals($userArray['accountEmailAddress'], $updatedUser['accountEmailAddress']);
     }
     
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testUmlautsInDomainAndEmailAddress()
     {
         $umlautDomain = 'myümläutdomain.de';
@@ -669,9 +660,7 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
         self::assertEquals($umlautDomain, $registry['additionalexternaldomains']);
     }
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testUmlautDomainInAliases()
     {
         $this->_skipWithoutEmailSystemAccountConfig();
@@ -728,9 +717,8 @@ class Admin_Frontend_Json_UserTest extends Admin_Frontend_TestCase
     
     /**
      * test set expired status
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testSetUserExpiredStatus()
     {
         $userArray = $this->_createTestUser();

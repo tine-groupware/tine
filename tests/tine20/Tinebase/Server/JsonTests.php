@@ -54,9 +54,8 @@ class Tinebase_Server_JsonTests extends TestCase
      * @throws Tinebase_Exception_SystemGeneric
      * @throws Zend_Json_Exception
      * @throws Zend_Session_Exception
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testLoginMFA(bool $success = true)
     {
         if (Tinebase_User::getConfiguredBackend() === Tinebase_User::LDAP) {
@@ -97,9 +96,8 @@ class Tinebase_Server_JsonTests extends TestCase
      * @throws Tinebase_Exception_SystemGeneric
      * @throws Zend_Json_Exception
      * @throws Zend_Session_Exception
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testLoginMFAFail()
     {
         // wait 1 sec to make sure we get the correct access log
@@ -107,9 +105,7 @@ class Tinebase_Server_JsonTests extends TestCase
         $this->testLoginMFA(false);
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testGetServiceMap()
     {
         $smd = Tinebase_Server_Json::getServiceMap();
@@ -289,9 +285,7 @@ class Tinebase_Server_JsonTests extends TestCase
         }
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testGetAppPwdServiceMap()
     {
         $appPwd = Tinebase_Controller_AppPassword::getInstance()->create(new Tinebase_Model_AppPassword([
@@ -322,9 +316,7 @@ class Tinebase_Server_JsonTests extends TestCase
         }
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testAppPwdApiCall()
     {
         $pwd = join('', array_fill(0, Tinebase_Controller_AppPassword::PWD_LENGTH, 'a'));
@@ -367,10 +359,10 @@ class Tinebase_Server_JsonTests extends TestCase
     }
 
     /**
-     * @group ServerTests
      *
      * an app password authenticates an enabled account only - like the login
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testAppPwdApiCallAccountStatus(): void
     {
         $sclever = $this->_getPersona('sclever');
@@ -439,9 +431,7 @@ class Tinebase_Server_JsonTests extends TestCase
         }
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testAppPwdApiCall1()
     {
         $this->_createAreaLockConfig();
@@ -477,9 +467,8 @@ class Tinebase_Server_JsonTests extends TestCase
     /**
      * the methods of the model configs in the service map are the ones of the current user, also when another user
      * got the service map before in the same process (e.g. the public api of the polls runs as the anonymous user)
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServiceMapOfTheCurrentUser(): void
     {
         $anonymous = Tinebase_User::getInstance()->getFullUserByLoginName(Tinebase_User::SYSTEM_USER_ANONYMOUS);
@@ -502,9 +491,7 @@ class Tinebase_Server_JsonTests extends TestCase
         return array_keys(Tinebase_Server_Json::getServiceMap()->toArray()['methods']);
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testGetAnonServiceMap()
     {
         // unset registry (and the user object)
@@ -518,9 +505,8 @@ class Tinebase_Server_JsonTests extends TestCase
 
     /**
      * every method that may be called without json key exists
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testAnonymousMethodsExist(): void
     {
         $methods = array_keys(Tinebase_Server_Json::getServiceMap()->toArray()['methods']);
@@ -532,10 +518,9 @@ class Tinebase_Server_JsonTests extends TestCase
     }
 
     /**
-     * @group ServerTests
-     *
      * @see  0011760: create smd from model definition
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testHandleRequestForDynamicAPI()
     {
         $this->_handleRequest('Inventory.searchInventoryItems', [
@@ -567,9 +552,7 @@ class Tinebase_Server_JsonTests extends TestCase
         self::assertEquals('success', $result['result']['status']);
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testRateLimit()
     {
         $oldConfigs = Tinebase_Config::getInstance()->get(Tinebase_Config::RATE_LIMITS)->toArray();
@@ -593,9 +576,7 @@ class Tinebase_Server_JsonTests extends TestCase
         Tinebase_Config::getInstance()->set(Tinebase_Config::RATE_LIMITS, $oldConfigs);
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testRateLimitByUser()
     {
         $oldConfigs = Tinebase_Config::getInstance()->get(Tinebase_Config::RATE_LIMITS)->toArray();
@@ -681,9 +662,8 @@ class Tinebase_Server_JsonTests extends TestCase
 
     /**
      * invalid JSON (or JSON that is no object / array) gets a JSON-RPC parse error instead of a fatal error
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testInvalidJsonRequest(): void
     {
         $bodies = [
@@ -706,9 +686,8 @@ class Tinebase_Server_JsonTests extends TestCase
      * @throws Tinebase_Exception_SystemGeneric
      * @throws Zend_Json_Exception
      * @throws Zend_Session_Exception
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testLogin()
     {
         if (Tinebase_User::getInstance() instanceof Tinebase_User_Ldap) {
@@ -731,9 +710,8 @@ class Tinebase_Server_JsonTests extends TestCase
      * @throws Tinebase_Exception_SystemGeneric
      * @throws Zend_Json_Exception
      * @throws Zend_Session_Exception
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testLoginWithoutConnectionToMailDb()
     {
         $this->_skipWithoutEmailSystemAccountConfig();

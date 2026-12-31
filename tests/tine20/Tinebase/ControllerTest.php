@@ -208,9 +208,8 @@ class Tinebase_ControllerTest extends TestCase
     /**
      * the authentication method references (RFC 8176) of the login context per second factor: amr of the MFA adapter,
      * 'mfa' only for a second factor that isn't a knowledge factor (PIN)
-     *
-     * @dataProvider loginContextAmrProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('loginContextAmrProvider')]
     public function testLoginContextAmr(?string $adapterClass, array $expectedAmr, bool $expectedMfa): void
     {
         $controller = Tinebase_Controller::getInstance();
@@ -515,11 +514,11 @@ class Tinebase_ControllerTest extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testWebfinger()
     {
         $relHandler = Tinebase_Config::getInstance()->{Tinebase_Config::WEBFINGER_REL_HANDLER};

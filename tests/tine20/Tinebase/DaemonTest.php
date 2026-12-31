@@ -16,9 +16,9 @@ require_once dirname(dirname(__FILE__)) . DIRECTORY_SEPARATOR . 'TestHelper.php'
 /**
  * Test class for Tinebase_CustomField
  *
- * @group nogitlabci
  * gitlabci:  Tinebase_DaemonTest::testStart: could not find pid file
  */
+#[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
 class Tinebase_DaemonTest extends \PHPUnit\Framework\TestCase
 {
     protected static $oldActionQueueConfig = null;
@@ -67,9 +67,7 @@ class Tinebase_DaemonTest extends \PHPUnit\Framework\TestCase
         $this->_stopDaemon();
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testStart()
     {
         $this->_startDaemon();

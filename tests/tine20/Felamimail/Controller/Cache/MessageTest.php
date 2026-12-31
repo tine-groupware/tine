@@ -654,9 +654,6 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
 
 
     /**
-     * @group noupdate
-     * @group nosequential
-     *
      * @return void
      * @throws Felamimail_Exception
      * @throws Tinebase_Exception_AccessDenied
@@ -664,6 +661,8 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
+    #[\PHPUnit\Framework\Attributes\Group('nosequential')]
     public function testTagFlagCachePersistence(): void
     {
         $this->_testNeedsTransaction();
@@ -721,8 +720,6 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
     }
 
     /**
-     * @group noupdate
-     *
      * @return void
      * @throws Felamimail_Exception
      * @throws Tinebase_Exception_AccessDenied
@@ -730,6 +727,7 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testAddMessageCacheWithDefaultSenderFlag(): void
     {
         $message = $this->_emailTestClass->messageTestHelper('test_dkim.eml');
@@ -743,8 +741,6 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
     }
 
     /**
-     * @group noupdate
-     *
      * @return void
      * @throws Felamimail_Exception
      * @throws Tinebase_Exception_AccessDenied
@@ -752,6 +748,7 @@ class Felamimail_Controller_Cache_MessageTest extends TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testAddMessageCacheWithImportedSenderFlag(): void
     {
         $this->_testNeedsTransaction();

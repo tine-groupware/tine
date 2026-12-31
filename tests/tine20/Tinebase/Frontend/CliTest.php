@@ -465,8 +465,8 @@ class Tinebase_Frontend_CliTest extends TestCase
     
     /**
      * testMonitoringMailServers
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testMonitoringMailServers()
     {
         $servers = [
@@ -525,9 +525,9 @@ class Tinebase_Frontend_CliTest extends TestCase
      *
      * @param bool $purge
      *
-     * @group nogitlabci
      * gitlabci: Tinebase_Exception_NotFound: No Application Controller found (checked class OnlyOfficeIntegrator_Controller_Node)!
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testCleanNotes($purge = false)
     {
         // initial clean... tests don't clean up properly
@@ -622,9 +622,9 @@ class Tinebase_Frontend_CliTest extends TestCase
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: Tinebase_Exception_NotFound: No Application Controller found (checked class OnlyOfficeIntegrator_Controller_Node)!
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testPurgeNotes()
     {
         $this->testCleanNotes(true);
@@ -649,9 +649,9 @@ class Tinebase_Frontend_CliTest extends TestCase
     /**
      * test cleanCustomfields
      *
-     * @group nogitlabci
      * gitlabci: Tinebase_Exception_NotFound: No Application Controller found (checked class OnlyOfficeIntegrator_Controller_Node)!
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testCleanCustomfields()
     {
         $customFieldController = Tinebase_CustomField::getInstance();
@@ -896,9 +896,7 @@ class Tinebase_Frontend_CliTest extends TestCase
         self::assertEquals(['OK' => 0, 'WARN' => 1, 'CRIT' => 2][$matches[1]], $result, $out);
     }
 
-    /**
-     * @dataProvider externalMonitoringProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('externalMonitoringProvider')]
     public function testMonitoringCheckExternal(
         array $config,
         ?array $response,

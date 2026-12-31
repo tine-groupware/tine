@@ -109,9 +109,9 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
     /**
      * try to add an email account
      *
-     * @group noupdate
      * @return Tinebase_Model_FullUser
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testAddEmailAccount()
     {
         $user = $this->_createTestUser();
@@ -136,9 +136,7 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
         return $user;
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testUpdateAccount()
     {
         // add smtp user
@@ -232,9 +230,7 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
         return $user;
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testSetPassword()
     {
         $user = $this->testAddEmailAccount();
@@ -315,9 +311,7 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
         self::assertEquals($this->_config['instanceName'], $rawDovecotUser['instancename']);
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testDeactivateUser()
     {
         $this->_skipIfLDAPBackend();

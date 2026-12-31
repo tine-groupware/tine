@@ -20,11 +20,11 @@
 class Tinebase_Server_RoutingTests extends TestCase
 {
     /**
-     * @group ServerTests
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExampleApplicationPublicTestRoute()
     {
         if (! Tinebase_Application::getInstance()->isInstalled('ExampleApplication')) {
@@ -62,11 +62,11 @@ class Tinebase_Server_RoutingTests extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExampleApplicationAuthTestRoute()
     {
         if (! Tinebase_Application::getInstance()->isInstalled('ExampleApplication')) {
@@ -107,9 +107,7 @@ class Tinebase_Server_RoutingTests extends TestCase
         return $emitter->response->getBody()->getContents();
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testHealthCheck()
     {
         $request = \Laminas\Psr7Bridge\Psr7ServerRequest::fromZend($tRequest = Tinebase_Http_Request::fromString(
@@ -125,9 +123,7 @@ class Tinebase_Server_RoutingTests extends TestCase
         self::assertEquals('{"status":"pass","problems":[]}', $content);
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testMetric()
     {
         $apiKey = 'testmetrics123';
@@ -181,9 +177,7 @@ class Tinebase_Server_RoutingTests extends TestCase
         }
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testRateLimit()
     {
         $oldConfigs = Tinebase_Config::getInstance()->get(Tinebase_Config::RATE_LIMITS)->toArray();

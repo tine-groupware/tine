@@ -1727,9 +1727,8 @@ class Calendar_Controller_EventNotificationsTests extends Calendar_TestCase
     
     /**
      * testGroupInvitation
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testGroupInvitation()
     {
         $defaultUserGroup = Tinebase_Group::getInstance()->getDefaultGroup();

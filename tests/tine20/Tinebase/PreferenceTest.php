@@ -285,9 +285,9 @@ class Tinebase_PreferenceTest extends TestCase
 
     /**
      * testSetForcedDefaultPref
-     * @group nogitlabci
      * gitlabci:  Failed asserting that two strings are identical. expected: download got: openwithonlyoffice
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testSetForcedDefaultPrefDefaultValue()
     {
         $defaultPref = (new Tinebase_Preference())->getApplicationPreferenceDefaults(

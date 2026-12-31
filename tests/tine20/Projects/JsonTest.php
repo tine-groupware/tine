@@ -152,8 +152,8 @@ class Projects_JsonTest extends TestCase
 
     /**
      * try to add a Project
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testAddProject()
     {
         $project = $this->_getProjectData();
@@ -244,8 +244,8 @@ class Projects_JsonTest extends TestCase
     
     /**
      * try to get a Project
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testGetProject()
     {
         $project = $this->_getProjectData();
@@ -262,8 +262,8 @@ class Projects_JsonTest extends TestCase
 
     /**
      * try to update a Project
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testUpdateProject()
     {
         $project = $this->_getProjectData();
@@ -284,8 +284,8 @@ class Projects_JsonTest extends TestCase
     
     /**
      * try to search a Project
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testSearchProjects()
     {
         // create
@@ -352,8 +352,8 @@ class Projects_JsonTest extends TestCase
 
     /**
      * try to search projects with contact relation
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testSearchProjectsWithContactRelation()
     {
         $projectData = $this->_createProjectWithContactRelation();
@@ -539,8 +539,8 @@ class Projects_JsonTest extends TestCase
 
     /**
      * testAddRecordAttachments
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testAddRecordAttachments()
     {
         $project = new Projects_Model_Project($this->_getProjectData(), true);

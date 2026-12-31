@@ -677,7 +677,6 @@ class Tinebase_Frontend_JsonTest extends TestCase
     /**
      * test get all registry data
      *
-     * @group ServerTests
      * @return void
      *
      * @see 0007934: change pw button active even if it is not allowed
@@ -686,6 +685,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
      * @see 0012188: add copyOmitFields to modelconfig
      * @see 0012364: generalize import/export and allow to configure via modelconfig
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testGetAllRegistryData()
     {
         $registryData = $this->_instance->getAllRegistryData();

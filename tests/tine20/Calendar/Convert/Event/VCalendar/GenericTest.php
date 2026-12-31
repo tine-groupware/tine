@@ -413,9 +413,7 @@ class Calendar_Convert_Event_VCalendar_GenericTest extends \PHPUnit\Framework\Te
         $this->assertEquals('2011-10-07 16:07:19', $event->last_modified_time->toString(), 'last_modified_time should be preserved');
     }
 
-    /**
-     * @depends testConvertToTine20Model
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('testConvertToTine20Model')]
     public function testConvertFromTine20Model()
     {
         $event = $this->testConvertToTine20Model();
@@ -452,9 +450,7 @@ class Calendar_Convert_Event_VCalendar_GenericTest extends \PHPUnit\Framework\Te
             . '//Calendar V', $vevent, $vevent);
     }
     
-    /**
-     * @depends testConvertToTine20Model
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('testConvertToTine20Model')]
     public function testConvertFromTine20ModelWithCurrentUserAsAttendee()
     {
         $event = $this->testConvertToTine20Model();
@@ -491,10 +487,7 @@ class Calendar_Convert_Event_VCalendar_GenericTest extends \PHPUnit\Framework\Te
         
     }
     
-    /**
-     * 
-     * @depends testConvertAllDayEventToTine20Model
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('testConvertAllDayEventToTine20Model')]
     public function testConvertFromAllDayEventTine20Model()
     {
         $event = $this->testConvertAllDayEventToTine20Model();
@@ -533,10 +526,7 @@ class Calendar_Convert_Event_VCalendar_GenericTest extends \PHPUnit\Framework\Te
         
     }
 
-    /**
-     *
-     * @depends testConvertToTine20Model
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('testConvertToTine20Model')]
     public function testConvertRepeatingEventFromTine20Model()
     {
         $event = $this->testConvertRepeatingDailyEventToTine20Model();

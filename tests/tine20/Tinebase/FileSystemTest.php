@@ -1668,9 +1668,7 @@ class Tinebase_FileSystemTest extends TestCase
         Tinebase_Core::getConfig()->{Tinebase_Config::FILESYSTEM} = $oldConfig;
     }
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testAVScanUnittestFound()
     {
         $imapConfig = Tinebase_Config::getInstance()->get(Tinebase_Config::IMAP, new Tinebase_Config_Struct())->toArray();

@@ -16,11 +16,11 @@
 class Tinebase_Frontend_AutodiscoverTests extends TestCase
 {
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testOutlook2006Request()
     {
         $enabledFeatures = Tinebase_Config::getInstance()->get(Tinebase_Config::ENABLED_FEATURES);
@@ -70,11 +70,11 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testMobilesyncRequest()
     {
         $enabledFeatures = Tinebase_Config::getInstance()->get(Tinebase_Config::ENABLED_FEATURES);
@@ -126,9 +126,8 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
     /**
      * request values are data: markup in the e-mail address or the schema must not become part of the response
      * document (security audit 2026-11, TINE-05)
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testMobilesyncRequestEscapesRequestValues()
     {
         $this->_testMobilesyncRequestWithMarkup(
@@ -137,9 +136,8 @@ class Tinebase_Frontend_AutodiscoverTests extends TestCase
 
     /**
      * a schema that is no plain uri is answered with the error document (security audit 2026-11, TINE-05)
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testMobilesyncRequestRefusesMarkupInSchema()
     {
         $this->_testMobilesyncRequestWithMarkup(

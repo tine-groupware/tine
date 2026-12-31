@@ -245,9 +245,7 @@ class Tinebase_WebDav_PrincipalBackendTest extends TestCase
         $this->assertContains('principals/users/' . Tinebase_Core::getUser()->contact_id, $uris);
     }
     
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testSearchPrincipalsByLastName()
     {
         $uris = $this->_backend->searchPrincipals(Tinebase_WebDav_PrincipalBackend::PREFIX_USERS, array(

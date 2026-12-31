@@ -139,9 +139,8 @@ class Calendar_Frontend_CalDAVTest extends TestCase
     
     /**
      * test testGetTasksChild (Mac_OS_X)
-     * 
-     * @backupGlobals enabled
      */
+    #[\PHPUnit\Framework\Attributes\BackupGlobals(true)]
     public function testGetTasksChildMacOSX()
     {
         $_SERVER['HTTP_USER_AGENT'] = 'Mac_OS_X/10.9 (13A603) CalendarAgent/174';

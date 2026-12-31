@@ -14,9 +14,7 @@ class Calendar_Import_EventTest extends TestCase
      */
     protected $_importContainer = null;
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testImportDemoData()
     {
         $container = $this->_getTestContainer('Calendar', Calendar_Model_Event::class);

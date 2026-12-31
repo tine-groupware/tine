@@ -16,9 +16,9 @@
 class Calendar_Frontend_PollRoutingTest extends TestCase
 {
     /**
-     * @group ServerTests
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExampleApplicationPublicTestRoute()
     {
         $enabledFeatures = Calendar_Config::getInstance()->get(Calendar_Config::ENABLED_FEATURES);

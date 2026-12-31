@@ -283,11 +283,11 @@ class Calendar_Controller_MSEventFacadeTest extends Calendar_TestCase
      * 
      * @see #7430: Calendar sends too much alarms for recurring events
      *
-     * @group nodockerci
      *        fails with:
      * Tinebase_Exception_NotFound: Tinebase_Model_Tree_Node record with id = b4ab92dd51c4c7ff7efdbd4cf86d1efe935c3309 not found!
      * (flushMailer / Tinebase_ActionQueue::getInstance()->processQueue();)
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testUpdatePreserveAlarmProperties()
     {
         $alarm30 = new Tinebase_Record_RecordSet('Tinebase_Model_Alarm', array(

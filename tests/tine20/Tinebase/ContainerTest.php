@@ -1199,9 +1199,7 @@ class Tinebase_ContainerTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider defaultContainerNameProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('defaultContainerNameProvider')]
     public function testDefaultContainerName(string $locale, string $model, string $app, string $expected): void
     {
         $user = Tinebase_Core::getUser();

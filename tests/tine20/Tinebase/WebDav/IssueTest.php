@@ -34,9 +34,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a file on /personal path leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFileOnPersonalCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -94,9 +93,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a file in personal path with display name leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFileOnPersonalWithDisplayNameCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -166,9 +164,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a file in /shared path leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFileOnSharedCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -222,9 +219,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a folder in /shared without MANAGE_SHARED_FOLDERS right leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFolderOnSharedWithoutManageRightCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -314,9 +310,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a file in a folder lacking write right leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFileInFolderLackingWriteRightCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -410,9 +405,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that changing a file/folder lacking write right leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testChangeFileLackingWriteRightCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -508,9 +502,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that deleting a folder lacking write right leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testDeleteFolderLackingWriteRightCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -601,9 +594,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a file with illegal characters leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFileWithIllegalCharactersCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);
@@ -664,9 +656,8 @@ class Tinebase_WebDav_IssueTest extends TestCase
 
     /**
      * test that creating a folder with illegal characters leads to a WebDavIssue being created
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testCreateFolderWithIllegalCharactersCreatesWebDavIssue()
     {
         Tinebase_TransactionManager::getInstance()->unitTestForceSkipRollBack(true);

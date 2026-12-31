@@ -305,9 +305,9 @@ class Calendar_Backend_SqlTest extends Calendar_TestCase
     }
 
     /**
-     * @group nodockerci
      * testIncreaseSeqForContainerId
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testIncreaseSeqsForContainerId()
     {
         $event = $this->testCreateEvent();

@@ -665,9 +665,8 @@ Content-Transfer-Encoding: base64&#13;
      * testCalendarInvitation (should not be sent)
      * 
      * @see 0007568: do not send iMIP-messages via ActiveSync
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testCalendarInvitation()
     {
         $controller = $this->_getController($this->_getDevice(Syncroton_Model_Device::TYPE_ANDROID_40));
@@ -800,9 +799,8 @@ Content-Transfer-Encoding: base64&#13;
      * testReplyEmailNexus
      *
      * @see 0008572: email reply text garbled
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     protected function _testReplyEmailOutlook($testFolder)
     {
         $account = TestServer::getInstance()->getTestEmailAccount();
@@ -864,9 +862,8 @@ bWV0YXdheXMuZGU+IHNjaHJpZWI6Cgo=&#13;
      * testReplyEmailNexus
      * 
      * @see 0008572: email reply text garbled
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     protected function _testReplyEmailNexus1($testFolder)
     {
         $originalMessage = $this->_createTestMessage('multipart_mixed.eml', 'multipart/mixed', $testFolder);

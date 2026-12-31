@@ -270,9 +270,8 @@ class Admin_Frontend_CliTest extends TestCase
     
     /**
      * test to import admin users
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportUsers()
     {
         $out = $this->_importUsers($this->objects['config'], dirname(__FILE__) . '/files/test.csv', 'admin_user_import_csv_test');
@@ -346,9 +345,8 @@ class Admin_Frontend_CliTest extends TestCase
 
     /**
      * test to import admin users
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportUsersWithHeadline()
     {
         $out = $this->_importUsers($this->objects['configWithHeadline'], dirname(__FILE__) . '/files/testHeadline.csv', 'admin_user_import_csv_test_headline');
@@ -359,9 +357,8 @@ class Admin_Frontend_CliTest extends TestCase
      * testImportUsersWithEmailAndSemicolon
      * 
      * @see 0008300: Import User via CLI don't import all fields
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportUsersWithEmailAndSemicolon()
     {
         $out = $this->_importUsers($this->objects['configSemicolon'], dirname(__FILE__) . '/files/tine_user3.csv', 'admin_user_import_csv_test_semicolon');
@@ -370,10 +367,9 @@ class Admin_Frontend_CliTest extends TestCase
     
     /**
      * testImportUsersWithEmailUser
-     *
-     * @group longrunning
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testImportUsersWithEmailUser()
     {
         $userBackend = Tinebase_User::getInstance();
@@ -408,10 +404,9 @@ class Admin_Frontend_CliTest extends TestCase
     
     /**
      * testImportUsersAdvanced
-     *
-     * @group longrunning
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testImportUsersAdvanced()
     {
         $userBackend = Tinebase_User::getInstance();

@@ -19,9 +19,9 @@ class HumanResources_Import_DemoDataTest extends TestCase
     protected $_importContainer = null;
 
     /**
-     * @group longrunning
      * @throws Tinebase_Exception_InvalidArgument
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportDemoData()
     {
         self::markTestSkipped('FIXME: "Failed asserting that 0 matches expected 2."');

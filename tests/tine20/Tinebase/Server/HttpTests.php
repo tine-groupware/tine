@@ -16,12 +16,11 @@
 class Tinebase_Server_HttpTests extends TestCase
 {
     /**
-     * @group ServerTests
-     *
      * @see  0012364: generalize import/export and allow to configure via modelconfig
      *
      * @param boolean $returnFileLocation
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testHandleRequestForDynamicAPI($returnFileLocation = false)
     {
         if (! Tinebase_Application::getInstance()->isInstalled('ExampleApplication')) {
@@ -83,8 +82,6 @@ class Tinebase_Server_HttpTests extends TestCase
     }
 
     /**
-     * @group ServerTests
-     *
      * @see \Calendar_Export_VCalendarReportTest::testExportContainerToFilemanager
      *
      * @param bool $download
@@ -95,6 +92,7 @@ class Tinebase_Server_HttpTests extends TestCase
      * @param array $additionalOptions
      * @return string
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExportEvents(
         $download = false,
         $returnFileLocation = false,
@@ -369,12 +367,11 @@ class Tinebase_Server_HttpTests extends TestCase
     }
 
     /**
-     * @group ServerTests
-     *
      * @see  0012364: generalize import/export and allow to configure via modelconfig
      *
      * TODO create message first and do login? this test is not very meaningful
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testHandleRequestForReflectionAPI()
     {
         $server = new Tinebase_Server_Http();
@@ -391,9 +388,7 @@ class Tinebase_Server_HttpTests extends TestCase
         $this->assertEquals("Call to Felamimail.downloadAttachment failed.\n", $out);
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testRateLimit()
     {
         $oldConfigs = Tinebase_Config::getInstance()->get(Tinebase_Config::RATE_LIMITS)->toArray();

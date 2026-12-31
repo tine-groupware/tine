@@ -350,9 +350,8 @@ class Courses_JsonTest extends TestCase
 
     /**
      * test for import of members (1)
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportMembersIntoCourse1()
     {
         $definition = Tinebase_ImportExportDefinition::getInstance()->getByName('admin_user_import_csv');
@@ -368,9 +367,8 @@ class Courses_JsonTest extends TestCase
 
     /**
      * test for import of members (1) with Twig
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportMembersIntoCourseWithTwig()
     {
         // set twig config
@@ -394,9 +392,8 @@ class Courses_JsonTest extends TestCase
 
     /**
      * test for import of members (2)
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportMembersIntoCourse2()
     {
         $result = $this->_importHelper(dirname(__FILE__) . '/files/import.txt');
@@ -432,9 +429,8 @@ class Courses_JsonTest extends TestCase
     
     /**
      * test for import of members (3) / json import
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportMembersIntoCourse3()
     {
         $result = $this->_importHelper(dirname(__FILE__) . '/files/import.txt', NULL, TRUE);
@@ -477,9 +473,8 @@ class Courses_JsonTest extends TestCase
      * test for import of members (5) / json import
      * 
      * @see 0006942: group memberships and login shell missing for new users
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportMembersIntoCourse5()
     {
         $result = $this->_importHelper(dirname(__FILE__) . '/files/tah2a.txt', $this->_getCourseImportDefinition3('iso-8859-1'), TRUE);
@@ -541,9 +536,8 @@ class Courses_JsonTest extends TestCase
      * testImportWithMissingList
      * 
      * @see 0007460: check existence of group/list before user import
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportWithMissingList()
     {
         $result = $this->_importHelper(dirname(__FILE__) . '/files/tah2a.txt', $this->_getCourseImportDefinition3('iso-8859-1'), TRUE, TRUE);
@@ -590,9 +584,8 @@ class Courses_JsonTest extends TestCase
      * 
      * @see 0006372: add new course member with a button
      * @see 0006878: set primary group for manually added users
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testAddNewMember()
     {
         $course = $this->_getCourseData();
@@ -659,9 +652,8 @@ class Courses_JsonTest extends TestCase
     
     /**
      * Test students loginname with schema 3
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testStudentNameSchema3()
     {
         $this->_schemaConfigChanged = true;
@@ -692,9 +684,8 @@ class Courses_JsonTest extends TestCase
     
     /**
      * Test students loginname with schema 3 with SpecialChars
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testStudentNameSchemaSpecialChars()
     {
         if (Tinebase_User::getConfiguredBackend() === Tinebase_User::ACTIVEDIRECTORY) {
@@ -733,9 +724,8 @@ class Courses_JsonTest extends TestCase
     
     /**
      * Test students loginname with schema set max length
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testStudentNameSchemaMaxLength()
     {
         $this->_schemaConfigChanged = true;

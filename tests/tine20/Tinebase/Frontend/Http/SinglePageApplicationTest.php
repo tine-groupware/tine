@@ -32,17 +32,13 @@ class Tinebase_Frontend_Http_SinglePageApplicationTest extends TestCase
         parent::tearDown();
     }
 
-    /**
-     * @group needsbuild
-     */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testGetAssetHash()
     {
         $this->assertTrue(is_string(Tinebase_Frontend_Http_SinglePageApplication::getAssetHash()));
     }
 
-    /**
-     * @dataProvider provideGetBasePaths
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provideGetBasePaths')]
     public function testGetBase(string $requestPath, string $expectedBase)
     {
         $hostAndProto = 'http://unittest';

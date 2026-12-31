@@ -1442,10 +1442,9 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
     /**
      * testUpdateMultipleTimesheets
      *
-     * @group longrunning
-     *
      * @see 0005878: multi update timeout and strange behaviour (server)
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testUpdateMultipleTimesheets()
     {
         // create 100+ timesheets

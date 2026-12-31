@@ -127,9 +127,7 @@ class Tasks_Convert_Task_VCalendar_EMClientTest extends \PHPUnit\Framework\TestC
     }
     
 
-    /**
-     * @depends testConvertToTine20Model
-     */
+    #[\PHPUnit\Framework\Attributes\Depends('testConvertToTine20Model')]
     public function testConvertFromTine20Model()
     {
         $task = $this->testConvertToTine20Model();

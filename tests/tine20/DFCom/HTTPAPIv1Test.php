@@ -40,12 +40,11 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
-     *
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testWrongApiLevel()
     {
         $request = Tinebase_Http_Request::fromString(self::getTestRecordRequestData('alive', [
@@ -64,12 +63,11 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
-     *
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testUnauthDevice()
     {
         $request = Tinebase_Http_Request::fromString(self::getTestRecordRequestData('alive', [
@@ -89,13 +87,13 @@ class DFCom_HTTPAPIv1Test extends TestCase
 
 
     /**
-     * @group ServerTests
      * @return DFCom_Model_Device|void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testDispatchAliveRecord()
     {
         $setupAuthKey = DFCom_Config::getInstance()->get(DFCom_Config::SETUP_AUTH_KEY);
@@ -140,7 +138,6 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return DFCom_Model_DeviceList|void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
@@ -149,6 +146,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testGetDeviceList()
     {
         $device = $this->testDispatchAliveRecord();
@@ -198,7 +196,6 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
@@ -207,6 +204,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testDispatchListFeedbackRecord()
     {
         // prepare list state
@@ -237,13 +235,13 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testDispatchTimeaccountingRecord()
     {
         // have some demo data
@@ -281,13 +279,13 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testControlComands()
     {
         /** @var DFCom_Model_Device $device */
@@ -317,13 +315,13 @@ class DFCom_HTTPAPIv1Test extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_NotImplemented
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testUpdateSetup()
     {
         $device = $this->testDispatchAliveRecord();

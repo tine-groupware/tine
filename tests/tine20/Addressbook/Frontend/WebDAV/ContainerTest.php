@@ -146,9 +146,8 @@ class Addressbook_Frontend_WebDAV_ContainerTest extends \PHPUnit\Framework\TestC
     
     /**
      * test getChildren
-     * 
-     * @depends testCreateFile
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateFile')]
     public function testGetChildren()
     {
         $contact = $this->testCreateFile();

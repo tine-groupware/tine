@@ -875,10 +875,10 @@ class Filemanager_Frontend_WebDAVTest extends TestCase
     /**
      * test chunked upload from OwnCloud clients
      *
-     * @backupGlobals enabled
-     * @group noupdate
      * @return void
      */
+    #[\PHPUnit\Framework\Attributes\BackupGlobals(true)]
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testOwnCloudChunkedUploadQuotaExceed()
     {
         $quotaConfig = Tinebase_Config::getInstance()->{Tinebase_Config::QUOTA};
@@ -958,12 +958,11 @@ class Filemanager_Frontend_WebDAVTest extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_SystemGeneric
-     *
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testPutWithUrlencode()
     {
         $this->_skipIfLDAPBackend('FIXME: auth has a problem with LDAP backend');
@@ -1021,8 +1020,8 @@ EOS
 
     /**
      * test (UN)LOCK functionality of WebDAV
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testUNandLOCKQueries()
     {
         $this->_skipIfLDAPBackend('FIXME: auth has a problem with LDAP backend');
@@ -1657,7 +1656,6 @@ EOS
     /**
      * test chunked upload from OwnCloud clients
      * 
-     * @backupGlobals enabled
      * @return Filemanager_Frontend_WebDAV_File
      */
 //    public function testOwnCloudChunkedUpload()
@@ -1744,6 +1742,7 @@ EOS
 //        return $node;
 //    }
     
+    #[\PHPUnit\Framework\Attributes\BackupGlobals(true)]
     public function testDeleteFile()
     {
         $node = $this->testgetNodeForPath_webdav_filemanager_shared_unittestdirectory_file();

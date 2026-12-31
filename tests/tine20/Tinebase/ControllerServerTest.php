@@ -15,9 +15,7 @@
  */
 class Tinebase_ControllerServerTest extends ServerTestCase
 {
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testValidLogin()
     {
         $request = $this->_getTestRequest();
@@ -30,10 +28,10 @@ class Tinebase_ControllerServerTest extends ServerTestCase
     }
 
     /**
-     * @group ServerTests
-     * @group nogitlabci
      * gitlabci: PHPUnit_Framework_Exception: Tine 2.0 can't setup the configured logger! The Server responded: Zend_Log_Exception: "php://stdout" cannot be opened with mode "a"
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testRoleChangeLogin()
     {
         // needed for committing email user - otherwise creation of system folders in system email account would fail
@@ -57,10 +55,9 @@ class Tinebase_ControllerServerTest extends ServerTestCase
     }
 
     /**
-     * @group ServerTests
-     *
      * @param boolean $byEmail
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testEmailLogin($byEmail = true)
     {
         $oldAuthByEmail = Tinebase_Config::getInstance()->{Tinebase_Config::AUTHENTICATION_BY_EMAIL};
@@ -82,9 +79,7 @@ class Tinebase_ControllerServerTest extends ServerTestCase
         }
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testInvalidEmailLogin()
     {
         $this->testEmailLogin(false);
@@ -115,9 +110,7 @@ EOS
         );
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testLoginViaTrustedProxy()
     {
         $proxyIp = '192.168.122.1';
@@ -136,9 +129,7 @@ EOS
         self::assertEquals($realClientIp, $accessLog->ip, 'proxy ip in access log: ' . print_r($accessLog->toArray(), true));
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testInvalidLogin()
     {
         $request = $this->_getTestRequest();
@@ -152,10 +143,9 @@ EOS
     }
     
     /**
-     * @group ServerTests
-     *
      * @see 0011440: rework login failure handling
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testAccountBlocking()
     {
         // NOTE: end transaction here as NOW() returns the start of the current transaction in pgsql

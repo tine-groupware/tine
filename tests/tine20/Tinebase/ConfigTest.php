@@ -215,9 +215,8 @@ class Tinebase_ConfigTest extends TestCase
 
     /**
      * testApplicationDefaultConfig
-     *
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testApplicationDefaultConfig()
     {
         if (! Tinebase_Application::getInstance()->isInstalled('ExampleApplication')) {
@@ -365,9 +364,7 @@ class Tinebase_ConfigTest extends TestCase
         );
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testConfDFolder()
     {
         $config = Tinebase_Core::getConfig();
@@ -415,9 +412,7 @@ class Tinebase_ConfigTest extends TestCase
         $this->assertEquals(array("www.test.de", "www.tine20.net"), Tinebase_Core::getConfig()->get(Tinebase_Config::ALLOWEDJSONORIGINS, array()));
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testConfigStructure()
     {
         if (! Tinebase_Application::getInstance()->isInstalled('ExampleApplication')) {

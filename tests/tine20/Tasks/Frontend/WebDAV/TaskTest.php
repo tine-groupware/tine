@@ -151,9 +151,8 @@ class Tasks_Frontend_WebDAV_TaskTest extends Tasks_TestCase
     
     /**
      * test get vcard
-     *
-     * @depends testCreateTask
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateTask')]
     public function testGetVCalendar()
     {
         $task = $this->testCreateTask();

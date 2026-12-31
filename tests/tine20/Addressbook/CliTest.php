@@ -260,10 +260,8 @@ class Addressbook_CliTest extends TestCase
         }
     }
 
-    /**
-     * @group longrunning
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testUpdateGeodata()
     {
         // create contact without geodata

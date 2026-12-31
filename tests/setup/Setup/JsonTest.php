@@ -172,9 +172,8 @@ class Setup_JsonTest extends \PHPUnit\Framework\TestCase
     
     /**
      * testGetRegistryData
-     *
-     * @group needsbuild
      */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testGetRegistryData()
     {
         $result = $this->_json->getRegistryData();

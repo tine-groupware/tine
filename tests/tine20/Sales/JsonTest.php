@@ -894,12 +894,11 @@ class Sales_JsonTest extends Sales_Document_Abstract
     /**
      * testSaveContractWithManyRelations
      * 
-     * @group longrunning
-     * 
      * @see 0008586: when saving record with too many relations, modlog breaks
      * @see 0008712: testSaveContractWithManyRelations test lasts too long
      * @see 0009152: saving of record fails because of too many relations
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testSaveContractWithManyRelations()
     {
         $contractArray = $this->testAddContract();

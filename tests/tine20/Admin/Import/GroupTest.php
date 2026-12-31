@@ -21,9 +21,9 @@ class Admin_Import_GroupTest extends TestCase
     protected $_importContainer = null;
 
     /**
-     * @group longrunning
      * @throws Tinebase_Exception_InvalidArgument
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testImportDemoData()
     {
         if (! extension_loaded('yaml')) {
