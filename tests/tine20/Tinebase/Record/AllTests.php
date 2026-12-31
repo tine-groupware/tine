@@ -22,7 +22,7 @@ class Tinebase_Record_AllTests
     
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 All Record Tests');
+        $suite = new TestSuite();
 
         $suite->addTestSuite(Tinebase_Record_ExpanderTest::class);
         $suite->addTestSuite(Tinebase_Record_PathTest::class);

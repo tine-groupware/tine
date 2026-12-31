@@ -17,7 +17,7 @@ class HumanResources_AllTests
 {
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 HumanResources All Tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled('HumanResources')) {
             $suite->addTestSuite(HumanResources_BL_DailyWTReport_CalculateBreakTimeTest::class);
             $suite->addTestSuite(HumanResources_BL_DailyWTReport_LimitWorkingTimeTest::class);

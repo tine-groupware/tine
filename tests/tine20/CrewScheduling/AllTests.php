@@ -17,7 +17,7 @@ class CrewScheduling_AllTests
 {
     public static function suite ()
     {
-        $suite = new PHPUnit\Framework\TestSuite('All CrewScheduling tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled('CrewScheduling')) {
             $suite->addTestSuite(CrewScheduling_ControllerTest::class);
             $suite->addTestSuite(CrewScheduling_Export_XlsxTest::class);

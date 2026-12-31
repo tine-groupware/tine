@@ -13,7 +13,7 @@ class EventManager_AllTests
 {
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('EventManager All Tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled('EventManager')) {
             $suite->addTestSuite('EventManager_Setup_DemoDataJwtSecretTest');
             $suite->addTestSuite('EventManager_ControllerTest');

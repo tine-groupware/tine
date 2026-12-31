@@ -1588,18 +1588,19 @@
           cd ${TINE20ROOT}/${ARG_TEST_PATH_FROM_TINE20ROOT}
       
           log "Testing ..."
-          cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tine20/vendor/bin/phpunit --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml --debug";
+          cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tests/phpunit.php --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml";
       
           if test -n "${ARG_FILTER}"; then
               cmd="${cmd} --filter ${ARG_FILTER}"
           fi
           
           if test -n "${ARG_EXCLUDE_GROUP}"; then
-              cmd="${cmd} --exclude-group ${ARG_EXCLUDE_GROUP}"
+              # phpunit does not split lists, one option per group
+              cmd="${cmd} --exclude-group $(echo ${ARG_EXCLUDE_GROUP} | sed 's/,/ --exclude-group /g')"
           fi
       
           if test -n "${ARG_GROUP}"; then
-              cmd="${cmd} --group ${ARG_GROUP}"
+              cmd="${cmd} --group $(echo ${ARG_GROUP} | sed 's/,/ --group /g')"
           fi
       
           mkdir -p ${CI_PROJECT_DIR}/coverage
@@ -3406,18 +3407,19 @@
             cd ${TINE20ROOT}/${ARG_TEST_PATH_FROM_TINE20ROOT}
         
             log "Testing ..."
-            cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tine20/vendor/bin/phpunit --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml --debug";
+            cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tests/phpunit.php --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml";
         
             if test -n "${ARG_FILTER}"; then
                 cmd="${cmd} --filter ${ARG_FILTER}"
             fi
             
             if test -n "${ARG_EXCLUDE_GROUP}"; then
-                cmd="${cmd} --exclude-group ${ARG_EXCLUDE_GROUP}"
+                # phpunit does not split lists, one option per group
+                cmd="${cmd} --exclude-group $(echo ${ARG_EXCLUDE_GROUP} | sed 's/,/ --exclude-group /g')"
             fi
         
             if test -n "${ARG_GROUP}"; then
-                cmd="${cmd} --group ${ARG_GROUP}"
+                cmd="${cmd} --group $(echo ${ARG_GROUP} | sed 's/,/ --group /g')"
             fi
         
             mkdir -p ${CI_PROJECT_DIR}/coverage
@@ -5232,18 +5234,19 @@
             cd ${TINE20ROOT}/${ARG_TEST_PATH_FROM_TINE20ROOT}
         
             log "Testing ..."
-            cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tine20/vendor/bin/phpunit --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml --debug";
+            cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tests/phpunit.php --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml";
         
             if test -n "${ARG_FILTER}"; then
                 cmd="${cmd} --filter ${ARG_FILTER}"
             fi
             
             if test -n "${ARG_EXCLUDE_GROUP}"; then
-                cmd="${cmd} --exclude-group ${ARG_EXCLUDE_GROUP}"
+                # phpunit does not split lists, one option per group
+                cmd="${cmd} --exclude-group $(echo ${ARG_EXCLUDE_GROUP} | sed 's/,/ --exclude-group /g')"
             fi
         
             if test -n "${ARG_GROUP}"; then
-                cmd="${cmd} --group ${ARG_GROUP}"
+                cmd="${cmd} --group $(echo ${ARG_GROUP} | sed 's/,/ --group /g')"
             fi
         
             mkdir -p ${CI_PROJECT_DIR}/coverage
@@ -7097,18 +7100,19 @@
             cd ${TINE20ROOT}/${ARG_TEST_PATH_FROM_TINE20ROOT}
         
             log "Testing ..."
-            cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tine20/vendor/bin/phpunit --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml --debug";
+            cmd="php -d pcov.directory=$TINE20ROOT/tine20 -d memory_limit=-1 ${TINE20ROOT}/tests/phpunit.php --color --log-junit ${CI_PROJECT_DIR}/phpunit-report.xml";
         
             if test -n "${ARG_FILTER}"; then
                 cmd="${cmd} --filter ${ARG_FILTER}"
             fi
             
             if test -n "${ARG_EXCLUDE_GROUP}"; then
-                cmd="${cmd} --exclude-group ${ARG_EXCLUDE_GROUP}"
+                # phpunit does not split lists, one option per group
+                cmd="${cmd} --exclude-group $(echo ${ARG_EXCLUDE_GROUP} | sed 's/,/ --exclude-group /g')"
             fi
         
             if test -n "${ARG_GROUP}"; then
-                cmd="${cmd} --group ${ARG_GROUP}"
+                cmd="${cmd} --group $(echo ${ARG_GROUP} | sed 's/,/ --group /g')"
             fi
         
             mkdir -p ${CI_PROJECT_DIR}/coverage

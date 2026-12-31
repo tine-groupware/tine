@@ -31,11 +31,11 @@ class AllTests
     /**
      * suite
      *
-     * @return \PHPUnit\Framework\TestSuite
+     * @return TestSuite
      */
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Setup All Tests');
+        $suite = new TestSuite();
         $suite->addTest(Setup_AllTests::suite());
         
         return $suite;

@@ -17,7 +17,7 @@ class Addressbook_Frontend_WebDAV_AllTests
 {
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Addressbook All Frontend WebDAV Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite(Addressbook_Frontend_WebDAV_ContactTest::class);
         $suite->addTestSuite(Addressbook_Frontend_WebDAV_ContainerTest::class);
         $suite->addTestSuite(Addressbook_Frontend_WebDAV_ServerTest::class);

@@ -17,7 +17,7 @@ class Calendar_Frontend_CalDAV_AllTests
 {
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Calendar All Frontend CalDAV Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite(Calendar_Frontend_CalDAV_FixMultiGet404PluginTest::class);
         $suite->addTestSuite(Calendar_Frontend_CalDAV_PluginDefaultAlarmsTest::class);
         $suite->addTestSuite(Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest::class);

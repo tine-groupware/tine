@@ -26,7 +26,7 @@ class AllTests
         $node_total = isset($_ENV['NODE_TOTAL']) ? intval($_ENV['NODE_TOTAL']):1;
         $node_index = isset($_ENV['NODE_INDEX']) ? intval($_ENV['NODE_INDEX']):1;
 
-        $suite = new \PHPUnit\Framework\TestSuite('tine Groupware All Tests');
+        $suite = new TestSuite();
 
         $suites = array(
             'Tasks',

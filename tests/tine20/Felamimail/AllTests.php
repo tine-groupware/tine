@@ -32,11 +32,11 @@ class Felamimail_AllTests
     /**
      * get all Felamimail test suites 
      *
-     * @return \PHPUnit\Framework\TestSuite
+     * @return TestSuite
      */
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('All Felamimail tests');
+        $suite = new TestSuite();
         
         // only call Felamimail tests if imap is configured in config.inc.php
         if (Tinebase_EmailUser::isEmailSystemAccountConfigured()) {

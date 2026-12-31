@@ -33,7 +33,7 @@ class Zend_AllTests
      */
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Test for Zend rewritten stuff');
+        $suite = new TestSuite();
         $suite->addTestSuite('Zend_Db_SelectTest');
         $suite->addTestSuite('Zend_FilterTest');
         $suite->addTestSuite('Zend_Ldap_ConvertTest');

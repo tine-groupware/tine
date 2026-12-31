@@ -17,7 +17,7 @@ class EFile_AllTests
 {
     public static function suite ()
     {
-        $suite = new PHPUnit\Framework\TestSuite('All EFile tests');
+        $suite = new TestSuite();
 
         $suite->addTestSuite(EFile_EFileNodeTest::class);
         $suite->addTestSuite(EFile_CsvImportTest::class);

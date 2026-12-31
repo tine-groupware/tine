@@ -22,7 +22,7 @@ class Tinebase_Helper_AllTests
 
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 All Helper Algorithm Tests');
+        $suite = new TestSuite();
 
         $suite->addTestSuite(Tinebase_Helper_ZendConfigTests::class);
 

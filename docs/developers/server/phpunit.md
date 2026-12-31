@@ -37,6 +37,15 @@ cd $TINE_DOCKER_PATH
 - The command should be executed from the `$TINE_DOCKER_PATH` directory.
 - The `tine:test` command uses PHPUnit under the hood to execute the specified tests.
 
+### Suites
+Classes with a `suite()` method, e.g. `AllTests.php`, collect test classes. PHPUnit 10+ does not support them, so run them
+with `tests/phpunit.php`. It takes the same options as PHPUnit:
+```bash
+cd tests/tine20
+php ../phpunit.php --exclude-group longrunning --exclude-group nodockerci Tinebase/AllTests.php
+```
+Repeat `--group` and `--exclude-group` for each group, PHPUnit does not split comma separated lists any more.
+
 
 ## make protected function public to ease testing
 

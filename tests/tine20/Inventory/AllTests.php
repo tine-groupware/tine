@@ -23,7 +23,7 @@ class Inventory_AllTests
     
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Inventory All Tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled('Inventory')) {
             $suite->addTestSuite('Inventory_JsonTest');
             $suite->addTestSuite('Inventory_ControllerTest');

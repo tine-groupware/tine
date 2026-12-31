@@ -90,7 +90,7 @@ cd $TINE_DOCKER_PATH
 - Run from `$TINE_DOCKER_PATH`.
 - `tine:test` wraps PHPUnit.
 
-**CI (without Docker):** GitHub Actions installs tine in `tine20/`, then runs `../../tine20/vendor/bin/phpunit --color GithubTests.php` from `tests/tine20/` (see `.github/workflows/php-unit-test.yml`). CI runs on PHP 8.3 and 8.4. `GithubTests.php` is a curated subset, not the full suite.
+**CI (without Docker):** GitHub Actions installs tine in `tine20/`, then runs `php ../phpunit.php --color GithubTests.php` from `tests/tine20/` (see `.github/workflows/php-unit-test.yml`). CI runs on PHP 8.3 and 8.4. `GithubTests.php` is a curated subset, not the full suite.
 
 From `tine20/` you can also use Composer scripts: `composer test` / `composer phpunit` (phing-based, runs `phpunit-prepare phpunit-exec` which cleans, prepares, then executes).
 
