@@ -1,7 +1,7 @@
 <?php
 
 // usage:
-// grep -e 'LogListener\:\:endTest\:' ...../path/file | php __FILE__
+// grep -e 'LogExtension.*End test:' ...../path/file | php __FILE__
 
 $lastStartTime = null;
 $lastTest = null;
