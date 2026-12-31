@@ -22,7 +22,7 @@ class Projects_AllTests
     
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Projects All Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite('Projects_JsonTest');
         return $suite;
     }

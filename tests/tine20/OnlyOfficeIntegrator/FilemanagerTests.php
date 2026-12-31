@@ -22,7 +22,7 @@ class OnlyOfficeIntegrator_FilemanagerTests extends TestCase
     {
         parent::setUp();
 
-        $this->_jsonTest = new OnlyOfficeIntegrator_JsonTests();
+        $this->_jsonTest = new OnlyOfficeIntegrator_JsonTests('setUp');
         $this->_jsonTest->setUp();
     }
 

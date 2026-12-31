@@ -28,9 +28,7 @@ class Tinebase_Frontend_HttpTest extends \PHPUnit\Framework\TestCase
         $this->_uit = new Tinebase_Frontend_Http;
     }
 
-    /**
-     * @group needsbuild
-     */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testMainScreen()
     {
         $response = $this->_uit->mainScreen();
@@ -38,9 +36,7 @@ class Tinebase_Frontend_HttpTest extends \PHPUnit\Framework\TestCase
         self::assertGreaterThan(100, strlen($response->getBody()));
     }
 
-    /**
-     * @group needsbuild
-     */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testgetPostalXWindow()
     {
         $response = $this->_uit->getPostalXWindow();

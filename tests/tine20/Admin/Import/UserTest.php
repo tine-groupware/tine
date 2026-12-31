@@ -24,9 +24,9 @@ class Admin_Import_UserTest extends ImportTestCase
     /**
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_SystemGeneric
-     * @group longrunning
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testImportDemoData()
     {
         $this->_importContainer = $this->_getTestContainer('Admin', 'Tinebase_Model_FullUser');

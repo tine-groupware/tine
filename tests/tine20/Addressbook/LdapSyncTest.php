@@ -87,9 +87,8 @@ class Addressbook_LdapSyncTest extends TestCase
 
     /**
      * test sync to sync backend works, we need to match filter {n_fn contains "test"}
-     *
-     * @group nogitlabci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testSyncBackend()
     {
         $contactData = array(

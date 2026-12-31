@@ -17,7 +17,7 @@ class DFCom_RecordHandler_TimeAccountingTest extends TestCase
         parent::setUp();
 
         // have some demo data
-        $HRTest = new HumanResources_Controller_ContractTests();
+        $HRTest = new HumanResources_Controller_ContractTests('setUp');
         $HRTest->testContract(true);
     }
 

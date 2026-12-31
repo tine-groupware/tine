@@ -44,7 +44,7 @@ class Calendar_Frontend_CalDAV_FixMultiGet404PluginTest extends Calendar_TestCas
      */
     public function setUp(): void
 {
-        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest();
+        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest('setUp');
         $this->calDAVTests->setup();
 
         parent::setUp();

@@ -629,7 +629,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
      */
     public function testEventMissingAttendeeOtherCalendar()
     {
-        $egt = new Calendar_Controller_EventGrantsTests();
+        $egt = new Calendar_Controller_EventGrantsTests('setUp');
         $egt->setup();
         
         $scleverCalendar = $this->_getPersonasDefaultCals('sclever');
@@ -689,8 +689,8 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
     
     /**
      * test get vcard
-     * @depends testCreateEventWithInternalOrganizer
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateEventWithInternalOrganizer')]
     public function testGetVCalendar()
     {
         $event = $this->testCreateEventWithInternalOrganizer();
@@ -756,9 +756,8 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
     /**
      * tine writes CLASS and X-CALENDARSERVER-ACCESS, clients change one of them and send the other one back unchanged
      * (e.g. Thunderbird doesn't know X-CALENDARSERVER-ACCESS) - the changed one wins
-     *
-     * @dataProvider putClassChangeProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('putClassChangeProvider')]
     public function testPutClassChange(string $client, string $currentClass, string $newClass, string $changed)
     {
         $_SERVER['HTTP_USER_AGENT'] = $client === 'thunderbird'
@@ -1207,7 +1206,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
         
         $vcalendar = file_get_contents(dirname(__FILE__) . '/../../Import/files/lightning.ics');
         
-        $egt = new Calendar_Controller_EventGrantsTests();
+        $egt = new Calendar_Controller_EventGrantsTests('setUp');
         $egt->setup();
         
         $pwulfPersonalCal = $this->_getPersonasDefaultCals('sclever');

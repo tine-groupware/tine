@@ -17,7 +17,7 @@ class SSO_AllTests
 {
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('All SSO tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled('SSO')) {
             $suite->addTestSuite(SSO_JsonTest::class);
             $suite->addTestSuite(SSO_PublicAPITest::class);

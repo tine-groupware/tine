@@ -1011,9 +1011,8 @@ class Addressbook_Frontend_JsonTest extends TestCase
 
     /**
      * test updating of a contact (including geodata)
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testUpdateContactWithGeodata()
     {
         Addressbook_Controller_Contact::getInstance()->setGeoDataForContacts(true);
@@ -1050,9 +1049,8 @@ class Addressbook_Frontend_JsonTest extends TestCase
 
     /**
      * test updating of a contact (including geodata)
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testUpdateContactWithoutPreferredEmail()
     {
         $contact = $this->_addContact();
@@ -2977,9 +2975,8 @@ Steuernummer 33/111/32212";
      * test Addressbook.searchEmailAddresss and check for "emails" property
      *
      * {"jsonrpc":"2.0","method":"Addressbook.searchEmailAddresss","params":{"filter":[{"condition":"OR","filters":[{"condition":"AND","filters":[{"field":"query","operator":"contains","value":""},{"field":"email_query","operator":"contains","value":"@"}]},{"field":"path","operator":"contains","value":""}]}],"paging":{"sort":"name","dir":"ASC","start":0,"limit":50}},"id":4}
-     * 
-     * @group nogitlabciad
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testSearchEmailAddresss()
     {
         $list = Addressbook_Controller_List::getInstance()->getAll()->getFirstRecord();

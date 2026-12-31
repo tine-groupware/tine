@@ -48,7 +48,7 @@ class Calendar_Controller_PollTest extends TestCase
         $this->_oldRequest = Tinebase_Core::get(Tinebase_Core::REQUEST);
         Tinebase_Core::set(Tinebase_Core::REQUEST, new Tinebase_Http_Request());
 
-        $this->jt = new Calendar_Frontend_Json_PollTest();
+        $this->jt = new Calendar_Frontend_Json_PollTest('setUp');
         $this->jt->setUp();
 
         $this->_uit = Calendar_Controller_Poll::getInstance();
@@ -68,10 +68,9 @@ class Calendar_Controller_PollTest extends TestCase
 
     /**
      * testPublicApiMainScreen
-     *
-     * @group needsbuild
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testPublicApiMainScreen()
     {
         $response = $this->_uit->publicApiMainScreen('');
@@ -584,9 +583,7 @@ EOT;
         }
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testPublicApiAddAttenderNotification()
     {
         $this->_setMailDomainIfEmpty();
@@ -623,9 +620,8 @@ EOT;
      * testDefiniteEventNotification
      *
      * TODO add test case(s) for list/group/resource attendee
-     *
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testDefiniteEventNotification()
     {
         $this->_setMailDomainIfEmpty();
@@ -657,9 +653,7 @@ EOT;
         }
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testSupressDeleteNotifications()
     {
         $this->_setMailDomainIfEmpty();

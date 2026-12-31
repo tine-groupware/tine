@@ -1592,9 +1592,8 @@ class Admin_Frontend_JsonTest extends Admin_Frontend_TestCase
     /**
      * @return void
      * @throws Zend_Cache_Exception
-     *
-     * @group noupdate
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testSearchSchedulerTasks()
     {
         unset(Tinebase_Session::getSessionNamespace()->{Tinebase_Model_AppPassword::class});

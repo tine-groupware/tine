@@ -22,7 +22,7 @@ class OnlyOfficeIntegrator_AllTests
 
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('All OnlyOfficeIntegrator tests');
+        $suite = new TestSuite();
 
         $suite->addTestSuite(OnlyOfficeIntegrator_ControllerTests::class);
         $suite->addTestSuite(OnlyOfficeIntegrator_FilemanagerTests::class);

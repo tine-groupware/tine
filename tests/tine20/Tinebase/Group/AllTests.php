@@ -22,7 +22,7 @@ class Tinebase_Group_AllTests
     
     public static function suite() 
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Tinebase All Group Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite('Tinebase_Group_SqlTest');
         $suite->addTestSuite('Tinebase_Group_LdapTest');
         $suite->addTestSuite('Tinebase_Group_ActiveDirectoryTest');

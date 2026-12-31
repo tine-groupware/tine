@@ -542,7 +542,7 @@ class Calendar_Controller_ResourceTest extends Calendar_TestCase
     {
         // create event with resource
         $resource = $this->testCreateResource();
-        $ct = new Calendar_Controller_EventTests();
+        $ct = new Calendar_Controller_EventTests('setUp');
         $ct->setUp();
         $event = $ct->_getEvent(true);
         $event->location = $resource->name;
@@ -569,7 +569,7 @@ class Calendar_Controller_ResourceTest extends Calendar_TestCase
     {
         // create event with resource
         $resource = $this->testCreateResource();
-        $ct = new Calendar_Controller_EventTests();
+        $ct = new Calendar_Controller_EventTests('setUp');
         $ct->setUp();
         $event = $ct->_getEvent(true);
         $event->location = $resource->name;

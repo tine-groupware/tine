@@ -15,9 +15,7 @@
  */
 class ActiveSync_Server_HttpTests extends ServerTestCase
 {
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServer()
     {
         $this->markTestSkipped('FIXME unpack(): Type C: not enough input, need 1, have 0');
@@ -59,9 +57,9 @@ class ActiveSync_Server_HttpTests extends ServerTestCase
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: PHPUnit_Framework_Exception: Tine 2.0 can't setup the configured logger! The Server responded: Zend_Log_Exception: "php://stdout" cannot be opened with mode "a"
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testDeniedAgent()
     {
         ActiveSync_Config::getInstance()->{ActiveSync_Config::USER_AGENT_DENY_LIST} = [

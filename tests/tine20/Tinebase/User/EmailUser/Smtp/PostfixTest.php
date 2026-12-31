@@ -71,7 +71,7 @@ class Tinebase_User_EmailUser_Smtp_PostfixTest extends TestCase
      */
     protected function tearDown(): void
 {
-        foreach ($this->objects['users'] as $user) {
+        foreach ($this->objects['users'] ?? [] as $user) {
             try {
                 Tinebase_User::getInstance()->deleteUser($user);
             } catch (Tinebase_Exception_NotFound $tenf) {
@@ -136,9 +136,8 @@ class Tinebase_User_EmailUser_Smtp_PostfixTest extends TestCase
 
     /**
      * try to update an email account
-     *
-     * @group noupdate
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testUpdateUser()
     {
         // add smtp user
@@ -350,9 +349,9 @@ class Tinebase_User_EmailUser_Smtp_PostfixTest extends TestCase
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: Failed asserting that 1 matches expected 0.
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testAliasesDispatchAddressFlag()
     {
         $user = $this->testAddUser();

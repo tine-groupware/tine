@@ -157,8 +157,8 @@ class Addressbook_Frontend_WebDAV_ContactTest extends TestCase
 
     /**
      * test updating existing contact from sogo connector
-     * @depends testCreateContact
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateContact')]
     public function testPutContactFromThunderbird()
     {
         $_SERVER['HTTP_USER_AGENT'] =
@@ -195,8 +195,8 @@ class Addressbook_Frontend_WebDAV_ContactTest extends TestCase
 
     /**
      * test updating existing contact from MacOS X
-     * @depends testCreateContact
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateContact')]
     public function testPutContactFromMacOsX()
     {
         $_SERVER['HTTP_USER_AGENT'] = 'AddressBook/6.0 (1043) CardDAVPlugin/182 CFNetwork/520.0.13 Mac_OS_X/10.7.1 (11B26)';
@@ -216,8 +216,8 @@ class Addressbook_Frontend_WebDAV_ContactTest extends TestCase
     
     /**
      * test updating existing contact from MacOS X
-     * @depends testCreateContact
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateContact')]
     public function testPutContactFromGenericClient()
     {
         $contact = $this->testCreateContact();
@@ -238,8 +238,8 @@ class Addressbook_Frontend_WebDAV_ContactTest extends TestCase
     
     /**
      * test get name of vcard
-     * @depends testCreateContact
      */
+    #[\PHPUnit\Framework\Attributes\Depends('testCreateContact')]
     public function testGetNameOfContact()
     {
         $contact = $this->testCreateContact();

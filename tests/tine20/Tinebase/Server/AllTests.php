@@ -19,7 +19,7 @@ class Tinebase_Server_AllTests
 {
     public static function suite() 
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Tinebase All Server Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite('Tinebase_Server_Plugin_AllTests');
         
         return $suite;

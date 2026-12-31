@@ -22,7 +22,7 @@ class Inventory_Import_AllTests
     
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Inventory All Import Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite('Inventory_Import_CsvTest');
         $suite->addTestSuite('Inventory_Import_DemoDataTest');
         return $suite;

@@ -33,7 +33,7 @@ class Felamimail_Import_ImapTest extends TestCase
     {
         parent::setUp();
 
-        $this->_emailTestClass = new Felamimail_Controller_MessageTest();
+        $this->_emailTestClass = new Felamimail_Controller_MessageTest('setUp');
         $this->_emailTestClass->setup();
     }
 

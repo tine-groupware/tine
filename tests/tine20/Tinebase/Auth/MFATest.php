@@ -226,7 +226,7 @@ class Tinebase_Auth_MFATest extends TestCase
 
     public function testYubicoAtCreateUser()
     {
-        $userTest = new Admin_Frontend_Json_UserTest();
+        $userTest = new Admin_Frontend_Json_UserTest('setUp');
         $ref = new ReflectionProperty(Admin_Frontend_Json_UserTest::class, '_json');
         $ref->setValue($userTest, new Admin_Frontend_Json());
         $userData = $userTest->_getUserArrayWithPw();
@@ -306,7 +306,7 @@ class Tinebase_Auth_MFATest extends TestCase
     {
         $this->_skipIfLDAPBackend('Zend_Ldap_Exception: 0x44 (Already exists): adding: cn=tine20phpunitgroup,ou=groups,dc=tine,dc=test');
 
-        $userTest = new Admin_Frontend_Json_UserTest();
+        $userTest = new Admin_Frontend_Json_UserTest('setUp');
         $ref = new ReflectionProperty(Admin_Frontend_Json_UserTest::class, '_json');
         $ref->setValue($userTest, new Admin_Frontend_Json());
         $userData = $userTest->_getUserArrayWithPw();

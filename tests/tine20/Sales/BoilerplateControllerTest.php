@@ -16,9 +16,9 @@ class Sales_BoilerplateControllerTest extends TestCase
 {
     protected $ctrl;
 
-    public function __construct($name = null, array $data = [], $dataName = '')
+    protected function setUp(): void
     {
-        parent::__construct($name, $data, $dataName);
+        parent::setUp();
         $this->ctrl = Sales_Controller_Boilerplate::getInstance();
     }
 

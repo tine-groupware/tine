@@ -18,7 +18,7 @@ class MatrixSynapseIntegrator_AllTests
 {
     public static function suite()
     {
-        $suite = new PHPUnit\Framework\TestSuite('All MatrixSynapseIntegrator tests');
+        $suite = new TestSuite();
 
         $suite->addTestSuite(MatrixSynapseIntegrator_Frontend_JsonTest::class);
 

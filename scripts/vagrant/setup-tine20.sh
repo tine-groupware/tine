@@ -124,8 +124,7 @@ echo "
 # 3. to run phpunit tests:
        vagrant ssh
        cd /usr/local/share/tine20.git/tests/tine20
-       /usr/local/share/tine20.git/tine20/vendor/bin/phpunit \
- -d include_path=/etc/tine20 -d memory_limit=-1 AllTests.php
+       php -d include_path=/etc/tine20 -d memory_limit=-1 ../phpunit.php AllTests.php
 #
 # 4. Happy codeing! :-)
 ##################################################################################

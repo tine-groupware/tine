@@ -39,7 +39,7 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
      */
     public function setUp(): void
 {
-        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest();
+        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest('setUp');
         $this->calDAVTests->setup();
         
         parent::setUp();
@@ -138,9 +138,9 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: iconv(): Detected an illegal character in input string
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testAddAttachmentWithUmlauts()
     {
         //$filename = 'Reservierungsbestätigung : OTTER.txt';
@@ -299,9 +299,8 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
     /**
      * iCal copies an event with its managed attachments: the copy references the attachments by their urls on this
      * server. They are read with the grants of the current user, urls of other servers are never fetched
-     *
-     * @dataProvider hostnameProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('hostnameProvider')]
     public function testCopyEventWithManagedAttachments(?string $hostname)
     {
         $this->_setHostname($hostname);
@@ -326,9 +325,7 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
         $this->assertSame('HELLO WORLD', $contents);
     }
 
-    /**
-     * @dataProvider hostnameProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('hostnameProvider')]
     public function testFetchAttachmentOfThisServer(?string $hostname)
     {
         $this->_setHostname($hostname);

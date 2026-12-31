@@ -162,11 +162,11 @@ class Tinebase_Export_DocTest extends TestCase
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: Failed asserting that 9547 matches expected 9483.
      * the size is not consistent: ci ubuntu 81 = 9547, dev ubuntu 81 = 9499, dev alpine 9499
      * todo: do not use the files size - take a look at testDocTwigFunctions
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testDocTwigFunctions2()
     {
         $export = new Tinebase_Export_Doc2(new Addressbook_Model_ContactFilter(), null, [
@@ -368,9 +368,8 @@ class Tinebase_Export_DocTest extends TestCase
 
     /**
      * the inline formatting pairs its delimiters like commonmark
-     *
-     * @dataProvider renderMarkdownInlineProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('renderMarkdownInlineProvider')]
     public function testRenderMarkdownInline(string $markdown, string $expected): void
     {
         $this->assertSame($expected, $this->_readableMarkers(
@@ -428,9 +427,8 @@ class Tinebase_Export_DocTest extends TestCase
 
     /**
      * the blocks: headings, bullet / numbered lists, block quotes
-     *
-     * @dataProvider renderMarkdownBlocksProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('renderMarkdownBlocksProvider')]
     public function testRenderMarkdownBlocks(string $markdown, string $expected): void
     {
         $this->assertSame($expected, $this->_readableMarkers(
@@ -610,9 +608,8 @@ class Tinebase_Export_DocTest extends TestCase
 
     /**
      * the same markdown as html
-     *
-     * @dataProvider renderMarkdownHtmlProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('renderMarkdownHtmlProvider')]
     public function testRenderMarkdownHtml(string $markdown, string $expected): void
     {
         $this->assertSame($expected, Tinebase_Export_Richtext_DocxMarkdown::toHtml($markdown));
@@ -657,9 +654,8 @@ class Tinebase_Export_DocTest extends TestCase
 
     /**
      * without breaks (commonmark): a single line break is a space, only the hard line breaks are line breaks
-     *
-     * @dataProvider renderMarkdownWithoutBreaksProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('renderMarkdownWithoutBreaksProvider')]
     public function testRenderMarkdownWithoutBreaks(string $markdown, string $expected): void
     {
         $this->assertSame($expected, $this->_readableMarkers(

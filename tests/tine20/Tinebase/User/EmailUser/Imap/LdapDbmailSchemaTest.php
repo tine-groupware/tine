@@ -76,7 +76,7 @@ class Tinebase_User_EmailUser_Imap_LdapDbmailSchemaTest extends \PHPUnit\Framewo
      */
     protected function tearDown(): void
 {
-        foreach ($this->objects['users'] as $user) {
+        foreach ($this->objects['users'] ?? [] as $user) {
             $this->_backend->deleteUser($user);
         }
     }

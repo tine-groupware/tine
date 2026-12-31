@@ -732,10 +732,10 @@ class Tinebase_CustomFieldTest extends TestCase
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: system cf column was not created
      *           Failed asserting that false is true.
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testSystemCF()
     {
         $app = Tinebase_Application::getInstance()->getApplicationByName('Addressbook');

@@ -78,12 +78,12 @@ class Tinebase_Group_ActiveDirectoryTest extends \PHPUnit\Framework\TestCase
         
         $stub->expects($this->any())
              ->method('getFirstNamingContext')
-             ->will($this->returnValue($this->baseDN));
+             ->willReturn($this->baseDN);
         
         // Configure the search method
         $stub->expects($this->any())
              ->method('search')
-             ->will($this->returnCallback(array($this, '_stubSearchCallback')));
+             ->willReturnCallback(array($this, '_stubSearchCallback'));
 
         return $stub;
     }
@@ -118,7 +118,7 @@ class Tinebase_Group_ActiveDirectoryTest extends \PHPUnit\Framework\TestCase
         
         $stub->expects($this->any())
              ->method('getFirst')
-             ->will($this->returnValue($data));
+             ->willReturn($data);
         
         return $stub;
     }

@@ -58,9 +58,8 @@ class Tinebase_ContainerCacheTest extends TestCase
 
     /**
      * an update, and an application that is installed, removed, enabled or disabled, may change the services
-     *
-     * @dataProvider getOtherInstallations
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('getOtherInstallations')]
     public function testFileOfAnotherInstallationIsReplaced(string $release, array $applications): void
     {
         $container = new ContainerBuilder();

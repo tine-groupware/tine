@@ -1,18 +1,17 @@
 <phpunit backupGlobals="false"
-         backupStaticAttributes="false"
-         convertErrorsToExceptions="true"
-         convertNoticesToExceptions="true"
-         convertWarningsToExceptions="true"
-         convertDeprecationsToExceptions="true"
+         backupStaticProperties="false"
          processIsolation="false"
          stopOnFailure="false"
          cacheResult="false"
          beStrictAboutTestsThatDoNotTestAnything="false"
+         displayDetailsOnTestsThatTriggerErrors="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
          bootstrap="bootstrap.php">
-    <listeners>
-        <listener class="LogListener" file="LogListener.php" />
-    </listeners>
-    <coverage>
+    <extensions>
+        <bootstrap class="LogExtension" />
+    </extensions>
+    <source>
         <include>
             <directory suffix=".php">../../tine20</directory>
         </include>
@@ -22,7 +21,7 @@
             <directory>../../tine20/library</directory>
             <directory>../../tine20/Zend</directory>
         </exclude>
-    </coverage>
+    </source>
 
     <!-- <filter>
           code coverage blacklisting

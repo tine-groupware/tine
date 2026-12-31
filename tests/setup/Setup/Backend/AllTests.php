@@ -22,7 +22,7 @@ class Setup_Backend_AllTests
     
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Setup All Backend Tests');
+        $suite = new TestSuite();
         
         $backendAdapter = Tinebase_Core::getConfig()->database->adapter;
         if ($backendAdapter === 'pdo_mysql') {

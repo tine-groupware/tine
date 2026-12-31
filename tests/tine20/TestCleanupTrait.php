@@ -45,10 +45,10 @@ trait TestCleanupTrait
     /**
      * runs the test method, then the cleanups of the test (before the tear down)
      */
-    protected function runTest()
+    protected function invokeTestMethod(string $methodName, array $testArguments): mixed
     {
         try {
-            return parent::runTest();
+            return parent::invokeTestMethod($methodName, $testArguments);
         } finally {
             $this->_runCleanups();
         }

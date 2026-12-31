@@ -290,9 +290,7 @@ class Tinebase_UserTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider generatedPasswordPolicyProvider
-     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('generatedPasswordPolicyProvider')]
     public function testGeneratedPasswordsFulfillPolicy(array $policies)
     {
         $this->_setPwPolicies($policies + [Tinebase_Config::PASSWORD_POLICY_ONLYASCII => true]);

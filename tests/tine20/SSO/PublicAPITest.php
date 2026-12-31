@@ -155,12 +155,10 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
-     *
-     * @group needsbuild
-     *
      * @throws Tinebase_Exception
      * @throws Zend_Session_Exception
      */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testSaml2LoginPage()
     {
         $this->_createSAML2Config();
@@ -207,7 +205,6 @@ class SSO_PublicAPITest extends TestCase
     }
 
     /**
-     * @group nogitlabciad
      *
      *  both tests with different NameFormats dont run after each other. each for it self works
     public function testSaml2RedirectRequestAlreadyLoggedInPersistentIdFormat()
@@ -229,10 +226,9 @@ class SSO_PublicAPITest extends TestCase
             '<saml:Attribute Name="Klasse" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:uri"><saml:AttributeValue xsi:type="xs:string">Users</saml:AttributeValue></saml:Attribute>',
             $xml);
     }*/
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testSaml2RedirectRequestAlreadyLoggedInEmailIdFormat()
     {
         $this->_createSAML2Config([
@@ -313,9 +309,7 @@ class SSO_PublicAPITest extends TestCase
         }
     }
 
-    /**
-     * @group needsbuild
-     */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testOAuthDeviceTokenCall()
     {
         $clientId = 'unittest';
@@ -674,9 +668,8 @@ class SSO_PublicAPITest extends TestCase
 
     /**
      * testOAuthGetLoginMask
-     *
-     * @group needsbuild
      */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testOAuthGetLoginMask()
     {
         $relyingParty = SSO_Controller_RelyingParty::getInstance()->create(new SSO_Model_RelyingParty([

@@ -16,31 +16,37 @@ class Tinebase_TestCleanupTest extends TestCase
     public function testCleanupsRunAtTheEndOfTheTest(): void
     {
         $test = $this->_getTestWithCleanups();
-        $result = $test->run();
+        $test->runTestWithCleanups();
 
-        $this->assertTrue($result->wasSuccessful());
-        $this->assertSame(['cleanup b', 'test', 'cleanup c', 'cleanup a', 'tearDown'], $test->log);
+        $this->assertSame(['cleanup b', 'test', 'cleanup c', 'cleanup a'], $test->log);
     }
 
     public function testCleanupsRunIfTheTestFails(): void
     {
         $test = $this->_getTestWithCleanups();
         $test->fail = true;
-        $result = $test->run();
+        try {
+            $test->runTestWithCleanups();
+            $this->fail('failure of the test expected');
+        } catch (\PHPUnit\Framework\AssertionFailedError $e) {
+            $this->assertSame('fails on purpose', $e->getMessage());
+        }
 
-        $this->assertSame(1, $result->failureCount());
-        $this->assertSame(['cleanup b', 'test', 'cleanup c', 'cleanup a', 'tearDown'], $test->log);
+        $this->assertSame(['cleanup b', 'test', 'cleanup c', 'cleanup a'], $test->log);
     }
 
     public function testAllCleanupsRunIfOneFails(): void
     {
         $test = $this->_getTestWithCleanups();
         $test->failingCleanup = true;
-        $result = $test->run();
+        try {
+            $test->runTestWithCleanups();
+            $this->fail('exception of the cleanup expected');
+        } catch (Tinebase_Exception $e) {
+            $this->assertSame('cleanup c failed', $e->getMessage());
+        }
 
-        $this->assertSame(1, $result->errorCount());
-        $this->assertSame('cleanup c failed', $result->errors()[0]->exceptionMessage());
-        $this->assertSame(['cleanup b', 'test', 'cleanup c', 'cleanup a', 'tearDown'], $test->log);
+        $this->assertSame(['cleanup b', 'test', 'cleanup c', 'cleanup a'], $test->log);
     }
 
     protected function _getTestWithCleanups(): \PHPUnit\Framework\TestCase
@@ -75,9 +81,9 @@ class Tinebase_TestCleanupTest extends TestCase
                 }
             }
 
-            protected function tearDown(): void
+            public function runTestWithCleanups(): void
             {
-                $this->log[] = 'tearDown';
+                $this->invokeTestMethod('testWithCleanups', []);
             }
         };
     }

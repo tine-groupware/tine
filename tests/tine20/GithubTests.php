@@ -17,7 +17,7 @@ class GithubTests
 {
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('tine GitHub Action Smoke Testing');
+        $suite = new TestSuite();
 
         // deactivate nominatim on github
         Tinebase_Config::getInstance()->set(Tinebase_Config::USE_NOMINATIM_SERVICE, false);

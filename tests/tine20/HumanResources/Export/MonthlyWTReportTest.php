@@ -19,7 +19,7 @@ class HumanResources_Export_MonthlyWTReportTest extends HumanResources_TestCase
      */
     public function testOdsExport()
     {
-        $dailWTRT = new HumanResources_Controller_DailyWTReportTests();
+        $dailWTRT = new HumanResources_Controller_DailyWTReportTests('setUp');
         $employee = $dailWTRT->testCalculateReportsForEmployeeTimesheetsWithStartAndEnd();
         HumanResources_Controller_Account::getInstance()->createMissingAccounts(2018);
 
@@ -57,7 +57,7 @@ class HumanResources_Export_MonthlyWTReportTest extends HumanResources_TestCase
 
     public function testHTTPfe()
     {
-        $dailWTRT = new HumanResources_Controller_DailyWTReportTests();
+        $dailWTRT = new HumanResources_Controller_DailyWTReportTests('setUp');
         $employee = $dailWTRT->testCalculateReportsForEmployeeTimesheetsWithStartAndEnd();
         HumanResources_Controller_Account::getInstance()->createMissingAccounts(2018);
 

@@ -45,7 +45,7 @@ class OnlyOfficeIntegrator_ControllerTests extends TestCase
 
         $this->_uit = OnlyOfficeIntegrator_Controller::getInstance();
 
-        $this->_jsonTest = new OnlyOfficeIntegrator_JsonTests();
+        $this->_jsonTest = new OnlyOfficeIntegrator_JsonTests('setUp');
         $this->_jsonTest->setUp();
 
         if (empty(OnlyOfficeIntegrator_Config::getInstance()->{OnlyOfficeIntegrator_Config::JWT_SECRET})) {

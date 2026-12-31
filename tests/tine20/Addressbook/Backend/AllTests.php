@@ -17,7 +17,7 @@ class Addressbook_Backend_AllTests
 {
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Addressbook All Backend Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite('Addressbook_Backend_SqlTest');
         return $suite;
     }

@@ -51,7 +51,7 @@ class Calendar_Frontend_iMIPTest extends TestCase
         Calendar_Frontend_iMIP::$doIMIPSpoofProtection = false;
         
         try {
-            $this->_emailTestClass = new Felamimail_Controller_MessageTest();
+            $this->_emailTestClass = new Felamimail_Controller_MessageTest('setUp');
             $this->_emailTestClass->setup();
         } catch (Exception $e) {
             // do nothing
@@ -944,10 +944,10 @@ class Calendar_Frontend_iMIPTest extends TestCase
      * testInternalInvitationReplyAutoProcess
      * 
      * an internal reply does not need to be processed of course
-     * @group nodockerci
      *        fails with:
      * Tinebase_Exception_NotFound: Tinebase_Model_Tree_Node record with id = b4ab92dd51c4c7ff7efdbd4cf86d1efe935c3309 not found!
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testInternalInvitationReplyAutoProcess()
     {
         // flush mailer
@@ -2698,7 +2698,6 @@ CREATED:20240613T160230Z', $iMIP->ics);
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_Record_NotDefined
      * @throws \Sabre\DAV\Exception\PreconditionFailed
-     * @group nodockerci
      *        fails with:
      * Failed asserting that two strings are identical.
      * --- Expected
@@ -2710,6 +2709,7 @@ CREATED:20240613T160230Z', $iMIP->ics);
      * (static::assertSame($createdEvent->getId(), $record->getId());)
      *
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testGoogleExternalInviteLongUIDWebDAV()
     {
         // test external invite

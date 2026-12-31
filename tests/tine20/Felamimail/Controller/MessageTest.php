@@ -135,9 +135,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     
     /**
      * test getting multiple messages
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testGetMultipleMessages()
     {
         $message1 = $this->messageTestHelper('multipart_related.eml', 'multipart/related');
@@ -915,9 +914,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     
     /**
      * test forward with attachment
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testForwardMessageWithAttachments()
     {
         $cachedMessage = $this->messageTestHelper('multipart_related.eml', 'multipart/related');
@@ -969,7 +967,7 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
      */
     public function testPollMassMailingMessage()
     {
-        $pollTest = new Calendar_Frontend_Json_PollTest();
+        $pollTest = new Calendar_Frontend_Json_PollTest('setUp');
         $pollTest->setUp();
         $oldTransport = Tinebase_Smtp::getDefaultTransport();
         $oldTestTransport = Felamimail_Transport::setTestTransport(null);
@@ -1136,9 +1134,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
 
     /**
      * test forward message part
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testForwardMessagePart()
     {
         $forwardedMessage = $this->testForwardMessageWithAttachment();
@@ -1282,9 +1279,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     
     /**
      * test move to another account
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testMoveMessageToAnotherAccount()
     {
         $clonedAccount = $this->_cloneAccount();
@@ -1296,9 +1292,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     
     /**
      * test move to another account (with message filter)
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testMoveMessageToAnotherAccountWithFilter()
     {
         $clonedAccount = $this->_cloneAccount();
@@ -1344,9 +1339,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
     
      /**
      * test delete in different accounts
-     * 
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testDeleteMessagesInDifferentAccounts()
     {
         $clonedAccount = $this->_cloneAccount();
@@ -1643,9 +1637,9 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
      * 
      * @todo allow external resources
      *
-     * @group nogitlabci
      * gitlabci: Failed asserting that 'Failed asserting that '...' contains "...".
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testHtmlPurify()
     {
         $cachedMessage = $this->messageTestHelper('text_html_urls.eml');
@@ -2184,9 +2178,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
 
     /**
      * test delete in different accounts
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testMessagesDeleteWithTags()
     {
         $inbox = $this->_getFolder('INBOX');
@@ -2212,9 +2205,8 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
 
     /**
      * test delete in different accounts
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testMessagesDeleteByFolderWithTags()
     {
         $inbox = $this->_getFolder('INBOX');

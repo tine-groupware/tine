@@ -222,9 +222,9 @@ class Tinebase_TranslationTest extends TestCase
      * check if lang helper is outputting usage information
      *
      * TODO add more langHelper functionality tests
-     * @group nogitlabci
      * gitlabci: Failed asserting that 'Usage: php [options] [-f] <file> [--] [args...]' contains "langHelper.php [ options ]".
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testLangHelperUsageInfo()
     {
         $cmd = realpath(__DIR__ . '/../../../tine20/langHelper.php');
@@ -234,9 +234,7 @@ class Tinebase_TranslationTest extends TestCase
         $this->assertStringContainsString('langHelper.php [ options ]', $output[0]);
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testExtraTranslations()
     {
         $tinebaseTranslationsDir = realpath(__DIR__ . '/../../../tine20/Tinebase/translations');

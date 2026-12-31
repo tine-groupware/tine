@@ -16,7 +16,7 @@ class Calendar_Export_AllTests
 
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Calendar All Tests Export');
+        $suite = new TestSuite();
         $suite->addTestSuite(Calendar_Export_ContainerCsvTest::class);
         $suite->addTestSuite(Calendar_Export_DocTest::class);
         $suite->addTestSuite(Calendar_Export_OdsTests::class);

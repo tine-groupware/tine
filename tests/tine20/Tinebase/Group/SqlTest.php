@@ -203,9 +203,8 @@ class Tinebase_Group_SqlTest extends TestCase
     /**
      * note, this is in longrunning as the update from far far behind to most advance and then run all test
      * would fail here. Guess that is ok. Though new, clean installations should not
-     *
-     * @group longrunning
      */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
     public function testCleanUpEmptyRun()
     {
         ob_start();

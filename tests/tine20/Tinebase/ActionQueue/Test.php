@@ -74,10 +74,10 @@ class Tinebase_ActionQueue_Test extends TestCase
     /**
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Zend_Db_Adapter_Exception
-     * @group nogitlabci
      * gitlabci: output not as expected: QUEUE OK | size=0;lastJobId=1;lastDuration=59;lastDurationUpdate=1;
      *           Failed asserting that false is true.
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testMonitoringCheckQueue()
     {
         $tbApp = Tinebase_Application::getInstance();

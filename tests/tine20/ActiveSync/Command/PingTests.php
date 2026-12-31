@@ -337,7 +337,7 @@ class ActiveSync_Command_PingTests extends TestCase
         );
         
         // add test email message to folder
-        $emailTest = new Felamimail_Controller_MessageTest();
+        $emailTest = new Felamimail_Controller_MessageTest('setUp');
         $emailTest->setUp();
         $inbox = $emailTest->getFolder('INBOX');
         $emailTest->messageTestHelper('multipart_alternative.eml', null, $inbox);

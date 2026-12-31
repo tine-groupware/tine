@@ -264,9 +264,8 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
 
     /**
      * the position descriptions and the boilerplates are markdown: formatted, a blank line starts a new paragraph
-     *
-     * @dataProvider headerReferencesProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('headerReferencesProvider')]
     public function testExportMarkdown(string $model, string $definitionName, string $template): void
     {
         $customerData = $this->_createCustomer()->toArray();
@@ -369,9 +368,8 @@ class Sales_Document_ExportTest extends Sales_Document_Abstract
     /**
      * the references are rows in the header above the document number, each one only if it has a value: without
      * values there are no empty rows. The address is one cell, rows on the right don't move it.
-     *
-     * @dataProvider headerReferencesProvider
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('headerReferencesProvider')]
     public function testExportHeaderReferences(string $model, string $definitionName, string $template): void
     {
         $references = [

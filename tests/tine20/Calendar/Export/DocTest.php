@@ -46,7 +46,7 @@ class Calendar_Export_DocTest extends Calendar_TestCase
             'n_fn' => 'a'
         ]));
 
-        $resourceTest = new Calendar_Controller_ResourceTest();
+        $resourceTest = new Calendar_Controller_ResourceTest('setUp');
         $resourceTest->setUp();
         $resource = $resourceTest->testCreateResource();
         $resource->relations = [
@@ -91,7 +91,7 @@ class Calendar_Export_DocTest extends Calendar_TestCase
 
     public function testExportCalendarResource()
     {
-        $resourceTest = new Calendar_Controller_ResourceTest();
+        $resourceTest = new Calendar_Controller_ResourceTest('setUp');
         $resourceTest->setUp();
         $resource = $resourceTest->testCreateResource();
         $resource->relations = [

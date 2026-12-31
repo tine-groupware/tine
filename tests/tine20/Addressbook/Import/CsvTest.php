@@ -266,9 +266,9 @@ class Addressbook_Import_CsvTest extends ImportTestCase
      *
      * @see 0011096: Can not import Custom Field "Boolean"
      *
-     * @group nogitlabci
      * gitlabci:  Failed asserting that '0' matches expected 1.
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testExportAndImportWithBooleanCustomField1($from = 0, $to = 1)
     {
         $contact = Addressbook_Controller_Contact::getInstance()->create(new Addressbook_Model_Contact([

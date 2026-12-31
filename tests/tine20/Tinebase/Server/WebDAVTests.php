@@ -19,8 +19,8 @@ class Tinebase_Server_WebDAVTests extends ServerTestCase
     
     /**
      * test general functionality of Tinebase_Server_WebDAV
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServer($noAssert = false)
     {
         $request = Tinebase_Http_Request::fromString(<<<EOS
@@ -67,9 +67,8 @@ EOS
     /**
      * a WebDAV request with basic auth can come with the session cookie of the web client (e.g. a calendar attachment
      * url /webdav/... opened in the browser) - its login must not replace the credential cache of the web client
-     *
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServerKeepsCredentialCacheOfWebClient()
     {
         $credentials = $this->getTestCredentials();
@@ -93,9 +92,9 @@ EOS
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: PHPUnit_Framework_Exception: Tine 2.0 can't setup the configured logger! The Server responded: Zend_Log_Exception: "php://stdout" cannot be opened with mode "a" in
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testDenyingWebDavClient()
     {
         Tinebase_Config::getInstance()->set(Tinebase_Config::DENY_WEBDAV_CLIENT_LIST, array('/deniedClient/'));
@@ -105,9 +104,9 @@ EOS
     }
 
     /**
-     * @group nogitlabci
      * gitlabci: PHP Deprecated:  Function mhash() is deprecated in /builds/tine20/tine20/tine20/Tinebase/Auth/NtlmV2.php on line 181
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testServerWithNtlmV2Client()
     {
         Tinebase_Config::getInstance()->set(Tinebase_Config::PASSWORD_SUPPORT_NTLMV2, true);
@@ -215,8 +214,8 @@ EOS
 
     /**
      * test general functionality of Tinebase_Server_WebDAV
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServerWithAuthorizationHeader()
     {
         $credentials = $this->getTestCredentials();
@@ -258,8 +257,8 @@ EOS
     
     /**
      * test general functionality of Tinebase_Server_WebDAV
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServerWithAuthorizationEnv()
     {
         $credentials = $this->getTestCredentials();
@@ -302,8 +301,8 @@ EOS
     
     /**
      * test general functionality of Tinebase_Server_WebDAV
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testServerWithAuthorizationRemoteUser()
     {
         $credentials = $this->getTestCredentials();
@@ -348,8 +347,8 @@ EOS
      * test propfind for current-user-principal
      * 
      * you have to provide a valid contactid
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testPropfindCurrentUserPrincipal()
     {
         $request = Tinebase_Http_Request::fromString(<<<EOS
@@ -401,8 +400,8 @@ EOS
      * test propfind for current-user-principal
      * 
      * you have to provide a valid contactid
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testPropfindPrincipal()
     {
         $credentials = $this->getTestCredentials();
@@ -464,8 +463,8 @@ EOS
     
     /**
      * test general functionality of Tinebase_Server_WebDAV
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testReportQuery()
     {
         $credentials = $this->getTestCredentials();
@@ -529,9 +528,8 @@ EOS
     
     /**
      * test PROPFIND on calendar
-     * 
-     * @group ServerTests
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testPropfindThundebird()
     {
         $credentials = $this->getTestCredentials();
@@ -592,9 +590,7 @@ EOS
         $this->assertEquals(1, $nodes->length, $responseDoc->saveXML());
     }
 
-    /**
-     * @group ServerTests
-     */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testRateLimit()
     {
         $oldConfigs = Tinebase_Config::getInstance()->get(Tinebase_Config::RATE_LIMITS)->toArray();

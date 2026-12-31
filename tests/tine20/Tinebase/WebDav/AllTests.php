@@ -14,7 +14,7 @@ class Tinebase_WebDav_AllTests
 {
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Tine 2.0 Tinebase All WebDAV Tests');
+        $suite = new TestSuite();
         $suite->addTestSuite(Tinebase_WebDav_PrincipalBackendTest::class);
         $suite->addTestSuite(Tinebase_WebDav_IssueTest::class);
         $suite->addTestSuite(Tinebase_WebDav_Plugin_ACLTest::class);

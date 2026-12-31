@@ -278,7 +278,7 @@ class Tinebase_Record_ExpanderTest extends TestCase
 
     public function testExpandGetDeleted()
     {
-        $supplierTest = new Sales_SuppliersTest();
+        $supplierTest = new Sales_SuppliersTest('setUp');
         $supplierTest->publicSetUp();
         $supplier = $supplierTest->_createSupplier();
 

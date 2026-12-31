@@ -51,4 +51,4 @@ jobs:
     - name: Unit tests
       run: |
         cd tests/tine20
-        ../../tine20/vendor/bin/phpunit --color GithubTests.php
+        php ../phpunit.php --color GithubTests.php

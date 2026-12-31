@@ -70,6 +70,12 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
      */
     protected function tearDown(): void
     {
+        // skipped in setUp()
+        if (null === $this->_backend) {
+            parent::tearDown();
+            return;
+        }
+
         // delete email account
         foreach ($this->_objects['addedUsers'] as $user) {
             $this->_backend->inspectDeleteUser($user);
@@ -109,9 +115,9 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
     /**
      * try to add an email account
      *
-     * @group noupdate
      * @return Tinebase_Model_FullUser
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testAddEmailAccount()
     {
         $user = $this->_createTestUser();
@@ -136,9 +142,7 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
         return $user;
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testUpdateAccount()
     {
         // add smtp user
@@ -232,9 +236,7 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
         return $user;
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testSetPassword()
     {
         $user = $this->testAddEmailAccount();
@@ -315,9 +317,7 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
         self::assertEquals($this->_config['instanceName'], $rawDovecotUser['instancename']);
     }
 
-    /**
-     * @group noupdate
-     */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testDeactivateUser()
     {
         $this->_skipIfLDAPBackend();

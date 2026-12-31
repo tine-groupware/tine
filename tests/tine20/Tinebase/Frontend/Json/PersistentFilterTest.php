@@ -327,9 +327,8 @@ class Tinebase_Frontend_Json_PersistentFilterTest extends TestCase
     
     /**
      * testInitialRegistry
-     *
-     * @group needsbuild
      */
+    #[\PHPUnit\Framework\Attributes\Group('needsbuild')]
     public function testInitialRegistry()
     {
         $exampleFilterData = self::getPersistentFilterData();

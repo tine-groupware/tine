@@ -909,7 +909,7 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $event = $this->_getEvent();
 
         // create & add resource
-        $rt = new Calendar_Controller_ResourceTest();
+        $rt = new Calendar_Controller_ResourceTest('setUp');
         $rt->setUp();
         $resource = $rt->testCreateResource();
         $resource->busy_type = Calendar_Model_FreeBusy::FREEBUSY_BUSY_UNAVAILABLE;
@@ -998,9 +998,7 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $this->assertEquals(Calendar_Model_Attender::STATUS_NEEDSACTION, $updatedEvent->attendee[0]->status, 'updateing of other attedee must not set status');
     }
 
-    /**
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testGroupMembershipChangeReflectsInAttendeeList()
     {
         $this->_skipIfLDAPBackend('see testGroupMembershipChangeReflectsInAttendeeListLDAP');
@@ -1297,11 +1295,11 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
      * @throws Zend_Exception
-     * @group nodockerci
      *        fails with:
      * Tinebase_Exception_NotFound: Tinebase_Model_Tree_Node record with id = b4ab92dd51c4c7ff7efdbd4cf86d1efe935c3309 not found!
      * (Tinebase_ActionQueue::getInstance()->processQueue(10000);)
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testAttendeeGroupMembersChange()
     {
         $defaultAdminGroup = Tinebase_Group::getInstance()->getDefaultAdminGroup();
@@ -1387,11 +1385,11 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_NotAllowed
      * @throws Tinebase_Exception_Record_Validation
-     * @group nodockerci
      *        fails with:
      * Tinebase_Exception_NotFound: Tinebase_Model_Tree_Node record with id = b4ab92dd51c4c7ff7efdbd4cf86d1efe935c3309 not found!
      * (Tinebase_ActionQueue::getInstance()->processQueue(10000);)
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testAttendeeGroupMembersAddUser()
     {
         try {
@@ -2357,10 +2355,8 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         }
     }
 
-    /**
-     * @group longrunning
-     * @group nodockerci
-     */
+    #[\PHPUnit\Framework\Attributes\Group('longrunning')]
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testRruleModLogUndo()
     {
         if (Tinebase_Core::getDb() instanceof Zend_Db_Adapter_Pdo_Pgsql) {

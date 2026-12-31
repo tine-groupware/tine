@@ -18,7 +18,7 @@ class Bookmarks_AllTests
     
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Bookmarks All Tests');
+        $suite = new TestSuite();
         
         $suite->addTestSuite('Bookmarks_JsonTest');
         $suite->addTestSuite('Bookmarks_ImportTest');

@@ -558,7 +558,7 @@ class Calendar_Frontend_Json_ResourceTest extends Calendar_TestCase
                 } catch (Tinebase_Exception $te) {
                     self::fail(print_r($test, true) . ' failed with exception ' . get_class($te) . ' '
                         . $te->getMessage() . PHP_EOL . $te->getTraceAsString());
-                } catch (PHPUnit_Framework_AssertionFailedError $e) {
+                } catch (\PHPUnit\Framework\AssertionFailedError $e) {
                     self::fail(print_r($test, true) . ' failed with message ' . $e->getMessage());
                 }
             }

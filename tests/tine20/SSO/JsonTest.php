@@ -18,9 +18,9 @@ use Tinebase_Model_Filter_Abstract as TMFA;
  */
 class SSO_JsonTest extends TestCase
 {
-    public function __construct($name = null, array $data = [], $dataName = '')
+    protected function setUp(): void
     {
-        parent::__construct($name, $data, $dataName);
+        parent::setUp();
         $this->_uit = new Tinebase_Frontend_Json_Generic(SSO_Config::APP_NAME);
     }
 

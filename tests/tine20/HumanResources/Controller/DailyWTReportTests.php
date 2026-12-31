@@ -835,7 +835,7 @@ class HumanResources_Controller_DailyWTReportTests extends HumanResources_TestCa
     protected function _createTimesheets()
     {
         // use TS importer (also creates TAs)
-        $importer = new Timetracker_Import_TimesheetTest();
+        $importer = new Timetracker_Import_TimesheetTest('setUp');
         $this->_ts = $importer->testImportDemoData([
             Tinebase_Setup_DemoData_Import::IMPORT_DIR => __DIR__,
             'demoData' => false,

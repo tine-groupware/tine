@@ -18,7 +18,7 @@ class DFCom_AllTests
 {
     public static function suite()
     {
-        $suite = new PHPUnit\Framework\TestSuite('Tine 2.0 DFCom All Tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled('DFCom')) {
             $suite->addTestSuite(DFCom_HTTPAPIv1Test::class);
             $suite->addTestSuite(DFCom_JsonTest::class);

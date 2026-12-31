@@ -392,12 +392,12 @@ class Tinebase_Export_XlsxTest extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_InvalidArgument
      * @throws Tinebase_Exception_NotImplemented
      * @throws Zend_Session_Exception
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExpressiveApiWithBrokenToken()
     {
         $definitionId = Tinebase_ImportExportDefinition::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_ImportExportDefinition::class, [
@@ -430,7 +430,6 @@ class Tinebase_Export_XlsxTest extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
@@ -441,6 +440,7 @@ class Tinebase_Export_XlsxTest extends TestCase
      * @throws Zend_Session_Exception
      * @throws \PhpOffice\PhpSpreadsheet\Reader\Exception
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExpressiveApiWithToken()
     {
         $definitionId = Tinebase_ImportExportDefinition::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_ImportExportDefinition::class, [
@@ -512,7 +512,6 @@ class Tinebase_Export_XlsxTest extends TestCase
     }
 
     /**
-     * @group ServerTests
      * @return void
      * @throws Tinebase_Exception_AccessDenied
      * @throws Tinebase_Exception_InvalidArgument
@@ -522,6 +521,7 @@ class Tinebase_Export_XlsxTest extends TestCase
      * @throws Tinebase_Exception_Record_Validation
      * @throws \PhpOffice\PhpSpreadsheet\Reader\Exception
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testExpressiveApi()
     {
         $definitionId = Tinebase_ImportExportDefinition::getInstance()->search(Tinebase_Model_Filter_FilterGroup::getFilterForModel(Tinebase_Model_ImportExportDefinition::class, [

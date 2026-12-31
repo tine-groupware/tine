@@ -20,7 +20,7 @@ class Forms_AllTests
 {
     public static function suite()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('Forms All Tests');
+        $suite = new TestSuite();
         if (Tinebase_Application::getInstance()->isInstalled(Forms_Config::APP_NAME)) {
             $suite->addTestSuite(Forms_Controller_FormTest::class);
             $suite->addTestSuite(Forms_Controller_AclTest::class);

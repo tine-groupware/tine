@@ -481,9 +481,8 @@ class HumanResources_Controller_AttendanceControllerTests extends HumanResources
      * @throws Tinebase_Exception_NotFound
      * @throws Tinebase_Exception_Record_DefinitionFailure
      * @throws Tinebase_Exception_Record_Validation
-     *
-     * @group noupdate
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testRounding(): void
     {
         /** @var HumanResources_Model_AttendanceRecorderDevice $ptDevice */

@@ -525,9 +525,8 @@ class Addressbook_Controller_ListTest extends TestCase
      * the internal addressbook a new installation creates: name and grants
      *
      * not in the update test: an updated installation keeps its "Internal Contacts" (no rename on update)
-     *
-     * @group noupdate
      */
+    #[\PHPUnit\Framework\Attributes\Group('noupdate')]
     public function testInternalAddressbookOfInstallation()
     {
         $internalAddressbook = Tinebase_Container::getInstance()->getContainerById(
@@ -642,9 +641,7 @@ class Addressbook_Controller_ListTest extends TestCase
         return $list;
     }
 
-    /**
-     * @group nogitlabciad
-     */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabciad')]
     public function testAddNonSystemContactAndUpdategroupCheckModlog()
     {
         // create system list

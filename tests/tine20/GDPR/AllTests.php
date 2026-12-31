@@ -17,7 +17,7 @@ class GDPR_AllTests
 {
     public static function suite ()
     {
-        $suite = new PHPUnit\Framework\TestSuite('All GDPR tests');
+        $suite = new TestSuite();
 
         $suite->addTestSuite(GDPR_Controller_DataIntendedPurposeRecordTest::class);
         $suite->addTestSuite(GDPR_Controller_DataIntendedPurposeTest::class);

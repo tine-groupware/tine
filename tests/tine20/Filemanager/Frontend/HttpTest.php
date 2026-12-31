@@ -28,7 +28,7 @@ class Filemanager_Frontend_HttpTest extends TestCase
 
     public function testDownloadFile()
     {
-        $jsonTests = new Filemanager_Frontend_JsonTests();
+        $jsonTests = new Filemanager_Frontend_JsonTests('setUp');
         $file = $jsonTests->testCreateFileNodeWithTempfile();
 
         $uit = $this->_getUit();
@@ -42,7 +42,7 @@ class Filemanager_Frontend_HttpTest extends TestCase
 
     public function testDownloadFileWithNodeId()
     {
-        $jsonTests = new Filemanager_Frontend_JsonTests();
+        $jsonTests = new Filemanager_Frontend_JsonTests('setUp');
         $file = $jsonTests->testCreateFileNodeWithTempfile();
 
         $uit = $this->_getUit();
@@ -61,7 +61,7 @@ class Filemanager_Frontend_HttpTest extends TestCase
      */
     public function testDownloadFileDisposition(): void
     {
-        $jsonTests = new Filemanager_Frontend_JsonTests();
+        $jsonTests = new Filemanager_Frontend_JsonTests('setUp');
         $file = $jsonTests->testCreateFileNodeWithTempfile();
 
         $uit = new class extends Filemanager_Frontend_Http {
@@ -201,7 +201,7 @@ class Filemanager_Frontend_HttpTest extends TestCase
      */
     public function testDownloadFileBlockedByTheVirusScan(): void
     {
-        $file = (new Filemanager_Frontend_JsonTests())->testCreateFileNodeWithTempfile();
+        $file = (new Filemanager_Frontend_JsonTests('setUp'))->testCreateFileNodeWithTempfile();
         $this->_setAvScanFlags(Tinebase_Model_Tree_Node_Path::createFromPath(
             Filemanager_Controller_Node::getInstance()->addBasePath($file['path']))->statpath, ['is_quarantined' => 1]);
 
@@ -234,7 +234,7 @@ class Filemanager_Frontend_HttpTest extends TestCase
 
     public function testDownloadFileWithoutGrant()
     {
-        $jsonTests = new Filemanager_Frontend_JsonTests();
+        $jsonTests = new Filemanager_Frontend_JsonTests('setUp');
         $file = $jsonTests->testCreateFileNodeWithTempfile();
 
         // remove download grant from folder node

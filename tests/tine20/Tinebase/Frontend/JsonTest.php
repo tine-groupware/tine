@@ -229,7 +229,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
             static::markTestSkipped('modlog not active');
         }
 
-        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest();
+        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest('setUp');
         $contact = $recAttachTest->testAddRecordAttachments();
 
         $path = $contact->getApplication() . '/folders' . $contact->attachments->getFirstRecord()->path;
@@ -261,7 +261,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
             static::markTestSkipped('modlog not active');
         }
 
-        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest();
+        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest('setUp');
         $contact = $recAttachTest->testAddRecordAttachments();
 
         $path = $contact->getApplication() . '/folders' . $contact->attachments->getFirstRecord()->path;
@@ -677,7 +677,6 @@ class Tinebase_Frontend_JsonTest extends TestCase
     /**
      * test get all registry data
      *
-     * @group ServerTests
      * @return void
      *
      * @see 0007934: change pw button active even if it is not allowed
@@ -686,6 +685,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
      * @see 0012188: add copyOmitFields to modelconfig
      * @see 0012364: generalize import/export and allow to configure via modelconfig
      */
+    #[\PHPUnit\Framework\Attributes\Group('ServerTests')]
     public function testGetAllRegistryData()
     {
         $registryData = $this->_instance->getAllRegistryData();
@@ -947,7 +947,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
 
     public function testCopyNodes()
     {
-        $record = (new Tinebase_FileSystem_RecordAttachmentsTest())->testAddRecordAttachments(false);
+        $record = (new Tinebase_FileSystem_RecordAttachmentsTest('setUp'))->testAddRecordAttachments(false);
         $fs = Tinebase_FileSystem::getInstance();
         $fs->mkdir('/Filemanager/folders/shared/unittest');
 
@@ -971,7 +971,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
 
     public function testCopyNodesNewName()
     {
-        $record = (new Tinebase_FileSystem_RecordAttachmentsTest())->testAddRecordAttachments(false);
+        $record = (new Tinebase_FileSystem_RecordAttachmentsTest('setUp'))->testAddRecordAttachments(false);
         $fs = Tinebase_FileSystem::getInstance();
         $fs->mkdir('/Filemanager/folders/shared/unittest');
 

@@ -350,7 +350,7 @@ class Sales_ControllerTest extends TestCase
      */
     public function testAddDeleteProducts()
     {
-        $prodTest = new Sales_ProductControllerTest();
+        $prodTest = new Sales_ProductControllerTest('setUp');
         $productOne = $prodTest->testCreateProduct();
         $productTwo = $prodTest->testCreateProduct();
 

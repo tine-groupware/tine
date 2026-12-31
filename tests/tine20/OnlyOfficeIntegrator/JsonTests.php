@@ -515,9 +515,8 @@ class OnlyOfficeIntegrator_JsonTests extends TestCase
 
     /**
      * security audit 2026-11, TINE-09: local paths / stream wrappers / foreign hosts must be refused
-     *
-     * @dataProvider provideForbiddenExportAsUrls
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provideForbiddenExportAsUrls')]
     public function testExportAsRefusesNonOnlyOfficeUrls(string $url)
     {
         Tinebase_FileSystem::getInstance()->createAclNode('/Filemanager/folders/shared/ootest');

@@ -13,8 +13,8 @@
  * Test class for Filemanager_Frontend_Json
  *
  * @package     Filemanager
- * @group nodockerci
  */
+#[\PHPUnit\Framework\Attributes\Group('nodockerci')]
 class Filemanager_Frontend_JsonTests extends TestCase
 {
     /**
@@ -883,10 +883,10 @@ class Filemanager_Frontend_JsonTests extends TestCase
     }
 
     /**
-     * @group nogitlabci
      * test failed after shuffling the test case order
      * gitlabci: quota should be exceeded, but createNodes succeeded
      */
+    #[\PHPUnit\Framework\Attributes\Group('nogitlabci')]
     public function testQuotaFail()
     {
         $quotaConfig = Tinebase_Config::getInstance()->{Tinebase_Config::QUOTA};
@@ -2829,8 +2829,8 @@ class Filemanager_Frontend_JsonTests extends TestCase
 
     /**
      * testPinProtection with area lock
-     * @group nodockerci
      */
+    #[\PHPUnit\Framework\Attributes\Group('nodockerci')]
     public function testPinProtection()
     {
         $this->_createAreaLockConfig([

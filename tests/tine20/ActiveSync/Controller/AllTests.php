@@ -22,7 +22,7 @@ class ActiveSync_Controller_AllTests
     
     public static function suite ()
     {
-        $suite = new \PHPUnit\Framework\TestSuite('All ActiveSync controller tests');
+        $suite = new TestSuite();
         
         $suite->addTestSuite('ActiveSync_Controller_DeviceTests');
         

@@ -17,7 +17,7 @@ class Timetracker_Import_TimesheetTest extends ImportTestCase
 
     public function testImportDemoData($options = [])
     {
-        $tat = new Timetracker_Import_TimeaccountTest();
+        $tat = new Timetracker_Import_TimeaccountTest('setUp');
         $tat->importDemoData();
 
         // NOTE: needs timeaccount-demodata!

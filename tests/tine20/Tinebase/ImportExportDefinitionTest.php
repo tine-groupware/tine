@@ -91,9 +91,8 @@ class Tinebase_ImportExportDefinitionTest extends TestCase
 
     /**
      * the plugin is instantiated by the import / export code: only import / export classes are accepted
-     *
-     * @dataProvider provideInvalidPlugins
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('provideInvalidPlugins')]
     public function testPluginNeedsToBeImportOrExportClass(string $plugin)
     {
         $this->expectException(Tinebase_Exception_Record_Validation::class);

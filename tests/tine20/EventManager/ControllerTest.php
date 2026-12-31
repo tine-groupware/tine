@@ -2690,9 +2690,8 @@ class EventManager_ControllerTest extends TestCase
      */
     /**
      * the name of the event is text in the mails, also in their HTML version
-     *
-     * @dataProvider getMailTemplates
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('getMailTemplates')]
     public function testEventNameInMails(string $template): void
     {
         $event = EventManager_Controller_Event::getInstance()->create($this->_getEvent('<i>Event & Co'));

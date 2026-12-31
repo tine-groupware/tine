@@ -72,7 +72,7 @@ class Tinebase_User_EmailUser_Imap_DbmailTest extends \PHPUnit\Framework\TestCas
      */
     protected function tearDown(): void
 {
-        foreach ($this->objects['users'] as $user) {
+        foreach ($this->objects['users'] ?? [] as $user) {
             $this->_backend->deleteUser($user);
         }
     }
