@@ -72,7 +72,7 @@ class Tinebase_User_Plugin_SambaTest extends \PHPUnit\Framework\TestCase
      */
     protected function tearDown(): void
 {
-        foreach ($this->objects['users'] as $user) {
+        foreach ($this->objects['users'] ?? [] as $user) {
             $this->_backend->deleteUser($user);
         }
     }

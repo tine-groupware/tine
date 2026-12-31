@@ -404,7 +404,7 @@ class ActiveSync_Command_SyncTests extends TestCase
         }
         
         // this test needs at least one email in the INBOX
-        $emailTest = new Felamimail_Controller_MessageTest();
+        $emailTest = new Felamimail_Controller_MessageTest('setUp');
         $emailTest->setUp();
         $inbox = $emailTest->getFolder('INBOX');
         $emailTest->messageTestHelper($filename, $testHeaderValue, $inbox);

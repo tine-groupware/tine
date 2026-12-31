@@ -629,7 +629,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
      */
     public function testEventMissingAttendeeOtherCalendar()
     {
-        $egt = new Calendar_Controller_EventGrantsTests();
+        $egt = new Calendar_Controller_EventGrantsTests('setUp');
         $egt->setup();
         
         $scleverCalendar = $this->_getPersonasDefaultCals('sclever');
@@ -1206,7 +1206,7 @@ class Calendar_Frontend_WebDAV_EventTest extends Calendar_TestCase
         
         $vcalendar = file_get_contents(dirname(__FILE__) . '/../../Import/files/lightning.ics');
         
-        $egt = new Calendar_Controller_EventGrantsTests();
+        $egt = new Calendar_Controller_EventGrantsTests('setUp');
         $egt->setup();
         
         $pwulfPersonalCal = $this->_getPersonasDefaultCals('sclever');

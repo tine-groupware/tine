@@ -1529,7 +1529,7 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
         $this->assertEquals(17417, $cachedAttachment['attachments'][0]['size']);
         $this->assertEquals(0, $cachedAttachment['attachments'][0]['preview_status']);
 
-        (new Tinebase_FileLocationTest())->doFelamimailAttachmentCacheTest($id,
+        (new Tinebase_FileLocationTest('setUp'))->doFelamimailAttachmentCacheTest($id,
             name: $cachedAttachment['attachments'][0]['name'],
             content: file_get_contents(dirname(__FILE__, 3) . '/Tinebase/files/multipage-text.pdf'));
     }
@@ -1613,7 +1613,7 @@ class Felamimail_Frontend_JsonTest extends Felamimail_TestCase
         $this->assertEquals(0, $cachedAttachment['attachments'][0]['preview_status']);
 
         rewind($fullMessage['attachments'][0]['stream']);
-        (new Tinebase_FileLocationTest())->doFelamimailAttachmentCacheTest($id,
+        (new Tinebase_FileLocationTest('setUp'))->doFelamimailAttachmentCacheTest($id,
             name: $cachedAttachment['attachments'][0]['name'],
             content: stream_get_contents($fullMessage['attachments'][0]['stream']));
     }

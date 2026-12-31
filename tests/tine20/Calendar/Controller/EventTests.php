@@ -909,7 +909,7 @@ class Calendar_Controller_EventTests extends Calendar_TestCase
         $event = $this->_getEvent();
 
         // create & add resource
-        $rt = new Calendar_Controller_ResourceTest();
+        $rt = new Calendar_Controller_ResourceTest('setUp');
         $rt->setUp();
         $resource = $rt->testCreateResource();
         $resource->busy_type = Calendar_Model_FreeBusy::FREEBUSY_BUSY_UNAVAILABLE;

@@ -70,7 +70,7 @@ class Felamimail_Frontend_ActiveSyncTest extends TestCase
         }
         $this->_testUser    = Tinebase_Core::getUser();
 
-        $this->_emailTestClass = new Felamimail_Controller_MessageTest();
+        $this->_emailTestClass = new Felamimail_Controller_MessageTest('setUp');
         $this->_emailTestClass->setup();
         $this->_createdMessages = new Tinebase_Record_RecordSet('Felamimail_Model_Message');
         

@@ -385,7 +385,7 @@ class Felamimail_Model_MessagePipeTest extends Felamimail_TestCase
         $folderName = Felamimail_Config::getInstance()->get(Felamimail_Config::SPAM_MOVE_FOLDER);
         $spamMoveFolder = Felamimail_Model_MessagePipeConfig::getTargetFolder($account, $folderName);
         // add test email message to folder
-        $emailTest = new Felamimail_Controller_MessageTest();
+        $emailTest = new Felamimail_Controller_MessageTest('setUp');
         $emailTest->setUp();
         $message = $emailTest->messageTestHelper('mw_newsletter_multipart_related.eml', null, $spamMoveFolder, ['X-Mailer: TYPO3', 'X-Rspamd-Action: add header']);
         $message = Felamimail_Controller_Message::getInstance()->getCompleteMessage($message['id']);

@@ -93,7 +93,7 @@ class Inventory_JsonTest extends Inventory_TestCase
         $this->assertEquals($count, 1);
         
         //test search invoice record
-        $pit = new Sales_PurchaseInvoiceTest();
+        $pit = new Sales_PurchaseInvoiceTest('setUp');
         $pit->setUp();
         $invoice = $pit->createPurchaseInvoice();
         $this->assertNotEmpty($invoice['supplier']);

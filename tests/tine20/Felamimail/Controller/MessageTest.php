@@ -967,7 +967,7 @@ class Felamimail_Controller_MessageTest extends Felamimail_TestCase
      */
     public function testPollMassMailingMessage()
     {
-        $pollTest = new Calendar_Frontend_Json_PollTest();
+        $pollTest = new Calendar_Frontend_Json_PollTest('setUp');
         $pollTest->setUp();
         $oldTransport = Tinebase_Smtp::getDefaultTransport();
         $oldTestTransport = Felamimail_Transport::setTestTransport(null);

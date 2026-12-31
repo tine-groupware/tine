@@ -460,7 +460,7 @@ class Filemanager_Frontend_WebDAVTest extends TestCase
      */
     public function testGetQuarantinedFile(): void
     {
-        $file = (new Filemanager_Frontend_JsonTests())->testCreateFileNodeWithTempfile();
+        $file = (new Filemanager_Frontend_JsonTests('setUp'))->testCreateFileNodeWithTempfile();
         $webdavPath = '/webdav/Filemanager' . $file['path'];
         $this->assertSame('test file content', stream_get_contents(
             $this->_getWebDAVTree()->getNodeForPath($webdavPath)->get()));

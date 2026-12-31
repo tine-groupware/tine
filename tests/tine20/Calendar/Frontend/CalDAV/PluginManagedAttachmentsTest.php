@@ -39,7 +39,7 @@ class Calendar_Frontend_CalDAV_PluginManagedAttachmentsTest extends TestCase
      */
     public function setUp(): void
 {
-        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest();
+        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest('setUp');
         $this->calDAVTests->setup();
         
         parent::setUp();

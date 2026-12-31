@@ -562,7 +562,7 @@ class Timetracker_JsonTest extends Timetracker_AbstractTest
 
     public function testExtendedTSSearchCountData()
     {
-        $dailyWTRTest = new HumanResources_Controller_DailyWTReportTests();
+        $dailyWTRTest = new HumanResources_Controller_DailyWTReportTests('setUp');
         $dailyWTRTest->setUp();
 
         $dailyWTRTest->testCalculateReportsForEmployeeTimesheetsWithStartAndEnd();

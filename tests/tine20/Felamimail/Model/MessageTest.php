@@ -317,7 +317,7 @@ class Felamimail_Model_MessageTest extends \PHPUnit\Framework\TestCase
         ]);
 
         Felamimail_Controller_Message_Send::getInstance()->sendMessage($message);
-        $emailTest = new Felamimail_Controller_MessageTest();
+        $emailTest = new Felamimail_Controller_MessageTest('setUp');
         $emailTest->setUp();
         $cachedSendMessage = $emailTest->searchAndCacheMessage('spamtest', $folder);
         $strategy = Felamimail_Spam_SuspicionStrategy_Factory::factory();

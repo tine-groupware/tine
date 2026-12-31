@@ -229,7 +229,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
             static::markTestSkipped('modlog not active');
         }
 
-        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest();
+        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest('setUp');
         $contact = $recAttachTest->testAddRecordAttachments();
 
         $path = $contact->getApplication() . '/folders' . $contact->attachments->getFirstRecord()->path;
@@ -261,7 +261,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
             static::markTestSkipped('modlog not active');
         }
 
-        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest();
+        $recAttachTest = new Tinebase_FileSystem_RecordAttachmentsTest('setUp');
         $contact = $recAttachTest->testAddRecordAttachments();
 
         $path = $contact->getApplication() . '/folders' . $contact->attachments->getFirstRecord()->path;
@@ -947,7 +947,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
 
     public function testCopyNodes()
     {
-        $record = (new Tinebase_FileSystem_RecordAttachmentsTest())->testAddRecordAttachments(false);
+        $record = (new Tinebase_FileSystem_RecordAttachmentsTest('setUp'))->testAddRecordAttachments(false);
         $fs = Tinebase_FileSystem::getInstance();
         $fs->mkdir('/Filemanager/folders/shared/unittest');
 
@@ -971,7 +971,7 @@ class Tinebase_Frontend_JsonTest extends TestCase
 
     public function testCopyNodesNewName()
     {
-        $record = (new Tinebase_FileSystem_RecordAttachmentsTest())->testAddRecordAttachments(false);
+        $record = (new Tinebase_FileSystem_RecordAttachmentsTest('setUp'))->testAddRecordAttachments(false);
         $fs = Tinebase_FileSystem::getInstance();
         $fs->mkdir('/Filemanager/folders/shared/unittest');
 

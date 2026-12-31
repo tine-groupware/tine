@@ -71,7 +71,7 @@ class Tinebase_User_EmailUser_Smtp_PostfixTest extends TestCase
      */
     protected function tearDown(): void
 {
-        foreach ($this->objects['users'] as $user) {
+        foreach ($this->objects['users'] ?? [] as $user) {
             try {
                 Tinebase_User::getInstance()->deleteUser($user);
             } catch (Tinebase_Exception_NotFound $tenf) {

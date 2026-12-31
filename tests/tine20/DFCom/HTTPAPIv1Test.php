@@ -159,7 +159,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
         ]));
 
         // have some demo data
-        $HRTest = new HumanResources_Controller_ContractTests();
+        $HRTest = new HumanResources_Controller_ContractTests('setUp');
         $HRTest->testContract(true);
 
         $request = Tinebase_Http_Request::fromString("GET /DFCom/v1/device/{$device->getId()}/list/{$list->getId()}/$device->authKey" .
@@ -245,7 +245,7 @@ class DFCom_HTTPAPIv1Test extends TestCase
     public function testDispatchTimeaccountingRecord()
     {
         // have some demo data
-        $HRTest = new HumanResources_Controller_ContractTests();
+        $HRTest = new HumanResources_Controller_ContractTests('setUp');
         $HRTest->testContract(true);
 
         /** @var DFCom_Model_Device $device */

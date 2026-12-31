@@ -70,6 +70,12 @@ class Tinebase_User_EmailUser_Imap_DovecotTest extends TestCase
      */
     protected function tearDown(): void
     {
+        // skipped in setUp()
+        if (null === $this->_backend) {
+            parent::tearDown();
+            return;
+        }
+
         // delete email account
         foreach ($this->_objects['addedUsers'] as $user) {
             $this->_backend->inspectDeleteUser($user);

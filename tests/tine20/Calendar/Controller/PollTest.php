@@ -48,7 +48,7 @@ class Calendar_Controller_PollTest extends TestCase
         $this->_oldRequest = Tinebase_Core::get(Tinebase_Core::REQUEST);
         Tinebase_Core::set(Tinebase_Core::REQUEST, new Tinebase_Http_Request());
 
-        $this->jt = new Calendar_Frontend_Json_PollTest();
+        $this->jt = new Calendar_Frontend_Json_PollTest('setUp');
         $this->jt->setUp();
 
         $this->_uit = Calendar_Controller_Poll::getInstance();

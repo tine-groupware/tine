@@ -631,7 +631,7 @@ class Tasks_JsonTest extends TestCase
     public function testAdvancedSearch()
     {
         // create task with lead relation
-        $crmTests = new Crm_JsonTest();
+        $crmTests = new Crm_JsonTest('setUp');
         $crmTests->saveLead();
 
         // activate advanced search

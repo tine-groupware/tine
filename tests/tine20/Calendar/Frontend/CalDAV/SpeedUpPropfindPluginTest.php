@@ -44,7 +44,7 @@ class Calendar_Frontend_CalDAV_SpeedUpPropfindPluginTest extends Calendar_TestCa
      */
     public function setUp(): void
     {
-        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest();
+        $this->calDAVTests = new Calendar_Frontend_WebDAV_EventTest('setUp');
         $this->calDAVTests->setup();
 
         parent::setUp();

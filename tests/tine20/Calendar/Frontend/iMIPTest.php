@@ -51,7 +51,7 @@ class Calendar_Frontend_iMIPTest extends TestCase
         Calendar_Frontend_iMIP::$doIMIPSpoofProtection = false;
         
         try {
-            $this->_emailTestClass = new Felamimail_Controller_MessageTest();
+            $this->_emailTestClass = new Felamimail_Controller_MessageTest('setUp');
             $this->_emailTestClass->setup();
         } catch (Exception $e) {
             // do nothing

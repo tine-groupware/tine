@@ -1064,7 +1064,7 @@ Ich bin vom 22.04.2023 bis zum 23.04.2023 im Urlaub. Bitte kontaktieren Sie&lt;b
 
     public function testListAsMailinglistUpdateXprops()
     {
-        $adbJson = new Addressbook_Controller_ListTest();
+        $adbJson = new Addressbook_Controller_ListTest('setUp');
         $adbJson->setUp();
         $list = $adbJson->createAdbMailingList();
         $account = $adbJson->searchMailinglistAccount($list);

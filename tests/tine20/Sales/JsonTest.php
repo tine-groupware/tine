@@ -347,7 +347,7 @@ class Sales_JsonTest extends Sales_Document_Abstract
     public function testSearchContractsByProduct()
     {
         // create & add aggregate
-        $prodTest = new Sales_ProductControllerTest();
+        $prodTest = new Sales_ProductControllerTest('setUp');
         $product = $prodTest->testCreateProduct();
 
         $contract = $this->_getContract();
@@ -381,7 +381,7 @@ class Sales_JsonTest extends Sales_Document_Abstract
      */
     public function testSearchContractsByProductsDefinedBy(): void
     {
-        $product = (new Sales_ProductControllerTest())->testCreateProduct();
+        $product = (new Sales_ProductControllerTest('setUp'))->testCreateProduct();
         $title = 'phpunit contract products ' . Tinebase_Record_Abstract::generateUID(8);
         $aggregate = [
             'product_id' => $product->getId(),
@@ -1191,7 +1191,7 @@ class Sales_JsonTest extends Sales_Document_Abstract
     {
         Sales_Config::getInstance()->set(Sales_Config::DATEV_RECIPIENT_EMAILS_PURCHASE_INVOICE, [Tinebase_Core::getUser()->accountEmailAddress]);
         
-        $pit = new Sales_PurchaseInvoiceTest();
+        $pit = new Sales_PurchaseInvoiceTest('setUp');
         $pit->setUp();
         $invoice = $pit->createPurchaseInvoice();
         //insert attachment to invoice
